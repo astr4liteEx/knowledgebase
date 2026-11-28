@@ -24,8 +24,10 @@ No `match`/`render` yet.
   - local validation and diff; base rev from the read.
 - [ ] `entry remove`:
   - TTY confirmation; `--yes` off a TTY; `--cleanup`; `--dry-run`;
-    referenced-entry refusal message.
-- [ ] `entry history` and `entry revert` (admin).
+    referenced-entry refusal message;
+  - `--cleanup` reads `?incoming=1`, builds the link-removal `set` ops with
+    each referrer's base rev, and shows them in the dry-run diff.
+- [ ] `entry revert` (admin).
 - [ ] Change commands:
   - `change get` (own/review/all, detail, diff, checks, `--wait`);
   - `withdraw`, `recheck`, `approve`, `reject --reason`, `force --reason`;
@@ -38,6 +40,7 @@ No `match`/`render` yet.
     withdrawn/stale keeps the record and removes the view;
   - no rebase in v1; stale message with sync hint.
 - [ ] Idempotent resubmission by change ID; network failure retry.
+- [ ] Completion candidates for open change IDs and status filters.
 - [ ] `--force --reason <text>` on add/set/unset/remove/revert: scope errors,
       missing reason, forced record display.
 - [ ] Tests:

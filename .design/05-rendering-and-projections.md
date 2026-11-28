@@ -18,7 +18,7 @@ available:
 
 | Format | Output | Scope |
 | --- | --- | --- |
-| `json` | `kb-entry` records (or the type's default emit? No: always `kb-entry`) | selection |
+| `json` | `kb-entry` records; emits are selected with `--emit` | selection |
 | `markdown` | Markdown document | entry or selection, default entry |
 | `text` | plain text | entry or selection, default entry |
 

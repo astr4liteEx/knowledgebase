@@ -10,6 +10,13 @@ The complete server-rendered admin: login, dashboard, entry browse/search/
 edit, review with diff and checks, type and key editors, check configuration,
 tokens and audit. Backups/settings pages are finished in step 08.
 
+## Suggested order
+
+1. Layout, login, dashboard, entries list/detail/editor, review diff and
+   decision bar.
+2. Types and keys editors.
+3. Checks configuration and test runner, tokens, audit.
+
 ## Work
 
 - [ ] `web/` embedded assets:
@@ -20,7 +27,7 @@ tokens and audit. Backups/settings pages are finished in step 08.
 - [ ] Login/logout, sessions, CSRF for all unsafe forms and htmx requests;
   rate-limit feedback; permission-aware navigation.
 - [ ] Dashboard: counts, review summary, recent changes, backup/check
-    warnings, quick actions.
+  warnings, quick actions.
 - [ ] Entries: list with filters/search/pagination; detail with rendered,
   fields, keys, links, history, changes; editor with type-driven widgets,
   preview, inline validation, save-as-change, remove with cleanup, dirty
@@ -49,8 +56,9 @@ tokens and audit. Backups/settings pages are finished in step 08.
 
 - [ ] An admin can log in, create a type, create an entry, submit it as a
       change, review the diff, approve it and see it published.
-- [ ] A reviewer token can see the queue and approve/reject but cannot edit
-      types or tokens; a client token gets 403 on `/admin`.
+- [ ] A token with `review` but not `admin` can see the queue and
+      approve/reject but cannot edit types or tokens; a client token gets 403
+      on `/admin`.
 - [ ] A blocking check shows its problems and prevents approval; a warning
       does not.
 - [ ] Force requires a reason, shows the secrets warning, and the result is

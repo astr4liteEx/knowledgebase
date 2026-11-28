@@ -76,7 +76,9 @@ particular `kind`, because scanner tools own their own kinds.
    them; there is no guessing by key name alone.
 2. Read inputs. For each JSON record, extract the value at the key's `input`
    path (or the member named by `--input-field`). For each bare value, use
-   the value itself.
+   the value itself. The path must resolve to a scalar in v1; an array is a
+   `key` problem with a hint to explode it with jq first, not a silent set of
+   matches.
 3. Normalise with the key definition. An invalid value (pattern mismatch) is
    a `problem` with rule `key`, skipped, and makes the exit 1. Empty values
    are skipped with a warning.
@@ -84,11 +86,13 @@ particular `kind`, because scanner tools own their own kinds.
    records are kept (the emit may care about duplicates); use `--dedupe` to
    collapse byte-identical records.
 5. Look up every distinct value in one batch:
-   - online: `POST /api/v1/lookup` with the key, values and type;
+   - online: `POST /api/v1/lookup` with the key, values and type; the server
+     returns published entries only;
    - offline: one SQLite query over the cache.
-6. Filter to entries of the requested type, published plus the caller's own
-   pending entries (unless `--published-only`). Pending entries are marked in
-   the record they produce (`"status":"pending"`) and named on stderr.
+6. Filter to entries of the requested type. In both modes, merge the client's
+   own pending overlay from the local cache (unless `--published-only`).
+   Pending entries are marked in the record they produce
+   (`"status":"pending"`) and named on stderr.
 7. For each entry, collect every input group whose value appears in the
    entry's keys. This is how a finding covering ten plugin IDs gets all ten
    records.
@@ -148,9 +152,12 @@ The seeded finding emit builds:
 
 - `title` and `severity` from the entry;
 - `sections` from the Markdown fields;
-- `targets` from each matched input's `host` (falling back to
-  `host.fqdn`, `host.ip`, `host.name` in the template as appropriate),
-  `port` and `protocol`.
+- `targets` from each matched input's `host` object (`host.fqdn`, else
+  `host.ip`, else `host.name`), `port` and `protocol`.
+
+The emit is written for raw `nessie-result` records, where `host` is an
+object. A pipeline that flattens `host` with jq needs a one-line template
+change; the full-record pipeline below is the supported one.
 
 Bare IDs work but carry no context:
 

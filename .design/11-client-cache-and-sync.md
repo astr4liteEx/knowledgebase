@@ -91,7 +91,9 @@ Rules:
 - `entry get` includes pending entries by default and marks them; `--published-only`
   excludes them.
 - `kb match` includes them by default with the same marker; a warning names
-  the pending entries so a pipeline author knows.
+  the pending entries so a pipeline author knows. In online mode the server
+  lookup returns only published entries, so the client merges its local
+  pending overlay into the lookup result before emitting.
 - A pending overlay never changes a base revision; it is a view, not a commit.
 - When a change becomes `applied`, the next sync writes the published entry
   and removes the overlay for that change.

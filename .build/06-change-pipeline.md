@@ -11,6 +11,13 @@ checks in stages, approve/reject/force it, apply it atomically, record history
 and audit, and revert it. Includes the check runner and the themis preset
 configuration (the UI comes in step 07).
 
+## Suggested order
+
+1. Change service + structural validation + diff + apply + approve/reject/
+   withdraw, with no policy checks. This is the vertical slice.
+2. Check definitions/sets + worker + builtins + command/HTTP protocol.
+3. Force + post-apply checks + revert + restart recovery.
+
 ## Work
 
 - [ ] `internal/change`:

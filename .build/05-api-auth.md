@@ -42,7 +42,8 @@ and sync, plus the server command line. No admin UI or change review yet.
 - [ ] `cmd/kb-server` wiring:
   - `serve` (real), `init`, `version`, `healthcheck --url`;
   - `token create|list|revoke` for bootstrap and automation;
-  - first-run admin token from `KB_ADMIN_TOKEN` or `init`;
+  - first-run admin token from `KB_ADMIN_TOKEN`, `KB_ADMIN_TOKEN_FILE` or
+    `init`;
   - refuse to serve with no admin token.
 - [ ] `docs/api/openapi.yaml` covering implemented routes and shapes.
 - [ ] Tests with `httptest`:

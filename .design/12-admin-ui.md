@@ -32,7 +32,7 @@ no external assets. See ADR 0005.
 
 ### Permission matrix
 
-| Area | Client | Reviewer | Admin |
+| Area | Client | Review scope | Admin |
 | --- | --- | --- | --- |
 | Dashboard | no | yes | yes |
 | Entries read | no (CLI only) | yes | yes |
@@ -44,9 +44,9 @@ no external assets. See ADR 0005.
 | Audit | no | no | yes |
 | Tokens/settings/backups | no | no | yes |
 
-v1 has no browser experience for client tokens. A client uses the CLI; the
-admin UI is admin-only. A reviewer token without admin can log in to review
-but not configure.
+v1 has no browser experience for client tokens. A client uses the CLI. A
+token with `review` but not `admin` can log in to review but not configure;
+that is a custom token, not a third role.
 
 ## Pages
 

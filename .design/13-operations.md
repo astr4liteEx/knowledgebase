@@ -159,26 +159,25 @@ replica; do not scale it.
 - Default `listen: 127.0.0.1:8080`. Inside compose it listens on all
   interfaces in the container network but is published only to localhost on
   the host.
-- On a tailnet, either publish to the tailnet IP or put `tailscale serve` /
-  a reverse proxy in front:
+On a tailnet, either publish to the tailnet IP or put `tailscale serve` / a
+reverse proxy in front:
 
-  ```sh
-  tailscale serve --bg https / http://127.0.0.1:8080
-  ```
+```sh
+tailscale serve --bg https / http://127.0.0.1:8080
+```
 
-- Caddy example:
+Caddy example:
 
-  ```caddyfile
-  kb.example.ts.net {
-      reverse_proxy 127.0.0.1:8080
-  }
-  ```
+```caddyfile
+kb.example.ts.net {
+    reverse_proxy 127.0.0.1:8080
+}
+```
 
-- `base_url` must match the public URL so cookies and links are correct.
-  The server trusts no `X-Forwarded-*` headers unless a trusted proxy is
-  configured; use `base_url`, not the request host, for generated links.
-- TLS is terminated by the proxy or tailnet. The server serves plain HTTP on
-  loopback.
+`base_url` must match the public URL so cookies and links are correct. The
+server trusts no `X-Forwarded-*` headers unless a trusted proxy is configured;
+use `base_url`, not the request host, for generated links. TLS is terminated
+by the proxy or tailnet. The server serves plain HTTP on loopback.
 
 ## Backups
 

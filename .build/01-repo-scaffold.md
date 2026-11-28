@@ -32,7 +32,8 @@ compiling stubs and a green `scripts/check.sh`. No feature implementation.
 - [x] `kb help`, `kb version`, `kb --describe` and the server equivalents
       work and exit 0; bare names exit 2.
 - [x] `.design/` and `.build/` are tracked, not ignored.
-- [x] `git status` is clean; `git log --oneline` shows the three commits.
+- [x] `git status` is clean; the scaffold, design and build commits are
+      present in `git log`.
 - [x] No remote and no real client data.
 
 ## Notes

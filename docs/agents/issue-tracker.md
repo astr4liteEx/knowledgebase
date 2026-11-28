@@ -1,6 +1,6 @@
 # Issue tracker: .build
 
-Issues and implementation steps for this repository live as markdown files in
+Issues and implementation steps for this repository live as Markdown files in
 `.build/`. This replaces the `.scratch/` convention used by the sibling tools:
 the design and the plan are reviewed, shared and kept in git.
 

@@ -1,7 +1,7 @@
 # 09 — Client foundation
 
 Status: todo
-Depends on: 02
+Depends on: 05
 Owner: -
 
 ## Goal
@@ -25,7 +25,9 @@ completion. Read/write commands come in steps 10–12.
   - `$XDG_CONFIG_HOME/kb/config.yaml`; defaults/file/env/flags precedence;
   - unknown keys are errors; `x-*` allowed;
   - token from file or `KB_TOKEN`, never argv; file mode check;
-  - path expansion, server URL validation, timeouts.
+  - path expansion, server URL validation, timeouts;
+  - `kb config get/set/unset` with dotted paths; rewrite through `yaml.Node`
+    so comments and `x-*` keys survive.
 - [ ] `internal/client`:
   - HTTP client with bearer auth, user agent, timeouts, request IDs;
   - error envelope decoding to `domain.Problem`/CLI messages;

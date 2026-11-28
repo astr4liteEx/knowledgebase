@@ -212,19 +212,27 @@ emit:
           {{- $first := true }}
           {{- range $in := .inputs }}
             {{- with $in.host }}
-              {{- if not $first }},{{ end }}
-              {{- $first = false }}
-              {"host": {{ toJSON . }}{{ with $in.port }},"port": {{ . }}{{ end }}{{ with $in.protocol }},"protocol": {{ toJSON . }}{{ end }}}
+              {{- $host := .name }}
+              {{- with .fqdn }}{{ $host = . }}{{ end }}
+              {{- if not $host }}{{ $host = .ip }}{{ end }}
+              {{- with $host }}
+                {{- if not $first }},{{ end }}
+                {{- $first = false }}
+                {"host": {{ toJSON . }}{{ with $in.port }},"port": {{ . }}{{ end }}{{ with $in.protocol }},"protocol": {{ toJSON . }}{{ end }}}
+              {{- end }}
             {{- end }}
           {{- end }}
         ]
       }
 ```
 
-The template must produce exactly one JSON object. Its `kind` must equal the
-declared `kind`. The server and client validate the JSON and its size before
-emitting it. Emits receive `.inputs`, the records matched to the entry; with
-no inputs (for example `kb entry get`) the array is empty. See
+This example is written for raw `nessie-result` records, whose `host` is an
+object; it prefers `host.fqdn`, then `host.ip`, then `host.name`. A pipeline
+that flattens `host` to a string needs a small template change. The template
+must produce exactly one JSON object. Its `kind` must equal the declared
+`kind`. The server and client validate the JSON and its size before emitting
+it. Emits receive `.inputs`, the records matched to the entry; with no inputs
+(for example `kb entry get`) the array is empty. See
 [05 — Rendering and projections](05-rendering-and-projections.md).
 
 ## Check binding

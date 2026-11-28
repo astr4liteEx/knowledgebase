@@ -27,6 +27,7 @@ SQLite cache, read-through, offline mode and search/filters.
     writes config + `0600` token; logout confirms.
 - [ ] Commands:
   - `entry get` (IDs/slugs, filters, query, pagination, emit, detail/table);
+  - `entry history`;
   - `type get`, `key get`;
   - `log` (since/until/entry/type/limit);
   - `status` (server + cache + pending + last sync);
@@ -36,6 +37,8 @@ SQLite cache, read-through, offline mode and search/filters.
   - `--offline` for entry/type/key; clear hints when not synced;
   - no silent fallback when online and unreachable (exit 3 + hint);
   - `log`/writes refused offline as designed.
+- [ ] Completion candidates from the cache: types, tags, entry slugs/IDs
+      and formats, with a short timeout.
 - [ ] Tests:
   - real `httptest` server + temp cache;
   - sync delta/full/tombstone/interrupted/resume;

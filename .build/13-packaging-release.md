@@ -10,6 +10,12 @@ A shippable v0.1: pinned checker versions, full and slim images, compose,
 install/release scripts, CI including a container smoke test, the user-facing
 README and guides, seed data and a demo.
 
+## Suggested order
+
+1. `versions`, Dockerfile, compose, healthcheck: a working container.
+2. install/release scripts, version stamping, CI container job.
+3. Seed data, README/guides, demo tapes.
+
 ## Work
 
 - [ ] `versions` file:

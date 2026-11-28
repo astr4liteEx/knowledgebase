@@ -134,7 +134,7 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 `.github/workflows/ci.yml` installs Go from `go.mod`, runs
 `scripts/check.sh`, and a second job builds the container and runs the compose
 smoke test. No job needs a real scan or a network service. themis is either
-built from the pinned release in the image or faked in unit tests; the
+installed from the pinned release in the image or faked in unit tests; the
 container job uses the real bundled themis.
 
 ## Release

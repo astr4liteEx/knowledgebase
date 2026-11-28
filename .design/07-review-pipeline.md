@@ -267,6 +267,11 @@ adds the link removals to the same change, so the whole operation is atomic
 and revertible. `--force` does not bypass this; structural validation always
 runs.
 
+`GET /api/v1/entries/{id}?incoming=1` returns each referrer with its current
+revision and the relation. The client uses that to build the `set` ops that
+remove the incoming links, so `--dry-run` can show the whole cleanup diff
+without guessing. The server still verifies the resulting state at apply.
+
 ### Slug/type changes
 
 Slugs and type names are immutable in v1. A retitle does not rename a slug.

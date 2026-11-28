@@ -29,8 +29,9 @@ are stored. Tokens carry:
 | `admin` | Types, keys, checks, settings, tokens, audit, backups, export/import. |
 | `force` | Force a change, with a reason. |
 
-v1 roles are bundles: admin = all scopes; client = `read`, `propose`. Tokens
-can have custom scope sets for automation.
+v1's built-in roles are bundles: admin = all scopes; client = `read`,
+`propose`. Tokens can carry custom scope sets for automation (for example
+`review` only); those are still tokens, not user accounts or a third role.
 
 ### Sessions
 
@@ -100,7 +101,7 @@ record).
 | Method | Path | Scope | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/entries` | read | List/filter entries. |
-| GET | `/api/v1/entries/{idOrSlug}` | read | One entry. |
+| GET | `/api/v1/entries/{idOrSlug}` | read | One entry; `?incoming=1` adds referrers for cleanup. |
 | GET | `/api/v1/entries/{id}/history` | read | Revisions. |
 | GET | `/api/v1/types` | read | All types. |
 | GET | `/api/v1/types/{name}` | read | One type. |
@@ -113,13 +114,25 @@ record).
 | POST | `/api/v1/lookup` | read | Batch key lookup for `kb match`. |
 
 `GET /entries` query parameters: `type`, `tag` (repeatable; OR), `all_tags`
-(repeatable; AND), `key` + `value`, `q` (FTS), `status` (`published` default;
-`pending` only own), `sort` (`type`, `title`, `updated`, default `type`),
-`limit` (default 100, max 1,000), `cursor` (opaque). The response:
+(repeatable; AND), `key` + `value`, `q` (FTS), `sort` (`type`, `title`,
+`updated`, default `type`), `limit` (default 100, max 1,000), `cursor`
+(opaque). Only published entries are returned; the CLI's `--status pending`
+is a filter over its local overlay. The response:
 
 ```json
 {"entries": [<kb-entry>...], "next": "opaque-or-null", "total": 1234}
 ```
+
+With `incoming=1`, an entry response also carries:
+
+```json
+{"incoming": [
+  {"from": "kb_...", "from_rev": "sha256:...", "relation": "related", "target": "kb_..."}
+]}
+```
+
+That is enough for the client to build the link-removal ops for `entry remove
+--cleanup`.
 
 ### Lookup
 
@@ -138,7 +151,8 @@ POST /api/v1/lookup
 - `values` is required, 1–10,000, normalised server-side.
 - Unknown values return an empty list; they are not an error.
 - `type` is optional; the CLI always sends it.
-- Pending entries are included only for the requesting token.
+- Only published entries are returned. The client merges its own pending
+  overlay locally; pending changes are not applied to the store.
 
 ### Sync
 
@@ -156,15 +170,17 @@ POST /api/v1/lookup
 ```
 
 - `since=0` (or absent) is a full snapshot.
-- Every applied change allocates one sequence; types/keys/entries carry
-  `updated_seq`. The server returns rows with `updated_seq > since`, in
-  sequence order, batched.
+- Every applied change allocates one sequence; the store records it on the
+  touched types/keys/entries. The sync response carries `updated_seq` on each
+  object as a sync-only member (not part of the stored record), so the client
+  can merge read-through data. The server returns rows with
+  `updated_seq > since`, in sequence order, batched.
 - Deleted entries appear as tombstones with at least their ID and sequence;
   the client removes them.
 - The server caps the batch; `more` says to call again with the returned
   cursor.
-- Check configuration, audit records, tokens and other authors' pending
-  changes are not synced.
+- Check configuration, audit records, tokens and pending changes are not
+  synced. A client's own pending changes are already local.
 - A client whose cursor is older than the retained history (not currently
   pruned) is told to full-sync.
 

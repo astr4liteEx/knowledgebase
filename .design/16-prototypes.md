@@ -13,11 +13,11 @@ $ kb-server init --data /srv/kb --admin-name admin
 kb-server 0.1.0-dev
 created /srv/kb/kb.sqlite
 admin token (shown once; store it now):
-kb_7f3c2a1d_9mQ...4tY
+<token printed by init, 48 characters>
 ```
 
 ```text
-$ KB_ADMIN_TOKEN=kb_7f3c2a1d_9mQ...4tY kb-server serve --data /srv/kb
+$ KB_ADMIN_TOKEN='<token printed by init>' kb-server serve --data /srv/kb
 kb-server 0.1.0-dev listening on 127.0.0.1:8080
 database /srv/kb/kb.sqlite (wal)
 checks: 2 workers, themis 0.1.0

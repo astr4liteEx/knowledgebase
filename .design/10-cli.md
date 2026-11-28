@@ -92,7 +92,7 @@ kb entry add [<file>...] --type <t> [--title ...] [--slug ...] [--summary ...]
 #### `entry set`
 
 ```text
-kb entry set <id> [flags] [<path> <value>...]
+kb entry set [flags] <id> [<path> <value>...]
 ```
 
 - Flags go before the ID. Everything after the ID is a path/value pair or a
@@ -101,7 +101,8 @@ kb entry set <id> [flags] [<path> <value>...]
   `links.<relation>`. `slug`, `id`, `type` and `rev` are refused.
 - `--link <relation>=<target>` adds a link; `--unlink <relation>=<target>`
   removes one; repeatable. `--links <relation>=<target,...>` replaces a
-  relation's links.
+  relation's links. A target is an entry ID or slug; the client resolves a
+  slug to its ID before building the change.
 - Multiple values after a path make a list for list fields; for scalar fields
   it is a usage error.
 - `--if-rev <rev>` refuses if the entry moved. Without it, the revision read
@@ -115,7 +116,7 @@ kb entry set <id> [flags] [<path> <value>...]
 Removes optional fields, tags, keys or links:
 
 ```text
-kb entry unset <id> [--if-rev <rev>] <path>...
+kb entry unset [--if-rev <rev>] <id> <path>...
 ```
 
 `content.<field>` clears an optional field; a required field refuses.
@@ -133,10 +134,12 @@ kb entry remove [--yes] [--cleanup] [--force --reason <text>] <id>...
 ```
 
 - Asks on a TTY; elsewhere `--yes` is required, or exit 2.
-- Refuses while other entries link to it, naming them; `--cleanup` adds the
-  link removals to the same change.
+- Refuses while other entries link to it, naming them; `--cleanup` reads the
+  incoming links (with each referrer's revision) and adds the link removals
+  to the same change.
 - `--force` skips policy checks, not the link rule.
-- `--dry-run` prints the removal and cleanup diff.
+- `--dry-run` prints the removal and cleanup diff, including the referrer
+  changes.
 
 #### `entry history`
 
@@ -180,6 +183,9 @@ kb render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
 - Selects entries like `entry get`.
 - `--format` defaults to the type's default; `json` prints `kb-entry` records,
   all other formats print rendered documents.
+- If the selection spans types and no `--format` is given, every selected type
+  must share the same default; otherwise it is a usage error. `--format json`
+  always works across types.
 - With several entries and an entry-scope format, documents are concatenated
   with one blank line; selection-scope formats get one document.
 - `--out` writes atomically; stdout otherwise.
@@ -340,8 +346,9 @@ network:
 | 126 | An extension couldn't start. |
 | 128+n | An extension was killed by signal n. |
 
-`kb match` with missing entries is 0 plus a summary; `--require-all` makes it
-1. `kb entry add --wait` is 0 only if the change applies; blocked is 1.
+`kb match` with missing entries is 0 plus a summary; `--require-all` makes
+it 1. `kb entry add --wait` is 0 only if the change applies; blocked is 1.
+
 `kb change get` prints whatever it found and exits 0; scripts test the
 `status` member with jq.
 

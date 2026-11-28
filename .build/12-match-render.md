@@ -15,7 +15,7 @@ end-to-end Nessus-to-rpt test using fixtures.
 - [ ] `kb match`:
   - input detection (JSONL records vs values; JSON scalar lines);
   - key extraction (`input` path, `--input-field`), normalisation, pattern
-    errors;
+    errors; a non-scalar (array/object) is a `key` problem;
   - grouping and first-seen order; `--dedupe`;
   - batch lookup online / indexed cache offline; chunks over 10k values;
   - type filter, pending inclusion/marking, published-only;
