@@ -74,6 +74,6 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The binaries are stubs. No command in this design is implemented yet. The
-build plan starts at step 01, which is complete: repository, design, build
-plan, stubs and a green `scripts/check.sh`.
+The binaries are stubs. The build plan starts at step 01; steps 01 and 02 are
+complete: the scaffold, and the shared domain model and JSON Schemas. No
+command in this design is implemented yet.

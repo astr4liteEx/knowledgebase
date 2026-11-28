@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-revision.schema.json",
+  "title": "kb revision record",
+  "description": "One applied entry revision, as `kb entry history` lists it. See .design/03-domain-model.md and .design/07-review-pipeline.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-revision" },
+    "schema_version": { "const": 1 },
+    "entry_id": { "type": "string", "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$" },
+    "rev": { "type": "string", "minLength": 1 },
+    "change_id": { "type": "string", "pattern": "^chg_[0-9a-hjkmnp-tv-z]{26}$" },
+    "author": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "required": ["id", "name"],
+      "additionalProperties": true
+    },
+    "message": { "type": "string", "maxLength": 2000 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "status": { "enum": ["published", "deleted"] },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+    "title": { "type": "string", "maxLength": 200 },
+    "type": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" }
+  },
+  "required": ["kind", "schema_version", "entry_id", "rev", "change_id", "author", "message", "created_at"],
+  "additionalProperties": true
+}

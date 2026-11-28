@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-render.schema.json",
+  "title": "kb render record",
+  "description": "One rendered document from `kb render --json`. The record carries the content, not a path. See .design/10-cli.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-render" },
+    "schema_version": { "const": 1 },
+    "entry_id": { "type": "string", "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$" },
+    "format": { "type": "string", "minLength": 1 },
+    "content": { "type": "string" }
+  },
+  "required": ["kind", "schema_version", "entry_id", "format", "content"],
+  "additionalProperties": true
+}

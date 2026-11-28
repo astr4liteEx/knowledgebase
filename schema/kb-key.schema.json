@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-key.schema.json",
+  "title": "kb key definition record",
+  "description": "One server-wide external identifier: its input path, normalisation and pattern. See .design/06-correlation-and-matching.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-key" },
+    "schema_version": { "const": 1 },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$",
+      "maxLength": 128,
+      "description": "Dotted lower-case namespace such as nessus.plugin_id."
+    },
+    "title": { "type": "string", "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 2048 },
+    "input": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*$",
+      "description": "Dot path into a JSON input record; optional."
+    },
+    "normalize": { "enum": ["trim", "lower", "upper", "none"] },
+    "pattern": { "type": "string", "description": "RE2 pattern the normalised value must fully match." },
+    "rev": { "type": "string" }
+  },
+  "required": ["kind", "schema_version", "name"],
+  "additionalProperties": true
+}

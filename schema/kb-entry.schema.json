@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-entry.schema.json",
+  "title": "kb entry record",
+  "description": "One published or staged knowledge entry. The canonical bytes are defined in .design/03-domain-model.md; JSON object order is not a promise. Unknown members are preserved; x-* content fields and x-* top-level members are extension slots.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-entry" },
+    "schema_version": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$",
+      "description": "kb_ followed by a lower-case ULID."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "The type name."
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "The globally unique, immutable entry slug."
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "summary": { "type": "string", "maxLength": 2048 },
+    "content": {
+      "type": "object",
+      "description": "Field values keyed by field name; x-* values are preserved without type validation."
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+      }
+    },
+    "keys": {
+      "type": "object",
+      "description": "Key definition name to normalised values.",
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 100,
+        "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/link" }
+    },
+    "rev": {
+      "type": "string",
+      "description": "Opaque revision over the canonical entry bytes; compare only for equality."
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "status": {
+      "enum": ["published", "deleted"],
+      "description": "A tombstone keeps the row with status deleted."
+    }
+  },
+  "$defs": {
+    "link": {
+      "type": "object",
+      "properties": {
+        "relation": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "target": { "type": "string", "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$" }
+      },
+      "required": ["relation", "target"],
+      "additionalProperties": true
+    }
+  },
+  "required": ["kind", "schema_version", "id", "type", "slug", "title", "content", "tags", "keys", "links"],
+  "additionalProperties": true
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-server-info.schema.json",
+  "title": "kb server info record",
+  "description": "The unauthenticated /info answer: identity, API and record versions, sync cursor and capabilities. See .design/09-api.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-server-info" },
+    "schema_version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "api": { "type": "integer", "minimum": 1 },
+    "cursor": { "type": "integer", "minimum": 0 },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "required": ["kind", "schema_version", "name", "version", "api"],
+  "additionalProperties": true
+}

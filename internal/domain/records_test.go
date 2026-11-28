@@ -1,0 +1,222 @@
+package domain
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+const schemaBase = "https://github.com/astr4liteEx/kb/schema/"
+
+func goldenRecords() []Record {
+	typ := fixtureType()
+	typRev, err := ComputeTypeRev(typ)
+	if err != nil {
+		panic(err)
+	}
+	typ.Rev = typRev
+	typ.UpdatedAt = fixtureTime
+	key := *fixtureKeyDefs()[0]
+	keyRev, err := ComputeKeyRev(&key)
+	if err != nil {
+		panic(err)
+	}
+	key.Rev = keyRev
+	entry := *fixtureEntry()
+	return []Record{
+		entry,
+		*typ,
+		key,
+		*baseChange(setOp(fixtureEntry(), changedEntry())),
+		Revision{
+			Kind: KindRevision, SchemaVersion: SchemaVersion,
+			EntryID: fixtureEntryID, Rev: fixtureEntry().Rev,
+			ChangeID: fixtureChangeID, Author: author(),
+			Message: "Fix the remediation wording", CreatedAt: fixtureTime,
+			Status: StatusPublished, Sequence: 1,
+			Slug: "reflected-xss", Title: "Reflected cross-site scripting", Type: "report-finding",
+		},
+		LogEntry{
+			Kind: KindLog, SchemaVersion: SchemaVersion, Sequence: 1,
+			Time: fixtureTime, Author: author(), Action: "set",
+			ChangeID: fixtureChangeID, EntryID: fixtureEntryID,
+			Slug: "reflected-xss", Title: "Reflected cross-site scripting",
+			Type: "report-finding", Message: "Fix the remediation wording",
+		},
+		Status{
+			Kind: KindStatus, SchemaVersion: SchemaVersion,
+			ServerURL: "https://kb.example.test", Reachable: true,
+			ServerVersion: "0.0.0-dev", API: 1, ServerSchema: 1,
+			CachePath: "/home/user/.local/share/kb/cache.sqlite",
+			Cursor:    42, LastSync: fixtureTime, PendingChanges: 0,
+		},
+		Sync{
+			Kind: KindSync, SchemaVersion: SchemaVersion, Cursor: 42,
+			Types: 3, Keys: 5, Entries: 120, Deleted: 2,
+		},
+		ServerInfo{
+			Kind: KindServerInfo, SchemaVersion: SchemaVersion,
+			Name: "kb", Version: "0.0.0-dev", API: 1, Cursor: 42,
+			Capabilities: []string{"lookup", "sync"},
+		},
+		Render{
+			Kind: KindRender, SchemaVersion: SchemaVersion,
+			EntryID: fixtureEntryID, Format: "markdown",
+			Content: "# Reflected cross-site scripting\n",
+		},
+		CheckInput{
+			Kind: KindCheckInput, SchemaVersion: SchemaVersion,
+			Change:  CheckInputChange{ID: fixtureChangeID, Message: "Fix the remediation wording", Author: "laptop"},
+			Types:   []Type{*typ},
+			Entries: []Entry{*fixtureEntry()},
+			Removed: []Entry{},
+		},
+	}
+}
+
+func TestUpdateGoldens(t *testing.T) {
+	if os.Getenv("UPDATE_GOLDEN") == "" {
+		t.Skip("set UPDATE_GOLDEN=1 to rewrite testdata/golden/records.jsonl")
+	}
+	dir := filepath.Join("testdata", "golden")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	for _, record := range goldenRecords() {
+		data, err := marshalJSON(record)
+		if err != nil {
+			t.Fatalf("%s: %v", record.RecordKind(), err)
+		}
+		buf.Write(data)
+		buf.WriteByte('\n')
+	}
+	if err := os.WriteFile(filepath.Join(dir, "records.jsonl"), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func loadSchemas(t *testing.T) map[string]*jsonschema.Schema {
+	t.Helper()
+	dir := filepath.Join("..", "..", "schema")
+	files, err := filepath.Glob(filepath.Join(dir, "*.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatalf("no schemas in %s", dir)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	ids := make([]string, 0, len(files))
+	for _, file := range files {
+		f, err := os.Open(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(f)
+		f.Close()
+		if err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		id := schemaBase + filepath.Base(file)
+		if err := compiler.AddResource(id, doc); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		ids = append(ids, id)
+	}
+	out := make(map[string]*jsonschema.Schema, len(ids))
+	for _, id := range ids {
+		sch, err := compiler.Compile(id)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		name := strings.TrimSuffix(strings.TrimPrefix(id, schemaBase), ".schema.json")
+		out[name] = sch
+	}
+	return out
+}
+
+func TestGoldensValidateAgainstSchemas(t *testing.T) {
+	schemas := loadSchemas(t)
+	f, err := os.Open(filepath.Join("testdata", "golden", "records.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	seen := make(map[string]bool)
+	dec := json.NewDecoder(f)
+	for {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			t.Fatal(err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("golden line: %v", err)
+		}
+		obj, ok := doc.(map[string]any)
+		if !ok {
+			t.Fatalf("golden line is not an object: %s", raw)
+		}
+		kind, _ := obj["kind"].(string)
+		sch := schemas[kind]
+		if sch == nil {
+			t.Fatalf("golden record has unknown kind %q", kind)
+		}
+		if err := sch.Validate(doc); err != nil {
+			t.Fatalf("%s does not validate: %v\n%s", kind, err, raw)
+		}
+		seen[kind] = true
+	}
+	for kind := range schemas {
+		if !seen[kind] {
+			t.Errorf("no golden record for %s", kind)
+		}
+	}
+}
+
+func TestGoldenEntryRevAndValidation(t *testing.T) {
+	f, err := os.Open(filepath.Join("testdata", "golden", "records.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	dec := json.NewDecoder(f)
+	for {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			t.Fatal(err)
+		}
+		var e Entry
+		if err := json.Unmarshal(raw, &e); err != nil {
+			t.Fatal(err)
+		}
+		if e.Kind != KindEntry {
+			continue
+		}
+		want, err := ComputeRev(&e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Rev != want {
+			t.Fatalf("golden entry rev = %q, want %q", e.Rev, want)
+		}
+		mustNoErrors(t, ValidateEntry(&e, fixtureWorld()))
+		return
+	}
+	t.Fatal("no kb-entry golden")
+}

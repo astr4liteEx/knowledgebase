@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-change.schema.json",
+  "title": "kb change record",
+  "description": "One atomic proposal with ordered ops, full before/after entries, check runs and a review state. See .design/07-review-pipeline.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-change" },
+    "schema_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^chg_[0-9a-hjkmnp-tv-z]{26}$" },
+    "author": { "$ref": "#/$defs/author" },
+    "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "status": {
+      "enum": ["pending", "checking", "ready", "blocked", "failed", "approved", "rejected", "withdrawn", "stale", "applied"]
+    },
+    "ops": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/op" }
+    },
+    "checks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/check_run" }
+    },
+    "forced": { "type": "boolean" },
+    "force_reason": { "type": "string" },
+    "reviewer": { "$ref": "#/$defs/author" },
+    "review_note": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "applied_at": { "type": "string", "format": "date-time" },
+    "sequence": { "type": "integer", "minimum": 0 }
+  },
+  "$defs": {
+    "author": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "required": ["id", "name"],
+      "additionalProperties": true
+    },
+    "problem": {
+      "type": "object",
+      "description": "rpt's problem record. rpt owns the kind and schema; this inline copy lets a change record be validated without fetching another repository.",
+      "properties": {
+        "kind": { "const": "problem" },
+        "path": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "rule": { "type": "string", "minLength": 1 },
+        "level": { "enum": ["error", "warning"] },
+        "message": { "type": "string", "minLength": 1 },
+        "command": { "type": "string" },
+        "suggestions": { "type": "array", "items": { "type": "string" } },
+        "end_column": { "type": "integer", "minimum": 1 },
+        "rev": { "type": "string" },
+        "x-kb-entry": { "type": "string" },
+        "x-kb-field": { "type": "string" }
+      },
+      "required": ["kind", "path", "rule", "level", "message"],
+      "additionalProperties": true
+    },
+    "check_run": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "stage": { "type": "integer", "minimum": 0 },
+        "status": {
+          "enum": ["pending", "queued", "running", "passed", "warned", "failed", "skipped", "interrupted", "queued-after-force", "passed-after-force", "warned-after-force", "failed-after-force", "skipped-after-force"]
+        },
+        "exit_code": { "type": "integer" },
+        "problems": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": { "$ref": "#/$defs/problem" }
+        },
+        "stdout": { "type": "string" },
+        "stderr": { "type": "string" },
+        "started_at": { "type": "string", "format": "date-time" },
+        "finished_at": { "type": "string", "format": "date-time" },
+        "error": { "type": "string" }
+      },
+      "required": ["name", "stage", "status"],
+      "additionalProperties": true
+    },
+    "op": {
+      "type": "object",
+      "properties": {
+        "op": { "enum": ["add", "set", "remove"] },
+        "entry_id": { "type": "string", "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$" },
+        "base_rev": { "type": "string" },
+        "before": { "$ref": "kb-entry.schema.json" },
+        "after": { "$ref": "kb-entry.schema.json" }
+      },
+      "required": ["op", "entry_id"],
+      "additionalProperties": true
+    }
+  },
+  "required": ["kind", "schema_version", "id", "author", "message", "status", "ops"],
+  "additionalProperties": true
+}

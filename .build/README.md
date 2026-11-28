@@ -10,7 +10,7 @@ and the work is committed.
 | # | Step | Depends on | Status |
 | --- | --- | --- | --- |
 | 01 | [Repository scaffold](01-repo-scaffold.md) | — | **done** |
-| 02 | [Domain model and schemas](02-domain-model.md) | 01 | in-progress |
+| 02 | [Domain model and schemas](02-domain-model.md) | 01 | **done** |
 | 03 | [Render and emit](03-render-and-emit.md) | 02 | todo |
 | 04 | [Server store](04-server-store.md) | 02 | todo |
 | 05 | [API, auth and server commands](05-api-auth.md) | 03, 04 | todo |

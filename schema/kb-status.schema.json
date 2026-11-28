@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-status.schema.json",
+  "title": "kb status record",
+  "description": "The client's view of the server and its local cache, including when the server is unreachable. See .design/10-cli.md and .design/11-client-cache-and-sync.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-status" },
+    "schema_version": { "const": 1 },
+    "server_url": { "type": "string" },
+    "reachable": { "type": "boolean" },
+    "server_version": { "type": "string" },
+    "api": { "type": "integer", "minimum": 1 },
+    "server_schema_version": { "type": "integer", "minimum": 1 },
+    "cache_path": { "type": "string" },
+    "cursor": { "type": "integer", "minimum": 0 },
+    "last_sync": { "type": "string", "format": "date-time" },
+    "pending_changes": { "type": "integer", "minimum": 0 },
+    "error": { "type": "string" }
+  },
+  "required": ["kind", "schema_version", "server_url", "reachable", "cache_path", "cursor", "pending_changes"],
+  "additionalProperties": true
+}

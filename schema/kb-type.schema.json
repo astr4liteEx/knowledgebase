@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-type.schema.json",
+  "title": "kb type record",
+  "description": "A declarative entry type: ordered fields, key bindings, relations, renderers, emits and check binding. See .design/04-type-system.md. Unknown members are preserved; x-* members are extension slots.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-type" },
+    "schema_version": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 2048 },
+    "group": { "type": "string", "maxLength": 64 },
+    "fields": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/field" }
+    },
+    "keys": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/key_binding" }
+    },
+    "relations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relation" }
+    },
+    "renderers": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/renderer" }
+    },
+    "default_format": {
+      "type": "string",
+      "description": "Renderer used when no format is named; empty means markdown."
+    },
+    "emits": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/emit" }
+    },
+    "checks": { "$ref": "#/$defs/checks" },
+    "rev": { "type": "string" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "field": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "label": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2048 },
+        "type": {
+          "enum": ["string", "text", "markdown", "number", "bool", "enum", "list"]
+        },
+        "required": { "type": "boolean" },
+        "default": {},
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "min_length": { "type": "integer", "minimum": 0 },
+        "max_length": { "type": "integer", "minimum": 0 },
+        "values": { "type": "array", "items": { "type": "string" } },
+        "pattern": { "type": "string" },
+        "format": { "enum": ["url", "cwe", "cve", "command", "code", "host"] },
+        "of": { "enum": ["string"] }
+      },
+      "required": ["name", "type"],
+      "additionalProperties": true
+    },
+    "key_binding": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$" },
+        "required": { "type": "boolean" }
+      },
+      "required": ["name"],
+      "additionalProperties": true
+    },
+    "relation": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "label": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2048 },
+        "target_types": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" }
+        },
+        "multiple": { "type": "boolean" },
+        "required": { "type": "boolean" }
+      },
+      "required": ["name"],
+      "additionalProperties": true
+    },
+    "renderer": {
+      "type": "object",
+      "properties": {
+        "scope": { "enum": ["entry", "selection"] },
+        "template": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "emit": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "description": { "type": "string", "maxLength": 2048 },
+        "template": { "type": "string" }
+      },
+      "required": ["name", "kind", "template"],
+      "additionalProperties": true
+    },
+    "checks": {
+      "type": "object",
+      "properties": {
+        "inherit": { "type": "boolean" },
+        "set": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "required": ["kind", "schema_version", "name", "title", "fields"],
+  "additionalProperties": true
+}

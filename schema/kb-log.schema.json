@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-log.schema.json",
+  "title": "kb log record",
+  "description": "One client-visible changelog row: an applied change and the entry it touched. See .design/07-review-pipeline.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-log" },
+    "schema_version": { "const": 1 },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "time": { "type": "string", "format": "date-time" },
+    "author": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "required": ["id", "name"],
+      "additionalProperties": true
+    },
+    "action": {
+      "type": "string",
+      "description": "add, set, remove or revert; the store owns the exact vocabulary."
+    },
+    "change_id": { "type": "string", "pattern": "^chg_[0-9a-hjkmnp-tv-z]{26}$" },
+    "entry_id": { "type": "string", "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$" },
+    "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+    "title": { "type": "string", "maxLength": 200 },
+    "type": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+    "message": { "type": "string", "maxLength": 2000 },
+    "forced": { "type": "boolean" }
+  },
+  "required": ["kind", "schema_version", "sequence", "time", "author", "action", "change_id", "message"],
+  "additionalProperties": true
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-check-input.schema.json",
+  "title": "kb check input manifest",
+  "description": "The change.json manifest staged for a policy checker: the change identity, the types it touches and the resulting entries. See .design/08-checks.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-check-input" },
+    "schema_version": { "const": 1 },
+    "change": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^chg_[0-9a-hjkmnp-tv-z]{26}$" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "author": { "type": "string", "minLength": 1 }
+      },
+      "required": ["id", "message", "author"],
+      "additionalProperties": true
+    },
+    "types": {
+      "type": "array",
+      "items": { "$ref": "kb-type.schema.json" }
+    },
+    "entries": {
+      "type": "array",
+      "items": { "$ref": "kb-entry.schema.json" }
+    },
+    "removed": {
+      "type": "array",
+      "items": { "$ref": "kb-entry.schema.json" }
+    }
+  },
+  "required": ["kind", "schema_version", "change", "types", "entries", "removed"],
+  "additionalProperties": true
+}
