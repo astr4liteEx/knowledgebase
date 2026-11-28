@@ -1,8 +1,8 @@
 # 02 — Domain model and schemas
 
-Status: todo
+Status: in-progress
 Depends on: 01
-Owner: -
+Owner: agent
 
 ## Goal
 
