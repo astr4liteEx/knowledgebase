@@ -1,8 +1,8 @@
 # 03 — Render and emit
 
-Status: todo
+Status: in-progress
 Depends on: 02
-Owner: -
+Owner: agent
 
 ## Goal
 
