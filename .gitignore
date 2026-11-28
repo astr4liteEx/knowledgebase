@@ -1,0 +1,28 @@
+# Build output
+dist/
+bin/
+coverage.out
+*.test
+*.prof
+
+# Runtime state and local data
+data/
+backups/
+.cache/
+.env
+
+# SQLite databases and journals (including test leftovers)
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Editor and OS noise
+.DS_Store
+*.swp
+*~
+
+# Local agent settings (instructions and design docs are tracked)
+.claude/
