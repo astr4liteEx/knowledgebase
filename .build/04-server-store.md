@@ -1,8 +1,8 @@
 # 04 — Server store
 
-Status: todo
+Status: in-progress
 Depends on: 02
-Owner: -
+Owner: agent
 
 ## Goal
 

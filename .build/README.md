@@ -12,7 +12,7 @@ and the work is committed.
 | 01 | [Repository scaffold](01-repo-scaffold.md) | — | **done** |
 | 02 | [Domain model and schemas](02-domain-model.md) | 01 | **done** |
 | 03 | [Render and emit](03-render-and-emit.md) | 02 | **done** |
-| 04 | [Server store](04-server-store.md) | 02 | todo |
+| 04 | [Server store](04-server-store.md) | 02 | in-progress |
 | 05 | [API, auth and server commands](05-api-auth.md) | 03, 04 | todo |
 | 06 | [Change pipeline and checks](06-change-pipeline.md) | 03, 04, 05 | todo |
 | 07 | [Admin UI](07-admin-ui.md) | 06 | todo |
