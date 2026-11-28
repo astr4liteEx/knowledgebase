@@ -1,0 +1,30 @@
+- name: nessus.plugin_id
+  title: Nessus plugin ID
+  description: The pluginID of a Nessus ReportItem.
+  input: plugin_id
+  normalize: trim
+  pattern: '^[0-9]+$'
+- name: nuclei.template_id
+  title: nuclei template ID
+  description: The id of a nuclei template.
+  input: template-id
+  normalize: trim
+  pattern: '^[a-z0-9][a-z0-9._-]*$'
+- name: cve
+  title: CVE
+  description: A CVE identifier.
+  input: cve
+  normalize: upper
+  pattern: '^CVE-[0-9]{4}-[0-9]{4,}$'
+- name: cwe
+  title: CWE
+  description: A CWE identifier.
+  input: cwe
+  normalize: upper
+  pattern: '^CWE-[0-9]+$'
+- name: mitre.attack_id
+  title: MITRE ATT&CK technique
+  description: A MITRE ATT&CK technique identifier.
+  input: technique_id
+  normalize: upper
+  pattern: '^T[0-9]{4}(\.[0-9]{3})?$'

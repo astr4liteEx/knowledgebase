@@ -1,0 +1,8 @@
+- name: "Show the current branch"
+  description: "Print the checked-out branch."
+  command: "git branch --show-current"
+  tags: [git, version-control]
+- name: "Show a one-line log"
+  description: "List recent commits."
+  command: "git log --oneline -20"
+  tags: [git]

@@ -1,0 +1,49 @@
+name: command
+title: Command
+group: Commands
+description: A reusable command cheatsheet entry, rendered for navi and Arsenal.
+schema_version: 1
+
+fields:
+  - name: command
+    label: Command
+    type: text
+    format: command
+    required: true
+  - name: description
+    label: Description
+    type: markdown
+  - name: shell
+    label: Shell
+    type: enum
+    values: [bash, zsh, sh, powershell]
+    default: bash
+  - name: examples
+    label: Examples
+    type: markdown
+
+relations:
+  - name: related
+    label: Related entries
+    target_types: []
+    multiple: true
+
+render:
+  navi:
+    scope: entry
+    template: |
+      % {{ join .entry.tags ", " }}
+      # {{ .entry.title }}
+      {{ .entry.content.command }}
+  arsenal:
+    scope: selection
+    template: |
+      {{- range .entries }}- name: {{ toJSON .title }}
+        description: {{ toJSON (default "" .content.description) }}
+        command: {{ toJSON .content.command }}
+        tags: [{{ join .tags ", " }}]
+      {{ end }}
+
+checks:
+  inherit: true
+  set: commands

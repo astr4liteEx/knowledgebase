@@ -48,8 +48,8 @@ The toolchain is Go 1.27. From the repository root:
 scripts/check.sh
 ```
 
-At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, and a static build of both stubs. Later build steps add store, API, check and integration tests, and the container smoke test.
+At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and the seeded types, and a static build of both stubs. Later build steps add store, API, check and integration tests, and the container smoke test.
 
 ## Status
 
-The next work is build steps 03 and 04 in [`.build/README.md`](.build/README.md), which can run in parallel. The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.
+The next work is build step 04 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.

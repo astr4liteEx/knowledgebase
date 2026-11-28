@@ -1,0 +1,21 @@
+name: note
+title: Note
+group: Notes
+description: A short note or reference snippet.
+schema_version: 1
+
+fields:
+  - name: body
+    label: Body
+    type: markdown
+    required: true
+
+relations:
+  - name: related
+    label: Related entries
+    target_types: []
+    multiple: true
+
+checks:
+  inherit: true
+  set: minimal

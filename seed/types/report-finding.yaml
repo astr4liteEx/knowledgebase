@@ -1,0 +1,84 @@
+name: report-finding
+title: Report finding
+group: Reports
+description: A reusable finding body, correlated to scanner and CVE IDs.
+schema_version: 1
+
+fields:
+  - name: severity
+    label: Severity
+    type: enum
+    values: [critical, high, medium, low, info]
+    required: true
+  - name: description
+    label: Description
+    type: markdown
+    required: true
+  - name: remediation
+    label: Remediation
+    type: markdown
+    required: true
+  - name: poc
+    label: Proof of concept
+    type: markdown
+  - name: references
+    label: References
+    type: list
+    of: string
+    max: 50
+  - name: cvss
+    label: CVSS
+    type: number
+    min: 0
+    max: 10
+
+keys:
+  - name: nessus.plugin_id
+  - name: nuclei.template_id
+  - name: cve
+  - name: cwe
+
+relations:
+  - name: related
+    label: Related entries
+    target_types: []
+    multiple: true
+
+emit:
+  - name: finding
+    kind: finding
+    description: An rpt finding record.
+    template: |
+      {
+        "kind": "finding",
+        "title": {{ toJSON .entry.title }},
+        "severity": {{ toJSON (default "" .entry.content.severity) }},
+        "sections": {
+          "description": {{ toJSON (default "" .entry.content.description) }},
+          "remediation": {{ toJSON (default "" .entry.content.remediation) }},
+          "poc": {{ toJSON (default "" .entry.content.poc) }}
+        },
+        "targets": [
+          {{- $first := true }}
+          {{- range $in := .inputs }}
+            {{- if eq (printf "%T" $in) "map[string]interface {}" }}
+              {{- with $in.host }}
+                {{- $host := "" }}
+                {{- with .ip }}{{ $host = . }}{{ end }}
+                {{- with .fqdn }}{{ $host = . }}{{ end }}
+                {{- if not $host }}{{ with .name }}{{ $host = . }}{{ end }}{{ end }}
+                {{- with $host }}
+                  {{- if not $first }},{{ end }}
+                  {{- $first = false }}
+                  {"host": {{ toJSON . }}{{ with $in.port }},"port": {{ . }}{{ end }}{{ with $in.protocol }},"protocol": {{ toJSON . }}{{ end }}}
+                {{- end }}
+              {{- end }}
+            {{- end }}
+          {{- end }}
+        ],
+        "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+      }
+
+checks:
+  inherit: true
+  set: full

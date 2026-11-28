@@ -1,0 +1,33 @@
+name: report-page
+title: Report page
+group: Reports
+description: A page of report-level prose, such as an executive summary.
+schema_version: 1
+
+fields:
+  - name: body
+    label: Body
+    type: markdown
+    required: true
+
+relations:
+  - name: related
+    label: Related entries
+    target_types: []
+    multiple: true
+
+emit:
+  - name: page
+    kind: page
+    description: An rpt page record.
+    template: |
+      {
+        "kind": "page",
+        "title": {{ toJSON .entry.title }},
+        "body": {{ toJSON (default "" .entry.content.body) }},
+        "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+      }
+
+checks:
+  inherit: true
+  set: full
