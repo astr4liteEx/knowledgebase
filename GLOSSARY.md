@@ -1,0 +1,193 @@
+# kb glossary
+
+The vocabulary this repository uses in code, docs, records and tests. Where a word belongs to another tool, it is qualified.
+
+## The product
+
+**kb**:
+The client executable. It queries a server, keeps a cache and submits changes.
+_Avoid_: knowledge base (that is the system), client (alone, unless the role is meant)
+
+**kb-server**:
+The server executable: API, admin UI, store, check runner and backups.
+_Avoid_: server (alone when the binary is meant), backend
+
+**Knowledge base**:
+One kb-server's stored entries, types, keys and history.
+_Avoid_: KB (in prose), database (that is the implementation)
+
+**Entry**:
+One published unit of knowledge: a report finding, a command cheat, a note and so on. It has an ID, a type, a slug, content, keys, tags and links.
+_Avoid_: item, object, record (a record is the wire form of an entry), document, article, node
+
+**Type**:
+A named definition of an entry's schema: its fields, keys, relations, renderers, emits and check set. Types are data, not code.
+_Avoid_: schema (a JSON Schema is a generated description of a type), category, model, template (a renderer contains templates)
+
+**Field**:
+One named value inside a type, with a kind and constraints.
+_Avoid_: property, attribute, column
+
+**Content**:
+The field values of one entry, as an object keyed by field name.
+_Avoid_: body (only a `body` field is a body), payload, data
+
+## Identity and linking
+
+**Key definition**:
+A server-wide name for an external identifier, such as `nessus.plugin_id` or `cve`, with the input path that extracts it from scanner records, its normalisation and its pattern.
+_Avoid_: key (alone), matcher, correlation rule
+
+**Key value**:
+One value an entry carries for a key definition. An entry may have several values for one key.
+_Avoid_: key, tag, identifier
+
+**Slug**:
+The human-readable, globally unique and immutable name of an entry, such as `reflected-xss`.
+_Avoid_: name (the title is the name people read), permalink
+
+**Revision** (rev):
+An opaque value over one entry at one point, compared only for equality. Writes pass it back as a base.
+_Avoid_: version (a change has versions of a type; an entry has revisions), hash
+
+**Relation**:
+A named kind of link a source type allows, such as `related` or `supersedes`.
+_Avoid_: edge, association
+
+**Link**:
+One stored reference from an entry, under a relation, to another entry's ID.
+_Avoid_: reference (a field may hold a reference in future), edge
+
+**Tag**:
+A freeform, normalised label on an entry, used for filtering. Tags are not types.
+_Avoid_: category, label, keyword
+
+**Group**:
+The display grouping of a type in the admin UI. It has no effect on validation or records.
+_Avoid_: category, section, folder
+
+## Output
+
+**Renderer**:
+A named output format a type defines with a template, such as `markdown`, `text`, `navi` or `arsenal`.
+_Avoid_: formatter, view, template (the template is the implementation)
+
+**Format**:
+The name chosen for a renderer, or the built-in `json` output of entry records.
+_Avoid_: output type, encoding
+
+**Emit** (projection):
+A named transformation of an entry, plus the inputs matched for it, into a record of another kind. `finding` and `page` are seeded emits.
+_Avoid_: export, converter, mapping, transform
+
+**Record**:
+One JSON object in a JSON Lines stream, with a `kind` and usually a `schema_version`. The wire form of an entry, type, change or problem.
+_Avoid_: object, row, message
+
+**Problem**:
+rpt's `problem` record, which kb emits and also uses for its own diagnostics. Problems go to stdout and stderr.
+_Avoid_: error (a problem has a level), warning, issue
+
+## Changes and review
+
+**Change**:
+One atomic proposal to add, set or remove entries: a batch of ops with a message, a diff, checks, a reviewer and a result. Every entry mutation is a change.
+_Avoid_: commit, pull request, patch, edit, draft
+
+**Proposal**:
+A change submitted by a client token; the word for the client's side of a change.
+_Avoid_: request, submission
+
+**Op**:
+One add, set or remove inside a change.
+_Avoid_: action, operation, mutation
+
+**Base revision**:
+The revision of an entry when a client read it and built a change from it. A stale base refuses the change; it is never overwritten.
+_Avoid_: etag, parent, old rev
+
+**Published entry**:
+An entry an approved change has applied. Only published entries are in sync.
+_Avoid_: live entry, committed entry
+
+**Pending overlay**:
+The client-side view of the entries touched by the client's own open changes, shown on top of the published cache and marked pending.
+_Avoid_: draft cache, local branch
+
+**Force**:
+Applying a change without policy checks passing. Structural validation always runs, the token needs the `force` scope and the reason is recorded. Policy checks still run afterwards and their problems are attached.
+_Avoid_: bypass, override, admin merge
+
+**Structural validation**:
+The checks that make an entry or change coherent: schema, field constraints, key format, link targets, relation rules, slug and ID uniqueness, base revisions. Force never skips it.
+_Avoid_: schema check (a policy check can also inspect a schema), validation (alone)
+
+**Policy check**:
+A check that judges content or process rather than structure: prose, spelling, secrets, required tags, custom rules. Approval requires policy checks to pass unless the change is forced.
+_Avoid_: lint (one kind), quality gate
+
+**Check**:
+One configured policy check: builtin, external command or HTTP endpoint.
+_Avoid_: test (a test checks the code), linter, scanner
+
+**Check set**:
+An ordered list of checks and stages that a type or the whole server uses.
+_Avoid_: pipeline (the whole review flow is the pipeline), suite
+
+**Stage**:
+One step of a check set. Checks in a stage run together; later stages wait when the set stops on error.
+_Avoid_: phase, step
+
+**Approval**:
+An admin's decision that a ready change may apply.
+_Avoid_: merge, sign-off
+
+**Rejection**:
+An admin's decision that a change will not apply, with a reason. The author may submit a new change.
+_Avoid_: close, decline
+
+**Audit log**:
+The admin-only history of security and configuration events: tokens, sessions, types, keys, checks, settings, backups, reviews.
+_Avoid_: changelog (that is the client-visible history of applied changes)
+
+**Changelog**:
+The client-visible list of applied changes, served by `kb log`.
+_Avoid_: audit log, history (entry history is `kb entry history`)
+
+## Client and operations
+
+**Cache**:
+The client's local SQLite copy of types, keys and published entries, plus its pending changes. It is always present; sync and read-through fill it.
+_Avoid_: mirror, replica, offline database
+
+**Sync cursor**:
+The opaque position in the server's change sequence up to which the cache is current.
+_Avoid_: sequence number, watermark
+
+**Match**:
+`kb match`'s job: extract a key from a stream of records or values, group them, look up entries by that key and emit the chosen projection.
+_Avoid_: lookup (one exact query), correlate (the general idea)
+
+**Token**:
+A bearer credential for the API, with a name, a role and scopes. The server stores only a hash; the token is shown once.
+_Avoid_: password, API key, secret (a secret is content the secrets check finds)
+
+**Scope**:
+A permission a token carries: `read`, `propose`, `review`, `admin`, `force`.
+_Avoid_: role (a role bundles scopes), permission (the general idea)
+
+**Client**:
+A token with read and propose scopes, or the person or program using one.
+_Avoid_: user (v1 has no user accounts), consumer
+
+**Admin**:
+A token with review, admin and force scopes, or the person using one.
+_Avoid_: operator, root
+
+**Backup**:
+A SQLite snapshot written with `VACUUM INTO`, verified with `PRAGMA integrity_check` and kept under a retention policy.
+_Avoid_: dump, export (an export is records, a backup is the database)
+
+**Extension**:
+A `kb-<name>` executable on `PATH` that the client runs as `kb <name>`.
+_Avoid_: plugin (that is rpt's word), add-on

@@ -1,0 +1,234 @@
+# 06 — Correlation and matching
+
+The KB does not know about Nessus, nuclei, nmap or rpt. Correlation is a
+generic idea: entries carry external **keys**, and `kb match` turns a stream of
+records or values into the entries those keys point at.
+
+## Key definitions
+
+A key definition is global:
+
+```yaml
+name: nessus.plugin_id
+title: Nessus plugin ID
+description: The pluginID of a Nessus ReportItem.
+input: plugin_id
+normalize: trim
+pattern: '^[0-9]+$'
+```
+
+| Member | Meaning |
+| --- | --- |
+| `name` | Dotted lower-case namespace, immutable. Prefix with the source: `nessus.`, `nuclei.`, `cve`, `cwe`, `mitre.attack_id`. |
+| `input` | Dot path into a JSON input record, e.g. `plugin_id`, `host.name`, `template-id`. Optional; without it, a bare value is used. |
+| `normalize` | `trim` (default), `lower`, `upper`, or `none`. Applied before storage and matching. |
+| `pattern` | Optional RE2 pattern the normalised value must fully match. |
+| `description` | Admin UI help. |
+
+A type declares which keys it may carry and whether one value is required:
+
+```yaml
+keys:
+  - {name: nessus.plugin_id, required: false}
+  - {name: cve, required: false}
+```
+
+An entry stores `keys` as a map of key name to a sorted array of normalised
+strings. One entry can carry several values for a key; several entries can
+carry the same value. The relationship is deliberately many-to-many: one
+Nessus plugin can point at more than one finding template, and one template
+can cover several plugin IDs.
+
+The seeds are:
+
+| Key | Input path | Normalisation | Pattern |
+| --- | --- | --- | --- |
+| `nessus.plugin_id` | `plugin_id` | trim | `^[0-9]+$` |
+| `nuclei.template_id` | `template-id` | trim | `^[a-z0-9][a-z0-9._-]*$` |
+| `cve` | `cve` | upper | `^CVE-[0-9]{4}-[0-9]{4,}$` |
+| `cwe` | `cwe` | upper | `^CWE-[0-9]+$` |
+| `mitre.attack_id` | `technique_id` | upper | `^T[0-9]{4}(\\.[0-9]{3})?$` |
+
+Admins can add keys without a code change. A key used by entries cannot be
+deleted until those entries and types stop using it.
+
+## Input forms
+
+`kb match` accepts files or stdin. Input is detected per the house rules:
+
+- The first non-blank byte `{` means JSON Lines records.
+- Otherwise each non-blank line is a value.
+- A line that is a complete JSON scalar (a string, number or boolean) is
+  decoded as that scalar; this makes `jq .plugin_id` work without `-r`.
+- A file extension does not change the detection; `--input records|values`
+  overrides it.
+
+A malformed JSON line is a `problem` (rule `input`), skipped, and the run
+exits 1 at the end. Other records are read as data; kb does not require a
+particular `kind`, because scanner tools own their own kinds.
+
+## The algorithm
+
+`kb match --key <key> --type <type> [--emit <name>]`:
+
+1. Parse flags and resolve the key definition and type (online or from the
+   cache). `--key` and `--type` are required unless a config profile supplies
+   them; there is no guessing by key name alone.
+2. Read inputs. For each JSON record, extract the value at the key's `input`
+   path (or the member named by `--input-field`). For each bare value, use
+   the value itself.
+3. Normalise with the key definition. An invalid value (pattern mismatch) is
+   a `problem` with rule `key`, skipped, and makes the exit 1. Empty values
+   are skipped with a warning.
+4. Group inputs by normalised value, preserving first-seen order. Identical
+   records are kept (the emit may care about duplicates); use `--dedupe` to
+   collapse byte-identical records.
+5. Look up every distinct value in one batch:
+   - online: `POST /api/v1/lookup` with the key, values and type;
+   - offline: one SQLite query over the cache.
+6. Filter to entries of the requested type, published plus the caller's own
+   pending entries (unless `--published-only`). Pending entries are marked in
+   the record they produce (`"status":"pending"`) and named on stderr.
+7. For each entry, collect every input group whose value appears in the
+   entry's keys. This is how a finding covering ten plugin IDs gets all ten
+   records.
+8. Emit one record per entry, in first-seen input order then entry slug:
+   - `--emit kb-entry` (default): the entry record, with a `matched` member
+     listing the key values and a `pending` flag where relevant.
+   - `--emit <type emit>`: the emit template with `.entry`, `.inputs` and
+     `.input`.
+9. Emit warnings/summary problems, then exit.
+
+The algorithm is deterministic for a given server state and input order.
+
+## Multiple matches and multiple inputs
+
+- One key value may map to several entries. All are emitted; the order is by
+  slug within the value group.
+- One entry may match several values. It is emitted once, with all matching
+  inputs in `.inputs`.
+- A value may appear several times in the input. Each occurrence is in
+  `.inputs` unless `--dedupe` collapses exact duplicates.
+- A type may have other keys; `kb match` only uses the requested key.
+
+`kb match` does not pass its input records through. It is a source/epic
+converter, not a filter: the output is entries, not the scanner stream. If a
+downstream tool needs both, run it separately.
+
+## Missing keys
+
+Scanner output contains plenty of plugins with no KB entry. The default is
+quiet:
+
+- Values with no entry are skipped.
+- At the end, if any were skipped, kb prints one stderr summary:
+  `kb: 37 values had no entry`.
+- `--report-missing` emits one warning `problem` per missing value (rule
+  `no-entry`), after the good records.
+- `--require-all` makes any missing value an error-level problem and exits 1.
+- `--quiet` suppresses the summary and warnings (but not errors).
+
+Warnings do not change the exit code unless `--strict` is given. rpt writers
+stop only on error-level problems, so the default pipeline continues when the
+KB is incomplete.
+
+## The exact pipeline
+
+Full records preserve host and port context:
+
+```sh
+set -o pipefail
+nessie results --min-severity low scan.nessus \
+  | kb match --key nessus.plugin_id --type report-finding --emit finding \
+  | rpt scope match --drop-out-of-scope \
+  | rpt finding add
+```
+
+The seeded finding emit builds:
+
+- `title` and `severity` from the entry;
+- `sections` from the Markdown fields;
+- `targets` from each matched input's `host` (falling back to
+  `host.fqdn`, `host.ip`, `host.name` in the template as appropriate),
+  `port` and `protocol`.
+
+Bare IDs work but carry no context:
+
+```sh
+nessie results --min-severity low scan.nessus | jq .plugin_id \
+  | kb match --key nessus.plugin_id --type report-finding --emit finding \
+  | rpt finding add
+```
+
+This produces finding templates with empty `targets`; rpt validation will
+complain until targets are added. It is useful for extracting the prose, not
+for a finished report.
+
+Grouped `nessie items` records can also be matched: the plugin ID is
+top-level, but hosts are in `.hosts`. A template must range over them. The
+seeded emit is written for `nessie results` (one host per record); a starter
+`kb-nessie` extension can handle items if that shape becomes common. Do not
+add Nessie-specific code to the core.
+
+## The lookup API
+
+One batch request per `kb match` invocation:
+
+```json
+POST /api/v1/lookup
+{"key":"nessus.plugin_id","type":"report-finding","values":["12345","67890"]}
+```
+
+Response:
+
+```json
+{"matches":[{"value":"12345","entries":[<kb-entry>, ...]}, ...]}
+```
+
+Unknown values return an empty `entries` array. The server caps values per
+request at 10,000; the client chunks larger streams. The response excludes
+other authors' pending entries. `type` is optional in the API but required by
+the CLI.
+
+## Output ordering and identity
+
+- Input groups are ordered by first occurrence.
+- Entries within a group are ordered by slug.
+- An entry that matches an earlier group is not emitted again later; its
+  `.inputs` already includes all groups.
+- Records are one complete line each, with LF endings.
+- `kb match` never merges duplicate records produced by the emit; if two
+  entries emit the same finding, both are emitted. Deduplicate downstream
+  with jq or fix the keys.
+
+## Errors and exit codes
+
+| Situation | Result |
+| --- | --- |
+| Unknown key or type | `problem` rule `exists`, exit 1. |
+| No entry for a value | Skip; summary; `--require-all` makes it an error. |
+| Invalid key value | `problem` rule `key`, skip, exit 1. |
+| Malformed input line | `problem` rule `input`, skip, exit 1. |
+| Emit template error / wrong kind | `problem` rule `render`, exit 1, no partial record. |
+| Server unreachable and no `--offline` | stderr line, exit 3. |
+| Bad flags | usage, exit 2. |
+
+## Performance
+
+- Lookup is batched; never one HTTP request per scanner record.
+- Grouping is O(n) in input records; values are capped at 16 MiB of input and
+  100,000 distinct values per run.
+- The cache path uses an index on `(key_name, value, entry_id)`.
+- Emitting is O(entries × inputs for that entry); the template sees only its
+  own inputs, not the whole stream.
+
+## Testing
+
+- Fixture `nessus-result` records with two hosts, three plugin IDs, one
+  missing and one duplicate.
+- Golden `kb match` output for `--emit kb-entry` and `--emit finding`.
+- A malformed line, a missing key, `--report-missing`, `--require-all`.
+- Offline and online results identical for the same cache state.
+- One entry with two keys matching two input groups.
+- A type with two entries for one key; both emitted once.
+- A 10,001-value stream is chunked without dropping matches.

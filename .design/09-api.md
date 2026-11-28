@@ -1,0 +1,287 @@
+# 09 — API
+
+The server exposes a JSON API for the CLI and, in future, other clients. The
+admin UI uses the same service layer internally, not the public API.
+
+## Ground rules
+
+- Base path `/api/v1`; JSON only; UTF-8.
+- Bearer token in `Authorization: Bearer <token>` or a UI session cookie.
+- Request and response bodies are JSON objects unless stated.
+- Timestamps are UTC RFC 3339 with `Z`.
+- IDs and revisions are opaque strings; compare, do not parse.
+- Every response has `X-Request-ID`; errors include it.
+- The API is versioned by the path. A breaking change needs `/api/v2`.
+- Record kinds and `schema_version` are separate from the API version.
+
+## Authentication
+
+### Tokens
+
+A token looks like `kb_<prefix>_<secret>`; only a SHA-256 hash and the prefix
+are stored. Tokens carry:
+
+| Scope | Allows |
+| --- | --- |
+| `read` | Read entries, types, keys, tags, own changes, changelog, info, sync. |
+| `propose` | Create, withdraw and read own changes; lookup. |
+| `review` | List all changes and approve/reject them. |
+| `admin` | Types, keys, checks, settings, tokens, audit, backups, export/import. |
+| `force` | Force a change, with a reason. |
+
+v1 roles are bundles: admin = all scopes; client = `read`, `propose`. Tokens
+can have custom scope sets for automation.
+
+### Sessions
+
+The admin UI logs in with a token in a form and receives a random session
+cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when the base URL is https). The
+session stores the token ID; revoking the token invalidates it. Unsafe
+requests with cookie auth require a CSRF token in `X-CSRF-Token` or a `_csrf`
+form field. Bearer requests do not need CSRF.
+
+### Bootstrap
+
+`kb-server init` (or `KB_ADMIN_TOKEN` on a fresh database) creates the first
+admin token. `serve` refuses to start without an admin token. Tokens are
+shown once; the server stores a hash. `kb-server token create|list|revoke`
+and the UI manage the rest.
+
+## Errors
+
+Non-2xx responses use:
+
+```json
+{
+  "error": {
+    "code": "rev",
+    "message": "the entry changed since it was read",
+    "request_id": "req_...",
+    "problems": [<problem records>]
+  }
+}
+```
+
+`problems` is present when the failure is about content, with rpt's `problem`
+schema. The CLI maps the HTTP status and code to its own `problem` output and
+exit code:
+
+| HTTP | Code examples | CLI |
+| --- | --- | --- |
+| 400 | `input`, `usage` | problem, exit 1 or 2 if the request itself was malformed |
+| 401 | `auth` | problem, exit 1 |
+| 403 | `permission`, `force` | problem, exit 1 |
+| 404 | `exists` | problem, exit 1 |
+| 409 | `rev`, `slug`, `id` | problem, exit 1; the client syncs and can retry |
+| 413 | `limit` | problem, exit 1 |
+| 422 | `schema`, `link`, `key` | problem, exit 1 |
+| 429 | `rate` | stderr line, exit 3, retry after the `Retry-After` hint |
+| 500 | `server` | stderr line, exit 3 |
+| 503 | `unavailable` | stderr line, exit 3 |
+
+An unreachable server is exit 3, not a problem record (there is no response to
+record).
+
+## Endpoints
+
+### Public / session
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/v1/info` | none | Name, version, API/schema versions, cursor, capabilities. |
+| GET | `/api/v1/me` | any token | Token name, role, scopes. |
+| GET | `/healthz` | none | Liveness; no database access. |
+| GET | `/readyz` | none | Readiness: DB ping, migrations current. |
+| POST | `/admin/login` | none | Form login; sets the session cookie. |
+| POST | `/admin/logout` | session | Clears the session. |
+
+### Read
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/v1/entries` | read | List/filter entries. |
+| GET | `/api/v1/entries/{idOrSlug}` | read | One entry. |
+| GET | `/api/v1/entries/{id}/history` | read | Revisions. |
+| GET | `/api/v1/types` | read | All types. |
+| GET | `/api/v1/types/{name}` | read | One type. |
+| GET | `/api/v1/types/{name}/schema` | read | Generated JSON Schema. |
+| GET | `/api/v1/keys` | read | Key definitions. |
+| GET | `/api/v1/keys/{name}` | read | One key. |
+| GET | `/api/v1/tags` | read | Tag counts. |
+| GET | `/api/v1/log` | read | Changelog. |
+| GET | `/api/v1/sync` | read | Delta or full snapshot. |
+| POST | `/api/v1/lookup` | read | Batch key lookup for `kb match`. |
+
+`GET /entries` query parameters: `type`, `tag` (repeatable; OR), `all_tags`
+(repeatable; AND), `key` + `value`, `q` (FTS), `status` (`published` default;
+`pending` only own), `sort` (`type`, `title`, `updated`, default `type`),
+`limit` (default 100, max 1,000), `cursor` (opaque). The response:
+
+```json
+{"entries": [<kb-entry>...], "next": "opaque-or-null", "total": 1234}
+```
+
+### Lookup
+
+```json
+POST /api/v1/lookup
+{"key": "nessus.plugin_id", "type": "report-finding", "values": ["12345", "67890"]}
+```
+
+```json
+{"matches": [
+  {"value": "12345", "entries": [<kb-entry>]},
+  {"value": "67890", "entries": []}
+]}
+```
+
+- `values` is required, 1–10,000, normalised server-side.
+- Unknown values return an empty list; they are not an error.
+- `type` is optional; the CLI always sends it.
+- Pending entries are included only for the requesting token.
+
+### Sync
+
+`GET /api/v1/sync?since=<seq>&limit=2000`:
+
+```json
+{
+  "cursor": 4812,
+  "more": false,
+  "types": [<kb-type>],
+  "keys": [<kb-key>],
+  "entries": [<kb-entry>],
+  "deleted": [{"id": "kb_...", "seq": 4810}]
+}
+```
+
+- `since=0` (or absent) is a full snapshot.
+- Every applied change allocates one sequence; types/keys/entries carry
+  `updated_seq`. The server returns rows with `updated_seq > since`, in
+  sequence order, batched.
+- Deleted entries appear as tombstones with at least their ID and sequence;
+  the client removes them.
+- The server caps the batch; `more` says to call again with the returned
+  cursor.
+- Check configuration, audit records, tokens and other authors' pending
+  changes are not synced.
+- A client whose cursor is older than the retained history (not currently
+  pruned) is told to full-sync.
+
+### Changes
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/v1/changes` | propose | Submit a change. |
+| GET | `/api/v1/changes` | propose/review | List own or all changes. |
+| GET | `/api/v1/changes/{id}` | author/review | Change, ops, diff, checks. |
+| POST | `/api/v1/changes/{id}/withdraw` | author | Withdraw before decision. |
+| POST | `/api/v1/changes/{id}/recheck` | author/review | Re-run checks. |
+| POST | `/api/v1/changes/{id}/approve` | review | Approve and apply. |
+| POST | `/api/v1/changes/{id}/reject` | review | Reject with a reason. |
+| POST | `/api/v1/changes/{id}/force` | force | Apply without policy gates. |
+
+Submission body:
+
+```json
+{
+  "id": "chg_01j...",
+  "message": "Fix remediation wording",
+  "ops": [
+    {"op": "set", "entry_id": "kb_...", "base_rev": "sha256:...", "entry": {<kb-entry>}}
+  ]
+}
+```
+
+`id` is generated by the client and makes retries idempotent. `base_rev` is
+required for `set`/`remove`. Add ops carry a complete entry with a client ID.
+The response is the `kb-change` record with status `pending`.
+
+Approval body: `{"note": "..."}`. Rejection: `{"reason": "..."}` (required).
+Force: `{"reason": "..."}` (required) plus the same structural checks.
+
+### Admin configuration
+
+All require `admin` scope (except approval, which needs `review`).
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST/PUT | `/api/v1/types` and `/api/v1/types/{name}` | Create or replace a type. |
+| DELETE | `/api/v1/types/{name}` | Delete an unused type. |
+| POST/PUT | `/api/v1/keys` and `/api/v1/keys/{name}` | Create or replace a key. |
+| DELETE | `/api/v1/keys/{name}` | Delete an unused key. |
+| GET/POST | `/api/v1/checks`, `/api/v1/check-sets` | List/create checks and sets. |
+| PUT/DELETE | `/api/v1/checks/{name}`, `/api/v1/check-sets/{name}` | Edit/delete. |
+| POST | `/api/v1/checks/{name}/test` | Run a check against a staged entry. |
+| GET/PUT | `/api/v1/settings` | Read/update application settings. |
+| GET/POST | `/api/v1/tokens` | List/create tokens (creation shows the token once). |
+| DELETE | `/api/v1/tokens/{id}` | Revoke. |
+| GET | `/api/v1/audit` | Audit log (paginated, filterable). |
+| GET/POST | `/api/v1/backups` | List/create backups. |
+| GET | `/api/v1/backups/{name}` | Download a backup (admin, `Content-Disposition`). |
+| GET | `/api/v1/export` | JSONL export. |
+| POST | `/api/v1/import` | Import JSONL (admin, dry-run option). |
+
+Type and key payloads carry a `base_rev` for optimistic concurrency. A
+mismatch returns 409. Configuration writes are audited and return the new
+record.
+
+## Records over the API
+
+The API returns the same shapes as the records, so the CLI can translate
+directly:
+
+- `kb-entry` (schema_version 1)
+- `kb-type` (1)
+- `kb-key` (1)
+- `kb-change` (1)
+- `kb-revision` (1)
+- `kb-log` (1)
+- `kb-server-info` (1)
+- `kb-sync` is a CLI record; the API response is `{cursor,more,types,keys,entries,deleted}`.
+
+See `schema/` (build step 02) for the JSON Schemas. Unknown members are
+preserved in records; the API ignores unknown request members except where a
+problem requires it.
+
+## Caching and transport
+
+- Authenticated API responses: `Cache-Control: no-store`.
+- `/info` and health: short cache only in development; no CDN assumptions.
+- No CORS by default; the admin UI is same-origin. A future external UI needs
+  an explicit allow-list.
+- Request body cap 32 MiB; response entries are paginated.
+- Keep-alive and HTTP/1.1; the server sets sensible read/write/idle timeouts.
+
+## Examples
+
+Submit a proposal:
+
+```sh
+curl -fsS -H "Authorization: Bearer $KB_TOKEN" -H 'Content-Type: application/json' \
+  -d @change.json "$KB_URL/api/v1/changes"
+```
+
+Approve:
+
+```sh
+curl -fsS -X POST -H "Authorization: Bearer $KB_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"note":"looks good"}' "$KB_URL/api/v1/changes/chg_.../approve"
+```
+
+Lookup:
+
+```sh
+curl -fsS -H "Authorization: Bearer $KB_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"key":"nessus.plugin_id","type":"report-finding","values":["12345"]}' \
+  "$KB_URL/api/v1/lookup"
+```
+
+## Compatibility
+
+- Additive fields are allowed; clients keep unknown members.
+- A removed or changed member needs a new API version.
+- The client checks `/info`'s `api` and record `schema_version` on login/sync;
+  it refuses a major it does not know rather than guessing.
+- Golden API tests pin the JSON shape; a change to a pinned shape updates the
+  goldens and the docs together.

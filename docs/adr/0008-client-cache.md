@@ -1,0 +1,39 @@
+# 0008 — The client cache is always on and explicitly synced
+
+Status: accepted (2026-11-28)
+
+## Context
+
+Clients should read quickly and work offline, and a client's pending changes
+must remain visible locally while review is in progress. The brief was unsure
+whether the cache should be opt-in.
+
+## Decision
+
+The client always has a local SQLite cache under
+`$XDG_DATA_HOME/kb/cache.sqlite`. Reads are online by default and written
+through to the cache; `kb sync` pulls deltas by cursor and `kb sync --full`
+rebuilds. `--offline` reads only the cache. Pending changes and their overlay
+always live locally. The cache is bound to the server URL and reset if the
+URL changes.
+
+## Alternatives
+
+- **Opt-in cache.** No local data unless enabled, but `--offline` and pending
+  overlays need a separate store anyway, and the feature becomes hard to
+  reason about.
+- **Offline-first reads with background sync.** Fast pipelines, but stale
+  results are the default and a pipeline author may not notice. The CLI's
+  output is data, so freshness should be explicit.
+- **No cache; always online.** Simple, but fails the brief's offline and
+  pending-local requirements.
+
+## Consequences
+
+- Read-through cache writes are best-effort; a read must not fail because the
+  cache is locked or unwritable, except in `--offline` mode.
+- `kb status` reports the cursor, cache age, pending count and server health.
+- The cache is not encrypted; it inherits the data directory's permissions.
+  Content is not assumed secret, and the server remains the source of truth.
+- Sync never includes another author's pending change, check logs, tokens,
+  check configuration or audit records.

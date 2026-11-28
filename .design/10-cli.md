@@ -1,0 +1,376 @@
+# 10 — CLI
+
+`kb` follows the house CLI conventions
+([cli-tools](../../../conventions/cli-tools.md)). This document is the command
+and behaviour contract; the help text, `--describe` and completion are
+generated from one command table.
+
+## Grammar
+
+```text
+kb <noun> <action> [flags] [args]
+```
+
+Nouns are singular. The actions are `get`, `add`, `set`, `unset`, `remove`,
+plus the read-only or administrative actions each noun needs. Bare `kb`
+prints usage to stderr and exits 2. An unknown command that is not an
+extension exits 2 with a hint.
+
+## Global flags
+
+| Flag | Meaning |
+| --- | --- |
+| `--config <file>` | Settings file laid over the user's. |
+| `--server <url>` | Server URL, over the configured one. |
+| `--token-file <file>` | Token file, over the configured one. |
+| `--offline` | Read from the cache only; never contact the server. |
+| `--json` | JSON Lines on stdout even on a terminal. |
+| `--strict` | Warnings make the exit code 1. |
+| `--help`, `-h` | Usage on stdout; exit 0. |
+| `--describe` | One JSON line describing the command; exit 0 within 2 s. |
+
+`--version` and `version` print the version. `NO_COLOR` and `TERM=dumb`
+disable colour; piping never styles output. `--` ends flags.
+
+## Commands
+
+### `kb entry`
+
+| Command | Summary | Reads | Emits |
+| --- | --- | --- | --- |
+| `kb entry get [<id\|slug>...]` | Read entries | server/cache | `kb-entry` or `--emit` records |
+| `kb entry add [<file>...]` | Propose new entries | records or flags | `kb-change` |
+| `kb entry set <id> [<path> <value>...]` | Propose changes to one entry | server + flags/stdin | `kb-change` |
+| `kb entry unset <id> <path>...` | Propose removing fields/tags/keys/links | server + flags | `kb-change` |
+| `kb entry remove <id>...` | Propose removing entries | server + flags | `kb-change` |
+| `kb entry history <id>` | List an entry's revisions | server | `kb-revision` |
+| `kb entry revert <id> <rev>` | Propose a revert to a revision (admin) | server + flags | `kb-change` |
+
+#### `entry get`
+
+```text
+kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
+             [--key <name>=<value>]... [--query <text>] [--status pending]
+             [--include-pending|--published-only] [--limit N]
+             [--sort type|title|updated] [--emit <name>]
+```
+
+- No IDs and no filters: every published entry, paginated internally.
+- IDs and slugs may be mixed. An unknown ID is a problem, exit 1.
+- `--tag` is repeatable and ORs; `--all-tags` ANDs the listed tags.
+- `--key` filters exact values; repeatable.
+- `--query` is full-text search; it uses the server or the cache in
+  `--offline` mode.
+- Own pending entries are included and marked unless `--published-only`;
+  `--status pending` shows only them.
+- `--emit` chooses a type emit; the default is the `kb-entry` record.
+- On a TTY with one entry, a detail view (rendered Markdown, tags, keys,
+  links); with several, a table. `--table` forces the table; `--json` records.
+
+#### `entry add`
+
+```text
+kb entry add [<file>...] --type <t> [--title ...] [--slug ...] [--summary ...]
+             [--tag ...] [--key name=value]... [--field name=value]...
+             [--field-file name=path]... [--message ...] [--dry-run]
+             [--force --reason <text>] [--wait]
+```
+
+- With files or piped stdin, reads `kb-entry` records; all go in one change.
+- With no records, creates one entry from the flags; `--title` is required
+  with `--type`.
+- `--slug` defaults to a slug of the title; the server refuses a collision.
+- The client generates `kb_<ulid>` IDs and one `chg_<ulid>` for the change.
+- `--field-file` reads a Markdown/text field from a file; `--field name=-`
+  is not allowed (stdin is reserved for records).
+- `--dry-run` validates against the cached type and prints the new records and
+  diff; nothing is sent.
+- `--wait` waits for checks and prints the final change; exits 1 if blocked.
+- `--force` requires the `force` scope and a mandatory `--reason`; it applies
+  immediately after structural validation.
+
+#### `entry set`
+
+```text
+kb entry set <id> [flags] [<path> <value>...]
+```
+
+- Flags go before the ID. Everything after the ID is a path/value pair or a
+  lone path, whose value comes from stdin (like rpt's `set`).
+- Paths: `title`, `summary`, `tags`, `keys.<name>`, `content.<field>`,
+  `links.<relation>`. `slug`, `id`, `type` and `rev` are refused.
+- `--link <relation>=<target>` adds a link; `--unlink <relation>=<target>`
+  removes one; repeatable. `--links <relation>=<target,...>` replaces a
+  relation's links.
+- Multiple values after a path make a list for list fields; for scalar fields
+  it is a usage error.
+- `--if-rev <rev>` refuses if the entry moved. Without it, the revision read
+  for the edit is the base.
+- `--dry-run` prints the resulting record and diff; `--message`, `--wait` and
+  `--force --reason <text>` are as for `add`.
+- A stale base is a `rev` problem, exit 1; sync and retry.
+
+#### `entry unset`
+
+Removes optional fields, tags, keys or links:
+
+```text
+kb entry unset <id> [--if-rev <rev>] <path>...
+```
+
+`content.<field>` clears an optional field; a required field refuses.
+`tags` clears all tags; to remove one tag, set the remaining list with
+`entry set <id> tags`. `keys.<name>` clears one key; `links.<relation>`
+clears every link under a relation; `--unlink` removes one target.
+
+Path grammar is deliberately small in v1. Bulk tag editing beyond a single
+entry is the admin UI or a script over records.
+
+#### `entry remove`
+
+```text
+kb entry remove [--yes] [--cleanup] [--force --reason <text>] <id>...
+```
+
+- Asks on a TTY; elsewhere `--yes` is required, or exit 2.
+- Refuses while other entries link to it, naming them; `--cleanup` adds the
+  link removals to the same change.
+- `--force` skips policy checks, not the link rule.
+- `--dry-run` prints the removal and cleanup diff.
+
+#### `entry history`
+
+Prints `kb-revision` records: revision, change ID, author, time, summary.
+`--limit` and `--offline` apply.
+
+#### `entry revert`
+
+Admin only. Creates a change whose ops restore the entry to the given
+revision. It runs structural validation and policy checks; `--force` follows
+the force policy and requires `--reason`. A message is required.
+
+### `kb match`
+
+The correlation command; see
+[06 — Correlation and matching](06-correlation-and-matching.md).
+
+```text
+kb match --key <name> --type <t> [--emit <name>] [--input-field <path>]
+         [--input records|values] [--dedupe] [--include-pending|--published-only]
+         [--report-missing] [--require-all] [--quiet] [--offline] [--strict]
+         [<file>...]
+```
+
+- Reads records or values from files/stdin.
+- Groups by the key, looks up entries in one batch and emits the chosen
+  projection per entry (default `kb-entry`).
+- `--report-missing` emits a warning per unmatched value; `--require-all`
+  makes them errors.
+- `--dedupe` collapses byte-identical inputs.
+- `--offline` uses the cache; otherwise the server is the source.
+
+### `kb render`
+
+```text
+kb render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
+          [--key name=value]... [--query <text>] [--format <name>]
+          [--out <file>] [--offline] [--include-pending|--published-only]
+```
+
+- Selects entries like `entry get`.
+- `--format` defaults to the type's default; `json` prints `kb-entry` records,
+  all other formats print rendered documents.
+- With several entries and an entry-scope format, documents are concatenated
+  with one blank line; selection-scope formats get one document.
+- `--out` writes atomically; stdout otherwise.
+- `--json` on a non-json format emits `kb-render` records
+  (`{entry_id, format, content}`) for automation.
+- An unknown format or a type without it is a data problem, exit 1.
+
+### `kb type` and `kb key`
+
+```text
+kb type get [<name>...] [--offline]
+kb key get [<name>...] [--offline]
+```
+
+Print `kb-type` / `kb-key` records; on a TTY a summary table. No create or
+edit in the client: types and keys are admin configuration.
+
+### `kb change`
+
+| Command | Summary |
+| --- | --- |
+| `kb change get [<id>...]` | Own changes, or one; with `--review`, the queue for reviewers; `--all` for admins. |
+| `kb change withdraw <id>` | Stop an open change. |
+| `kb change recheck <id>...` | Re-run checks (author or reviewer). |
+| `kb change approve <id>...` | Approve (review scope); `--note`. |
+| `kb change reject <id>... --reason` | Reject (review scope). |
+| `kb change force <id>... --reason` | Force (force scope). |
+
+`change get` prints a `kb-change` record; on a TTY with one change, a detail
+view with diff, status and check problems. `--diff` and `--checks` restrict
+the output; `--wait` polls until a terminal state. Changes are online only.
+
+### `kb log`
+
+```text
+kb log [--since <seq|time>] [--until <time>] [--entry <id>] [--type <t>]
+       [--limit N]
+```
+
+Prints `kb-log` records, newest first. `--since` accepts a sequence number or
+a duration (`24h`, `7d`). Online only in v1.
+
+### `kb status`
+
+Prints one `kb-status` record (or a key/value view on a TTY): server URL and
+health, API/schema versions, cache path/cursor/age, pending change count and
+last sync. Works offline, with the server section marked unreachable.
+
+### `kb sync`
+
+```text
+kb sync [--full] [--quiet]
+```
+
+- Incremental from the cache cursor; `--full` clears types/entries and
+  refetches (pending changes are preserved).
+- Prints a `kb-sync` record with counts and the new cursor; `--quiet` prints
+  nothing on success.
+- Safe to interrupt; the next run resumes from the stored cursor.
+
+### `kb cache`
+
+```text
+kb cache verify
+kb cache clear [--yes]
+```
+
+Verifies SQLite integrity and reports the cached counts. `clear` empties
+types/entries and resets the cursor; it refuses if pending changes exist
+unless `--yes`, and never deletes pending changes silently.
+
+### `kb server`
+
+```text
+kb server login --url <url> [--token-file <path>]
+kb server info
+kb server logout
+```
+
+`login` prompts for a token without echo (or reads `--token-file`), checks
+`/info`, writes the URL to the config and the token to a `0600` file.
+`info` prints server name, version, API/schema versions, counts and current
+auth. `logout` removes the token reference after confirmation.
+
+### `kb config`
+
+```text
+kb config get [<path>]
+kb config set <path> <value>...
+kb config unset <path>...
+```
+
+YAML config at `$XDG_CONFIG_HOME/kb/config.yaml`; unknown keys are errors.
+Precedence: defaults, file, environment, flags. Paths use dots. Tokens are
+never set through `config set`; use `server login`, `--token-file` or
+`KB_TOKEN`.
+
+### `kb table`, `help`, `version`, completion
+
+- `kb table` draws the records on stdin as tables on a terminal, passes them
+  unchanged otherwise.
+- `kb help [command]` lists built-ins, then extensions on `PATH`, from their
+  `--describe`; `--json` emits `command` records.
+- `kb version [--json]` prints the version, API and record schema versions,
+  and the pinned checker (themis) if bundled.
+- `kb __complete` implements bash/zsh/fish completion. It completes nouns,
+  actions, flags, type names, tags, entry slugs/IDs, change IDs and formats
+  from the cache or server, with a short timeout.
+
+## Settings
+
+```yaml
+server:
+  url: https://kb.example.ts.net
+  token_file: ~/.config/kb/token
+  ca_file: ""
+cache:
+  path: ~/.local/share/kb/cache.sqlite
+defaults:
+  emit: kb-entry
+  format: ""
+network:
+  timeout: 30s
+```
+
+- `$XDG_CONFIG_HOME/kb/config.yaml`; data in `$XDG_DATA_HOME/kb/`.
+- Environment: `KB_URL`, `KB_TOKEN`, `KB_TOKEN_FILE`, `KB_CONFIG`,
+  `KB_CACHE`, `KB_TIMEOUT`.
+- A token is never read from argv or printed. Errors show `kb_abc…(31 chars)`
+  at most.
+- Unknown config keys are an error with the file and key, except `x-*`.
+- `KB_TOKEN` wins over the token file. `--server` wins over `KB_URL`.
+
+## Output
+
+- stdout carries records only; JSON Lines when piped or `--json`.
+- On a TTY, `entry get`, `change get`, `type get`, `key get`, `log`, `status`
+  and `sync` draw tables or details. `render` writes the document (that is its
+  purpose). `table` draws any records.
+- Records are one complete line, LF, deterministic; unknown members are
+  preserved when passing records through.
+- stderr messages: `kb: <path>:<line>:<column>: [warning: ]<message>`, with
+  compiler-style problem views on a terminal where useful.
+- Problems are rpt `problem` records after good records, and one stderr line
+  each. A writer or sink stops on an upstream error-level problem; filters
+  pass it through.
+- Colour uses the 16 ANSI colours; severities are consistent across tools.
+- No secret is ever printed; check/problem previews are already masked.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success; warnings may have been reported. |
+| 1 | Problems in the data or the request (unknown ID, stale rev, blocked change, missing entry). |
+| 2 | Usage error only. |
+| 3 | Couldn't do the work: server unreachable, cache unreadable, timeout, check infrastructure failure on a wait. |
+| 126 | An extension couldn't start. |
+| 128+n | An extension was killed by signal n. |
+
+`kb match` with missing entries is 0 plus a summary; `--require-all` makes it
+1. `kb entry add --wait` is 0 only if the change applies; blocked is 1.
+`kb change get` prints whatever it found and exits 0; scripts test the
+`status` member with jq.
+
+## Extensions
+
+`kb <name>` runs the first `kb-<name>` on `PATH` when no builtin matches.
+Builtins win. Arguments pass unchanged; stdin/out/err and exit code are the
+extension's. `KB_BIN` is set to the running binary. Every extension answers
+`--describe` and `--help`. On a terminal, an extension declaring
+`"output":"records"` has its output drawn as kb tables, unless `--json`,
+`--help`, `--describe` or a non-terminal stdout is in play.
+
+A starter `kb-stats` ships as the template. It counts entries by type and tag
+using `kb entry get --json` and jq 1.7.
+
+## Conformance checklist
+
+- [ ] `--describe` one line, under 2 s, no side effects.
+- [ ] `--help` on stdout, exit 0; bare usage on stderr, exit 2.
+- [ ] Records on stdout when piped; tables only on a TTY.
+- [ ] Unknown command exits 2 with a hint; unknown data exits 1.
+- [ ] A terminal stdin with no files exits 2, never blocks.
+- [ ] `kb ... | head -1` exits quietly.
+- [ ] Malformed input lines get a line number and exit 1; other records still
+      come out.
+- [ ] Two runs on the same data are byte-identical.
+- [ ] No token or secret in output, errors or logs.
+- [ ] Works with no `KB_*` variables set.
+
+## Prototypes
+
+See [16 — Prototypes](16-prototypes.md) for transcripts of the main flows.

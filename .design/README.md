@@ -1,0 +1,79 @@
+# kb design
+
+Status: **locked** (2026-11-28). This directory is the design of record. It
+says what the system is and why. The implementation order and acceptance
+criteria are in [`.build/`](../.build/README.md); the hard-to-reverse choices
+are also recorded as short ADRs in [`docs/adr/`](../docs/adr/).
+
+A change to this design needs a new or amended ADR. A change to the build
+order needs an edit to the relevant `.build` step, not a rewrite here.
+
+## Decision register
+
+| Area | Decision |
+| --- | --- |
+| Language | One Go 1.27 module; `kb` and `kb-server` share domain, render and API packages. [ADR 0001](../docs/adr/0001-go-client-and-server.md) |
+| Store | SQLite, WAL, one writer, embedded migrations, `VACUUM INTO` backups. [ADR 0006](../docs/adr/0006-sqlite.md) |
+| Data model | Entries are typed by declarative, admin-editable types with fields, keys, links, renderers and emits. [ADR 0002](../docs/adr/0002-typed-entries.md) |
+| Writes | Every entry mutation is an atomic change; types, keys, checks and settings are audited admin configuration writes. [ADR 0003](../docs/adr/0003-entry-writes-are-changes.md) |
+| Review | Admin approves or rejects a change. No in-place amendment in v1. |
+| Force | Force requires the `force` scope and a reason; it skips policy checks, never structural validation. Policy checks still run after apply and their problems are attached. [ADR 0007](../docs/adr/0007-force-never-bypasses-structure.md) |
+| Checks | Structural validation is built in; policy checks are staged builtin, command and HTTP checks, configured per type. themis is the first command preset. [ADR 0004](../docs/adr/0004-checks-are-staged-and-external.md) |
+| Admin UI | Server-rendered Go templates plus vendored htmx; no SPA or Node toolchain. [ADR 0005](../docs/adr/0005-admin-ui-is-server-rendered.md) |
+| Templates | Renderers and emits are sandboxed Go templates; custom code lives in checks. [ADR 0009](../docs/adr/0009-templates-not-code.md) |
+| Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
+| Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |
+| Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
+| Deployment | One server process/container on a tailnet, token auth, static client binaries. |
+
+## Reading order
+
+1. [01 — Vision and scope](01-vision-and-scope.md): the problem, users, use
+   cases and boundaries.
+2. [02 — Architecture](02-architecture.md): components, flows, process model
+   and failure modes.
+3. [03 — Domain model](03-domain-model.md): entries, types, keys, links,
+   changes, revisions and invariants.
+4. [04 — Type system](04-type-system.md): fields, constraints, type lifecycle
+   and examples.
+5. [05 — Rendering and projections](05-rendering-and-projections.md): formats,
+   templates and emits.
+6. [06 — Correlation and matching](06-correlation-and-matching.md): keys,
+   grouping and the nessie-to-rpt pipeline.
+7. [07 — Review pipeline](07-review-pipeline.md): change states, checks,
+   approval, force and revert.
+8. [08 — Checks](08-checks.md): structural validation, checker protocol,
+   themis and check sets.
+9. [09 — API](09-api.md): endpoints, auth, errors, sync and limits.
+10. [10 — CLI](10-cli.md): commands, flags, output, exit codes and extensions.
+11. [11 — Client cache and sync](11-client-cache-and-sync.md): cache schema,
+    cursor sync, pending overlay and offline.
+12. [12 — Admin UI](12-admin-ui.md): pages, interactions and permissions.
+13. [13 — Operations](13-operations.md): configuration, container, backups,
+    upgrades and disaster recovery.
+14. [14 — Security](14-security.md): threat model, tokens, CSRF, sandboxing
+    and the force/secrets policy.
+15. [15 — Testing and release](15-testing-and-release.md): test layers,
+    conformance, CI, releases and demos.
+16. [16 — Prototypes](16-prototypes.md): CLI transcripts and UI wireframes.
+17. [17 — Non-goals and roadmap](17-non-goals-and-roadmap.md): what v1 does
+    not do and what may follow.
+18. [18 — Open questions](18-open-questions.md): deliberate deferrals and
+    defaults.
+
+The vocabulary is in [`GLOSSARY.md`](../GLOSSARY.md). If a design document
+and the glossary disagree, the glossary wins and the document is fixed.
+
+## Conventions
+
+`kb` follows the house tool pages:
+[chainable-tools](../../../conventions/chainable-tools.md) for records, streams,
+problems and exit codes, and
+[cli-tools](../../../conventions/cli-tools.md) for the command line, terminal
+output, settings, testing, release and docs.
+
+## Status of the implementation
+
+The binaries are stubs. No command in this design is implemented yet. The
+build plan starts at step 01, which is complete: repository, design, build
+plan, stubs and a green `scripts/check.sh`.

@@ -1,0 +1,188 @@
+# 14 — Security
+
+The KB stores reusable report content and correlations, not engagement data.
+A leak still matters: wording can reveal a client, and a forced change can
+publish a secret. This document states the threat model and the controls.
+
+## Assets
+
+- Entries, types, keys, links and history.
+- Tokens and sessions.
+- Audit and changelog records.
+- Backups and exports.
+- The checker executables and their backends.
+- The server host and data volume.
+
+## Trust boundaries
+
+| Boundary | Trust |
+| --- | --- |
+| Admin | Fully trusted to configure types, keys, checks, tokens and force. Actions are audited. |
+| Client token | Trusted to read and propose; not to configure or approve. |
+| Content from clients | Untrusted until reviewed; always validated, escaped and checked. |
+| Custom checkers | Admin-configured code running as the server user. Trusted by configuration, contained by the runner. |
+| Server host | Trusted. |
+| Tailnet / proxy | Trusted for transport when TLS/WireGuard is used; not for identity beyond the token. |
+| Browser | Untrusted input echo; all output escaped, CSP enforced. |
+
+## Authentication
+
+- Tokens are 256-bit random values formatted `kb_<prefix>_<secret>`. Only a
+  SHA-256 hash and the 8-character prefix are stored.
+- Tokens are shown once at creation. There is no recovery; rotate.
+- Scopes: `read`, `propose`, `review`, `admin`, `force`. Roles bundle them:
+  client = read + propose; admin = all.
+- Tokens can be disabled/revoked; sessions bound to a revoked token are
+  invalid on their next request.
+- `last_used_at` is updated at most once a minute to avoid write amplification.
+- Login attempts (UI and API 401s) are rate-limited per IP/token prefix and
+  audited without revealing whether a token exists.
+- The first admin token comes from `kb-server init` or `KB_ADMIN_TOKEN`;
+  `serve` refuses to run with no admin.
+
+## Sessions and CSRF
+
+- UI login exchanges a token for a random 256-bit session, stored hashed with
+  an expiry (12h idle, 7d absolute).
+- Cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when `base_url` is HTTPS,
+  `Path=/admin`.
+- Unsafe requests with cookie auth require a per-session CSRF token in
+  `X-CSRF-Token` or `_csrf`; missing/invalid is 403. Bearer requests are not
+  CSRF-vulnerable and are exempt.
+- Logout deletes the session. Revoking a token deletes its sessions.
+- No "remember me", no password reset, no self-registration.
+
+## Transport
+
+- The server serves plain HTTP on loopback by default. Deploy on a tailnet or
+  behind a TLS proxy; `base_url` is HTTPS then.
+- HSTS is set by the proxy when HTTPS; the server sets security headers that
+  do not depend on scheme.
+- No mixed content: the admin UI loads no external assets.
+
+## Input and output
+
+- Request bodies capped at 32 MiB; record lines at 16 MiB; fields, types and
+  check outputs have their own caps (see the domain and checks documents).
+- JSON is parsed strictly; unknown request members are ignored only where the
+  API says so.
+- All HTML output is escaped by `html/template`.
+- Markdown is rendered with raw HTML disabled and link schemes restricted to
+  `http`, `https`, `mailto` and relative links. Images from data URLs are
+  allowed only in the admin preview, with CSP.
+- CSP: `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src
+  'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`.
+- No reflected request data in error pages beyond an escaped message.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY`.
+
+## Templates
+
+Renderers and emits are Go `text/template` with a fixed function set. There
+are no environment, file, network, process or reflection functions. Output is
+capped and timed. A type change is validated against existing entries; a
+template cannot be used to read the client's token or files.
+
+## Checks
+
+- Admin-configured only. A client cannot add, edit, disable or choose a
+  check.
+- Direct `exec` with an argument list, no shell; `Dir` is a per-run temp
+  directory; `HOME`/`TMPDIR` are inside it.
+- Environment allow-list; no `KB_*` tokens or database paths. `env_from` names
+  variables the admin deliberately passes from the server environment.
+- Timeout, process-group kill, stdout/stderr caps, problem cap.
+- The checker runs as the server user; this is containment, not a sandbox
+  against malicious admins. Document that check configuration is equivalent
+  to running code on the host.
+- The themis image bundles a pinned themis and verifies its release sha256;
+  the backend versions are pinned by themis itself.
+
+## Force and secrets
+
+Force requires the `force` scope and a reason. It never bypasses structural
+validation. Policy checks, including secrets, still run after apply and their
+problems attach to the change. A forced change can publish a secret; the UI
+shows a red warning, the known problems and the reason, and the audit log
+records it. This is a deliberate risk accepted by the owner (ADR 0007).
+
+Mitigations:
+
+- The secrets check runs on every change of every type by default (global
+  `baseline` set).
+- Problems from a forced change appear on the dashboard until acknowledged by
+  a revert or a fix.
+- Token scopes keep `force` off client tokens.
+- The audit log is append-only.
+
+## Secrets in logs and output
+
+- Tokens, session IDs and CSRF tokens are never logged or printed. Errors show
+  at most a prefix and length.
+- Request bodies are not logged.
+- Check problems may include masked previews from themis; custom checkers are
+  responsible for not printing secrets, and their logs are admin-only.
+- SQLite files, backups and exports are not encrypted; protect the volume and
+  copy off-host with encryption if the medium is untrusted.
+
+## Denial of service
+
+- Body, line, field, type, change, check-output, render-output and sync-batch
+  caps.
+- Per-token request rate limit (default 120/min) and login rate limit.
+- Check timeouts and a per-change budget; the worker pool is bounded.
+- FTS queries are bounded; no unbounded `LIKE` over huge bodies in the API.
+- Pagination everywhere; no endpoint returns an unbounded table.
+- SQLite busy timeout and a single writer prevent write storms; the server
+  sheds load with 503 when the DB is unavailable.
+
+## Supply chain
+
+- Go dependencies are few and pinned; `go.sum` committed; `govulncheck` in
+  `scripts/check.sh`.
+- themis and its backends are pinned by version and sha256 in `versions`; the
+  image build verifies them.
+- htmx is vendored with its version and licence; no CDN.
+- Release archives carry `SHA256SUMS`; container images are tagged by version
+  and digest.
+- CI runs formatting, vet, staticcheck, race tests, vulnerability checks and
+  the container smoke test.
+
+## Privacy and content
+
+- The repository never contains real scans, reports, captures or client
+  quotes. Fixtures use `192.0.2.0/24`, `198.51.100.0/24`, `2001:db8::/32` and
+  `example.test`.
+- Entries are assumed shareable within the team; the KB is not a secret store.
+  Do not put credentials, private keys or client data in it.
+- The client cache and backups inherit the host's protection; document the
+  risk and the `0600` mode.
+
+## Incident response
+
+1. Revoke the affected token(s); sessions die with them.
+2. Rotate the admin token and any `env_from` secrets.
+3. Inspect the audit log for actions by the token and the changelog for
+   entries it touched.
+4. If a secret was published, revert the change, rotate the secret and treat
+   the exposure as real; a revert does not un-leak it.
+5. Restore from a known-good backup if content integrity is in doubt.
+6. Record the incident, the restore point and the rotations in the audit log.
+
+## Threat table
+
+| Threat | Control |
+| --- | --- |
+| Stolen client token | Read/propose only; no review/force; revoke and audit. |
+| Stolen admin token | Full control; rotate, inspect audit, restore if needed. |
+| Malicious proposal | Structural validation, review, checks, escaped rendering. |
+| XSS in entry Markdown | Raw HTML off, scheme filtering, CSP, escaping. |
+| Template data exfiltration | No env/file/network functions; client templates only see passed data. |
+| Malicious checker | Admin-only configuration; temp dir/env scrub/timeout; host trust documented. |
+| Secret in content | Secrets check, force warning, audit; no hard block by owner's choice. |
+| Brute-force login | Rate limit, high-entropy tokens, audit. |
+| CSRF | SameSite, CSRF token on unsafe session requests. |
+| Path traversal in import | No filesystem paths from content; import is a validated record stream. |
+| Backup theft | Volume/file permissions, off-host encryption via hook. |
+| DB corruption | Integrity checks, pre-migration backup, restore drill. |
+| Dependency compromise | Pins, checksums, govulncheck, vendored JS, minimal deps. |
