@@ -1,8 +1,8 @@
 # 07 — Admin UI
 
-Status: todo
+Status: in-progress
 Depends on: 06
-Owner: -
+Owner: agent
 
 ## Goal
 
