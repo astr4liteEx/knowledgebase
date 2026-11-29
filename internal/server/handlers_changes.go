@@ -353,6 +353,7 @@ func (s *Server) handleTestCheck(w http.ResponseWriter, r *http.Request) {
 		ID: "chg_01arz3ndektsv4rrffq69g5fav", Author: domain.Author{ID: "test", Name: "test"},
 		Message: "test check", Ops: []domain.Op{{Op: domain.OpAdd, EntryID: entry.ID, After: entry}},
 	}
-	run := check.NewRunner(s.store, nil).RunDefinition(r.Context(), change, snapshot, *definition)
+	// The service's runner shares the workers gate and the checks settings.
+	run := s.changes.Runner().RunDefinition(r.Context(), change, snapshot, *definition)
 	writeJSON(w, http.StatusOK, run)
 }

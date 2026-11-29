@@ -189,8 +189,36 @@ A token with review, admin and force scopes, or the person using one.
 _Avoid_: operator, root
 
 **Backup**:
-A SQLite snapshot written with `VACUUM INTO`, verified with `PRAGMA integrity_check` and kept under a retention policy.
+A SQLite snapshot written with `VACUUM INTO`, verified with `PRAGMA integrity_check`, hashed into a SHA-256 sidecar and kept under a retention policy.
 _Avoid_: dump, export (an export is records, a backup is the database)
+
+**Pre-migration backup**:
+The backup kb-server takes before a schema migration changes an existing database. Retention never deletes it.
+_Avoid_: upgrade backup, snapshot (alone)
+
+**Restore**:
+Putting a backup in place as a data directory's database with `kb-server restore`, while no server runs.
+_Avoid_: rollback, revert (a revert is a change), recovery (that is the whole disaster procedure)
+
+**Export**:
+A JSON Lines file of a knowledge base's types, key definitions and published entries, opened by a `kb-export` header. It is for portability and review, not a backup.
+_Avoid_: dump, backup (a backup is the database), emit (an emit is a projection of one entry)
+
+**Import**:
+Adding an export's types, key definitions and entries to a knowledge base, all or nothing, as changes approved by the importing admin.
+_Avoid_: restore (that is a backup), load, sync (sync fills a client cache)
+
+**Application setting**:
+A setting stored in the database and edited in the admin UI, such as the backup schedule or a check default. It lies over the configuration file's value.
+_Avoid_: preference, option, config (alone)
+
+**Process setting**:
+A setting from the configuration file, the environment or a flag, such as the listen address. It is read at start and read-only in the admin UI.
+_Avoid_: config (alone), environment (that is one layer)
+
+**Data directory lock**:
+The lock `kb-server serve` holds on `kb.lock` in its data directory. It keeps a second server and the offline writers (`init`, `restore`, `import`) away, and serialises migrations.
+_Avoid_: PID file, mutex
 
 **Extension**:
 A `kb-<name>` executable on `PATH` that the client runs as `kb <name>`.

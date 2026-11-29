@@ -30,6 +30,9 @@ const (
 	CodeRate        = "rate"
 	CodeServer      = "server"
 	CodeUnavailable = "unavailable"
+	// CodeBusy means the operation waits on one already running, such as a
+	// second backup while one is in progress.
+	CodeBusy = "busy"
 )
 
 // ErrorBody is the error member of a non-2xx response.
@@ -316,14 +319,114 @@ type LogResponse struct {
 	Entries []domain.LogEntry `json:"entries"`
 }
 
-// SettingsResponse is the application settings map.
-type SettingsResponse struct {
-	Settings map[string]string `json:"settings"`
+// SettingItem is one effective setting and the layer that set it: default,
+// file, env, flag, database or fixed. Application settings are editable and
+// stored in the database; process settings are read-only and need a restart.
+type SettingItem struct {
+	Key         string `json:"key"`
+	Value       string `json:"value"`
+	Default     string `json:"default,omitempty"`
+	Source      string `json:"source"`
+	Scope       string `json:"scope"`
+	Kind        string `json:"kind"`
+	Group       string `json:"group"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	Editable    bool   `json:"editable"`
+	Restart     bool   `json:"restart,omitempty"`
 }
 
-// SettingsWriteRequest updates settings.
-type SettingsWriteRequest struct {
+// SettingsResponse is every effective setting: the values by key, and the
+// items with their sources.
+type SettingsResponse struct {
 	Settings map[string]string `json:"settings"`
+	Items    []SettingItem     `json:"items"`
+}
+
+// SettingsWriteRequest updates application settings in one transaction. A
+// null value deletes the database value, so the setting falls back to the
+// configuration file or its default.
+type SettingsWriteRequest struct {
+	Settings map[string]*string `json:"settings"`
+}
+
+// BackupView is one backup file.
+type BackupView struct {
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	Time       string `json:"time"`
+	Bytes      int64  `json:"bytes"`
+	SHA256     string `json:"sha256,omitempty"`
+	FromSchema int    `json:"from_schema,omitempty"`
+	ToSchema   int    `json:"to_schema,omitempty"`
+}
+
+// BackupRunView is the result of one backup attempt.
+type BackupRunView struct {
+	Trigger    string   `json:"trigger"`
+	Status     string   `json:"status"`
+	Name       string   `json:"name,omitempty"`
+	Bytes      int64    `json:"bytes,omitempty"`
+	SHA256     string   `json:"sha256,omitempty"`
+	Error      string   `json:"error,omitempty"`
+	Pruned     []string `json:"pruned,omitempty"`
+	Hook       string   `json:"hook,omitempty"`
+	HookOutput string   `json:"hook_output,omitempty"`
+	HookError  string   `json:"hook_error,omitempty"`
+	StartedAt  string   `json:"started_at"`
+	FinishedAt string   `json:"finished_at,omitempty"`
+}
+
+// BackupScheduleView is the effective backup schedule.
+type BackupScheduleView struct {
+	Enabled bool   `json:"enabled"`
+	Dir     string `json:"dir"`
+	Every   string `json:"every"`
+	Keep    int    `json:"keep"`
+	OnStart bool   `json:"on_start"`
+	After   string `json:"after,omitempty"`
+}
+
+// BackupRunningView names the backup in progress.
+type BackupRunningView struct {
+	Trigger string `json:"trigger"`
+	Since   string `json:"since"`
+}
+
+// BackupsResponse is the backup schedule, state and files.
+type BackupsResponse struct {
+	Schedule BackupScheduleView `json:"schedule"`
+	Running  *BackupRunningView `json:"running,omitempty"`
+	Last     *BackupRunView     `json:"last,omitempty"`
+	LastOK   *BackupRunView     `json:"last_ok,omitempty"`
+	Next     string             `json:"next,omitempty"`
+	Backups  []BackupView       `json:"backups"`
+	Warnings []string           `json:"warnings"`
+}
+
+// BackupCreateResponse answers a backup request: started in the background,
+// or the finished run when the request waited.
+type BackupCreateResponse struct {
+	Started bool           `json:"started"`
+	Run     *BackupRunView `json:"run,omitempty"`
+}
+
+// ImportResponse reports an import or a dry run. OK says whether the import
+// applied, or would apply.
+type ImportResponse struct {
+	DryRun         bool                 `json:"dry_run"`
+	Applied        bool                 `json:"applied"`
+	OK             bool                 `json:"ok"`
+	Header         *domain.ExportHeader `json:"header,omitempty"`
+	ImportID       string               `json:"import_id,omitempty"`
+	TypesCreated   []string             `json:"types_created"`
+	TypesUnchanged []string             `json:"types_unchanged"`
+	KeysCreated    []string             `json:"keys_created"`
+	KeysUnchanged  []string             `json:"keys_unchanged"`
+	EntriesCreated int                  `json:"entries_created"`
+	ChangeCount    int                  `json:"change_count"`
+	Changes        []string             `json:"changes"`
+	Problems       []domain.Problem     `json:"problems"`
 }
 
 // AuditView is one audit row.

@@ -3,12 +3,10 @@ package server
 import (
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/astr4liteEx/kb/internal/domain"
 	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/version"
 )
 
 // --- types --------------------------------------------------------------
@@ -258,59 +256,4 @@ func (s *Server) handleUITokenRevokeSubmit(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	http.Redirect(w, r, "/admin/tokens?notice=Token+revoked", http.StatusSeeOther)
-}
-
-// --- settings -----------------------------------------------------------
-
-type settingRow struct {
-	Key   string
-	Value string
-}
-
-type settingsData struct {
-	Version      string
-	API          int
-	Schema       int
-	BaseURL      string
-	Listen       string
-	DataDir      string
-	DBPath       string
-	DBBytes      int64
-	FTS          bool
-	Workers      int
-	CheckTimeout string
-	ChangeBudget string
-	GlobalSet    string
-	SettingRows  []settingRow
-	Error        string
-}
-
-func (s *Server) handleUISettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.store.Settings(r.Context())
-	if err != nil {
-		s.renderUIError(w, r, http.StatusInternalServerError, "Settings unavailable", err.Error())
-		return
-	}
-	data := settingsData{
-		Version: version.Get(), API: 1, Schema: domain.SchemaVersion,
-		BaseURL: s.cfg.BaseURL, Listen: s.cfg.Listen, DataDir: s.cfg.DataDir,
-		DBPath: s.cfg.DBPath(), FTS: s.store.FTS(),
-		Workers: s.cfg.Checks.Workers, CheckTimeout: s.cfg.Checks.Timeout,
-		ChangeBudget: s.cfg.Checks.ChangeBudget,
-	}
-	if info, err := os.Stat(s.cfg.DBPath()); err == nil {
-		data.DBBytes = info.Size()
-	}
-	for _, key := range sortedMapKeys(settings) {
-		data.SettingRows = append(data.SettingRows, settingRow{Key: key, Value: settings[key]})
-		if key == "checks.global_set" {
-			data.GlobalSet = settings[key]
-		}
-	}
-	if data.GlobalSet == "" {
-		data.GlobalSet = "baseline"
-	}
-	page := s.newUIPage(r, "Settings", "settings")
-	page.Data = data
-	s.renderUI(w, r, http.StatusOK, "settings", page)
 }

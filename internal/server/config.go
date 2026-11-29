@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
+	"github.com/astr4liteEx/kb/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -94,7 +94,8 @@ type BackupConfig struct {
 
 // Config is the process configuration. Application settings editable in the
 // admin UI live in the database; these are process settings and need a
-// restart after a change.
+// restart after a change. The backup and checks sections are the file layer
+// under the database settings of the same names.
 type Config struct {
 	Listen  string       `yaml:"listen"`
 	BaseURL string       `yaml:"base_url"`
@@ -103,6 +104,26 @@ type Config struct {
 	Limits  LimitsConfig `yaml:"limits"`
 	Checks  ChecksConfig `yaml:"checks"`
 	Backup  BackupConfig `yaml:"backup"`
+
+	// Sources records which layer set each dotted key; a missing key is the
+	// built-in default.
+	Sources map[string]settings.Source `yaml:"-"`
+}
+
+// SetSource records the layer that set a dotted key.
+func (c *Config) SetSource(key string, source settings.Source) {
+	if c.Sources == nil {
+		c.Sources = make(map[string]settings.Source)
+	}
+	c.Sources[key] = source
+}
+
+// Source returns the layer that set a dotted key.
+func (c Config) Source(key string) settings.Source {
+	if source, ok := c.Sources[key]; ok {
+		return source
+	}
+	return settings.SourceDefault
 }
 
 // DefaultConfig returns the built-in process defaults.
@@ -135,8 +156,12 @@ func LoadConfig(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil:
-		if err := decodeConfig(data, &cfg); err != nil {
+		keys, err := decodeConfig(data, &cfg)
+		if err != nil {
 			return cfg, fmt.Errorf("%s: %w", path, err)
+		}
+		for _, key := range keys {
+			cfg.SetSource(key, settings.SourceFile)
 		}
 	case errors.Is(err, os.ErrNotExist) && !explicit:
 		// Defaults are complete without the file.
@@ -144,22 +169,24 @@ func LoadConfig(path string) (Config, error) {
 		return cfg, fmt.Errorf("%s: %w", path, err)
 	}
 
-	setIf := func(env string, target *string) {
+	setIf := func(env, key string, target *string) {
 		if value := os.Getenv(env); value != "" {
 			*target = value
+			cfg.SetSource(key, settings.SourceEnv)
 		}
 	}
-	setIf("KB_LISTEN", &cfg.Listen)
-	setIf("KB_BASE_URL", &cfg.BaseURL)
-	setIf("KB_DATA_DIR", &cfg.DataDir)
-	setIf("KB_LOG_LEVEL", &cfg.Log.Level)
-	setIf("KB_LOG_FORMAT", &cfg.Log.Format)
+	setIf("KB_LISTEN", "listen", &cfg.Listen)
+	setIf("KB_BASE_URL", "base_url", &cfg.BaseURL)
+	setIf("KB_DATA_DIR", "data_dir", &cfg.DataDir)
+	setIf("KB_LOG_LEVEL", "log.level", &cfg.Log.Level)
+	setIf("KB_LOG_FORMAT", "log.format", &cfg.Log.Format)
 	if value := os.Getenv("KB_LIMITS_REQUEST_BODY"); value != "" {
 		size, err := ParseSize(value)
 		if err != nil {
 			return cfg, fmt.Errorf("KB_LIMITS_REQUEST_BODY: %w", err)
 		}
 		cfg.Limits.RequestBody = Size(size)
+		cfg.SetSource("limits.request_body", settings.SourceEnv)
 	}
 	if err := cfg.Validate(); err != nil {
 		return cfg, err
@@ -167,20 +194,22 @@ func LoadConfig(path string) (Config, error) {
 	return cfg, nil
 }
 
-func decodeConfig(data []byte, cfg *Config) error {
+// decodeConfig decodes the YAML file over cfg and returns the dotted keys it
+// set, so the settings page can name the file as their source.
+func decodeConfig(data []byte, cfg *Config) ([]string, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
-		return nil
+		return nil, nil
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return err
+		return nil, err
 	}
 	if len(doc.Content) == 0 {
-		return nil
+		return nil, nil
 	}
 	root := doc.Content[0]
 	if root.Kind != yaml.MappingNode {
-		return fmt.Errorf("configuration must be a mapping")
+		return nil, fmt.Errorf("configuration must be a mapping")
 	}
 	known := map[string]bool{
 		"listen": true, "base_url": true, "data_dir": true,
@@ -193,28 +222,44 @@ func decodeConfig(data []byte, cfg *Config) error {
 			continue
 		}
 		if !known[key] {
-			return fmt.Errorf("unknown key %q", key)
+			return nil, fmt.Errorf("unknown key %q", key)
 		}
 		filtered = append(filtered, root.Content[i], root.Content[i+1])
 	}
 	root.Content = filtered
 	encoded, err := yaml.Marshal(&doc)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(encoded))
 	dec.KnownFields(true)
 	if err := dec.Decode(cfg); err != nil {
-		return err
+		return nil, err
 	}
 	var extra any
 	if err := dec.Decode(&extra); err != io.EOF {
 		if err == nil {
-			return fmt.Errorf("more than one YAML document")
+			return nil, fmt.Errorf("more than one YAML document")
 		}
-		return err
+		return nil, err
 	}
-	return nil
+	var keys []string
+	var walk func(prefix string, node *yaml.Node)
+	walk = func(prefix string, node *yaml.Node) {
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			key := node.Content[i].Value
+			if prefix != "" {
+				key = prefix + "." + key
+			}
+			if value := node.Content[i+1]; value.Kind == yaml.MappingNode {
+				walk(key, value)
+			} else {
+				keys = append(keys, key)
+			}
+		}
+	}
+	walk("", root)
+	return keys, nil
 }
 
 // Validate checks the process configuration.
@@ -250,21 +295,64 @@ func (c Config) Validate() error {
 	if c.Checks.Workers <= 0 {
 		return fmt.Errorf("checks.workers must be positive")
 	}
-	for name, value := range map[string]string{
-		"checks.timeout": c.Checks.Timeout, "checks.change_budget": c.Checks.ChangeBudget,
-		"backup.every": c.Backup.Every,
-	} {
-		if value == "" {
-			continue
+	// The file layer of an application setting obeys the same rules as the
+	// database layer above it.
+	for _, kv := range c.applicationValues() {
+		if err := settings.ValidateStatic(kv.key, kv.value); err != nil {
+			return fmt.Errorf("%s: %w", kv.key, err)
 		}
-		if _, err := time.ParseDuration(value); err != nil {
-			return fmt.Errorf("%s %q: %w", name, value, err)
-		}
-	}
-	if c.Backup.Keep < 0 {
-		return fmt.Errorf("backup.keep must not be negative")
 	}
 	return nil
+}
+
+type keyValue struct{ key, value string }
+
+func (c Config) applicationValues() []keyValue {
+	return []keyValue{
+		{settings.BackupEnabled, strconv.FormatBool(c.Backup.Enabled)},
+		{settings.BackupDir, c.Backup.Dir},
+		{settings.BackupEvery, c.Backup.Every},
+		{settings.BackupKeep, strconv.Itoa(c.Backup.Keep)},
+		{settings.BackupOnStart, strconv.FormatBool(c.Backup.OnStart)},
+		{settings.ChecksWorkers, strconv.Itoa(c.Checks.Workers)},
+		{settings.ChecksTimeout, c.Checks.Timeout},
+		{settings.ChecksChangeBudget, c.Checks.ChangeBudget},
+	}
+}
+
+// SettingsBase is the layer under the database settings: each application
+// setting's value from the defaults, the file or the environment.
+func (c Config) SettingsBase() settings.Base {
+	base := settings.Base{}
+	for _, kv := range c.applicationValues() {
+		base[kv.key] = settings.Layered{Value: kv.value, Source: c.Source(kv.key)}
+	}
+	return base
+}
+
+// ProcessItems lists the process settings the settings page and API show,
+// with their sources. They are read-only and need a restart.
+func (c Config) ProcessItems() []settings.Item {
+	item := func(key, title, value, def string, kind settings.Kind, description string) settings.Item {
+		return settings.Item{
+			Key: key, Value: value, Default: def, Source: c.Source(key), Kind: kind,
+			Group: "server", Title: title, Description: description,
+		}
+	}
+	defaults := DefaultConfig()
+	after := item("backup.after", "Post-backup command", c.Backup.After, "", settings.KindCommand,
+		"Run with /bin/sh after each backup, with the backup path as $1. Configuration file only.")
+	after.Group = "backups"
+	return []settings.Item{
+		item("listen", "Listen address", c.Listen, defaults.Listen, settings.KindString, ""),
+		item("base_url", "Base URL", c.BaseURL, "", settings.KindString, "The public URL used for links and cookies."),
+		item("data_dir", "Data directory", c.DataDir, defaults.DataDir, settings.KindPath, ""),
+		item("log.level", "Log level", c.Log.Level, defaults.Log.Level, settings.KindString, ""),
+		item("log.format", "Log format", c.Log.Format, defaults.Log.Format, settings.KindString, ""),
+		item("limits.request_body", "Request body limit", strconv.FormatInt(int64(c.Limits.RequestBody), 10),
+			strconv.FormatInt(int64(defaults.Limits.RequestBody), 10), settings.KindSize, "The largest API request, including an import upload."),
+		after,
+	}
 }
 
 // DBPath returns the SQLite database path under data_dir.

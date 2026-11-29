@@ -149,39 +149,6 @@ func (s *Server) handleRevokeToken(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.store.Settings(r.Context())
-	if err != nil {
-		s.writeStoreError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, api.SettingsResponse{Settings: settings})
-}
-
-func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
-	var req api.SettingsWriteRequest
-	if !s.decodeJSON(w, r, &req) {
-		return
-	}
-	if req.Settings == nil {
-		writeError(w, r, http.StatusBadRequest, api.CodeInput, "settings is required", nil)
-		return
-	}
-	actor := s.actor(r)
-	for key, value := range req.Settings {
-		if err := s.store.SetSetting(r.Context(), key, value, actor); err != nil {
-			s.writeStoreError(w, r, err)
-			return
-		}
-	}
-	settings, err := s.store.Settings(r.Context())
-	if err != nil {
-		s.writeStoreError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, api.SettingsResponse{Settings: settings})
-}
-
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 	limit, err := queryIntDefault(r, "limit", 100, 1000)
 	if err != nil {

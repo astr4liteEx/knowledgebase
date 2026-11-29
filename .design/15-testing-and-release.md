@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | Unit | Domain validation, IDs/slugs, canonical bytes, diffs, template functions, defaults, key extraction, config parsing, table rendering. | `internal/domain`, `internal/render`, `internal/cli` |
 | Store | Migrations, entries/types/keys/links, revisions, changes, apply atomicity, FTS, tombstones, sync cursor, tokens, audit. | `internal/store` with temp SQLite |
-| Check runner | Staged directories, env scrub, exit codes, problem mapping, stages, timeouts, force-after-apply. | `internal/check` with fake scripts |
+| Check runner | Staged directories, env scrub, exit codes, problem mapping, stages, timeouts, force-after-apply, the workers bound. | `internal/check` with fake scripts |
+| Operations | Backups while serving, sidecars, retention, hooks, the scheduler, restore drills, export goldens, import round trips and conflicts, settings precedence, the data directory lock. | `internal/backup`, `internal/transfer`, `internal/settings`, `internal/datalock`, `cmd/kb-server` |
 | API | Handlers, auth matrix, CSRF, pagination, lookup, sync, error mapping, idempotency, limits. | `internal/server` with `httptest` |
 | CLI in-process | `run` with in-memory streams, flags, config precedence, records, exit codes, table vs JSON. | `internal/cli` |
 | Client/server | A real `httptest` server and a real client with a temp cache: propose, check, approve, sync, match, offline. | `internal/client`, `testdata` |

@@ -56,6 +56,7 @@ type dashboardData struct {
 	Recent         []domain.LogEntry
 	Audit          []store.AuditEntry
 	Warnings       []string
+	Backup         *backupSummary
 }
 
 func (s *Server) handleUIRoot(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +119,8 @@ func (s *Server) handleUIDashboard(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			data.Audit = audit
 		}
+		// Backup warnings reach admins through the page banners.
+		data.Backup = s.backupSummary(ctx)
 	}
 	if info, err := os.Stat(s.cfg.DBPath()); err == nil {
 		data.DBBytes = info.Size()

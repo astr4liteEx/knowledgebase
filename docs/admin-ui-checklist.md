@@ -60,6 +60,23 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
       does not.
 - [ ] The entry editor preview and validation update shortly after typing.
 
+### Settings, backups, export and import
+
+- [ ] Settings: each editable field shows its source; a reset box appears only
+      for database values; saving with nothing changed says so; an invalid
+      value keeps the typed text, marks the field and saves nothing.
+- [ ] "Back up now" shows the running notice, the status updates every two
+      seconds, and the page reloads once with the new backup in the list.
+- [ ] A backup link downloads the file with its name; `sha256sum -c` in the
+      backup directory agrees with the list.
+- [ ] A failed backup (point the directory at a file) shows a banner on every
+      admin page, and not for a review-only token.
+- [ ] Export downloads a `.jsonl` file; import's dry run of that file into a
+      server that has the entries lists every conflict with its line, and
+      offers no confirm button.
+- [ ] Import into an empty server: the dry run offers "Import N entries", the
+      confirm imports them and links the changes.
+
 ### Clipboard
 
 - [ ] "Copy record", "Copy Markdown" and the copy button on a newly created
@@ -72,6 +89,7 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
 | Date | Who | Result |
 | --- | --- | --- |
 | 2026-11-28 | build agent (automated Chromium pass) | Partial; see below. |
+| 2026-11-29 | build agent (automated Chromium pass, step 08 pages) | Partial; see below. |
 
 The 2026-11-28 pass drove headless Chromium through the DevTools protocol
 against a real `kb-server` with seeded data and the CSP on. It covered 25
@@ -91,3 +109,12 @@ Screenshots of light, dark and narrow layouts were reviewed.
 It could not judge keyboard order, focus visibility, screen reader output, a
 real clipboard copy or a person's `beforeunload` prompt. Those items remain
 open for the first human run.
+
+The 2026-11-29 pass drove headless Chromium 156 through the DevTools protocol
+against a real `kb-server` with backups, a post-backup command and imported
+entries. The dashboard, settings (at 1280 px and 390 px), export, import and
+audit pages and an import upload loaded with no CSP violation, console error
+or JavaScript exception; the only message was the refused import's intended
+422. Screenshots of the settings page and the import refusal report were
+reviewed. The same limits as the first pass apply: keyboard order, focus,
+screen readers and a person's judgement of the new items above remain open.

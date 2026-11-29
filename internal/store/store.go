@@ -10,13 +10,9 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/url"
-	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -43,66 +39,14 @@ type Store struct {
 	write *sql.DB
 	read  *sql.DB
 
-	writeMu sync.Mutex
-	now     func() time.Time
-	fts     bool
+	writeMu  sync.Mutex
+	now      func() time.Time
+	fts      bool
+	readOnly bool
 
 	// applyHook is a test seam: it runs before each op in Apply and can inject
 	// a failure to prove the transaction rolls back.
 	applyHook func(opIndex int) error
-}
-
-// Open opens or creates the database at path, runs embedded migrations and
-// prepares the FTS capability. The caller closes the store.
-func Open(path string) (*Store, error) {
-	if strings.TrimSpace(path) == "" {
-		return nil, fmt.Errorf("store: empty database path")
-	}
-	if path != ":memory:" {
-		dir := filepath.Dir(path)
-		if dir != "." && dir != "" {
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return nil, fmt.Errorf("store: create data directory: %w", err)
-			}
-		}
-	}
-
-	dsn := dataSourceName(path)
-	write, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("store: open writer: %w", err)
-	}
-	write.SetMaxOpenConns(1)
-	write.SetMaxIdleConns(1)
-	if err := write.Ping(); err != nil {
-		write.Close()
-		return nil, fmt.Errorf("store: ping writer: %w", err)
-	}
-	if path != ":memory:" {
-		if err := os.Chmod(path, 0o600); err != nil {
-			write.Close()
-			return nil, fmt.Errorf("store: set database mode: %w", err)
-		}
-	}
-	if err := migrate(write); err != nil {
-		write.Close()
-		return nil, err
-	}
-
-	read, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		write.Close()
-		return nil, fmt.Errorf("store: open reader: %w", err)
-	}
-	read.SetMaxOpenConns(4)
-	read.SetMaxIdleConns(4)
-
-	s := &Store{path: path, write: write, read: read, now: time.Now}
-	if err := s.ensureFTS(); err != nil {
-		s.Close()
-		return nil, err
-	}
-	return s, nil
 }
 
 func dataSourceName(path string) string {
@@ -118,7 +62,17 @@ func dataSourceName(path string) string {
 	if path == ":memory:" {
 		return "file::memory:?" + values.Encode()
 	}
-	u := url.URL{Scheme: "file", Path: path, RawQuery: values.Encode()}
+	return fileURI(path, values)
+}
+
+// fileURI builds a SQLite file: URI. The path is made absolute first: a
+// relative path such as the default ./data/kb.sqlite would otherwise become
+// file://data/kb.sqlite, which SQLite reads as a URI authority and refuses.
+func fileURI(path string, values url.Values) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: values.Encode()}
 	return u.String()
 }
 
@@ -141,7 +95,7 @@ func (s *Store) Close() error {
 			errs = append(errs, err)
 		}
 	}
-	if s.write != nil {
+	if s.write != nil && s.write != s.read {
 		if err := s.write.Close(); err != nil {
 			errs = append(errs, err)
 		}
@@ -167,10 +121,7 @@ func (s *Store) Health(ctx context.Context) error {
 	if err := s.read.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version != 1 {
-		return fmt.Errorf("store: schema version %d, want 1", version)
-	}
-	return nil
+	return schemaCurrent(version)
 }
 
 // Cursor returns the current sync sequence.
@@ -200,6 +151,9 @@ type dbtx interface {
 func (s *Store) withWrite(ctx context.Context, fn func(*sql.Conn) error) error {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if s.readOnly {
+		return ErrReadOnly
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -249,53 +203,6 @@ func setMeta(ctx context.Context, db dbtx, key, value string) error {
 		"INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
 		key, value)
 	return err
-}
-
-func migrate(db *sql.DB) error {
-	var current int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&current); err != nil {
-		return fmt.Errorf("store: read schema version: %w", err)
-	}
-	files, err := fs.Glob(migrationsFS, "migrations/*.sql")
-	if err != nil {
-		return err
-	}
-	sort.Strings(files)
-	for _, file := range files {
-		var version int
-		if _, err := fmt.Sscanf(filepath.Base(file), "%04d", &version); err != nil {
-			return fmt.Errorf("store: migration name %q: %w", file, err)
-		}
-		if version <= current {
-			continue
-		}
-		data, err := migrationsFS.ReadFile(file)
-		if err != nil {
-			return err
-		}
-		tx, err := db.Begin()
-		if err != nil {
-			return err
-		}
-		for _, statement := range strings.Split(string(data), ";") {
-			if strings.TrimSpace(statement) == "" {
-				continue
-			}
-			if _, err := tx.Exec(statement); err != nil {
-				tx.Rollback()
-				return fmt.Errorf("store: migration %s: %w", file, err)
-			}
-		}
-		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("store: set schema version %d: %w", version, err)
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-		current = version
-	}
-	return nil
 }
 
 func (s *Store) ensureFTS() error {

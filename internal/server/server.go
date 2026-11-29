@@ -17,10 +17,11 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/api"
+	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
 	"github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/kb/internal/settings"
 	"github.com/astr4liteEx/kb/internal/store"
 )
 
@@ -41,6 +42,10 @@ type Server struct {
 	renderer     *render.Engine
 	now          func() time.Time
 	uiTemplates  *template.Template
+	settings     *settings.Resolver
+	backups      *backup.Manager
+	imports      *importStage
+	banners      bannerCache
 }
 
 // New builds a server. The configuration must already be validated.
@@ -60,7 +65,10 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 		loginLimiter: newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
 	}
 	s.renderer = render.New()
-	s.changes = change.NewService(st, check.NewRunner(st, s.renderer))
+	s.settings = settings.New(st, cfg.SettingsBase(), cfg.ProcessItems())
+	s.changes = change.NewService(st, s.newRunner())
+	s.backups = backup.NewManager(st, s.backupConfig, cfg.Backup.After, logger)
+	s.imports = newImportStage()
 	ui, err := s.parseUITemplates()
 	if err != nil {
 		return nil, fmt.Errorf("server: parse admin templates: %w", err)
@@ -80,22 +88,35 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 // Handler returns the middleware-wrapped HTTP handler.
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// WithClock sets the clock used for relative times in the admin UI.
+// WithClock sets the clock used for relative times in the admin UI and for
+// backup ages and names.
 func (s *Server) WithClock(now func() time.Time) *Server {
 	if now != nil {
 		s.now = now
+		s.backups.Now = now
 	}
 	return s
 }
 
 // WithChanges replaces the default change service, used by the command to
-// start the check worker with the process context.
+// start the check worker with the process context. A runner without its own
+// settings provider reads the checks.* settings.
 func (s *Server) WithChanges(service *change.Service) *Server {
 	if service != nil {
+		if runner := service.Runner(); runner != nil && runner.Defaults == nil {
+			runner.Defaults = s.CheckSettings
+		}
 		s.changes = service
 	}
 	return s
 }
+
+// Backups returns the backup manager, so the command can start the
+// scheduler with the process context.
+func (s *Server) Backups() *backup.Manager { return s.backups }
+
+// Settings returns the settings resolver.
+func (s *Server) Settings() *settings.Resolver { return s.settings }
 
 // Serve runs the HTTP server until ctx is cancelled, then shuts down
 // gracefully.
@@ -175,6 +196,12 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/api/v1/settings", s.scope(store.ScopeAdmin, s.handleSettings)},
 		{"PUT", "/api/v1/settings", s.scope(store.ScopeAdmin, s.handleUpdateSettings)},
 		{"GET", "/api/v1/audit", s.scope(store.ScopeAdmin, s.handleAudit)},
+
+		{"GET", "/api/v1/backups", s.scope(store.ScopeAdmin, s.handleBackups)},
+		{"POST", "/api/v1/backups", s.scope(store.ScopeAdmin, s.handleCreateBackup)},
+		{"GET", "/api/v1/backups/{name}", s.scope(store.ScopeAdmin, s.handleDownloadBackup)},
+		{"GET", "/api/v1/export", s.scope(store.ScopeAdmin, s.handleExport)},
+		{"POST", "/api/v1/import", s.scope(store.ScopeAdmin, s.handleImport)},
 
 		{"POST", "/api/v1/changes", s.scope(store.ScopePropose, s.handleCreateChange)},
 		{"GET", "/api/v1/changes", s.scopeAny([]string{store.ScopePropose, store.ScopeReview, store.ScopeAdmin}, s.handleChanges)},
@@ -263,7 +290,16 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/admin/tokens/{id}/revoke", s.ui(store.ScopeAdmin, s.handleUITokenRevoke)},
 		{"POST", "/admin/tokens/{id}/revoke", s.uiAction(store.ScopeAdmin, s.handleUITokenRevokeSubmit)},
 		{"GET", "/admin/settings", s.ui(store.ScopeAdmin, s.handleUISettings)},
+		{"POST", "/admin/settings", s.uiAction(store.ScopeAdmin, s.handleUISettingsSave)},
 		{"POST", "/admin/settings/checks", s.uiAction(store.ScopeAdmin, s.handleUISettingsChecks)},
+		{"GET", "/admin/backups/status", s.ui(store.ScopeAdmin, s.handleUIBackupStatus)},
+		{"POST", "/admin/backups", s.uiAction(store.ScopeAdmin, s.handleUIBackupNow)},
+		{"GET", "/admin/backups/{name}", s.ui(store.ScopeAdmin, s.handleUIBackupDownload)},
+		{"GET", "/admin/export", s.ui(store.ScopeAdmin, s.handleUIExport)},
+		{"GET", "/admin/export/download", s.ui(store.ScopeAdmin, s.handleUIExportDownload)},
+		{"GET", "/admin/import", s.ui(store.ScopeAdmin, s.handleUIImport)},
+		{"POST", "/admin/import", s.uiAction(store.ScopeAdmin, s.handleUIImportCheck)},
+		{"POST", "/admin/import/confirm", s.uiAction(store.ScopeAdmin, s.handleUIImportConfirm)},
 	}
 }
 

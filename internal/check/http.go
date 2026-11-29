@@ -35,7 +35,7 @@ func (r *Runner) runHTTP(ctx context.Context, run domain.CheckRun, def Definitio
 		}
 	}
 	client := &http.Client{
-		Timeout: def.TimeoutDuration(),
+		Timeout: r.timeoutFor(ctx, def),
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

@@ -238,6 +238,18 @@ If any step fails, the transaction rolls back; the change is marked `stale`
 (for a revision conflict) or `failed` (for an infrastructure error), and
 nothing is published.
 
+## Imports
+
+An import (`kb-server import`, `POST /api/v1/import`, the admin UI) is an
+admin operation, like a type import, and does not enter the review queue. Its
+entries still go through changes: add ops in changes of at most 500, applied
+in one transaction, each with the importing admin as author and reviewer and
+an `x-kb-import` member naming the import. Structural validation runs on
+every change against the import's final state; policy checks do not run,
+because the records come from an admin and usually from another kb-server
+whose checks passed. A conflict or an invalid record refuses the whole import.
+See [13 — Operations](13-operations.md) and ADR 0003.
+
 ## History, revert and cleanup
 
 ### Entry history

@@ -16,6 +16,7 @@ const (
 	KindServerInfo = "kb-server-info"
 	KindRender     = "kb-render"
 	KindCheckInput = "kb-check-input"
+	KindExport     = "kb-export"
 
 	// KindProblem is rpt's record kind; rpt owns its schema. kb reads and
 	// emits it but never publishes a second definition.
@@ -38,6 +39,7 @@ var schemaVersions = map[string]int{
 	KindServerInfo: SchemaVersion,
 	KindRender:     SchemaVersion,
 	KindCheckInput: SchemaVersion,
+	KindExport:     SchemaVersion,
 }
 
 // CurrentSchemaVersion returns the schema version this package reads and

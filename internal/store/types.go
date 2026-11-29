@@ -62,55 +62,63 @@ func (s *Store) PutType(ctx context.Context, typ *domain.Type, baseRev string, a
 		if entryProblems.HasErrors() {
 			return validationError(entryProblems)
 		}
-		rev, err := domain.ComputeTypeRev(typ)
-		if err != nil {
-			return err
-		}
-		typ.Rev = rev
-		data, err := json.Marshal(typ)
-		if err != nil {
-			return err
-		}
-		seq, err := nextSeq(ctx, conn)
-		if err != nil {
-			return err
-		}
-		_, err = conn.ExecContext(ctx, `
-			INSERT INTO types (name, rev, updated_seq, updated_at, data)
-			VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT(name) DO UPDATE SET
-				rev = excluded.rev,
-				updated_seq = excluded.updated_seq,
-				updated_at = excluded.updated_at,
-				data = excluded.data`,
-			typ.Name, typ.Rev, seq, typ.UpdatedAt, string(data))
-		if err != nil {
-			return err
-		}
-		if _, err := conn.ExecContext(ctx, "DELETE FROM type_keys WHERE type_name = ?", typ.Name); err != nil {
-			return err
-		}
-		for _, binding := range typ.Keys {
-			if _, err := conn.ExecContext(ctx,
-				"INSERT INTO type_keys (type_name, key_name) VALUES (?, ?)",
-				typ.Name, binding.Name); err != nil {
-				return err
-			}
-		}
-		action := "type.create"
-		if exists {
-			action = "type.update"
-		}
-		detail, _ := json.Marshal(map[string]string{"before": oldData, "after": string(data)})
-		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
-			Action: action, Target: typ.Name, Detail: string(detail),
-		}, now)
+		return storeTypeTx(ctx, conn, typ, exists, oldData, actor, now)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return typ, nil
+}
+
+// storeTypeTx computes a validated type's revision and writes its row, key
+// bindings, sync sequence and audit record inside the caller's transaction.
+// typ.UpdatedAt must already be set.
+func storeTypeTx(ctx context.Context, conn *sql.Conn, typ *domain.Type, exists bool, oldData string, actor Actor, now string) error {
+	typ.Rev = ""
+	rev, err := domain.ComputeTypeRev(typ)
+	if err != nil {
+		return err
+	}
+	typ.Rev = rev
+	data, err := json.Marshal(typ)
+	if err != nil {
+		return err
+	}
+	seq, err := nextSeq(ctx, conn)
+	if err != nil {
+		return err
+	}
+	_, err = conn.ExecContext(ctx, `
+		INSERT INTO types (name, rev, updated_seq, updated_at, data)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(name) DO UPDATE SET
+			rev = excluded.rev,
+			updated_seq = excluded.updated_seq,
+			updated_at = excluded.updated_at,
+			data = excluded.data`,
+		typ.Name, typ.Rev, seq, typ.UpdatedAt, string(data))
+	if err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "DELETE FROM type_keys WHERE type_name = ?", typ.Name); err != nil {
+		return err
+	}
+	for _, binding := range typ.Keys {
+		if _, err := conn.ExecContext(ctx,
+			"INSERT INTO type_keys (type_name, key_name) VALUES (?, ?)",
+			typ.Name, binding.Name); err != nil {
+			return err
+		}
+	}
+	action := "type.create"
+	if exists {
+		action = "type.update"
+	}
+	detail, _ := json.Marshal(map[string]string{"before": oldData, "after": string(data)})
+	return appendAudit(ctx, conn, AuditEntry{
+		Time: now, ActorID: actor.ID, ActorName: actor.Name,
+		Action: action, Target: typ.Name, Detail: string(detail),
+	}, now)
 }
 
 // Type returns one type by name.
@@ -227,43 +235,50 @@ func (s *Store) PutKey(ctx context.Context, key *domain.KeyDef, baseRev string, 
 		if entryProblems.HasErrors() {
 			return validationError(entryProblems)
 		}
-		rev, err := domain.ComputeKeyRev(key)
-		if err != nil {
-			return err
-		}
-		key.Rev = rev
-		data, err := json.Marshal(key)
-		if err != nil {
-			return err
-		}
-		seq, err := nextSeq(ctx, conn)
-		if err != nil {
-			return err
-		}
-		_, err = conn.ExecContext(ctx, `
-			INSERT INTO key_defs (name, rev, updated_seq, data)
-			VALUES (?, ?, ?, ?)
-			ON CONFLICT(name) DO UPDATE SET
-				rev = excluded.rev,
-				updated_seq = excluded.updated_seq,
-				data = excluded.data`,
-			key.Name, key.Rev, seq, string(data))
-		if err != nil {
-			return err
-		}
-		action := "key.create"
-		if exists {
-			action = "key.update"
-		}
-		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
-			Action: action, Target: key.Name, Detail: string(data),
-		}, now)
+		return storeKeyTx(ctx, conn, key, exists, actor, now)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return key, nil
+}
+
+// storeKeyTx computes a validated key definition's revision and writes its
+// row, sync sequence and audit record inside the caller's transaction.
+func storeKeyTx(ctx context.Context, conn *sql.Conn, key *domain.KeyDef, exists bool, actor Actor, now string) error {
+	key.Rev = ""
+	rev, err := domain.ComputeKeyRev(key)
+	if err != nil {
+		return err
+	}
+	key.Rev = rev
+	data, err := json.Marshal(key)
+	if err != nil {
+		return err
+	}
+	seq, err := nextSeq(ctx, conn)
+	if err != nil {
+		return err
+	}
+	_, err = conn.ExecContext(ctx, `
+		INSERT INTO key_defs (name, rev, updated_seq, data)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(name) DO UPDATE SET
+			rev = excluded.rev,
+			updated_seq = excluded.updated_seq,
+			data = excluded.data`,
+		key.Name, key.Rev, seq, string(data))
+	if err != nil {
+		return err
+	}
+	action := "key.create"
+	if exists {
+		action = "key.update"
+	}
+	return appendAudit(ctx, conn, AuditEntry{
+		Time: now, ActorID: actor.ID, ActorName: actor.Name,
+		Action: action, Target: key.Name, Detail: string(data),
+	}, now)
 }
 
 // Key returns one key definition by name.

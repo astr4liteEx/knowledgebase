@@ -329,3 +329,72 @@ func TestMissingSetIsFailed(t *testing.T) {
 		t.Fatalf("runs = %#v", outcome.Runs)
 	}
 }
+
+// The workers setting bounds the checks that run at once, across a stage,
+// and the default timeout applies to a check without its own.
+func TestWorkersSettingBoundsParallelChecksAndTimeout(t *testing.T) {
+	st := runnerStore(t)
+	ctx := context.Background()
+	shared := t.TempDir()
+	script := filepath.Join(t.TempDir(), "slow.sh")
+	// Each run marks itself, waits, counts the runs marked at that moment
+	// and records the count.
+	if err := os.WriteFile(script, []byte(`#!/bin/sh
+d="$1"
+touch "$d/run.$$"
+sleep 0.3
+ls "$d" | grep -c '^run\.' >> "$d.counts"
+rm "$d/run.$$"
+`), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for i := 0; i < 3; i++ {
+		name := fmt.Sprintf("slow-%d", i)
+		names = append(names, name)
+		def := check.Definition{
+			Name: name, Kind: check.KindCommand, Enabled: true, Required: true,
+			Timeout: "10s", Config: map[string]any{"command": script, "args": []any{shared}, "format": "none"},
+		}
+		if err := check.SaveDefinition(ctx, st, def, store.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.PutType(ctx, testType("slow-note", "slow"), "", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := check.SaveSet(ctx, st, check.Set{Name: "slow", Stages: [][]string{names}}, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	entry := testEntry("kb_01arz3ndektsv4rrffq69g5fav", "slow-note", []string{"web"})
+	snapshot, _ := st.Snapshot(ctx)
+	runner := check.NewRunner(st, nil)
+	runner.Defaults = func(context.Context) check.Settings { return check.Settings{Workers: 1} }
+	outcome := runner.Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
+	if outcome.Status != domain.ChangeReady || len(outcome.Runs) != 3 {
+		t.Fatalf("outcome = %#v", outcome)
+	}
+	counts, err := os.ReadFile(shared + ".counts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Fields(string(counts)); strings.Join(got, ",") != "1,1,1" {
+		t.Fatalf("checks running at once with 1 worker = %v", got)
+	}
+	if runner.Active() != 0 {
+		t.Fatalf("active after the run = %d", runner.Active())
+	}
+
+	// A check without its own timeout takes the setting's.
+	hang := filepath.Join(t.TempDir(), "hang.sh")
+	if err := os.WriteFile(hang, []byte("#!/bin/sh\nsleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	def := check.Definition{Name: "hang", Kind: check.KindCommand, Enabled: true, Required: true, Config: map[string]any{"command": hang, "format": "none"}}
+	runner.Defaults = func(context.Context) check.Settings { return check.Settings{Timeout: 200 * time.Millisecond} }
+	start := time.Now()
+	run := runner.RunDefinition(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot, def)
+	if run.Status != domain.CheckFailed || !strings.Contains(run.Error, "timed out after 200ms") || time.Since(start) > 10*time.Second {
+		t.Fatalf("default timeout run = %#v after %s", run, time.Since(start))
+	}
+}

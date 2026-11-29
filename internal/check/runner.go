@@ -17,7 +17,6 @@ import (
 const (
 	defaultMaxOutput   = 4 * 1024 * 1024
 	defaultMaxProblems = 10000
-	parallelChecks     = 2
 )
 
 // Runner resolves check sets and executes checks for one change.
@@ -28,6 +27,11 @@ type Runner struct {
 	MaxOutput   int
 	MaxProblems int
 	TempRoot    string
+	// Defaults supplies the run-time settings (parallel checks, default
+	// timeout, change budget); nil uses DefaultSettings.
+	Defaults func(context.Context) Settings
+
+	gate gate
 }
 
 // NewRunner builds a runner with the documented defaults.
@@ -86,6 +90,10 @@ func (r *Runner) RunDefinition(ctx context.Context, change *domain.Change, snaps
 	if err != nil {
 		return r.failedRun(def.Name, 1, err)
 	}
+	if err := r.gate.acquire(ctx, r.CurrentSettings(ctx).Workers); err != nil {
+		return r.failedRun(def.Name, 1, fmt.Errorf("check did not start: %w", err))
+	}
+	defer r.gate.release()
 	return r.runOne(ctx, def, 1, change, snapshot, staged)
 }
 
@@ -234,14 +242,18 @@ func (r *Runner) stages(ctx context.Context, change *domain.Change, snapshot *do
 
 func (r *Runner) runStage(ctx context.Context, st stage, change *domain.Change, snapshot *domain.MapWorld, staged *stagedChange) []domain.CheckRun {
 	runs := make([]domain.CheckRun, len(st.checks))
-	sem := make(chan struct{}, parallelChecks)
 	var wg sync.WaitGroup
 	for i, def := range st.checks {
 		wg.Add(1)
 		go func(i int, def Definition) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
+			// The gate is shared by every change, so the workers setting
+			// bounds all running checks, not only this stage's.
+			if err := r.gate.acquire(ctx, r.CurrentSettings(ctx).Workers); err != nil {
+				runs[i] = r.failedRun(def.Name, st.number, fmt.Errorf("check did not start: %w", err))
+				return
+			}
+			defer r.gate.release()
 			runs[i] = r.runOne(ctx, def, st.number, change, snapshot, staged)
 		}(i, def)
 	}

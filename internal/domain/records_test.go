@@ -78,6 +78,13 @@ func goldenRecords() []Record {
 			Entries: []Entry{*fixtureEntry()},
 			Removed: []Entry{},
 		},
+		ExportHeader{
+			Kind: KindExport, SchemaVersion: SchemaVersion, Format: ExportFormat,
+			ExportedAt: fixtureTime,
+			Server:     ExportServer{Name: "kb", Version: "0.0.0-dev"},
+			API:        1, Cursor: 42,
+			Counts: ExportCounts{Types: 1, Keys: 1, Entries: 1},
+		},
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/domain"
@@ -107,7 +108,14 @@ func (s *Server) decodeJSON(w http.ResponseWriter, r *http.Request, target any) 
 
 func (s *Server) readForm(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.RequestBodyLimit())
-	if err := r.ParseForm(); err != nil {
+	parse := r.ParseForm
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		// The import upload is the one multipart form. ParseForm skips
+		// multipart bodies, so parse it here, in memory: the body cap
+		// already bounds it, and nothing spills to temporary files.
+		parse = func() error { return r.ParseMultipartForm(s.cfg.RequestBodyLimit()) }
+	}
+	if err := parse(); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			writeError(w, r, http.StatusRequestEntityTooLarge, api.CodeLimit, "form body is too large", nil)

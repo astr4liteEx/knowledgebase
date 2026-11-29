@@ -181,13 +181,25 @@ cannot recover an old token.
 
 ### Settings and backups
 
-- Server info (read-only): version, API/schema, data dir, DB size, base URL.
+- Server info (read-only): version, API/schema, data dir, DB size, base URL,
+  and every process setting with the layer that set it.
 - Backups: enabled, directory, every, keep, on-start, last status; "Back up
   now"; list with size/time/download; post-backup hook (command from config,
-  not editable unless admin).
-- Checks defaults: parallel workers, per-check timeout, change budget.
+  shown read-only; it is never editable in the UI because it runs a command).
+- Checks defaults: parallel workers, per-check timeout, change budget. The
+  global check set is shown here and edited on the Checks page.
+- Each editable setting shows its source and, when the database sets it, a
+  reset to the value underneath. Saving stores only changed values.
 - Limits (read-only defaults in v1).
-- Export: JSONL download; import is CLI/admin with dry-run.
+- Export: a page with the counts and a JSONL download.
+- Import: upload an export for a dry run, read the report (what would be
+  created, what is unchanged, every problem with its line), then confirm. The
+  upload waits in memory for 30 minutes and only its uploader can confirm it.
+- A running backup shows on the settings page, which polls every 2 seconds
+  and reloads when it finishes. Without JavaScript, reload by hand.
+- Backup warnings (a failed backup, a failed hook, a last success older than
+  two intervals) are banners on every page for admins; the dashboard shows
+  the last backup's age and a "Back up now" action.
 - No editing of process settings (listen, data dir) in the UI; those are file
   configuration and require a restart.
 

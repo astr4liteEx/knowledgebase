@@ -13,7 +13,7 @@
 </div>
 
 > [!IMPORTANT]
-> This repository is at the design and scaffold stage. The design is locked in [`.design/`](.design/README.md), the implementation is broken into steps in [`.build/`](.build/README.md), and `kb-server` now serves the read, change and check API and the admin UI, while `kb` remains a usage-only stub. Nothing is released yet.
+> This repository is at the design and scaffold stage. The design is locked in [`.design/`](.design/README.md), the implementation is broken into steps in [`.build/`](.build/README.md), and `kb-server` now serves the read, change and check API and the admin UI, takes scheduled and manual backups, restores, exports and imports, while `kb` remains a usage-only stub. Nothing is released yet.
 
 `kb` is a central store for knowledge that other tools reuse: report finding and page text, scanner-to-report correlations, and command cheatsheets for tools such as [navi](https://github.com/denisidoro/navi) and [Arsenal](https://github.com/Orange-Cyberdefense/arsenal). A server holds the data, its admin UI and its review pipeline. A CLI queries it, caches it and proposes changes, and emits records that chain with [rpt](https://github.com/astr4liteEx/rpt), [nessie](https://github.com/astr4liteEx/nessie) and [themis](https://github.com/astr4liteEx/themis).
 
@@ -40,6 +40,27 @@ extensions/         starter kb-<name> extensions
 docs/adr/           hard-to-reverse decisions
 ```
 
+## Server operations
+
+`kb-server` holds a lock on its data directory while it serves. The commands
+that only read the database are safe beside it; the ones that write it refuse
+to run until the server stops.
+
+| Command | Does | Beside a running server |
+| --- | --- | --- |
+| `kb-server backup now` | Takes a verified `VACUUM INTO` snapshot with a SHA-256 sidecar, prunes to `backup.keep` and runs `backup.after` | yes (read-only) |
+| `kb-server backup list` | Lists the backups in the backup directory | yes |
+| `kb-server backup verify [name\|path]...` | Checks each backup's sidecar hash and integrity | yes |
+| `kb-server verify` | Checks the live database's schema and integrity | yes (read-only) |
+| `kb-server export [--out file]` | Writes the JSON Lines export: header, types, keys, published entries | yes (read-only) |
+| `kb-server restore --from file --data dir` | Verifies a backup and puts it in place, keeping the old database | no |
+| `kb-server import [--dry-run] <file\|->` | Imports an export, all or nothing | no (use `POST /api/v1/import`) |
+
+The admin UI's Settings page edits the backup schedule and check defaults,
+takes and downloads backups, and links the export and import pages. A backup
+is the database; an export is records for portability and review. See
+[13 — Operations](.design/13-operations.md).
+
 ## Development
 
 The toolchain is Go 1.27. From the repository root:
@@ -48,8 +69,8 @@ The toolchain is Go 1.27. From the repository root:
 scripts/check.sh
 ```
 
-At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, and a static build of both binaries. Later steps add client and integration tests and the container smoke test.
+At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, backups, restore drills, the export golden and import round trips, settings, and a static build of both binaries. Later steps add client and integration tests and the container smoke test.
 
 ## Status
 
-The next work is build step 08 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.
+The next work is build step 09 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.

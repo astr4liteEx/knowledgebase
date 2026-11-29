@@ -45,7 +45,7 @@ func (r *Runner) runCommand(ctx context.Context, run domain.CheckRun, def Defini
 		run.Error = fmt.Sprintf("unknown check format %q", format)
 		return run
 	}
-	timeout := def.TimeoutDuration()
+	timeout := r.timeoutFor(ctx, def)
 	execCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(execCtx, command, args...)

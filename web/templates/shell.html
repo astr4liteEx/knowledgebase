@@ -48,7 +48,7 @@
 </header>
 <main id="main" tabindex="-1">
 {{if .Notice}}<div class="notice" role="status">{{.Notice}}</div>{{end}}
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}{{range .Banners}}<div class="warning-banner" role="alert">{{.}}</div>{{end}}
 {{end}}
 
 {{define "foot"}}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -45,7 +46,6 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 		now = s.now()
 	}
 	now = now.UTC().Truncate(time.Second)
-	nowStr := now.Format(time.RFC3339)
 
 	var result *ApplyResult
 	err := s.withWrite(ctx, func(conn *sql.Conn) error {
@@ -86,59 +86,12 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 			return validationError(p)
 		}
 
-		seq, err := nextSeq(ctx, conn)
+		applied, touched, removed, err := s.writeChangeTx(ctx, conn, change, world, now, false)
 		if err != nil {
 			return err
 		}
-		applied := *change
-		applied.Status = domain.ChangeApplied
-		applied.Sequence = seq
-		applied.AppliedAt = nowStr
-		applied.UpdatedAt = nowStr
-		if applied.CreatedAt == "" {
-			applied.CreatedAt = nowStr
-		}
-		appliedData, err := json.Marshal(&applied)
-		if err != nil {
+		if err := insertLinks(ctx, conn, touched); err != nil {
 			return err
-		}
-		if err := upsertChange(ctx, conn, &applied, string(appliedData)); err != nil {
-			return err
-		}
-		if err := replaceChangeOps(ctx, conn, &applied); err != nil {
-			return err
-		}
-
-		touched := make(map[string]*domain.Entry, len(applied.Ops))
-		removed := make([]string, 0)
-		for i := range applied.Ops {
-			if s.applyHook != nil {
-				if err := s.applyHook(i); err != nil {
-					return err
-				}
-			}
-			entry, err := applyOne(ctx, conn, s, &applied.Ops[i], world, seq, applied.ID, now)
-			if err != nil {
-				return err
-			}
-			touched[applied.Ops[i].EntryID] = entry
-			if applied.Ops[i].Op == domain.OpRemove {
-				removed = append(removed, applied.Ops[i].EntryID)
-			}
-		}
-		// Links are inserted after every entry row exists, so an add may link
-		// to another add later in the same change.
-		for id, entry := range touched {
-			if entry.Status != domain.StatusPublished {
-				continue
-			}
-			for _, link := range entry.Links {
-				if _, err := conn.ExecContext(ctx,
-					"INSERT INTO entry_links (from_id, relation, to_id) VALUES (?, ?, ?)",
-					id, link.Relation, link.Target); err != nil {
-					return fmt.Errorf("store: link %s -%s-> %s: %w", id, link.Relation, link.Target, err)
-				}
-			}
 		}
 		for _, id := range removed {
 			var incoming int
@@ -150,24 +103,7 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 				return fmt.Errorf("%w: entry %s still has %d incoming links", ErrInUse, id, incoming)
 			}
 		}
-		if err := writeChangelog(ctx, conn, &applied, touched, seq, nowStr); err != nil {
-			return err
-		}
-		audit := AuditEntry{
-			Time: nowStr, ActorID: applied.Author.ID, ActorName: applied.Author.Name,
-			Action: "change.apply", Target: applied.ID, Detail: applied.ForceReason,
-		}
-		if applied.Forced {
-			audit.Action = "change.force"
-			if applied.Reviewer != nil {
-				audit.ActorID = applied.Reviewer.ID
-				audit.ActorName = applied.Reviewer.Name
-			}
-		}
-		if err := appendAudit(ctx, conn, audit, nowStr); err != nil {
-			return err
-		}
-		result = &ApplyResult{Sequence: seq, Change: &applied}
+		result = &ApplyResult{Sequence: applied.Sequence, Change: applied}
 		return nil
 	})
 	if err != nil {
@@ -176,7 +112,100 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 	return result, nil
 }
 
-func applyOne(ctx context.Context, conn *sql.Conn, s *Store, op *domain.Op, world *domain.MapWorld, seq int64, changeID string, now time.Time) (*domain.Entry, error) {
+// writeChangeTx commits one validated change inside the caller's write
+// transaction: it allocates the change's sequence, stores the applied change
+// and its ops, writes every entry row, revision and index, the changelog and
+// the audit record. Links are left to the caller, which inserts them once
+// every entry row exists. keepTimes keeps an added entry's own created_at and
+// updated_at, which an import uses so revisions survive the round trip.
+func (s *Store) writeChangeTx(ctx context.Context, conn *sql.Conn, change *domain.Change, world *domain.MapWorld, now time.Time, keepTimes bool) (*domain.Change, map[string]*domain.Entry, []string, error) {
+	nowStr := now.Format(time.RFC3339)
+	seq, err := nextSeq(ctx, conn)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	applied := *change
+	applied.Status = domain.ChangeApplied
+	applied.Sequence = seq
+	applied.AppliedAt = nowStr
+	applied.UpdatedAt = nowStr
+	if applied.CreatedAt == "" {
+		applied.CreatedAt = nowStr
+	}
+	appliedData, err := json.Marshal(&applied)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := upsertChange(ctx, conn, &applied, string(appliedData)); err != nil {
+		return nil, nil, nil, err
+	}
+	if err := replaceChangeOps(ctx, conn, &applied); err != nil {
+		return nil, nil, nil, err
+	}
+
+	touched := make(map[string]*domain.Entry, len(applied.Ops))
+	removed := make([]string, 0)
+	for i := range applied.Ops {
+		if s.applyHook != nil {
+			if err := s.applyHook(i); err != nil {
+				return nil, nil, nil, err
+			}
+		}
+		entry, err := applyOne(ctx, conn, s, &applied.Ops[i], world, seq, applied.ID, now, keepTimes)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		touched[applied.Ops[i].EntryID] = entry
+		if applied.Ops[i].Op == domain.OpRemove {
+			removed = append(removed, applied.Ops[i].EntryID)
+		}
+	}
+	if err := writeChangelog(ctx, conn, &applied, touched, seq, nowStr); err != nil {
+		return nil, nil, nil, err
+	}
+	audit := AuditEntry{
+		Time: nowStr, ActorID: applied.Author.ID, ActorName: applied.Author.Name,
+		Action: "change.apply", Target: applied.ID, Detail: applied.ForceReason,
+	}
+	if applied.Forced {
+		audit.Action = "change.force"
+		if applied.Reviewer != nil {
+			audit.ActorID = applied.Reviewer.ID
+			audit.ActorName = applied.Reviewer.Name
+		}
+	}
+	if err := appendAudit(ctx, conn, audit, nowStr); err != nil {
+		return nil, nil, nil, err
+	}
+	return &applied, touched, removed, nil
+}
+
+// insertLinks writes the outgoing links of published entries. It runs after
+// every entry row of the transaction exists, so an add may link to another
+// add later in the same change, or in a later change of the same import.
+func insertLinks(ctx context.Context, conn *sql.Conn, touched map[string]*domain.Entry) error {
+	ids := make([]string, 0, len(touched))
+	for id := range touched {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		entry := touched[id]
+		if entry.Status != domain.StatusPublished {
+			continue
+		}
+		for _, link := range entry.Links {
+			if _, err := conn.ExecContext(ctx,
+				"INSERT INTO entry_links (from_id, relation, to_id) VALUES (?, ?, ?)",
+				id, link.Relation, link.Target); err != nil {
+				return fmt.Errorf("store: link %s -%s-> %s: %w", id, link.Relation, link.Target, err)
+			}
+		}
+	}
+	return nil
+}
+
+func applyOne(ctx context.Context, conn *sql.Conn, s *Store, op *domain.Op, world *domain.MapWorld, seq int64, changeID string, now time.Time, keepTimes bool) (*domain.Entry, error) {
 	nowStr := now.Format(time.RFC3339)
 	var current *domain.Entry
 	var currentData string
@@ -208,7 +237,9 @@ func applyOne(ctx context.Context, conn *sql.Conn, s *Store, op *domain.Op, worl
 		if entry.CreatedAt == "" {
 			entry.CreatedAt = nowStr
 		}
-		entry.UpdatedAt = nowStr
+		if !keepTimes || entry.UpdatedAt == "" {
+			entry.UpdatedAt = nowStr
+		}
 		entry.Rev = ""
 		rev, err := domain.ComputeRev(entry)
 		if err != nil {

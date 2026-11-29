@@ -27,10 +27,12 @@ import (
 var testClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 
 type testServer struct {
-	server *Server
-	store  *store.Store
-	admin  string
-	client string
+	server    *Server
+	store     *store.Store
+	admin     string
+	client    string
+	dataDir   string
+	backupDir string
 }
 
 func newTestServer(t *testing.T) *testServer {
@@ -62,6 +64,7 @@ func newTestServer(t *testing.T) *testServer {
 	cfg := DefaultConfig()
 	cfg.DataDir = t.TempDir()
 	cfg.Listen = "127.0.0.1:0"
+	cfg.Backup.Dir = filepath.Join(t.TempDir(), "backups")
 	srv, err := New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +75,7 @@ func newTestServer(t *testing.T) *testServer {
 	runner := check.NewRunner(st, render.New())
 	runner.Now = func() time.Time { return testClock }
 	srv.WithChanges(change.NewService(st, runner).WithClock(func() time.Time { return testClock }))
-	return &testServer{server: srv, store: st, admin: admin, client: client}
+	return &testServer{server: srv, store: st, admin: admin, client: client, dataDir: cfg.DataDir, backupDir: cfg.Backup.Dir}
 }
 
 func mustKeys(t *testing.T) []*domain.KeyDef {

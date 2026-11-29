@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/domain"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
@@ -36,6 +37,7 @@ type uiPage struct {
 	CanReview   bool
 	CanForce    bool
 	ReviewCount int
+	Banners     []string
 
 	Data any
 
@@ -61,6 +63,8 @@ func (s *Server) parseUITemplates() (*template.Template, error) {
 		"add":           func(a, b int) int { return a + b },
 		"sub":           func(a, b int) int { return a - b },
 		"markdown":      renderMarkdown,
+		"interval":      backup.FormatDuration,
+		"sizeText":      sizeText,
 	}
 	return template.New("kb").Funcs(funcs).ParseFS(web.Files, "templates/*.html")
 }
@@ -90,6 +94,7 @@ func (s *Server) newUIPage(r *http.Request, title, active string) *uiPage {
 	}
 	if page.CanReview {
 		page.ReviewCount = s.reviewCount(r.Context())
+		page.Banners = s.pageBanners(r.Context(), page.CanAdmin)
 	}
 	return page
 }
@@ -303,6 +308,15 @@ func humanBytes(n int64) string {
 		return fmt.Sprintf("%d %s", n, units[unit])
 	}
 	return fmt.Sprintf("%.1f %s", value, units[unit])
+}
+
+// sizeText shows a byte count setting such as limits.request_body.
+func sizeText(value string) string {
+	n, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return value
+	}
+	return humanBytes(n)
 }
 
 func displayValue(value any) string {

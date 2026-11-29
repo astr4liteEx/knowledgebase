@@ -15,14 +15,11 @@ can proceed; resolve it in the step that first needs the answer.
 | 8 | Tag metadata in sync | No; tags are strings derived from entries. Descriptions/aliases are v1.1. | 10/11 |
 | 9 | FTS5 support in `modernc.org/sqlite` | Verify in step 04; fall back to indexed `LIKE` for `--query` if absent, with a warning in `status`. | 04 |
 | 10 | Check problem count cap | 10,000 per run, then truncate with a problem saying so. | 06 |
-| 11 | Import conflict policy | Refuse on ID/slug collision; `--dry-run` reports; no replace mode in v1. | 08 |
 | 12 | `kb render --json` payload | Records with `{entry_id, format, content}`, not a path; `--out` is separate. | 11 |
 | 13 | Cache read-through and pending visibility warning | Include own pending in `entry get`/`match`; one stderr line naming them; `--published-only` silences. | 10/11 |
-| 14 | Backup post-hook contract | `backup.after` is a shell command with `$1` = backup path; timeout 10 min; output logged; failure does not delete the backup. | 08 |
 | 15 | Admin UI type YAML: full editor or import only? | Both: structured editor plus an Advanced YAML tab; YAML-only is not acceptable for a v1 admin. | 07 |
 | 16 | `kb-server` OpenAPI file | Hand-maintained `docs/api/openapi.yaml` generated from the shared route/DTO tests; not a runtime endpoint. | 05 |
 | 17 | Entry history pagination | 50 revisions per request, newest first, `--limit` up to 500. | 10 |
-| 18 | Check worker default parallelism | 2; configurable via process config; per-change budget 10 min. | 06 |
 
 ## Deliberately accepted risks
 

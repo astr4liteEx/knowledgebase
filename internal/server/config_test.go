@@ -131,3 +131,57 @@ func TestSecureCookies(t *testing.T) {
 		t.Fatal("http base URL should not set Secure")
 	}
 }
+
+func TestConfigSourcesAndSettingsBase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("backup:\n  every: 12h\n  dir: /srv/kb-backups\n  after: restic backup \"$1\"\nchecks:\n  workers: 3\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KB_LOG_LEVEL", "debug")
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"backup.every": "file", "backup.dir": "file", "checks.workers": "file",
+		"log.level": "env", "backup.keep": "default", "listen": "default",
+	} {
+		if got := string(cfg.Source(key)); got != want {
+			t.Errorf("source of %s = %s, want %s", key, got, want)
+		}
+	}
+	base := cfg.SettingsBase()
+	if base["backup.every"].Value != "12h" || base["backup.keep"].Value != "14" || base["checks.workers"].Value != "3" {
+		t.Fatalf("settings base = %+v", base)
+	}
+	var after, level bool
+	for _, item := range cfg.ProcessItems() {
+		switch item.Key {
+		case "backup.after":
+			after = item.Value == `restic backup "$1"` && string(item.Source) == "file"
+		case "log.level":
+			level = item.Value == "debug" && string(item.Source) == "env"
+		}
+	}
+	if !after || !level {
+		t.Fatalf("process items = %+v", cfg.ProcessItems())
+	}
+}
+
+func TestConfigFileObeysSettingRanges(t *testing.T) {
+	for _, body := range []string{
+		"backup:\n  every: 30m\n",
+		"backup:\n  keep: 0\n",
+		"backup:\n  dir: relative/backups\n",
+		"checks:\n  workers: 64\n",
+		"checks:\n  change_budget: 1s\n",
+	} {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadConfig(path); err == nil {
+			t.Errorf("accepted %q", body)
+		}
+	}
+}

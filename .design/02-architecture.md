@@ -76,7 +76,7 @@ choose or alter them.
 | Client ↔ server | HTTPS JSON over `/api/v1`; bearer tokens; no other access to the database. |
 | Admin ↔ server | HTML over `/admin`; session cookie and CSRF token; same service layer as the API. |
 | Server ↔ checker | A staged temporary directory and argv; rpt `problem` records on stdout; exit codes 0/1/3. |
-| Server ↔ SQLite | One writer; embedded migrations; no second process. |
+| Server ↔ SQLite | One writer; embedded migrations; no second process. `serve` holds the data directory lock; offline writers (`init`, `restore`, `import`) take it and refuse beside a server; read-only commands open the database read-only. |
 | KB ↔ other tools | JSON Lines records; rpt `problem`; exit codes; `--describe`; rendered Markdown/text where a renderer is the point. |
 | KB ↔ backup | SQLite `VACUUM INTO` snapshots and JSONL export; no live restore. |
 
@@ -108,7 +108,10 @@ schema-published.
   transaction. The UI can show `approved` briefly before `applied` if another
   write is committing.
 - The backup scheduler is one goroutine with a context; a manual backup takes
-  the same lock.
+  the same lock. A manual backup from the UI or API runs in the background and
+  the page polls it.
+- The check runner bounds the checks running at once across every change by
+  the `checks.workers` setting.
 - There is no message queue, cache server, cron daemon or sidecar.
 
 ## Request flows

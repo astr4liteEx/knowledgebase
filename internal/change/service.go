@@ -85,17 +85,28 @@ func NewService(st *store.Store, runner *check.Runner) *Service {
 	}
 	return &Service{
 		store: st, checks: runner, now: time.Now,
-		queue: make(chan workItem, 1024), workers: 2, budget: 10 * time.Minute,
+		queue: make(chan workItem, 1024), workers: 2,
 		running: make(map[string]bool),
 	}
 }
 
-// WithBudget sets the per-change check budget.
+// WithBudget fixes the per-change check budget. Without it the budget is the
+// runner's current checks.change_budget setting.
 func (s *Service) WithBudget(d time.Duration) *Service {
 	if d > 0 {
 		s.budget = d
 	}
 	return s
+}
+
+// Runner returns the check runner the service uses.
+func (s *Service) Runner() *check.Runner { return s.checks }
+
+func (s *Service) changeBudget(ctx context.Context) time.Duration {
+	if s.budget > 0 {
+		return s.budget
+	}
+	return s.checks.CurrentSettings(ctx).ChangeBudget
 }
 
 // WithClock sets the service clock.
@@ -357,7 +368,7 @@ func (s *Service) Process(ctx context.Context, id string) error {
 	if err != nil || !valid {
 		return err
 	}
-	runCtx, cancel := context.WithTimeout(ctx, s.budget)
+	runCtx, cancel := context.WithTimeout(ctx, s.changeBudget(ctx))
 	outcome := s.checks.Run(runCtx, change, snapshot)
 	cancel()
 	if runCtx.Err() == context.DeadlineExceeded {
@@ -416,7 +427,7 @@ func (s *Service) ProcessPostForce(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	runCtx, cancel := context.WithTimeout(ctx, s.budget)
+	runCtx, cancel := context.WithTimeout(ctx, s.changeBudget(ctx))
 	outcome := s.checks.RunPostForce(runCtx, change, snapshot)
 	cancel()
 	if len(outcome.Runs) == 0 {

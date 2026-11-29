@@ -76,6 +76,7 @@ exit code:
 | 409 | `rev`, `slug`, `id` | problem, exit 1; the client syncs and can retry |
 | 413 | `limit` | problem, exit 1 |
 | 422 | `schema`, `link`, `key` | problem, exit 1 |
+| 409 | `busy` | problem, exit 1; another backup is running, try later |
 | 429 | `rate` | stderr line, exit 3, retry after the `Retry-After` hint |
 | 500 | `server` | stderr line, exit 3 |
 | 503 | `unavailable` | stderr line, exit 3 |
@@ -241,6 +242,33 @@ All require `admin` scope (except approval, which needs `review`).
 Type and key payloads carry a `base_rev` for optimistic concurrency. A
 mismatch returns 409. Configuration writes are audited and return the new
 record.
+
+Settings, backups, export and import:
+
+- `GET /api/v1/settings` answers `{"settings": {key: value}, "items": [...]}`.
+  Each item has its `key`, `value`, `default`, `source` (`default`, `file`,
+  `env`, `flag`, `database`, `fixed`), `scope` (`application` or `process`),
+  `kind`, `group`, `title`, `editable` and `restart`.
+  `PUT /api/v1/settings` takes `{"settings": {key: value-or-null}}` and writes
+  every key in one transaction; `null` deletes the database value. A process
+  setting, an unknown key or a bad value refuses the whole request with 400
+  `input` and a problem per key.
+- `GET /api/v1/backups` answers the schedule, the backup in progress, the
+  last attempt and the last success, the next scheduled time, the backup files
+  (name, kind, time, bytes, sha256) and warnings. `POST /api/v1/backups`
+  starts a backup and answers 202; with `?wait=1` it answers 201 with the run,
+  or 500 when the backup failed. A backup already running is 409 `busy`.
+  `GET /api/v1/backups/{name}` is the file as `application/vnd.sqlite3` with
+  `Content-Disposition` and `X-KB-SHA256`; downloads are audited.
+- `GET /api/v1/export` is the JSONL export as `application/x-ndjson`, an
+  attachment named `kb-export-<time>.jsonl`; exports are audited.
+- `POST /api/v1/import` takes the JSONL export as its body (at most the
+  request body limit). `?dry_run=1` answers 200 with the report: what would be
+  created or left unchanged, the change count and every problem, with `ok`
+  saying whether the import would apply. Without it the import applies all or
+  nothing: 200 with the report, or the error envelope with every problem —
+  409 `exists`/`slug` for a conflict, 413 `limit`, 422 `schema` for invalid
+  records.
 
 ## Records over the API
 

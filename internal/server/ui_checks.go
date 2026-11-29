@@ -417,7 +417,7 @@ func (s *Server) handleUICheckTest(w http.ResponseWriter, r *http.Request) {
 		ID: "chg_01arz3ndektsv4rrffq69g5fav", Author: s.author(r),
 		Message: "Check test", Ops: []domain.Op{{Op: domain.OpAdd, EntryID: entry.ID, After: entry}},
 	}
-	run := check.NewRunner(s.store, s.renderer).RunDefinition(ctx, staged, snapshot, *def)
+	run := s.changes.Runner().RunDefinition(ctx, staged, snapshot, *def)
 	data.TestResult = &run
 	s.checkEditPage(w, r, http.StatusOK, data)
 }
@@ -588,22 +588,4 @@ func (s *Server) handleUICheckSetDeleteSubmit(w http.ResponseWriter, r *http.Req
 		return
 	}
 	http.Redirect(w, r, "/admin/checks?notice=Check+set+deleted", http.StatusSeeOther)
-}
-
-func (s *Server) handleUISettingsChecks(w http.ResponseWriter, r *http.Request) {
-	value := formTrim(r, "global_set")
-	if value == "" {
-		value = "baseline"
-	}
-	if value != "none" {
-		if _, err := check.SetByName(r.Context(), s.store, value); err != nil {
-			s.renderUIError(w, r, http.StatusUnprocessableEntity, "Setting refused", "The check set "+value+" does not exist. Use none to run no global set.")
-			return
-		}
-	}
-	if err := s.store.SetSetting(r.Context(), "checks.global_set", value, s.actor(r)); err != nil {
-		s.renderUIError(w, r, http.StatusUnprocessableEntity, "Setting refused", err.Error())
-		return
-	}
-	http.Redirect(w, r, "/admin/checks?notice=Global+check+set+saved", http.StatusSeeOther)
 }

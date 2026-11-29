@@ -1,8 +1,7 @@
 // Command kb-server is the knowledge base server: API, admin UI, review
-// pipeline, checks and backups. This build provides the API, the admin UI,
-// the change pipeline with its check worker, and the server commands; backups
-// arrive with build step 08. See .design/02-architecture.md and
-// .design/13-operations.md.
+// pipeline, checks and backups, plus the offline maintenance commands
+// (backup, restore, verify, export, import). See .design/02-architecture.md
+// and .design/13-operations.md.
 package main
 
 import (
@@ -19,11 +18,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/check"
+	"github.com/astr4liteEx/kb/internal/datalock"
 	"github.com/astr4liteEx/kb/internal/render"
 	"github.com/astr4liteEx/kb/internal/seedstore"
 	"github.com/astr4liteEx/kb/internal/server"
+	"github.com/astr4liteEx/kb/internal/settings"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
 )
@@ -31,10 +33,15 @@ import (
 const prog = "kb-server"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(runWithInput(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
+// run is the command without stdin, for tests and commands that read none.
 func run(args []string, stdout, stderr io.Writer) int {
+	return runWithInput(args, os.Stdin, stdout, stderr)
+}
+
+func runWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		usage(stderr)
 		return 2
@@ -57,6 +64,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runToken(args[1:], stdout, stderr)
 	case "healthcheck":
 		return runHealthcheck(args[1:], stdout, stderr)
+	case "backup":
+		return runBackup(args[1:], stdout, stderr)
+	case "restore":
+		return runRestore(args[1:], stdout, stderr)
+	case "verify":
+		return runVerify(args[1:], stdout, stderr)
+	case "export":
+		return runExport(args[1:], stdout, stderr)
+	case "import":
+		return runImport(args[1:], stdin, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "%s: unknown command %q (see %s help)\n", prog, args[0], prog)
 		return 2
@@ -72,11 +89,21 @@ usage:
   kb-server token create --name name [--role admin|client|custom] [--scope scope]...
   kb-server token list [--config file] [--data dir]
   kb-server token revoke <id> [--config file] [--data dir]
+  kb-server backup now [--config file] [--data dir] [--dir dir]
+  kb-server backup list [--config file] [--data dir] [--dir dir]
+  kb-server backup verify [--config file] [--data dir] [--dir dir] [name|path]...
+  kb-server restore --from file --data dir [--config file]
+  kb-server verify [--config file] [--data dir]
+  kb-server export [--config file] [--data dir] [--out file]
+  kb-server import [--config file] [--data dir] [--dry-run] <file|->
   kb-server healthcheck --url url
   kb-server help | version | --describe
 
 The server stores only token hashes. A token is shown once, by init or
-token create. See .design/13-operations.md.
+token create. serve holds the data directory's lock, so init, restore and
+import refuse to run beside it; backup now, backup list, verify and export
+only read the database and are safe while it runs. A schema migration takes
+a pre-migration backup first. See .design/13-operations.md.
 `, prog, version.Get())
 }
 
@@ -102,8 +129,45 @@ func loadConfig(configPath, dataDir string) (server.Config, error) {
 	return cfg, nil
 }
 
+// openStore opens the database for a command that writes but must not
+// migrate: a schema that is behind is refused until serve or init migrates
+// it with a pre-migration backup.
 func openStore(cfg server.Config) (*store.Store, error) {
-	return store.Open(cfg.DBPath())
+	return store.OpenWith(cfg.DBPath(), store.OpenOptions{NoMigrate: true})
+}
+
+// openOwned takes the data directory lock, then opens the database and
+// migrates it after a verified pre-migration backup. The lock is also the
+// migration lock. The caller closes the store, then releases the lock.
+func openOwned(cfg server.Config, stderr io.Writer) (*store.Store, *datalock.Lock, error) {
+	lock, err := datalock.Acquire(cfg.DataDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := store.OpenWith(cfg.DBPath(), store.OpenOptions{BeforeMigrate: preMigrationBackup(cfg, stderr)})
+	if err != nil {
+		lock.Release()
+		return nil, nil, err
+	}
+	return st, lock, nil
+}
+
+// preMigrationBackup writes the backup a migration needs into the backup
+// directory: the database setting when the old database has one, else the
+// configuration's. A failed backup refuses the migration.
+func preMigrationBackup(cfg server.Config, stderr io.Writer) func(context.Context, store.Migration) error {
+	return func(ctx context.Context, m store.Migration) error {
+		dir := cfg.Backup.Dir
+		if value, ok, err := m.Setting(ctx, settings.BackupDir); err == nil && ok && settings.ValidateStatic(settings.BackupDir, value) == nil {
+			dir = value
+		}
+		info, err := backup.PreMigration(ctx, m, dir, time.Now())
+		if err != nil {
+			return fmt.Errorf("pre-migration backup to %s failed, so the database was not migrated: %w", dir, err)
+		}
+		fmt.Fprintf(stderr, "%s: backed up schema %d to %s before migrating to schema %d\n", prog, m.From, info.Path, m.To)
+		return nil
+	}
 }
 
 func runInit(args []string, stdout, stderr io.Writer) int {
@@ -117,11 +181,12 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	st, err := openStore(cfg)
+	st, lock, err := openOwned(cfg, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
+	defer lock.Release()
 	defer st.Close()
 	ctx := context.Background()
 	if err := seedstore.Ensure(ctx, st, store.Actor{ID: "init", Name: "seed"}); err != nil {
@@ -167,28 +232,44 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	if *listen != "" {
-		cfg.Listen = *listen
+	for _, flagValue := range []struct {
+		value  string
+		key    string
+		target *string
+	}{
+		{*listen, "listen", &cfg.Listen},
+		{*baseURL, "base_url", &cfg.BaseURL},
+		{*logLevel, "log.level", &cfg.Log.Level},
+		{*logFormat, "log.format", &cfg.Log.Format},
+	} {
+		if flagValue.value != "" {
+			*flagValue.target = flagValue.value
+			cfg.SetSource(flagValue.key, settings.SourceFlag)
+		}
 	}
-	if *baseURL != "" {
-		cfg.BaseURL = *baseURL
-	}
-	if *logLevel != "" {
-		cfg.Log.Level = *logLevel
-	}
-	if *logFormat != "" {
-		cfg.Log.Format = *logFormat
+	if *dataDir != "" {
+		cfg.SetSource("data_dir", settings.SourceFlag)
 	}
 	if err := cfg.Validate(); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	st, err := openStore(cfg)
+	st, lock, err := openOwned(cfg, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
+	defer lock.Release()
 	defer st.Close()
+	// A damaged database is refused before it serves or is written again.
+	if problems, err := st.IntegrityCheck(ctx); err != nil || len(problems) > 0 {
+		reason := strings.Join(problems, "; ")
+		if err != nil {
+			reason = err.Error()
+		}
+		fmt.Fprintf(stderr, "%s: database integrity check failed: %s; restore the last good backup with %s restore --from <backup> --data %s\n", prog, reason, prog, cfg.DataDir)
+		return 3
+	}
 	if err := seedstore.Ensure(context.Background(), st, store.Actor{ID: "serve", Name: "seed"}); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
@@ -207,10 +288,17 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 	srv.WithChanges(service)
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	service.Start(workerCtx)
+	backups := srv.Backups()
+	backups.Start(workerCtx)
 	logger.Info("listening", "address", cfg.Listen, "database", cfg.DBPath(), "version", version.Get())
+	if snap, err := srv.Settings().Snapshot(ctx); err == nil {
+		logger.Info("backups", "enabled", snap.Bool(settings.BackupEnabled), "dir", snap.String(settings.BackupDir),
+			"every", snap.String(settings.BackupEvery), "keep", snap.Int(settings.BackupKeep), "after", backups.After() != "")
+	}
 	serveErr := srv.Serve(ctx)
 	stopWorkers()
 	service.Wait()
+	backups.Wait()
 	if serveErr != nil {
 		logger.Error("server stopped", "error", serveErr)
 		return 3

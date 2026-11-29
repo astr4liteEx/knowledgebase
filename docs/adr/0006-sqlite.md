@@ -34,3 +34,29 @@ FTS5 powers search, with a `LIKE` fallback if the driver build lacks it.
   export is for portability, not the primary backup.
 - If multi-instance or heavy concurrency is needed, a Postgres store is a new
   ADR and a new implementation behind the store interface, not a tweak.
+
+## Amended 2026-11-29
+
+Build step 08 makes the single writer a lock, not only a rule. `kb-server
+serve` holds an exclusive advisory lock on `<data>/kb.lock` for its whole
+life. `init`, `restore` and `import` take it and refuse to run beside a
+server; it is also the migration lock. Commands that only read (`backup now`,
+`backup list`, `backup verify`, `verify`, `export`) open the database
+read-only and run beside the server. A command that writes without the lock
+(`token`) refuses a schema that needs a migration.
+
+The pre-migration backup is a verified `VACUUM INTO` snapshot named
+`kb-<time>-pre-migration-<from>-to-<to>.sqlite` in the backup directory. If
+it fails, the database is not migrated and the server does not start.
+Retention never deletes it. A database newer than the binary is refused.
+`serve` runs `PRAGMA integrity_check` before it serves and refuses a damaged
+database.
+
+We considered detecting a running server by its WAL files or its listen
+address. We rejected both: a crash leaves the files, and the address comes
+from configuration the offline command may not share.
+
+Consequences:
+
+- Two servers cannot share a data directory by mistake.
+- The lock is advisory and Linux-only (flock); kb-server ships for Linux.

@@ -13,9 +13,10 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Area | Decision |
 | --- | --- |
 | Language | One Go 1.27 module; `kb` and `kb-server` share domain, render and API packages. [ADR 0001](../docs/adr/0001-go-client-and-server.md) |
-| Store | SQLite, WAL, one writer, embedded migrations, `VACUUM INTO` backups. [ADR 0006](../docs/adr/0006-sqlite.md) |
+| Store | SQLite, WAL, one writer held by a data directory lock, embedded migrations after a pre-migration backup, `VACUUM INTO` backups. [ADR 0006](../docs/adr/0006-sqlite.md) |
 | Data model | Entries are typed by declarative, admin-editable types with fields, keys, links, renderers and emits. [ADR 0002](../docs/adr/0002-typed-entries.md) |
-| Writes | Every entry mutation is an atomic change; types, keys, checks and settings are audited admin configuration writes. [ADR 0003](../docs/adr/0003-entry-writes-are-changes.md) |
+| Writes | Every entry mutation is an atomic change; types, keys, checks and settings are audited admin configuration writes. An import applies its entries as changes of at most 500 ops in one transaction, without policy checks. [ADR 0003](../docs/adr/0003-entry-writes-are-changes.md) |
+| Settings | Application settings (backup schedule, check defaults) live in the database over the configuration file; process settings come from the file, environment and flags. The UI and API name each value's source. |
 | Review | Admin approves or rejects a change. No in-place amendment in v1. |
 | Force | Force requires the `force` scope and a reason; it skips policy checks, never structural validation. Policy checks still run after apply and their problems are attached. [ADR 0007](../docs/adr/0007-force-never-bypasses-structure.md) |
 | Checks | Structural validation is built in; policy checks are staged builtin, command and HTTP checks, configured per type. themis is the first command preset. [ADR 0004](../docs/adr/0004-checks-are-staged-and-external.md) |
@@ -74,9 +75,10 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The build plan starts at step 01; steps 01 through 07 are complete: the
+The build plan starts at step 01; steps 01 through 08 are complete: the
 scaffold, the shared domain model and JSON Schemas, the rendering and emit
 engine with seeded types, the SQLite server store, the read, change and check
-API with authentication, the review pipeline with the check runner, and the
-server-rendered admin UI. `kb` is still a stub; no client command is
-implemented yet.
+API with authentication, the review pipeline with the check runner, the
+server-rendered admin UI, and backups, restore, export, import and
+application settings. `kb` is still a stub; no client command is implemented
+yet.

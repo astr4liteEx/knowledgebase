@@ -7,6 +7,12 @@
   <div class="actions">
     {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/new">New entry</a>{{end}}
     <a class="button" href="/admin/review">Review queue</a>
+    {{if $.CanAdmin}}<form class="inline" method="post" action="/admin/backups">
+      <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="_ui" value="1">
+      <input type="hidden" name="next" value="/admin">
+      <button type="submit">Back up now</button>
+    </form>{{end}}
   </div>
 </div>
 
@@ -19,6 +25,7 @@
   <div class="stat"><div class="label">Blocked</div><div class="value">{{.Blocked}}</div><div class="hint">policy failures</div></div>
   <div class="stat"><div class="label">Failed</div><div class="value">{{.Failed}}</div><div class="hint">check infrastructure</div></div>
   <div class="stat"><div class="label">Forced with problems</div><div class="value">{{.ForcedProblems}}</div><div class="hint">review and fix</div></div>
+  {{with .Backup}}<div class="stat"><div class="label">Last backup</div><div class="value">{{if .Running}}running{{else if .LastOK}}{{.Age}}{{else}}none{{end}}</div><div class="hint">{{if .LastOK}}{{.LastOK.Bytes | bytes}} · <a href="/admin/settings#backups">backups</a>{{else}}<a href="/admin/settings#backups">set up backups</a>{{end}}</div></div>{{end}}
 </div>
 
 <div class="grid two">

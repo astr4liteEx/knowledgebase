@@ -43,3 +43,26 @@ not go through the review queue.
   change is auto-approved.
 - Direct database edits are forbidden, including in tests except where the
   test is explicitly about the store.
+
+## Amended 2026-11-29
+
+An import (build step 08) writes entries through changes too. It is an
+admin operation, like a type import, so it does not enter the review queue:
+its entries go in as add ops in changes of at most 500, all applied in one
+transaction or none, each with the importing admin as author and reviewer
+and an `x-kb-import` member naming the import. Structural validation runs on
+every change against the import's final state, so links may cross changes.
+Policy checks do not run: the records come from an admin, usually from
+another kb-server whose checks passed, and running every check over a whole
+knowledge base would take hours.
+
+We considered one change with every entry. We rejected it: it breaks the
+500-op change limit, and a 20,000-entry change would be one enormous row to
+read and diff. We considered separate transactions per change. We rejected
+it: a failure halfway would leave a partial import.
+
+Consequences:
+
+- The changelog, entry history and sync show imported entries like any
+  other; a revert of an imported entry is an ordinary change.
+- An import keeps entry timestamps, so revisions equal the source's.

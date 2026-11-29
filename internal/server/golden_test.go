@@ -3,6 +3,8 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -41,6 +43,8 @@ func goldenCases(ts *testServer) []goldenCase {
 			body: map[string]any{"key": "nessus.plugin_id", "type": "report-finding", "values": []string{"12345", "99999"}},
 		},
 		{name: "change.json", method: "GET", path: "/api/v1/changes/chg_01arz3ndektsv4rrffq69g5faz", token: ts.admin},
+		{name: "settings.json", method: "GET", path: "/api/v1/settings", token: ts.admin},
+		{name: "backups.json", method: "GET", path: "/api/v1/backups", token: ts.admin},
 	}
 }
 
@@ -66,7 +70,31 @@ func goldenSetup(t *testing.T) *testServer {
 	if err := ts.store.SaveChange(context.Background(), c); err != nil {
 		t.Fatal(err)
 	}
+	writeFixtureBackups(t, ts.backupDir)
 	return ts
+}
+
+// writeFixtureBackups puts two backup-named files with fixed content and
+// sidecars in dir, so the backup list golden does not depend on SQLite's
+// page layout.
+func writeFixtureBackups(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"kb-20261128T100000Z.sqlite":                      "fixture snapshot",
+		"kb-20261127T090000Z-pre-migration-1-to-2.sqlite": "fixture pre-migration backup",
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256([]byte(content))
+		if err := os.WriteFile(path+".sha256", []byte(hex.EncodeToString(sum[:])+"  "+name+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func prettyJSON(t *testing.T, data []byte) []byte {
@@ -88,7 +116,10 @@ func runGoldenCase(t *testing.T, ts *testServer, c goldenCase) []byte {
 	if rec.Code < 200 || rec.Code >= 300 {
 		t.Fatalf("%s returned %d: %s", c.name, rec.Code, rec.Body.String())
 	}
-	pretty := prettyJSON(t, rec.Body.Bytes())
+	// Temporary directories differ between runs; the goldens name them.
+	body := strings.ReplaceAll(rec.Body.String(), ts.backupDir, "@backups")
+	body = strings.ReplaceAll(body, ts.dataDir, "@data")
+	pretty := prettyJSON(t, []byte(body))
 	for _, token := range []string{ts.admin, ts.client} {
 		if strings.Contains(string(pretty), token) {
 			t.Fatalf("%s contains a plaintext token", c.name)

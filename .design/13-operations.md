@@ -42,6 +42,24 @@ site name) live in the database. Process settings (listen, data dir, base URL,
 log format) live in the file and need a restart. The UI shows which layer set
 each effective value.
 
+The application settings are `backup.enabled`, `backup.dir`, `backup.every`,
+`backup.keep`, `backup.on_start`, `checks.workers`, `checks.timeout`,
+`checks.change_budget` and `checks.global_set`; `site_name` is fixed at `kb`
+in v1. Each one's effective value is the database value if an admin set one,
+else the file's or the environment's, else the built-in default. The file's
+`backup` and `checks` sections are therefore the layer under the database,
+and every layer obeys the same ranges (`every` at least 1h, `keep` 1–1000,
+`workers` 1–16, an absolute `dir`). A database value can be reset, which
+deletes it so the lower layer shows again; saving the settings form stores
+only the values that changed. Every write is audited with its before and
+after values. The check settings apply to the next check without a restart:
+`workers` bounds the checks running at once across every change, `timeout`
+applies to a check without its own, and `change_budget` caps one change's
+checks. `backup.after` runs a command, so it is a process setting: file
+only, shown read-only in the UI. `GET /api/v1/settings` reports every
+setting with its value, default, source (`default`, `file`, `env`, `flag`,
+`database`, `fixed`) and scope.
+
 ### Environment
 
 | Variable | Meaning |
@@ -81,9 +99,19 @@ it or captures it from `init`'s stdout.
 ├── kb.sqlite          the database
 ├── kb.sqlite-wal      WAL (while running)
 ├── kb.sqlite-shm
+├── kb.lock            the data directory lock (holder's PID)
 ├── checks/            per-run temporary directories (removed after)
 └── backups/           if backup.dir is under data (default uses /backups)
 ```
+
+`serve` holds an exclusive lock on `kb.lock` for its whole life, so a second
+server on the same data directory refuses to start. `init`, `restore` and
+`import` take the same lock and refuse to run beside a server; the lock is
+also the migration lock. `backup now`, `backup list`, `backup verify`,
+`verify` and `export` open the database read-only and are safe while the
+server runs. `token create|list|revoke` refuse a database whose schema needs
+a migration. The kernel releases the lock when the process exits, so a crash
+never leaves it stale.
 
 The directory and files are owned by the server user, mode `0700`/`0600`.
 Backups should be on a different filesystem or copied off-host by the
@@ -183,36 +211,82 @@ by the proxy or tailnet. The server serves plain HTTP on loopback.
 
 A backup is a SQLite snapshot:
 
-1. Create a temp file in the backup directory.
-2. `VACUUM INTO` the temp path (consistent, includes committed data).
-3. Open the copy, run `PRAGMA integrity_check`, close it.
-4. Compute SHA-256, write it to a `.sha256` file.
-5. Rename into place as `kb-YYYYMMDDTHHMMSSZ.sqlite`.
-6. Prune snapshots beyond `keep`, oldest first.
+1. Create an empty `0600` temp file in the backup directory (created `0700`
+   if missing).
+2. `VACUUM INTO` the temp path (consistent, includes committed data). It runs
+   on a read connection, so writers keep committing.
+3. Open the copy immutably, run `PRAGMA integrity_check`, close it.
+4. Compute SHA-256.
+5. Rename into place as `kb-YYYYMMDDTHHMMSSZ.sqlite` (a taken name moves the
+   time forward a second), then write the sidecar
+   `kb-YYYYMMDDTHHMMSSZ.sqlite.sha256` in `sha256sum` format, so
+   `sha256sum -c` works in the backup directory.
+6. Prune snapshots beyond `keep`, oldest first, with their sidecars. Only
+   files with a backup name are touched.
 7. Run `backup.after` with the new path if configured; a failure is logged and
    shown but does not delete the backup.
+
+Any failure before the rename removes the temp file and leaves earlier
+backups alone. Temp files older than an hour, left by a crash, are removed at
+the next backup.
 
 Settings:
 
 - `enabled` (default true), `dir` (default `/backups`), `every` (default 24h,
   minimum 1h), `keep` (default 14), `on_start` (default false).
-- The scheduler starts after migrations. The UI shows the next run, last run,
-  last error, size and a download link.
-- A manual "Back up now" uses the same path and lock.
+- The scheduler starts after migrations. The next scheduled backup is one
+  interval after the last attempt of any kind (or after the server started,
+  before the first attempt); after a failed attempt it tries again an hour
+  later. `on_start` takes a backup at each start when the schedule is on.
+  Changing a backup setting wakes the scheduler.
+- The UI shows the next run, last run, last error, size and a download link.
+  The last attempt and the last success are stored in the database; each
+  backup, failure, hook failure and download is audited.
+- A manual "Back up now" (UI, `POST /api/v1/backups`) uses the same path and
+  lock, and works when the schedule is off. A second backup while one runs
+  is refused with `busy`.
+- `kb-server backup now` takes the same backup from a read-only connection,
+  prunes and runs the hook. It records no status in the database, which it
+  does not write; its output is the record.
+- Downloads (`GET /api/v1/backups/{name}`, and the UI link) are admin only,
+  audited, and carry `Content-Disposition` and `X-KB-SHA256`. Only a regular
+  file with a backup name in the backup directory is served.
 - Backups are not encrypted. Use the post-backup hook to copy with
   `age`/`gpg`/`restic` if the backup medium is not trusted.
+
+The post-backup hook (`backup.after`, configuration file only) runs as
+`/bin/sh -c "<command>" kb-backup-hook <path>`, so the backup path is `$1`.
+Its working directory is the backup directory and its environment is the
+server's without `KB_*` variables, so the first-run admin token never reaches
+it. It may run 10 minutes; then its process group is killed. Its output is
+logged line by line and the first 4 KiB are kept with the last run. The
+settings page and `GET /api/v1/backups` show the command to admins, so keep
+secrets out of it: pass them through the server's environment (for example
+`RESTIC_PASSWORD_FILE`).
+
+A pre-migration backup is named
+`kb-YYYYMMDDTHHMMSSZ-pre-migration-<from>-to-<to>.sqlite`. Retention never
+deletes it; remove it by hand once the new version has proved itself.
 
 ### Restore
 
 Live restore is not supported in v1. The documented procedure:
 
 1. Stop the server.
-2. Move the current `/data/kb.sqlite*` aside.
-3. Copy the backup to `/data/kb.sqlite`, set ownership and mode.
-4. Start the server, watch `/readyz`, run `kb-server verify` (integrity and
+2. Run `kb-server restore --from <backup> --data <dir>`. It refuses while a
+   server holds the data directory, verifies the backup (its sidecar hash
+   when there is one, and the integrity check), moves the current
+   `kb.sqlite`, `-wal` and `-shm` aside as `kb.sqlite.before-restore-<stamp>`,
+   copies the backup into place (`0600`), checks the result and records the
+   restore in its audit log. Set the data directory's ownership if the
+   command ran as another user.
+3. Start the server, watch `/readyz`, run `kb-server verify` (integrity and
    migration check).
-5. Run a smoke read (`kb server info`, `kb entry get --limit 1`).
-6. Re-point clients if the URL changed; otherwise sync.
+4. Run a smoke read (`kb server info`, `kb entry get --limit 1`).
+5. Re-point clients if the URL changed; otherwise sync.
+
+`serve` runs `PRAGMA integrity_check` before it serves and refuses a damaged
+database with the restore command to run.
 
 A restore drill is part of build step 14: restore the latest backup into a
 temporary data directory, start a second instance on another port, and compare
@@ -227,12 +301,51 @@ record counts and a sample of entries.
   with a dry-run. IDs and slugs are preserved; conflicts are refused.
 - Import is admin-only and audited.
 
+The export's first record is a `kb-export` header (`schema/kb-export.schema.json`)
+with the server version, the time, the sync cursor and the record counts.
+Types follow by name, then key definitions by name, then published entries by
+type and slug, read in one transaction. The bytes are deterministic for one
+database state and clock. Tombstones, history, changes, check runs, audit,
+settings, sessions and tokens are never exported. The export download is
+audited.
+
+An import reads the whole stream first. A malformed line, an unknown kind or
+version, a second header, or counts that do not match the header (a cut-off
+stream) refuse it, with each problem's line. Then, in one write transaction:
+
+- a type or key definition that exists with the same definition is left
+  alone; one that differs is a conflict;
+- an entry whose ID or slug exists on this server, published or deleted, is a
+  conflict;
+- new key definitions and types are written with their timestamps, then the
+  entries go in as changes of at most 500 add ops each, all applied in the
+  same transaction and approved by the importing admin. Each change is
+  structurally validated against the final state, so links may point
+  anywhere in the import. Policy checks do not run (ADR 0003, amended). Each
+  change carries an `x-kb-import` member naming the import, its part and the
+  source header;
+- entries keep `created_at` and `updated_at`, so their revisions equal the
+  source's, and re-exporting gives the same records.
+
+Any conflict or invalid record refuses the whole import and nothing is
+written; `--dry-run` (CLI), `?dry_run=1` (API) and the UI's first step report
+the same problems without writing. The API and UI take at most the request
+body limit (32 MiB); `kb-server import` takes any size but only while the
+server is stopped. The UI keeps an uploaded export in memory for 30 minutes
+between its dry run and the admin's confirmation, for the uploading token
+only. To move a knowledge base, import into an empty data directory
+(`kb-server import --data <new>`), then run `init` for an admin token; `init`
+and `serve` add the built-in checks and any built-in type the export lacks.
+
 ## Upgrades
 
 1. Take a backup (or confirm the pre-migration one).
 2. Pull the new image/binary.
 3. Start; embedded migrations run in a transaction after a pre-migration
-   backup.
+   backup. `serve` and `init` take it under the data directory lock, into the
+   database's `backup.dir` setting or the configuration's. If the backup
+   fails, the database is not migrated and the server does not start. A
+   database newer than the binary is refused.
 4. Watch `/readyz` and the logs.
 5. Sync a client and read one entry/type.
 6. Roll back by stopping and restoring the pre-migration backup; the new

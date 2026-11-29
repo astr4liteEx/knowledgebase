@@ -237,18 +237,98 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/settings:
     get:
-      summary: Read application settings
+      summary: Read every effective setting and the layer that set it
+      description: |
+        Application settings (backup schedule, check defaults, global check
+        set) are stored in the database over the configuration file. Process
+        settings are read-only and need a restart. Admin only.
       responses:
-        "200": { description: Settings map }
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
     put:
-      summary: Update application settings
+      summary: Update application settings in one transaction
+      description: A null value deletes the database value, so the setting falls back to the file or its default. Every change is audited with its before and after values.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/SettingsWrite" }
       responses:
-        "200": { description: Updated settings map }
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "400": { description: "Invalid settings (code input); problems name each key" }
+  /api/v1/backups:
+    get:
+      summary: Backup schedule, last runs, next run, files and warnings
+      responses:
+        "200":
+          description: Backups
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backups" }
+    post:
+      summary: Take a backup now
+      description: Starts the backup in the background (202). With wait=1 the request waits for the backup and its post-backup command.
+      parameters:
+        - { name: wait, in: query, schema: { type: string, enum: ["1"] } }
+      responses:
+        "202": { description: "Started; poll GET /api/v1/backups" }
+        "201": { description: "Finished (wait=1); the body carries the run" }
+        "409": { description: "A backup is already running (code busy)" }
+        "500": { description: "The backup failed (wait=1)" }
+  /api/v1/backups/{name}:
+    get:
+      summary: Download one backup file
+      description: The name must be a backup file name in the backup directory. The response is an attachment; X-KB-SHA256 carries the sidecar's hash. Downloads are audited.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, pattern: "^kb-[0-9]{8}T[0-9]{6}Z(-pre-migration-[0-9]+-to-[0-9]+)?\\.sqlite$" } }
+      responses:
+        "200":
+          description: The SQLite database file
+          content:
+            application/vnd.sqlite3: {}
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/export:
+    get:
+      summary: JSON Lines export of types, keys and published entries
+      description: A kb-export header, then kb-type, kb-key and kb-entry records in a fixed order. Not a backup. Audited.
+      responses:
+        "200":
+          description: The export stream
+          content:
+            application/x-ndjson: {}
+  /api/v1/import:
+    post:
+      summary: Import a JSON Lines export, all or nothing
+      description: |
+        The body is an export stream, at most the request body limit. With
+        dry_run=1 the answer is 200 with what the import would do. Otherwise
+        the import applies in one transaction: entries go in as changes of at
+        most 500 add ops, approved by the importing admin, with structural
+        validation and no policy checks. Conflicting IDs, slugs, types or keys
+        refuse the whole import. Audited.
+      parameters:
+        - { name: dry_run, in: query, schema: { type: string, enum: ["1"] } }
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema: { type: string }
+      responses:
+        "200":
+          description: Import report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportReport" }
+        "409": { description: "A conflict (code exists or slug); nothing was written" }
+        "413": { description: "The body or a record is too large (code limit)" }
+        "422": { description: "Invalid records (code schema); nothing was written" }
   /api/v1/audit:
     get:
       summary: Audit log
@@ -548,7 +628,93 @@ components:
       properties:
         settings:
           type: object
+          additionalProperties: { type: string, nullable: true }
+    Settings:
+      type: object
+      properties:
+        settings:
+          type: object
           additionalProperties: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              value: { type: string }
+              default: { type: string }
+              source: { type: string, enum: [default, file, env, flag, database, fixed] }
+              scope: { type: string, enum: [application, process] }
+              kind: { type: string }
+              group: { type: string }
+              title: { type: string }
+              description: { type: string }
+              editable: { type: boolean }
+              restart: { type: boolean }
+    BackupRun:
+      type: object
+      properties:
+        trigger: { type: string, enum: [schedule, start, manual] }
+        status: { type: string, enum: [ok, failed] }
+        name: { type: string }
+        bytes: { type: integer }
+        sha256: { type: string }
+        error: { type: string }
+        pruned: { type: array, items: { type: string } }
+        hook: { type: string, enum: [running, ok, failed] }
+        hook_output: { type: string }
+        hook_error: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    Backups:
+      type: object
+      properties:
+        schedule:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            dir: { type: string }
+            every: { type: string }
+            keep: { type: integer }
+            on_start: { type: boolean }
+            after: { type: string }
+        running:
+          type: object
+          properties:
+            trigger: { type: string }
+            since: { type: string, format: date-time }
+        last: { $ref: "#/components/schemas/BackupRun" }
+        last_ok: { $ref: "#/components/schemas/BackupRun" }
+        next: { type: string, format: date-time }
+        backups:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              kind: { type: string, enum: [snapshot, pre-migration] }
+              time: { type: string, format: date-time }
+              bytes: { type: integer }
+              sha256: { type: string }
+              from_schema: { type: integer }
+              to_schema: { type: integer }
+        warnings: { type: array, items: { type: string } }
+    ImportReport:
+      type: object
+      properties:
+        dry_run: { type: boolean }
+        applied: { type: boolean }
+        ok: { type: boolean }
+        header: { type: object }
+        import_id: { type: string }
+        types_created: { type: array, items: { type: string } }
+        types_unchanged: { type: array, items: { type: string } }
+        keys_created: { type: array, items: { type: string } }
+        keys_unchanged: { type: array, items: { type: string } }
+        entries_created: { type: integer }
+        change_count: { type: integer }
+        changes: { type: array, items: { type: string } }
+        problems: { type: array, items: { type: object } }
     ChangeCreate:
       type: object
       properties:
