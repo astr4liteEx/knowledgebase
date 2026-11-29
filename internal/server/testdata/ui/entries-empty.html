@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entries · kb</title>
+<link rel="stylesheet" href="/admin/static/app.css">
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+<script src="/admin/static/htmx.min.js" defer></script>
+<script src="/admin/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topline">
+      <a class="brand" href="/admin">kb<span>.</span></a>
+      <span class="server-name">example.com</span>
+      <span class="spacer"></span>
+      
+      <form class="searchform" method="get" action="/admin/entries" role="search">
+        <label class="muted small" for="global-search">Search</label>
+        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
+        <button class="small" type="submit">Go</button>
+      </form>
+      
+      <span class="who">signed in as <strong>admin</strong> · admin</span>
+      <form class="inline" method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="test-csrf">
+        <input type="hidden" name="_ui" value="1">
+        <button class="small ghost" type="submit">Log out</button>
+      </form>
+    </div>
+    <nav class="mainnav" aria-label="Main">
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/entries" class="active" aria-current="page">Entries</a>
+      <a href="/admin/review">Review</a>
+      <a href="/admin/types">Types</a>
+      <a href="/admin/keys">Keys</a>
+      <a href="/admin/checks">Checks</a>
+      <a href="/admin/changelog">Changelog</a>
+      <a href="/admin/audit">Audit</a>
+      <a href="/admin/tokens">Tokens</a>
+      <a href="/admin/settings">Settings</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+
+
+
+<div class="page-head">
+  <div class="grow">
+    <h1>Entries</h1>
+    <p class="subtitle">0 matching entries.</p>
+  </div>
+  <div class="actions">
+    <a class="button primary" href="/admin/entries/new">New entry</a>
+  </div>
+</div>
+
+<section class="card flush">
+  <form class="toolbar" method="get" action="/admin/entries"
+        hx-get="/admin/entries" hx-target="#entries-table" hx-select="#entries-table" hx-push-url="true"
+        hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name=q]">
+    <div class="field grow">
+      <label for="q">Search</label>
+      <input id="q" type="search" name="q" value="" placeholder="title, body, slug…">
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type" name="type">
+        <option value="">All types</option>
+        <option value="command">Command</option><option value="note">Note</option><option value="report-finding">Report finding</option><option value="report-page">Report page</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="tag">Tags</label>
+      <input id="tag" type="text" name="tag" value="" placeholder="web, xss">
+      <span class="help">Comma separated; all must match.</span>
+    </div>
+    <div class="field">
+      <label for="key">Key</label>
+      <input id="key" type="text" name="key" value="" placeholder="nessus.plugin_id">
+    </div>
+    <div class="field">
+      <label for="value">Key value</label>
+      <input id="value" type="text" name="value" value="" placeholder="12345">
+    </div>
+    <div class="field">
+      <label for="sort">Sort</label>
+      <select id="sort" name="sort">
+        <option value="updated" selected>Updated</option>
+        <option value="title">Title</option>
+        <option value="type">Type</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button type="submit">Filter</button>
+      <a class="button ghost" href="/admin/entries">Reset</a>
+    </div>
+  </form>
+
+  
+<div id="entries-table">
+
+<div class="empty">
+  <h2>No entries match</h2>
+  <p>Try a different search, type or tag. A new entry starts with a type and a title.</p>
+  <a class="button primary" href="/admin/entries/new">New entry</a>
+</div>
+
+</div>
+
+</section>
+
+</main>
+</body>
+</html>

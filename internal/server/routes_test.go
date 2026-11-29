@@ -31,9 +31,16 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	}
 	implemented := make(map[string]bool)
 	for _, route := range (&Server{}).routeDefs() {
-		implemented[route.method+" "+route.pattern] = true
-		if !documented[route.method+" "+route.pattern] {
-			t.Errorf("route %s %s is missing from OpenAPI", route.method, route.pattern)
+		key := route.method + " " + route.pattern
+		implemented[key] = true
+		// Admin UI pages are HTML, not the JSON API; the page and permission
+		// tests cover them. Documented admin routes (login, logout) are still
+		// checked below.
+		if strings.HasPrefix(route.pattern, "/admin") {
+			continue
+		}
+		if !documented[key] {
+			t.Errorf("route %s is missing from OpenAPI", key)
 		}
 	}
 	for route := range documented {

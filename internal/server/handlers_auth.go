@@ -29,11 +29,19 @@ func (s *Server) withSession(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(sessionCookie)
 		if err != nil || cookie.Value == "" {
+			if wantsHTML(r) {
+				s.redirectToLogin(w, r)
+				return
+			}
 			writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "missing session", nil)
 			return
 		}
 		session, token, err := s.store.SessionByToken(r.Context(), cookie.Value)
 		if err != nil {
+			if wantsHTML(r) {
+				s.redirectToLogin(w, r)
+				return
+			}
 			writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "invalid or expired session", nil)
 			return
 		}
@@ -56,12 +64,12 @@ func (s *Server) requireCSRF(next http.HandlerFunc) http.HandlerFunc {
 		}
 		session := sessionFrom(r.Context())
 		if session == nil {
-			writeError(w, r, http.StatusForbidden, api.CodePermission, "session is required", nil)
+			s.csrfError(w, r, "session is required")
 			return
 		}
 		cookie, err := r.Cookie(csrfCookie)
 		if err != nil || cookie.Value == "" {
-			writeError(w, r, http.StatusForbidden, api.CodePermission, "csrf token is missing", nil)
+			s.csrfError(w, r, "csrf token is missing")
 			return
 		}
 		if !s.readForm(w, r) {
@@ -72,37 +80,101 @@ func (s *Server) requireCSRF(next http.HandlerFunc) http.HandlerFunc {
 			submitted = r.FormValue("_csrf")
 		}
 		if submitted == "" || submitted != cookie.Value {
-			writeError(w, r, http.StatusForbidden, api.CodePermission, "csrf token is missing or invalid", nil)
+			s.csrfError(w, r, "csrf token is missing or invalid")
 			return
 		}
 		if err := s.store.CheckCSRF(r.Context(), session.ID, submitted); err != nil {
-			writeError(w, r, http.StatusForbidden, api.CodePermission, "csrf token is missing or invalid", nil)
+			s.csrfError(w, r, "csrf token is missing or invalid")
 			return
 		}
 		next(w, r)
 	}
 }
 
+func (s *Server) csrfError(w http.ResponseWriter, r *http.Request, message string) {
+	if wantsHTML(r) {
+		s.renderUIError(w, r, http.StatusForbidden, "Forbidden", message)
+		return
+	}
+	writeError(w, r, http.StatusForbidden, api.CodePermission, message, nil)
+}
+
+func (s *Server) loginPage(r *http.Request, status int, message string) *uiPage {
+	page := &uiPage{
+		Title: "Log in", ServerName: s.serverName(r), Next: safeAdminNext(r.URL.Query().Get("next")),
+	}
+	if r.Method == http.MethodPost {
+		page.Next = safeAdminNext(r.FormValue("next"))
+	}
+	if message != "" {
+		page.Error = message
+	}
+	_ = status
+	return page
+}
+
+func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
+	next := safeAdminNext(r.URL.Query().Get("next"))
+	if cookie, err := r.Cookie(sessionCookie); err == nil && cookie.Value != "" {
+		if _, _, err := s.store.SessionByToken(r.Context(), cookie.Value); err == nil {
+			http.Redirect(w, r, next, http.StatusSeeOther)
+			return
+		}
+	}
+	s.renderUI(w, r, http.StatusOK, "login", s.loginPage(r, http.StatusOK, ""))
+}
+
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.loginLimiter.Allow(clientIP(r)) {
-		w.Header().Set("Retry-After", formatRetry(s.loginLimiter.RetryAfter(clientIP(r))))
+		retry := formatRetry(s.loginLimiter.RetryAfter(clientIP(r)))
+		w.Header().Set("Retry-After", retry)
+		_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
+			Action: "session.login_rate_limited", Target: clientIP(r), RequestID: requestID(r),
+		})
+		if acceptsHTML(r) {
+			s.renderUI(w, r, http.StatusTooManyRequests, "login", s.loginPage(r, http.StatusTooManyRequests, "Too many attempts. Retry in "+retry+" seconds."))
+			return
+		}
 		writeError(w, r, http.StatusTooManyRequests, api.CodeRate, "login rate limit exceeded", nil)
 		return
 	}
+	// The login form is tiny and unauthenticated; cap it well below the
+	// request limit that authenticated forms get.
+	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
 	if !s.readForm(w, r) {
 		return
 	}
+	ui := r.FormValue("_ui") == "1" || acceptsHTML(r)
 	plain := r.FormValue("token")
 	if plain == "" {
+		if ui {
+			s.renderUI(w, r, http.StatusBadRequest, "login", s.loginPage(r, http.StatusBadRequest, "Token is required."))
+			return
+		}
 		writeError(w, r, http.StatusBadRequest, api.CodeInput, "token is required", nil)
 		return
 	}
 	token, err := s.store.AuthenticateToken(r.Context(), plain)
 	if err != nil {
+		_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
+			Action: "session.login_failed", Target: clientIP(r), Detail: "invalid token", RequestID: requestID(r),
+		})
+		if ui {
+			s.renderUI(w, r, http.StatusUnauthorized, "login", s.loginPage(r, http.StatusUnauthorized, "Invalid token."))
+			return
+		}
 		writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "invalid token", nil)
 		return
 	}
 	if !token.HasScope(store.ScopeReview) && !token.HasScope(store.ScopeAdmin) {
+		_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
+			ActorID: token.ID, ActorName: token.Name,
+			Action: "session.login_denied", Target: token.ID, Detail: "no review or admin scope", RequestID: requestID(r),
+		})
+		if ui {
+			s.renderUI(w, r, http.StatusForbidden, "login", s.loginPage(r, http.StatusForbidden, "This token cannot use the admin UI."))
+			return
+		}
 		writeError(w, r, http.StatusForbidden, api.CodePermission, "token cannot use the admin UI", nil)
 		return
 	}
@@ -118,6 +190,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		ActorID: token.ID, ActorName: token.Name,
 		Action: "session.login", Target: token.ID, RequestID: requestID(r),
 	})
+	if ui {
+		http.Redirect(w, r, safeAdminNext(r.FormValue("next")), http.StatusSeeOther)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -128,6 +204,10 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	s.clearCookie(w, sessionCookie)
 	s.clearCookie(w, csrfCookie)
+	if wantsHTML(r) {
+		http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -1,0 +1,78 @@
+{{define "keys"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow"><h1>Keys</h1><p class="subtitle">Registry key names, normalization and patterns. Types bind keys and entries carry values.</p></div>
+  <div class="actions"><a class="button primary" href="/admin/keys/new">New key</a></div>
+</div>
+<section class="card flush">
+  {{if .Keys}}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Title</th><th>Input path</th><th>Normalize</th><th>Pattern</th><th>Entries</th></tr></thead>
+    <tbody>{{range .Keys}}<tr>
+      <td><a class="mono" href="/admin/keys/{{.Key.Name}}">{{.Key.Name}}</a></td>
+      <td>{{.Key.Title}}</td>
+      <td class="mono small">{{if .Key.Input}}{{.Key.Input}}{{else}}<span class="muted">—</span>{{end}}</td>
+      <td class="small">{{if .Key.Normalize}}{{.Key.Normalize}}{{else}}trim{{end}}</td>
+      <td class="mono small">{{if .Key.Pattern}}{{.Key.Pattern}}{{else}}<span class="muted">—</span>{{end}}</td>
+      <td>{{.Usage}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}
+  <div class="empty"><h2>No keys</h2><p>Add a key before binding it to a type.</p><a class="button primary" href="/admin/keys/new">New key</a></div>
+  {{end}}
+</section>
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "key_edit"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow"><div class="muted small">{{if .IsNew}}New key{{else}}Key{{end}}</div><h1>{{if .IsNew}}New key{{else}}{{.Key.Name}}{{end}}</h1></div>
+  <div class="actions"><a class="button" href="/admin/keys">Cancel</a><button class="primary" type="submit" form="key-form">Save key</button></div>
+</div>
+{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{if .Problems}}<div class="error-banner" role="alert"><ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul></div>{{end}}
+<div class="grid side">
+  <form id="key-form" class="card" method="post" action="{{if .IsNew}}/admin/keys{{else}}/admin/keys/{{.Key.Name}}{{end}}" data-dirty-warn>
+    <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+    <input type="hidden" name="_ui" value="1">
+    <input type="hidden" name="base_rev" value="{{.Key.Rev}}">
+    <div class="form-grid two">
+      <div class="field required">
+        <label for="name">Name</label>
+        {{if .IsNew}}<input id="name" name="name" type="text" required value="{{.Key.Name}}" placeholder="nessus.plugin_id" autocomplete="off">{{else}}<input id="name" type="text" value="{{.Key.Name}}" readonly autocomplete="off"><span class="help">Immutable.</span>{{end}}
+      </div>
+      <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" value="{{.Key.Title}}"></div>
+    </div>
+    <div class="field mt-sm"><label for="description">Description</label><textarea id="description" name="description" rows="3">
+{{.Key.Description}}</textarea></div>
+    <div class="form-grid two mt-sm">
+      <div class="field"><label for="input">Input path</label><input id="input" name="input" type="text" value="{{.Key.Input}}" placeholder="scanner.plugin_id"><span class="help">Where a scanner record carries the value.</span></div>
+      <div class="field"><label for="normalize">Normalize</label>
+        <select id="normalize" name="normalize">
+          <option value="">Default (trim)</option>
+          <option value="none"{{if eq (printf "%s" .Key.Normalize) "none"}} selected{{end}}>None</option>
+          <option value="lower"{{if eq (printf "%s" .Key.Normalize) "lower"}} selected{{end}}>Lower case</option>
+          <option value="upper"{{if eq (printf "%s" .Key.Normalize) "upper"}} selected{{end}}>Upper case</option>
+        </select>
+      </div>
+    </div>
+    <div class="field mt-sm"><label for="pattern">Pattern</label><input id="pattern" name="pattern" type="text" value="{{.Key.Pattern}}" placeholder="^CVE-[0-9]{4}-[0-9]+$"><span class="help">A Go regular expression; the whole normalized value must match.</span></div>
+    <div class="actions mt"><button class="primary" type="submit">Save key</button></div>
+  </form>
+  <aside class="grid">
+    <section class="card"><h2>Usage</h2><p>{{.Usage}} entries carry this key.</p>{{if not .IsNew}}<p class="muted small">Editing a pattern revalidates every existing value. A change that invalidates entries is refused.</p>{{end}}</section>
+    {{if not .IsNew}}<section class="card"><h2>Bound to</h2>{{if .BoundTo}}<ul class="split-list">{{range .BoundTo}}<li><a class="mono" href="/admin/types/{{.}}#keys">{{.}}</a></li>{{end}}</ul>{{else}}<p class="muted small">No type binds this key.</p>{{end}}</section>
+    <section class="card"><h2>Danger zone</h2>{{if or .Usage .BoundTo}}<p class="muted small">A key cannot be deleted while a type binds it or an entry carries it.</p><span class="button danger disabled" aria-disabled="true">Delete key</span>{{else}}<a class="button danger" href="/admin/keys/{{.Key.Name}}/delete">Delete key…</a>{{end}}</section>{{end}}
+  </aside>
+</div>
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "key_delete"}}{{template "head" .}}{{with .Data}}
+<div class="page-head"><div class="grow"><h1>Delete key</h1><p class="subtitle">{{.Key.Name}}</p></div></div>
+{{if .Problems}}<div class="error-banner" role="alert"><ul class="problems">{{range .Problems}}<li>{{.Message}}</li>{{end}}</ul></div>{{end}}
+<form class="card" method="post" action="/admin/keys/{{.Key.Name}}/delete">
+  <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+  {{if or .Usage .BoundTo}}<p>{{if .BoundTo}}Types {{join .BoundTo ", "}} bind this key. {{end}}{{if .Usage}}{{.Usage}} entries carry it. {{end}}Remove those uses first.</p>
+  <div class="actions"><button class="danger" type="submit" disabled>Delete key</button><a class="button" href="/admin/keys/{{.Key.Name}}">Back</a></div>
+  {{else}}<p>This removes the key definition <span class="mono">{{.Key.Name}}</span>. No type or entry uses it.</p>
+  <div class="actions"><button class="danger" type="submit">Delete key</button><a class="button" href="/admin/keys/{{.Key.Name}}">Cancel</a></div>{{end}}
+</form>
+{{end}}{{template "foot" .}}{{end}}

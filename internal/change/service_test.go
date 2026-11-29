@@ -801,3 +801,89 @@ func TestProcessRejectsStructuralDrift(t *testing.T) {
 		t.Fatalf("structural drift published: %v", err)
 	}
 }
+
+func TestApplyWhenReady(t *testing.T) {
+	service, st := testService(t)
+	ctx := context.Background()
+	author := domain.Author{ID: "tok_admin", Name: "admin"}
+	ready := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "ready-note", "Ready note", []string{"web"})
+	req := addChange("chg_01arz3ndektsv4rrffq69g5fav", ready)
+	req.ApplyWhenReady = &author
+	created, err := service.Create(ctx, req, author)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reviewer, ok := change.ApplyWhenReady(created); !ok || reviewer.ID != author.ID {
+		t.Fatalf("intent not recorded: %#v", created.Extra)
+	}
+	// The intent survives the store round trip and applies after the checks.
+	got := process(t, service, created.ID)
+	if got.Status != domain.ChangeApplied || got.Reviewer == nil || got.Reviewer.ID != author.ID {
+		t.Fatalf("apply-when-ready status = %s reviewer %#v", got.Status, got.Reviewer)
+	}
+	if _, err := st.Entry(ctx, ready.ID); err != nil {
+		t.Fatalf("entry not published: %v", err)
+	}
+
+	// A blocked change does not apply; it waits for a decision.
+	policy := &domain.Type{
+		Kind: domain.KindType, SchemaVersion: domain.SchemaVersion,
+		Name: "gated-note", Title: "Gated note",
+		Fields: []domain.Field{{Name: "body", Type: domain.FieldText, Required: true}},
+		Checks: domain.CheckBinding{Set: "gated"},
+	}
+	if _, err := st.PutType(ctx, policy, "", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := check.SaveSet(ctx, st, check.Set{Name: "gated", Stages: [][]string{{"required-tags"}}}, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	blocked := noteEntry("kb_01arz3ndektsv4rrffq69g5faw", "gated-note", "Gated note", nil)
+	blocked.Type = "gated-note"
+	req = addChange("chg_01arz3ndektsv4rrffq69g5faw", blocked)
+	req.ApplyWhenReady = &author
+	created, err = service.Create(ctx, req, author)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := process(t, service, created.ID); got.Status != domain.ChangeBlocked {
+		t.Fatalf("blocked apply-when-ready status = %s", got.Status)
+	}
+	if _, err := st.Entry(ctx, blocked.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("blocked change published: %v", err)
+	}
+	bad := addChange("chg_01arz3ndektsv4rrffq69g5fax", noteEntry("kb_01arz3ndektsv4rrffq69g5fax", "bad-note", "Bad", nil))
+	bad.ApplyWhenReady = &domain.Author{}
+	if _, err := service.Create(ctx, bad, author); !errors.Is(err, store.ErrInvalid) {
+		t.Fatalf("empty reviewer error = %v", err)
+	}
+}
+
+func TestLineDiff(t *testing.T) {
+	render := func(lines []change.DiffLine) string {
+		var b strings.Builder
+		for _, line := range lines {
+			b.WriteString(line.Kind + line.Text + "\n")
+		}
+		return b.String()
+	}
+	got := render(change.LineDiff("a\nb\nc\nd\n", "a\nB\nc\nd\ne\n"))
+	want := " a\n-b\n+B\n c\n d\n+e\n"
+	if got != want {
+		t.Fatalf("line diff:\n%s\nwant:\n%s", got, want)
+	}
+	if got := render(change.LineDiff("", "only\n")); got != "+only\n" {
+		t.Fatalf("add-only diff = %q", got)
+	}
+	if got := render(change.LineDiff("same", "same")); got != " same\n" {
+		t.Fatalf("equal diff = %q", got)
+	}
+	added := change.DiffEntries(nil, noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "n", "Title", []string{"web"}))
+	names := map[string]bool{}
+	for _, field := range added {
+		names[field.Name] = true
+	}
+	if !names["title"] || !names["tags"] || !names["content.body"] {
+		t.Fatalf("add diff fields = %#v", added)
+	}
+}

@@ -1,0 +1,40 @@
+{{define "review"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow"><h1>Review</h1><p class="subtitle">Changes waiting for a decision. Blocked changes need a force or a new proposal.</p></div>
+</div>
+
+<section class="card flush">
+  <form class="toolbar" method="get" action="/admin/review">
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">Ready, blocked and failed</option>
+        <option value="ready"{{if eq .Status "ready"}} selected{{end}}>Ready</option>
+        <option value="blocked"{{if eq .Status "blocked"}} selected{{end}}>Blocked</option>
+        <option value="failed"{{if eq .Status "failed"}} selected{{end}}>Failed</option>
+        <option value="checking"{{if eq .Status "checking"}} selected{{end}}>Checking</option>
+        <option value="pending"{{if eq .Status "pending"}} selected{{end}}>Pending</option>
+        <option value="applied"{{if eq .Status "applied"}} selected{{end}}>Applied</option>
+        <option value="all"{{if eq .Status "all"}} selected{{end}}>All</option>
+      </select>
+    </div>
+    <div class="actions"><button type="submit">Filter</button></div>
+  </form>
+
+  {{if .Changes}}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Change</th><th>Status</th><th>Type</th><th>Author</th><th>Checks</th><th>Age</th></tr></thead>
+    <tbody>{{range .Changes}}<tr>
+      <td><a class="mono" href="/admin/changes/{{.ID}}">{{.ShortID}}</a><span class="sub">{{.Title}}</span><span class="sub">{{.Message}}</span></td>
+      <td>{{template "status" .Status}}{{if .Forced}} <span class="badge forced">forced</span>{{end}}</td>
+      <td class="nowrap">{{.Type}}</td>
+      <td class="nowrap">{{.Author}}</td>
+      <td class="small">{{.Checks}}</td>
+      <td class="nowrap muted small">{{.Age}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}
+  <div class="empty"><h2>Queue is clear</h2><p>There are no changes in this state. Submitted changes appear here after checks run.</p></div>
+  {{end}}
+</section>
+{{end}}{{template "foot" .}}{{end}}

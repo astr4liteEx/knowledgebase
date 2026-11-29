@@ -51,13 +51,17 @@ func BuildDiff(change *domain.Change) Diff {
 			opDiff.Added = op.After
 			if op.After != nil {
 				fmt.Fprintf(&text, "+++ %s\n", op.After.Slug)
-				fmt.Fprintf(&text, "+%s\n", stringOrEmpty(op.After.Title))
+				for _, field := range DiffEntries(nil, op.After) {
+					fmt.Fprintf(&text, "+%s: %s\n", field.Name, renderValue(field.After))
+				}
 			}
 		case domain.OpRemove:
 			opDiff.Removed = op.Before
 			if op.Before != nil {
 				fmt.Fprintf(&text, "--- %s\n", op.Before.Slug)
-				fmt.Fprintf(&text, "-%s\n", stringOrEmpty(op.Before.Title))
+				for _, field := range DiffEntries(op.Before, nil) {
+					fmt.Fprintf(&text, "-%s: %s\n", field.Name, renderValue(field.Before))
+				}
 			}
 		case domain.OpSet:
 			fields := diffEntries(op.Before, op.After)
@@ -70,6 +74,22 @@ func BuildDiff(change *domain.Change) Diff {
 	return diff
 }
 
+// DiffEntries compares two entry snapshots member by member. A nil snapshot
+// is an empty entry, so an add lists every member it sets and a remove every
+// member it clears.
+func DiffEntries(before, after *domain.Entry) []FieldDiff {
+	if before == nil && after == nil {
+		return nil
+	}
+	if before == nil {
+		before = &domain.Entry{}
+	}
+	if after == nil {
+		after = &domain.Entry{}
+	}
+	return diffEntries(before, after)
+}
+
 func diffEntries(before, after *domain.Entry) []FieldDiff {
 	if before == nil || after == nil {
 		return nil
@@ -78,7 +98,8 @@ func diffEntries(before, after *domain.Entry) []FieldDiff {
 	add := func(name string, a, b any) {
 		ja, _ := json.Marshal(a)
 		jb, _ := json.Marshal(b)
-		if string(ja) != string(jb) {
+		// Absent, null, empty string, list and map are the same "nothing".
+		if string(ja) != string(jb) && !(emptyJSON(ja) && emptyJSON(jb)) {
 			out = append(out, FieldDiff{Name: name, Before: a, After: b})
 		}
 	}
@@ -125,4 +146,101 @@ func renderValue(value any) string {
 	return string(data)
 }
 
-func stringOrEmpty(value string) string { return value }
+func emptyJSON(data []byte) bool {
+	switch string(data) {
+	case "null", `""`, "[]", "{}":
+		return true
+	}
+	return false
+}
+
+// DiffLine is one line of a line diff: Kind is " " (unchanged), "-" (only
+// before) or "+" (only after).
+type DiffLine struct {
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
+// maxDiffCells bounds the longest-common-subsequence table. Larger inputs are
+// shown as a whole replacement rather than spending unbounded memory.
+const maxDiffCells = 4_000_000
+
+// LineDiff compares two texts line by line using a longest common
+// subsequence, after trimming the common prefix and suffix. The result is
+// deterministic for the same inputs.
+func LineDiff(before, after string) []DiffLine {
+	a, b := splitDiffLines(before), splitDiffLines(after)
+	prefix := 0
+	for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] {
+		prefix++
+	}
+	suffix := 0
+	for suffix < len(a)-prefix && suffix < len(b)-prefix && a[len(a)-1-suffix] == b[len(b)-1-suffix] {
+		suffix++
+	}
+	out := make([]DiffLine, 0, len(a)+len(b))
+	for _, line := range a[:prefix] {
+		out = append(out, DiffLine{Kind: " ", Text: line})
+	}
+	midA, midB := a[prefix:len(a)-suffix], b[prefix:len(b)-suffix]
+	out = append(out, lcsDiff(midA, midB)...)
+	for _, line := range a[len(a)-suffix:] {
+		out = append(out, DiffLine{Kind: " ", Text: line})
+	}
+	return out
+}
+
+func lcsDiff(a, b []string) []DiffLine {
+	out := make([]DiffLine, 0, len(a)+len(b))
+	if (len(a)+1)*(len(b)+1) > maxDiffCells {
+		for _, line := range a {
+			out = append(out, DiffLine{Kind: "-", Text: line})
+		}
+		for _, line := range b {
+			out = append(out, DiffLine{Kind: "+", Text: line})
+		}
+		return out
+	}
+	width := len(b) + 1
+	table := make([]int32, (len(a)+1)*width)
+	for i := len(a) - 1; i >= 0; i-- {
+		for j := len(b) - 1; j >= 0; j-- {
+			if a[i] == b[j] {
+				table[i*width+j] = table[(i+1)*width+j+1] + 1
+			} else if down, right := table[(i+1)*width+j], table[i*width+j+1]; down >= right {
+				table[i*width+j] = down
+			} else {
+				table[i*width+j] = right
+			}
+		}
+	}
+	i, j := 0, 0
+	for i < len(a) && j < len(b) {
+		switch {
+		case a[i] == b[j]:
+			out = append(out, DiffLine{Kind: " ", Text: a[i]})
+			i++
+			j++
+		case table[(i+1)*width+j] >= table[i*width+j+1]:
+			out = append(out, DiffLine{Kind: "-", Text: a[i]})
+			i++
+		default:
+			out = append(out, DiffLine{Kind: "+", Text: b[j]})
+			j++
+		}
+	}
+	for ; i < len(a); i++ {
+		out = append(out, DiffLine{Kind: "-", Text: a[i]})
+	}
+	for ; j < len(b); j++ {
+		out = append(out, DiffLine{Kind: "+", Text: b[j]})
+	}
+	return out
+}
+
+func splitDiffLines(text string) []string {
+	if text == "" {
+		return nil
+	}
+	return strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+}

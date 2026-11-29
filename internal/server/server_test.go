@@ -16,7 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/change"
+	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/render"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/seed"
 )
@@ -63,6 +66,12 @@ func newTestServer(t *testing.T) *testServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	srv.WithClock(func() time.Time { return testClock })
+	// A fixed clock for check runs and changes keeps recorded times and the
+	// pages that show them deterministic.
+	runner := check.NewRunner(st, render.New())
+	runner.Now = func() time.Time { return testClock }
+	srv.WithChanges(change.NewService(st, runner).WithClock(func() time.Time { return testClock }))
 	return &testServer{server: srv, store: st, admin: admin, client: client}
 }
 

@@ -1,0 +1,86 @@
+{{define "changelog"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow"><h1>Changelog</h1><p class="subtitle">Applied changes in sequence order. This is the client-visible <span class="mono">kb log</span> stream.</p></div>
+</div>
+<section class="card flush">
+  {{if .Entries}}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Seq</th><th>When</th><th>Author</th><th>Action</th><th>Entry</th><th>Message</th></tr></thead>
+    <tbody>{{range .Entries}}<tr>
+      <td class="mono">{{.Sequence}}</td>
+      <td class="nowrap muted small">{{.Time | shorttime}}</td>
+      <td class="nowrap">{{.Author.Name}}</td>
+      <td class="nowrap">{{.Action}}{{if .Forced}} <span class="badge forced">forced</span>{{end}}</td>
+      <td><a href="/admin/entries/{{.Slug}}">{{.Slug}}</a>{{if .Title}}<span class="sub">{{.Title}}</span>{{end}}</td>
+      <td><a href="/admin/changes/{{.ChangeID}}" class="mono small">{{.ChangeID | truncate 20}}</a><span class="sub">{{.Message}}</span></td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}<div class="empty"><h2>No applied changes</h2><p>Approved changes appear here.</p></div>{{end}}
+</section>
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "audit"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow"><h1>Audit</h1><p class="subtitle">Append-only security and configuration events. Admin-only.</p></div>
+</div>
+<form class="toolbar card mb" method="get" action="/admin/audit">
+  <div class="field grow"><label for="actor">Actor</label><input id="actor" type="search" name="actor" value="{{.Actor}}" placeholder="token name or ID"></div>
+  <div class="field grow"><label for="action">Action</label><input id="action" type="search" name="action" value="{{.Action}}" placeholder="change.force"></div>
+  <div class="field grow"><label for="target">Subject</label><input id="target" type="search" name="target" value="{{.Target}}" placeholder="chg_… or a type name"></div>
+  <div class="actions"><button type="submit">Filter</button><a class="button ghost" href="/admin/audit">Reset</a></div>
+</form>
+<section class="card flush">
+  {{if .Entries}}
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th><th>Request</th></tr></thead>
+    <tbody>{{range .Entries}}<tr>
+      <td class="nowrap muted small">{{.Time | shorttime}}</td>
+      <td>{{.ActorName}}<span class="sub mono small">{{.ActorID}}</span></td>
+      <td class="mono small">{{.Action}}</td>
+      <td class="mono small">{{.Target}}</td>
+      <td class="small">{{if .Detail}}{{.Detail | truncate 120}}{{else}}<span class="muted">—</span>{{end}}</td>
+      <td class="mono small muted">{{.RequestID}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}<div class="empty"><p>No audit events match.</p></div>{{end}}
+</section>
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "settings"}}{{template "head" .}}{{with .Data}}
+<div class="page-head"><div class="grow"><h1>Settings</h1><p class="subtitle">Server information and database settings. Process settings live in the configuration file and need a restart.</p></div></div>
+{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+
+<div class="grid two">
+  <section class="card">
+    <h2>Server</h2>
+    <dl class="kv">
+      <dt>Version</dt><dd>{{.Version}}</dd>
+      <dt>API</dt><dd>{{.API}}</dd>
+      <dt>Schema</dt><dd>{{.Schema}}</dd>
+      <dt>Base URL</dt><dd>{{if .BaseURL}}{{.BaseURL}}{{else}}<span class="muted">not set</span>{{end}}</dd>
+      <dt>Listen</dt><dd class="mono">{{.Listen}}</dd>
+      <dt>Data directory</dt><dd class="mono">{{.DataDir}}</dd>
+      <dt>Database</dt><dd class="mono">{{.DBPath}} ({{.DBBytes | bytes}})</dd>
+      <dt>SQLite/FTS</dt><dd>{{if .FTS}}FTS5{{else}}LIKE fallback{{end}}</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Checks</h2>
+    <dl class="kv">
+      <dt>Workers</dt><dd>{{.Workers}}</dd>
+      <dt>Per-check timeout</dt><dd>{{.CheckTimeout}}</dd>
+      <dt>Change budget</dt><dd>{{.ChangeBudget}}</dd>
+      <dt>Global set</dt><dd class="mono">{{.GlobalSet}}</dd>
+    </dl>
+    <p class="muted small">These values come from the process configuration. Backups and more settings arrive with the next build step.</p>
+  </section>
+</div>
+
+<section class="card mt">
+  <h2>Database settings</h2>
+  {{if .SettingRows}}
+  <div class="table-wrap"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>{{range .SettingRows}}<tr><td class="mono">{{.Key}}</td><td class="mono small">{{.Value}}</td></tr>{{end}}</tbody></table></div>
+  {{else}}<p class="muted">No application settings are stored.</p>{{end}}
+</section>
+{{end}}{{template "foot" .}}{{end}}

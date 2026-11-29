@@ -1,0 +1,155 @@
+{{define "entry_edit"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow">
+    <div class="muted small">{{if .IsNew}}New entry{{else}}Edit entry{{end}} · {{.Type.Title}} · <span class="mono">{{.Type.Name}}</span></div>
+    <h1>{{if .IsNew}}New {{.Type.Title}}{{else}}{{.Entry.Title}}{{end}}</h1>
+  </div>
+  <div class="actions">
+    {{if not .IsNew}}<a class="button" href="/admin/entries/{{.Entry.Slug}}">Cancel</a>{{else}}<a class="button" href="/admin/entries/new">Cancel</a>{{end}}
+    <button class="primary" type="submit" form="entry-form">Submit for review</button>
+  </div>
+</div>
+
+{{if .GeneralErrors}}<div class="error-banner" role="alert">The entry has validation errors:<ul class="problems">{{range .GeneralErrors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{if .Problems}}<div class="warning-banner">Structural validation reported {{len .Problems}} problem(s). Nothing is stored until the change is valid.</div>{{end}}
+
+<form id="entry-form" method="post" action="/admin/entries/save" data-dirty-warn>
+  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+  <input type="hidden" name="_ui" value="1">
+  <input type="hidden" name="entry_id" value="{{.Entry.ID}}">
+  <input type="hidden" name="type" value="{{.Type.Name}}">
+  <input type="hidden" name="base_rev" value="{{.BaseRev}}">
+  <input type="hidden" name="created_at" value="{{.Entry.CreatedAt}}">
+
+  <div class="grid side">
+    <div class="grid">
+      <section class="card">
+        <h2>Identity</h2>
+        <div class="form-grid two">
+          <div class="field required">
+            <label for="title">Title</label>
+            <input id="title" name="title" type="text" required value="{{.Entry.Title}}">
+            {{with index .FieldErrors "title"}}<span class="err">{{.}}</span>{{end}}
+          </div>
+          <div class="field required">
+            <label for="slug">Slug</label>
+            {{if .IsNew}}
+            <input id="slug" name="slug" type="text" pattern="[a-z0-9][a-z0-9-]*" value="{{.Entry.Slug}}" placeholder="derived from the title if empty">
+            {{with index .FieldErrors "slug"}}<span class="err">{{.}}</span>{{end}}
+            <span class="help">Lower-case letters, digits and dashes. Immutable after creation.</span>
+            {{else}}
+            <input id="slug" type="text" value="{{.Entry.Slug}}" readonly>
+            <input type="hidden" name="slug" value="{{.Entry.Slug}}">
+            <span class="help">The slug is immutable.</span>
+            {{end}}
+          </div>
+        </div>
+        <div class="field mt-sm">
+          <label for="summary">Summary</label>
+          <input id="summary" name="summary" type="text" value="{{.Entry.Summary}}">
+          {{with index .FieldErrors "summary"}}<span class="err">{{.}}</span>{{end}}
+        </div>
+        <div class="form-grid two mt-sm">
+          <div class="field">
+            <label for="tags">Tags</label>
+            <input id="tags" name="tags" type="text" value="{{.TagsText}}" placeholder="web, xss">
+            <span class="help">Comma separated, freeform.</span>
+          </div>
+          <div class="field">
+            <label for="message">Change message</label>
+            <input id="message" name="message" type="text" value="{{.Message}}" placeholder="Why this change?">
+            <span class="help">Required. Appears in history and review.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>{{.Type.Title}} fields</h2>
+        <div class="form-grid">
+          {{range .Type.Fields}}
+          <div class="field{{if .Required}} required{{end}}">
+            <label for="field-{{.Name}}">{{.LabelText}}</label>
+            {{if .Description}}<span class="help">{{.Description}}</span>{{end}}
+            {{if eq .Type "bool"}}
+              <div class="checkline"><input id="field-{{.Name}}" type="checkbox" name="field.{{.Name}}" value="true" {{if contentBool $.Data.Entry .Name}}checked{{end}}><label for="field-{{.Name}}">Enabled</label></div>
+            {{else if eq .Type "enum"}}
+              <select id="field-{{.Name}}" name="field.{{.Name}}">
+                <option value="">—</option>
+                {{$v := contentString $.Data.Entry .Name}}{{range .Values}}<option value="{{.}}"{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}
+              </select>
+            {{else if eq .Type "markdown"}}
+              <textarea id="field-{{.Name}}" name="field.{{.Name}}" rows="10">
+{{contentString $.Data.Entry .Name}}</textarea>
+            {{else if eq .Type "text"}}
+              <textarea id="field-{{.Name}}" name="field.{{.Name}}" rows="4">
+{{contentString $.Data.Entry .Name}}</textarea>
+            {{else if eq .Type "list"}}
+              <textarea id="field-{{.Name}}" name="field.{{.Name}}" rows="4">
+{{contentLines $.Data.Entry .Name}}</textarea>
+              <span class="help">One value per line.</span>
+            {{else if eq .Type "number"}}
+              <input id="field-{{.Name}}" name="field.{{.Name}}" type="number" step="any" value="{{contentString $.Data.Entry .Name}}">
+            {{else}}
+              <input id="field-{{.Name}}" name="field.{{.Name}}" type="text" value="{{contentString $.Data.Entry .Name}}">
+            {{end}}
+            {{with index $.Data.FieldErrors (printf "field.%s" .Name)}}<span class="err">{{.}}</span>{{end}}
+          </div>
+          {{end}}
+        </div>
+      </section>
+
+      {{if or .Type.Keys .Type.Relations}}
+      <section class="card">
+        <h2>Keys and links</h2>
+        {{if .Type.Keys}}
+        <h3>Keys</h3>
+        <div class="form-grid two">
+          {{range .Type.Keys}}
+          <div class="field{{if .Required}} required{{end}}">
+            <label for="key-{{.Name}}" class="mono">{{.Name}}</label>
+            <input id="key-{{.Name}}" name="key.{{.Name}}" type="text" value="{{index $.Data.KeyValues .Name}}" placeholder="values, comma separated">
+            {{with index $.Data.FieldErrors (printf "key.%s" .Name)}}<span class="err">{{.}}</span>{{end}}
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+        {{if .Type.Relations}}
+        <h3 class="mt">Links</h3>
+        <div class="form-grid two">
+          {{range .Type.Relations}}
+          <div class="field{{if .Required}} required{{end}}">
+            <label for="link-{{.Name}}"><span class="mono">{{.Name}}</span>{{if .Label}} · {{.Label}}{{end}}</label>
+            <input id="link-{{.Name}}" name="link.{{.Name}}" type="text" value="{{index $.Data.LinkValues .Name}}" placeholder="entry slug or id{{if .AllowsMultiple}}, comma separated{{end}}">
+            <span class="help">Targets: {{if .TargetTypes}}{{join .TargetTypes ", "}}{{else}}any type{{end}}{{if .AllowsMultiple}}; multiple allowed{{else}}; one only{{end}}.</span>
+            {{with index $.Data.FieldErrors (printf "link.%s" .Name)}}<span class="err">{{.}}</span>{{end}}
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+      </section>
+      {{end}}
+
+      <section class="card">
+        <div class="checkline">
+          <input id="apply" type="checkbox" name="apply" value="1" {{if .ApplyIfChecks}}checked{{end}}>
+          <label for="apply">Apply automatically if checks pass</label>
+        </div>
+        <p class="help help-indent">Without this, the change goes to the review queue. Policy checks still run first.</p>
+      </section>
+    </div>
+
+    <aside class="grid">
+      <section class="card">
+        <div class="spread"><h2>Preview</h2><button id="preview-refresh" class="small" type="button" data-js-only hidden>Refresh</button></div>
+        <div id="preview" class="prose preview-pane" aria-live="polite" hx-post="/admin/entries/preview" hx-trigger="load, input delay:800ms from:closest form, click from:#preview-refresh">
+          <p class="muted">With JavaScript on, the preview renders the whole entry with this type's Markdown renderer and validates it as you type. Without it, submitting the form validates the entry and keeps your input.</p>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Validation</h2>
+        {{if .Problems}}{{template "problems" .Problems}}{{else}}<p class="muted small">Submission runs structural validation against the live store. Required fields, key patterns, link targets and slug uniqueness are checked.</p>{{end}}
+      </section>
+    </aside>
+  </div>
+</form>
+{{end}}{{template "foot" .}}{{end}}

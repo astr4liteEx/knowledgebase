@@ -1,0 +1,15 @@
+{{define "error"}}{{template "head" .}}
+<div class="error-page">
+  <div class="code">{{.Status}}</div>
+  <h1>{{.ErrorTitle}}</h1>
+  <p class="muted">{{.ErrorMessage}}</p>
+  <div class="actions justify-center"><a class="button primary" href="/admin">Dashboard</a><a class="button" href="/admin/entries">Entries</a></div>
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "preview"}}{{if .Problems}}<div class="warning-banner" role="status"><strong>Validation</strong><ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}{{if .XKBField}} <span class="muted small">({{.XKBField}})</span>{{end}}</li>{{end}}</ul></div>{{else}}<p class="notice small" role="status">Structurally valid.</p>{{end}}{{if .Message}}<p class="err">{{.Message}}</p>{{end}}{{.Rendered}}{{end}}
+
+{{define "error_public"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}} · kb</title><link rel="stylesheet" href="/admin/static/app.css"><link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml"></head>
+<body><div class="login-shell"><div class="login-card"><div class="code">{{.Status}}</div><h1>{{.ErrorTitle}}</h1><p class="muted">{{.ErrorMessage}}</p><a class="button primary" href="/admin/login">Log in</a></div></div></body></html>
+{{end}}

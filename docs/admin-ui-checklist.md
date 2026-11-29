@@ -1,0 +1,93 @@
+# Admin UI manual checklist
+
+The admin UI has no browser test suite in v1 (ADR 0005). The `httptest`
+page, permission, CSRF, session and golden tests in `internal/server`
+(`ui_*_test.go`) cover behaviour. This checklist covers what only a browser
+and a person can judge: keyboard use, focus, colour schemes, layout, dialogs
+and the clipboard. Run it before a release and after a large UI change.
+
+## Setup
+
+```sh
+go build -o /tmp/kb-server ./cmd/kb-server
+(umask 077; /tmp/kb-server init --data /tmp/kb-ui > /tmp/kb-ui.token)   # admin token, shown once
+/tmp/kb-server serve --data /tmp/kb-ui --listen 127.0.0.1:8080
+```
+
+Open `http://127.0.0.1:8080/admin`, paste the token from `/tmp/kb-ui.token`
+and keep the browser's developer console open throughout. Create a
+review-only token on the Tokens page (custom role, scope `review`) for the
+permission items. Remove `/tmp/kb-ui` and the token file afterwards.
+
+## Checklist
+
+### Security headers and scripts
+
+- [ ] The console shows no Content Security Policy violation on any page.
+- [ ] The only scripts are `/admin/static/htmx.min.js` and
+      `/admin/static/app.js`; no inline `<script>`, `style` or `on*` attribute.
+- [ ] With JavaScript disabled: log in, search, filter and paginate entries,
+      submit an entry, preview a type, approve and reject. Every flow still
+      works as plain forms and links.
+
+### Keyboard and focus
+
+- [ ] The first Tab shows "Skip to content", which moves focus to the page.
+- [ ] Tab order follows the visual order on the dashboard, entry editor,
+      type editor and change page; every control shows a focus ring.
+- [ ] The type editor's section links (Basics … Advanced) scroll the section
+      heading into view below the sticky header.
+- [ ] The force disclosure and the Constraints disclosures open and close with
+      Enter or Space.
+
+### Colour schemes and layout
+
+- [ ] Light and dark schemes (follow the operating system setting) keep text,
+      badges and diff colours readable; status is never shown by colour alone.
+- [ ] The change page stacks diff, structure, decision and checks at tablet
+      and phone widths without horizontal page scrolling.
+- [ ] Long tables scroll horizontally inside their card.
+
+### Dialogs, polling and feedback
+
+- [ ] Force needs a reason and the acknowledgement box; the dialog states that
+      a forced change can publish a secret.
+- [ ] Delete pages for types, keys and checks name the object, and their
+      button is disabled while the object is in use.
+- [ ] A submitted change's checks panel updates every two seconds while
+      checking, then the page reloads once to show the decision bar.
+- [ ] Editing an entry, then leaving the page, asks for confirmation; saving
+      does not.
+- [ ] The entry editor preview and validation update shortly after typing.
+
+### Clipboard
+
+- [ ] "Copy record", "Copy Markdown" and the copy button on a newly created
+      token copy the exact text, over `http://127.0.0.1` and over an HTTPS
+      base URL.
+- [ ] A new token is shown once; reloading the page does not show it again.
+
+## Runs
+
+| Date | Who | Result |
+| --- | --- | --- |
+| 2026-11-28 | build agent (automated Chromium pass) | Partial; see below. |
+
+The 2026-11-28 pass drove headless Chromium through the DevTools protocol
+against a real `kb-server` with seeded data and the CSP on. It covered 25
+page loads with no CSP violation, console error or JavaScript exception. The
+only messages were the expected 404 on the not-found page and two automation
+artefacts. Chrome blocked the dirty-form `beforeunload` prompt because no
+person had interacted with the page, which shows the warning fires. A history
+entry pushed after a scripted keystroke was marked skippable for the same
+reason.
+
+It verified that htmx loads without injecting styles. The live entry search
+swaps the table and pushes the URL. The editor preview renders, sends the
+CSRF header and validates as the title changes. `app.js` shows the copy and
+refresh controls. The change page has no horizontal overflow at 390 px.
+Screenshots of light, dark and narrow layouts were reviewed.
+
+It could not judge keyboard order, focus visibility, screen reader output, a
+real clipboard copy or a person's `beforeunload` prompt. Those items remain
+open for the first human run.

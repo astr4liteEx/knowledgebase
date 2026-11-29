@@ -1,0 +1,83 @@
+{{define "entries"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow">
+    <h1>Entries</h1>
+    <p class="subtitle">{{.Total}} matching entries{{if .SelectedType}} of type <span class="mono">{{.SelectedType}}</span>{{end}}.</p>
+  </div>
+  <div class="actions">
+    {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/new">New entry</a>{{end}}
+  </div>
+</div>
+
+<section class="card flush">
+  <form class="toolbar" method="get" action="/admin/entries"
+        hx-get="/admin/entries" hx-target="#entries-table" hx-select="#entries-table" hx-push-url="true"
+        hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name=q]">
+    <div class="field grow">
+      <label for="q">Search</label>
+      <input id="q" type="search" name="q" value="{{.Query}}" placeholder="title, body, slug…">
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type" name="type">
+        <option value="">All types</option>
+        {{range .Types}}<option value="{{.Name}}"{{if eq .Name $.Data.SelectedType}} selected{{end}}>{{.Title}}</option>{{end}}
+      </select>
+    </div>
+    <div class="field">
+      <label for="tag">Tags</label>
+      <input id="tag" type="text" name="tag" value="{{.TagsText}}" placeholder="web, xss">
+      <span class="help">Comma separated; all must match.</span>
+    </div>
+    <div class="field">
+      <label for="key">Key</label>
+      <input id="key" type="text" name="key" value="{{.KeyName}}" placeholder="nessus.plugin_id">
+    </div>
+    <div class="field">
+      <label for="value">Key value</label>
+      <input id="value" type="text" name="value" value="{{.KeyValue}}" placeholder="12345">
+    </div>
+    <div class="field">
+      <label for="sort">Sort</label>
+      <select id="sort" name="sort">
+        <option value="updated"{{if or (eq .Sort "") (eq .Sort "updated")}} selected{{end}}>Updated</option>
+        <option value="title"{{if eq .Sort "title"}} selected{{end}}>Title</option>
+        <option value="type"{{if eq .Sort "type"}} selected{{end}}>Type</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button type="submit">Filter</button>
+      <a class="button ghost" href="/admin/entries">Reset</a>
+    </div>
+  </form>
+
+  {{template "entries_table" .}}
+</section>
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "entries_table"}}
+<div id="entries-table">
+{{if .Entries}}
+<div class="table-wrap"><table>
+  <thead><tr><th>Slug</th><th>Title</th><th>Type</th><th>Tags</th><th>Keys</th><th>Updated</th></tr></thead>
+  <tbody>{{range .Entries}}<tr>
+    <td><a class="mono" href="/admin/entries/{{.Entry.Slug}}">{{.Entry.Slug}}</a>{{if .Pending}} <span class="badge status-{{.Pending}}">{{.Pending}}</span>{{end}}</td>
+    <td class="title"><a href="/admin/entries/{{.Entry.Slug}}">{{.Entry.Title}}</a>{{if .Entry.Summary}}<span class="sub">{{.Entry.Summary | truncate 120}}</span>{{end}}</td>
+    <td class="nowrap">{{.Entry.Type}}</td>
+    <td>{{template "tags" .Entry.Tags}}</td>
+    <td class="small muted">{{.KeySummary}}</td>
+    <td class="nowrap muted small">{{.Entry.UpdatedAt | shorttime}}</td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{template "pagination" .}}
+{{else}}
+<div class="empty">
+  <h2>No entries match</h2>
+  <p>Try a different search, type or tag. {{if $.CanAdmin}}A new entry starts with a type and a title.{{end}}</p>
+  {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/new">New entry</a>{{end}}
+</div>
+{{end}}
+</div>
+{{end}}
+
+{{define "tags"}}{{if .}}<span class="pill-row">{{range .}}<span class="badge tag">{{.}}</span>{{end}}</span>{{else}}<span class="muted">—</span>{{end}}{{end}}

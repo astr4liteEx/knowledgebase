@@ -1,6 +1,6 @@
-// Package server implements the kb-server HTTP surface: health, read API,
-// admin configuration, bearer and cookie auth, changes and checks. It does not
-// contain the admin HTML pages (step 07).
+// Package server implements the kb-server HTTP surface: health, the JSON API
+// (read, changes, checks, admin configuration), bearer and session auth, and
+// the server-rendered admin UI whose templates and assets live in web/.
 package server
 
 import (
@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/render"
 	"github.com/astr4liteEx/kb/internal/store"
 )
 
@@ -36,6 +38,9 @@ type Server struct {
 	apiLimiter   *limiter
 	loginLimiter *limiter
 	changes      *change.Service
+	renderer     *render.Engine
+	now          func() time.Time
+	uiTemplates  *template.Template
 }
 
 // New builds a server. The configuration must already be validated.
@@ -50,11 +55,17 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 	s := &Server{
-		cfg: cfg, store: st, log: logger,
+		cfg: cfg, store: st, log: logger, now: time.Now,
 		apiLimiter:   newLimiter(apiRatePerMinute, apiRatePerMinute, time.Now),
 		loginLimiter: newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
 	}
-	s.changes = change.NewService(st, check.NewRunner(st, nil))
+	s.renderer = render.New()
+	s.changes = change.NewService(st, check.NewRunner(st, s.renderer))
+	ui, err := s.parseUITemplates()
+	if err != nil {
+		return nil, fmt.Errorf("server: parse admin templates: %w", err)
+	}
+	s.uiTemplates = ui
 	mux := http.NewServeMux()
 	s.routes(mux)
 	var h http.Handler = mux
@@ -68,6 +79,14 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 
 // Handler returns the middleware-wrapped HTTP handler.
 func (s *Server) Handler() http.Handler { return s.handler }
+
+// WithClock sets the clock used for relative times in the admin UI.
+func (s *Server) WithClock(now func() time.Time) *Server {
+	if now != nil {
+		s.now = now
+	}
+	return s
+}
 
 // WithChanges replaces the default change service, used by the command to
 // start the check worker with the process context.
@@ -178,8 +197,73 @@ func (s *Server) routeDefs() []routeDef {
 		{"PUT", "/api/v1/check-sets/{name}", s.scope(store.ScopeAdmin, s.handleUpdateCheckSet)},
 		{"DELETE", "/api/v1/check-sets/{name}", s.scope(store.ScopeAdmin, s.handleDeleteCheckSet)},
 
+		{"GET", "/admin/login", s.handleLoginPage},
 		{"POST", "/admin/login", s.handleLogin},
 		{"POST", "/admin/logout", s.withSession(s.requireCSRF(s.handleLogout))},
+		{"GET", "/admin/static/", s.handleUIStatic},
+
+		{"GET", "/admin", s.ui(scopeUIView, s.handleUIDashboard)},
+		{"GET", "/admin/", s.ui(scopeUIView, s.handleUIRoot)},
+
+		{"GET", "/admin/entries", s.ui(scopeUIView, s.handleUIEntries)},
+		{"GET", "/admin/entries/new", s.ui(store.ScopeAdmin, s.handleUIEntryNew)},
+		{"POST", "/admin/entries/preview", s.uiAction(store.ScopeAdmin, s.handleUIEntryPreview)},
+		{"POST", "/admin/entries/save", s.uiAction(store.ScopeAdmin, s.handleUIEntrySave)},
+		{"GET", "/admin/entries/{id}", s.ui(scopeUIView, s.handleUIEntry)},
+		{"GET", "/admin/entries/{id}/edit", s.ui(store.ScopeAdmin, s.handleUIEntryEdit)},
+		{"GET", "/admin/entries/{id}/remove", s.ui(store.ScopeAdmin, s.handleUIEntryRemove)},
+		{"POST", "/admin/entries/{id}/remove", s.uiAction(store.ScopeAdmin, s.handleUIEntryRemoveSubmit)},
+
+		{"GET", "/admin/review", s.ui(scopeUIView, s.handleUIReview)},
+		{"GET", "/admin/changes/{id}", s.ui(scopeUIView, s.handleUIChange)},
+		{"GET", "/admin/changes/{id}/checks", s.ui(scopeUIView, s.handleUIChangeChecks)},
+		{"POST", "/admin/changes/{id}/approve", s.uiAction(store.ScopeReview, s.handleUIApprove)},
+		{"POST", "/admin/changes/{id}/reject", s.uiAction(store.ScopeReview, s.handleUIReject)},
+		{"POST", "/admin/changes/{id}/recheck", s.uiAction(store.ScopeReview, s.handleUIRecheck)},
+		{"POST", "/admin/changes/{id}/force", s.uiAction(store.ScopeForce, s.handleUIForce)},
+		{"POST", "/admin/changes/{id}/withdraw", s.uiAction(scopeUIView, s.handleUIWithdraw)},
+
+		{"GET", "/admin/types", s.ui(store.ScopeAdmin, s.handleUITypes)},
+		{"GET", "/admin/types/new", s.ui(store.ScopeAdmin, s.handleUITypeNew)},
+		{"POST", "/admin/types", s.uiAction(store.ScopeAdmin, s.handleUITypeSave)},
+		{"GET", "/admin/types/{name}", s.ui(store.ScopeAdmin, s.handleUITypeEdit)},
+		{"POST", "/admin/types/{name}", s.uiAction(store.ScopeAdmin, s.handleUITypeSave)},
+		{"GET", "/admin/types/{name}/export", s.ui(store.ScopeAdmin, s.handleUITypeExport)},
+		{"GET", "/admin/types/{name}/delete", s.ui(store.ScopeAdmin, s.handleUITypeDelete)},
+		{"POST", "/admin/types/{name}/delete", s.uiAction(store.ScopeAdmin, s.handleUITypeDeleteSubmit)},
+
+		{"GET", "/admin/keys", s.ui(store.ScopeAdmin, s.handleUIKeys)},
+		{"GET", "/admin/keys/new", s.ui(store.ScopeAdmin, s.handleUIKeyNew)},
+		{"POST", "/admin/keys", s.uiAction(store.ScopeAdmin, s.handleUIKeySave)},
+		{"GET", "/admin/keys/{name}", s.ui(store.ScopeAdmin, s.handleUIKeyEdit)},
+		{"POST", "/admin/keys/{name}", s.uiAction(store.ScopeAdmin, s.handleUIKeySave)},
+		{"GET", "/admin/keys/{name}/delete", s.ui(store.ScopeAdmin, s.handleUIKeyDelete)},
+		{"POST", "/admin/keys/{name}/delete", s.uiAction(store.ScopeAdmin, s.handleUIKeyDeleteSubmit)},
+
+		{"GET", "/admin/checks", s.ui(scopeUIView, s.handleUIChecks)},
+		{"GET", "/admin/checks/new", s.ui(store.ScopeAdmin, s.handleUICheckNew)},
+		{"POST", "/admin/checks", s.uiAction(store.ScopeAdmin, s.handleUICheckSave)},
+		{"GET", "/admin/checks/{name}", s.ui(scopeUIView, s.handleUICheckEdit)},
+		{"POST", "/admin/checks/{name}", s.uiAction(store.ScopeAdmin, s.handleUICheckSave)},
+		{"POST", "/admin/checks/{name}/test", s.uiAction(store.ScopeAdmin, s.handleUICheckTest)},
+		{"GET", "/admin/checks/{name}/delete", s.ui(store.ScopeAdmin, s.handleUICheckDelete)},
+		{"POST", "/admin/checks/{name}/delete", s.uiAction(store.ScopeAdmin, s.handleUICheckDeleteSubmit)},
+
+		{"GET", "/admin/check-sets/new", s.ui(store.ScopeAdmin, s.handleUICheckSetNew)},
+		{"POST", "/admin/check-sets", s.uiAction(store.ScopeAdmin, s.handleUICheckSetSave)},
+		{"GET", "/admin/check-sets/{name}", s.ui(store.ScopeAdmin, s.handleUICheckSetEdit)},
+		{"POST", "/admin/check-sets/{name}", s.uiAction(store.ScopeAdmin, s.handleUICheckSetSave)},
+		{"GET", "/admin/check-sets/{name}/delete", s.ui(store.ScopeAdmin, s.handleUICheckSetDelete)},
+		{"POST", "/admin/check-sets/{name}/delete", s.uiAction(store.ScopeAdmin, s.handleUICheckSetDeleteSubmit)},
+
+		{"GET", "/admin/changelog", s.ui(scopeUIView, s.handleUIChangelog)},
+		{"GET", "/admin/audit", s.ui(store.ScopeAdmin, s.handleUIAudit)},
+		{"GET", "/admin/tokens", s.ui(store.ScopeAdmin, s.handleUITokens)},
+		{"POST", "/admin/tokens", s.uiAction(store.ScopeAdmin, s.handleUITokenCreate)},
+		{"GET", "/admin/tokens/{id}/revoke", s.ui(store.ScopeAdmin, s.handleUITokenRevoke)},
+		{"POST", "/admin/tokens/{id}/revoke", s.uiAction(store.ScopeAdmin, s.handleUITokenRevokeSubmit)},
+		{"GET", "/admin/settings", s.ui(store.ScopeAdmin, s.handleUISettings)},
+		{"POST", "/admin/settings/checks", s.uiAction(store.ScopeAdmin, s.handleUISettingsChecks)},
 	}
 }
 
@@ -354,6 +438,14 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 		defer func() {
 			if value := recover(); value != nil {
 				s.log.Error("panic", "request_id", requestID(r), "method", r.Method, "path", r.URL.Path)
+				if strings.HasPrefix(r.URL.Path, "/admin") && s.uiTemplates != nil {
+					s.renderUI(w, r, http.StatusInternalServerError, "error_public", &uiPage{
+						Title: "Server error", Status: http.StatusInternalServerError,
+						ErrorTitle:   "Something went wrong",
+						ErrorMessage: "The server could not finish this request. The error is in the server log with request ID " + requestID(r) + ".",
+					})
+					return
+				}
 				writeError(w, r, http.StatusInternalServerError, api.CodeServer, "internal server error", nil)
 			}
 		}()

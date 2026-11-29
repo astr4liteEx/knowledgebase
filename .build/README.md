@@ -15,7 +15,7 @@ and the work is committed.
 | 04 | [Server store](04-server-store.md) | 02 | **done** |
 | 05 | [API, auth and server commands](05-api-auth.md) | 03, 04 | **done** |
 | 06 | [Change pipeline and checks](06-change-pipeline.md) | 03, 04, 05 | **done** |
-| 07 | [Admin UI](07-admin-ui.md) | 06 | in-progress |
+| 07 | [Admin UI](07-admin-ui.md) | 06 | **done** |
 | 08 | [Backups, export, import and settings](08-backups-and-settings.md) | 06, 07 | todo |
 | 09 | [Client foundation](09-client-foundation.md) | 05 | todo |
 | 10 | [Client reads, sync and cache](10-client-reads-sync.md) | 05, 09 | todo |

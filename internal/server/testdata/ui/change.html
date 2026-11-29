@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change chg_01arz3ndektsv4rrffq69g5faz · kb</title>
+<link rel="stylesheet" href="/admin/static/app.css">
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+<script src="/admin/static/htmx.min.js" defer></script>
+<script src="/admin/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topline">
+      <a class="brand" href="/admin">kb<span>.</span></a>
+      <span class="server-name">example.com</span>
+      <span class="spacer"></span>
+      
+      <form class="searchform" method="get" action="/admin/entries" role="search">
+        <label class="muted small" for="global-search">Search</label>
+        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
+        <button class="small" type="submit">Go</button>
+      </form>
+      
+      <span class="who">signed in as <strong>admin</strong> · admin</span>
+      <form class="inline" method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="test-csrf">
+        <input type="hidden" name="_ui" value="1">
+        <button class="small ghost" type="submit">Log out</button>
+      </form>
+    </div>
+    <nav class="mainnav" aria-label="Main">
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/entries">Entries</a>
+      <a href="/admin/review" class="active" aria-current="page">Review</a>
+      <a href="/admin/types">Types</a>
+      <a href="/admin/keys">Keys</a>
+      <a href="/admin/checks">Checks</a>
+      <a href="/admin/changelog">Changelog</a>
+      <a href="/admin/audit">Audit</a>
+      <a href="/admin/tokens">Tokens</a>
+      <a href="/admin/settings">Settings</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+
+
+
+<div class="page-head">
+  <div class="grow">
+    <div class="muted small">Change <span class="mono">chg_01arz3ndektsv4rrffq69g5faz</span></div>
+    <h1>Reflected XSS, revised <span class="badge status-pending">pending</span></h1>
+    <p class="subtitle">Revise the title</p>
+    <p class="muted small">by golden · created 2026-11-28 12:00 UTC · updated 2026-11-28 12:00 UTC</p>
+    
+    
+  </div>
+  <div class="actions">
+    <a class="button" href="/admin/review">Back to review</a>
+    
+    
+  </div>
+</div>
+
+
+
+
+<div class="grid side">
+  <div class="grid">
+    <section class="card">
+      <h2>Diff</h2>
+      
+      <div class="op mb-lg">
+        <div class="row mb-xs">
+          <span class="badge tag">set</span>
+          <strong><a href="/admin/entries/reflected-xss">Reflected XSS, revised</a></strong>
+          <span class="muted small">report-finding · <span class="mono">reflected-xss</span></span>
+        </div>
+        
+        <div class="table-wrap"><table class="diff-table">
+          <thead><tr><th>Member</th><th>Change</th></tr></thead>
+          <tbody><tr>
+            <td class="mono nowrap">title</td>
+            <td>
+              
+                <div class="value-diff"><div class="before"><span class="marker">−</span> Reflected XSS</div><div class="after"><span class="marker">+</span> Reflected XSS, revised</div></div>
+              
+            </td>
+          </tr><tr>
+            <td class="mono nowrap">summary</td>
+            <td>
+              
+                <div class="value-diff"><div class="before"><span class="marker">−</span> (empty)</div><div class="after"><span class="marker">+</span> A revised summary.</div></div>
+              
+            </td>
+          </tr></tbody>
+        </table></div>
+        
+        <details class="mt-xs"><summary>Rendered preview</summary><div class="prose preview-pane"><h1>Reflected XSS, revised</h1>
+<p>A revised summary.</p>
+<h2>Severity</h2>
+<p>high</p>
+<h2>Description</h2>
+<p>Reflected XSS description.</p>
+<h2>Remediation</h2>
+<p>Remediate it.</p>
+</div></details>
+      </div>
+      
+      <details><summary>Unified text diff</summary><pre class="diff">--- reflected-xss
+&#43;&#43;&#43; reflected-xss
+-title: &#34;Reflected XSS&#34;
+&#43;title: &#34;Reflected XSS, revised&#34;
+-summary: &#34;&#34;
+&#43;summary: &#34;A revised summary.&#34;
+</pre></details>
+    </section>
+
+    <section class="card">
+      <h2>Checks</h2>
+      
+<div id="checks-panel" hx-get="/admin/changes/chg_01arz3ndektsv4rrffq69g5faz/checks" hx-trigger="every 2s" hx-swap="outerHTML">
+  <div class="spread"><span class="muted small" role="status" aria-live="polite">waiting for the check worker</span><span class="muted small">polling… <a href="">refresh</a></span></div>
+  
+</div>
+
+    </section>
+  </div>
+
+  <aside class="grid">
+    <section class="card">
+      <h2>Structure</h2>
+      <p><span class="badge status-passed">valid</span> Structurally valid against the current knowledge base.</p>
+      
+      
+
+
+    </section>
+
+    <section class="card">
+      <h2>Decision</h2>
+      <p class="muted small">Approval is available when the change is ready and the token has the review scope. Current status: pending.</p>
+
+      
+    </section>
+
+    
+    <details class="disclosure force-dialog">
+      <summary>Force this change…</summary>
+      <p class="small"><strong>Force does not bypass structural validation.</strong> Policy checks do not gate this change: they run after apply and their problems are attached. A change that fails the secrets check can publish a secret, and a revert does not un-publish it.</p>
+      
+      <form method="post" action="/admin/changes/chg_01arz3ndektsv4rrffq69g5faz/force" class="stack">
+        <input type="hidden" name="_csrf" value="test-csrf">
+        <input type="hidden" name="_ui" value="1">
+        <div class="field required"><label for="force-reason">Reason</label><textarea id="force-reason" name="reason" rows="3" required placeholder="Why is force justified?"></textarea></div>
+        <div class="checkline"><input id="force-ack" type="checkbox" name="ack" value="1" required><label for="force-ack">I understand the risk and accept that policy checks will not gate this change.</label></div>
+        <button class="danger" type="submit">Force apply</button>
+      </form>
+    </details>
+    
+  </aside>
+</div>
+
+</main>
+</body>
+</html>

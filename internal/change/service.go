@@ -7,6 +7,7 @@ package change
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -27,10 +28,36 @@ type InputOp struct {
 }
 
 // CreateRequest is a proposal before the service fills in before snapshots.
+// ApplyWhenReady records an approval given at submission: the reviewer's
+// decision is applied as soon as the checks make the change ready. Callers
+// must only set it for a token with the review scope.
 type CreateRequest struct {
-	ID      string
-	Message string
-	Ops     []InputOp
+	ID             string
+	Message        string
+	Ops            []InputOp
+	ApplyWhenReady *domain.Author
+}
+
+// ApplyWhenReadyMember is the change member holding an approval given at
+// submission. It is a kb extension member, so the change record schema does
+// not change; it is never set from the client API.
+const ApplyWhenReadyMember = "x-kb-apply-when-ready"
+
+// ApplyWhenReady returns the reviewer who asked for the change to apply as
+// soon as it is ready.
+func ApplyWhenReady(c *domain.Change) (*domain.Author, bool) {
+	if c == nil {
+		return nil, false
+	}
+	raw, ok := c.Extra[ApplyWhenReadyMember]
+	if !ok {
+		return nil, false
+	}
+	var reviewer domain.Author
+	if err := json.Unmarshal(raw, &reviewer); err != nil || reviewer.ID == "" {
+		return nil, false
+	}
+	return &reviewer, true
 }
 
 // Service is the change state machine and check worker.
@@ -163,6 +190,16 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 		ID: req.ID, Author: author, Message: req.Message,
 		Status: domain.ChangePending, CreatedAt: s.clock().Format(time.RFC3339),
 		UpdatedAt: s.clock().Format(time.RFC3339),
+	}
+	if req.ApplyWhenReady != nil {
+		if req.ApplyWhenReady.ID == "" {
+			return nil, fmt.Errorf("%w: apply-when-ready needs a reviewer", store.ErrInvalid)
+		}
+		data, err := json.Marshal(req.ApplyWhenReady)
+		if err != nil {
+			return nil, err
+		}
+		change.Extra = map[string]json.RawMessage{ApplyWhenReadyMember: data}
 	}
 	added := make(map[string]*domain.Entry)
 	for i, input := range req.Ops {
@@ -339,7 +376,19 @@ func (s *Service) Process(ctx context.Context, id string) error {
 	change.Status = outcome.Status
 	change.Checks = outcome.Runs
 	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	return s.store.SaveChange(ctx, change)
+	if err := s.store.SaveChange(ctx, change); err != nil {
+		return err
+	}
+	// An approval given at submission applies once the checks pass. A blocked
+	// or failed change still waits for a reviewer's decision.
+	if change.Status == domain.ChangeReady {
+		if reviewer, ok := ApplyWhenReady(change); ok {
+			if _, err := s.Approve(ctx, id, *reviewer, "applied when checks passed (approved at submission)"); err != nil && !errors.Is(err, store.ErrStale) {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ProcessPostForce reruns policy checks for an applied forced change.

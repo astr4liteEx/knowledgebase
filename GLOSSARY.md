@@ -142,6 +142,10 @@ _Avoid_: phase, step
 An admin's decision that a ready change may apply.
 _Avoid_: merge, sign-off
 
+**Apply when ready**:
+An approval given when an admin submits a change from the admin UI: the server applies the change as soon as its checks make it ready. A blocked or failed change still waits for a decision.
+_Avoid_: auto-approve, auto-merge
+
 **Rejection**:
 An admin's decision that a change will not apply, with a reason. The author may submit a new change.
 _Avoid_: close, decline

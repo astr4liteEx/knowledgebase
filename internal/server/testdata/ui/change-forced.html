@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change chg_01arz3ndektsv4rrffq69g5fav · kb</title>
+<link rel="stylesheet" href="/admin/static/app.css">
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+<script src="/admin/static/htmx.min.js" defer></script>
+<script src="/admin/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topline">
+      <a class="brand" href="/admin">kb<span>.</span></a>
+      <span class="server-name">example.com</span>
+      <span class="spacer"></span>
+      
+      <form class="searchform" method="get" action="/admin/entries" role="search">
+        <label class="muted small" for="global-search">Search</label>
+        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
+        <button class="small" type="submit">Go</button>
+      </form>
+      
+      <span class="who">signed in as <strong>admin</strong> · admin</span>
+      <form class="inline" method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="test-csrf">
+        <input type="hidden" name="_ui" value="1">
+        <button class="small ghost" type="submit">Log out</button>
+      </form>
+    </div>
+    <nav class="mainnav" aria-label="Main">
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/entries">Entries</a>
+      <a href="/admin/review" class="active" aria-current="page">Review</a>
+      <a href="/admin/types">Types</a>
+      <a href="/admin/keys">Keys</a>
+      <a href="/admin/checks">Checks</a>
+      <a href="/admin/changelog">Changelog</a>
+      <a href="/admin/audit">Audit</a>
+      <a href="/admin/tokens">Tokens</a>
+      <a href="/admin/settings">Settings</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+
+
+
+<div class="page-head">
+  <div class="grow">
+    <div class="muted small">Change <span class="mono">chg_01arz3ndektsv4rrffq69g5fav</span></div>
+    <h1>Golden forced <span class="badge status-applied">applied</span> <span class="badge forced">forced</span></h1>
+    <p class="subtitle">Add a forced note</p>
+    <p class="muted small">by author · created 2026-11-28 12:00 UTC · updated 2026-11-28 12:00 UTC · reviewer admin</p>
+    
+    <p class="small">Applied 2026-11-28 12:00 UTC at sequence 11 · <a href="/admin/changelog">changelog</a></p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/admin/review">Back to review</a>
+    
+    
+  </div>
+</div>
+
+
+<div class="error-banner" role="alert"><strong>Forced change.</strong> Reason: Urgent fix for a false positive. Policy checks ran after apply; problems are shown below.</div>
+
+
+
+<div class="grid side">
+  <div class="grid">
+    <section class="card">
+      <h2>Diff</h2>
+      
+      <div class="op mb-lg">
+        <div class="row mb-xs">
+          <span class="badge tag">add</span>
+          <strong><a href="/admin/entries/golden-forced">Golden forced</a></strong>
+          <span class="muted small">golden-note · <span class="mono">golden-forced</span></span>
+        </div>
+        
+        <div class="table-wrap"><table class="diff-table">
+          <thead><tr><th>Member</th><th>Change</th></tr></thead>
+          <tbody><tr>
+            <td class="mono nowrap">title</td>
+            <td>
+              
+                <div class="value-diff"><div class="after"><span class="marker">+</span> Golden forced</div></div>
+              
+            </td>
+          </tr><tr>
+            <td class="mono nowrap">content.body</td>
+            <td>
+              
+                <div class="diff" role="group" aria-label="Line diff of content.body"><span class="line add"><span class="marker" aria-hidden="true">&#43;</span>Line one.</span><span class="line add"><span class="marker" aria-hidden="true">&#43;</span>Line two.</span></div>
+              
+            </td>
+          </tr></tbody>
+        </table></div>
+        
+        <details class="mt-xs"><summary>Rendered preview</summary><div class="prose preview-pane"><h1>Golden forced</h1>
+<h2>Body</h2>
+<p>Line one.
+Line two.</p>
+</div></details>
+      </div>
+      
+      <details><summary>Unified text diff</summary><pre class="diff">&#43;&#43;&#43; golden-forced
+&#43;title: &#34;Golden forced&#34;
+&#43;content.body: &#34;Line one.\nLine two.&#34;
+</pre></details>
+    </section>
+
+    <section class="card">
+      <h2>Checks</h2>
+      
+<div id="checks-panel">
+  <div class="spread"><span class="muted small" role="status" aria-live="polite">1 failed</span></div>
+  
+  <div class="checks mt-xs">
+    
+    <div class="check">
+      <div class="check-head">
+        <span class="name">required-tags</span>
+        <span class="badge status-failed-after-force">failed-after-force</span>
+        <span class="meta">0ms · stage 1</span>
+      </div>
+      
+      <ul class="problems"><li><span class="rule">required-tags</span> entry has no required tag</li></ul>
+      
+    </div>
+    
+  </div>
+  
+</div>
+
+    </section>
+  </div>
+
+  <aside class="grid">
+    <section class="card">
+      <h2>Structure</h2>
+      <p><span class="badge status-passed">valid</span> Applied at sequence 11 on 2026-11-28 12:00 UTC.</p>
+      
+      
+
+
+    </section>
+
+    <section class="card">
+      <h2>Decision</h2>
+      <p class="muted small">Approval is available when the change is ready and the token has the review scope. Current status: applied.</p>
+
+      
+    </section>
+
+    
+  </aside>
+</div>
+
+</main>
+</body>
+</html>

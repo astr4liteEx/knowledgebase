@@ -451,3 +451,14 @@ func flattenValue(value any) []string {
 		return []string{fmt.Sprint(v)}
 	}
 }
+
+// KeyUsage counts published entries carrying one registry key.
+func (s *Store) KeyUsage(ctx context.Context, name string) (int, error) {
+	var count int
+	err := s.read.QueryRowContext(ctx, `
+		SELECT COUNT(DISTINCT ek.entry_id)
+		FROM entry_keys ek
+		JOIN entries e ON e.id = ek.entry_id
+		WHERE ek.key_name = ? AND e.status = 'published'`, name).Scan(&count)
+	return count, err
+}

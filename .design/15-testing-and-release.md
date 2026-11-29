@@ -10,7 +10,7 @@
 | API | Handlers, auth matrix, CSRF, pagination, lookup, sync, error mapping, idempotency, limits. | `internal/server` with `httptest` |
 | CLI in-process | `run` with in-memory streams, flags, config precedence, records, exit codes, table vs JSON. | `internal/cli` |
 | Client/server | A real `httptest` server and a real client with a temp cache: propose, check, approve, sync, match, offline. | `internal/client`, `testdata` |
-| Admin UI | Template rendering and key states, permission tests, form validation, XSS fixtures. | `internal/server/web` |
+| Admin UI | Template rendering and key states, permission tests, form validation, XSS fixtures. | `internal/server` (`ui_*_test.go`); templates in `web/` |
 | Conformance | The `.design/10-cli.md` checklist for every command and extension. | `scripts/check.sh` / tests |
 | Container | Build the image, start compose, `/readyz`, one client flow, backup/restore. | CI container job |
 | Pipeline | `nessie` fixture → `kb match --emit finding` → validate against rpt's schema (or run `rpt validate -` when rpt is present). | `testdata`, optional CI |

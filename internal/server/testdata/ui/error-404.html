@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entry not found · kb</title>
+<link rel="stylesheet" href="/admin/static/app.css">
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+<script src="/admin/static/htmx.min.js" defer></script>
+<script src="/admin/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topline">
+      <a class="brand" href="/admin">kb<span>.</span></a>
+      <span class="server-name">example.com</span>
+      <span class="spacer"></span>
+      
+      <form class="searchform" method="get" action="/admin/entries" role="search">
+        <label class="muted small" for="global-search">Search</label>
+        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
+        <button class="small" type="submit">Go</button>
+      </form>
+      
+      <span class="who">signed in as <strong>admin</strong> · admin</span>
+      <form class="inline" method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="test-csrf">
+        <input type="hidden" name="_ui" value="1">
+        <button class="small ghost" type="submit">Log out</button>
+      </form>
+    </div>
+    <nav class="mainnav" aria-label="Main">
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/entries">Entries</a>
+      <a href="/admin/review">Review</a>
+      <a href="/admin/types">Types</a>
+      <a href="/admin/keys">Keys</a>
+      <a href="/admin/checks">Checks</a>
+      <a href="/admin/changelog">Changelog</a>
+      <a href="/admin/audit">Audit</a>
+      <a href="/admin/tokens">Tokens</a>
+      <a href="/admin/settings">Settings</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+
+
+
+<div class="error-page">
+  <div class="code">404</div>
+  <h1>Entry not found</h1>
+  <p class="muted">That slug or ID is not published.</p>
+  <div class="actions justify-center"><a class="button primary" href="/admin">Dashboard</a><a class="button" href="/admin/entries">Entries</a></div>
+</div>
+
+</main>
+</body>
+</html>

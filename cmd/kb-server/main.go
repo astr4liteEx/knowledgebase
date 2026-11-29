@@ -1,6 +1,8 @@
 // Command kb-server is the knowledge base server: API, admin UI, review
-// pipeline, checks and backups. This build provides the read API, auth and
-// server commands. See .design/02-architecture.md and .design/13-operations.md.
+// pipeline, checks and backups. This build provides the API, the admin UI,
+// the change pipeline with its check worker, and the server commands; backups
+// arrive with build step 08. See .design/02-architecture.md and
+// .design/13-operations.md.
 package main
 
 import (

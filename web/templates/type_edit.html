@@ -1,0 +1,271 @@
+{{define "type_edit"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow">
+    <div class="muted small">{{if .Form.IsNew}}New type{{else}}Type · <span class="mono">{{.Form.Name}}</span>{{end}}</div>
+    <h1>{{if .Form.IsNew}}New type{{else if .Saved}}{{.Saved.Title}}{{else}}{{.Form.Name}}{{end}}</h1>
+    <p class="subtitle">One form saves the whole definition. Saving validates the type and every existing entry of it.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/admin/types">Cancel</a>
+    {{if not .Form.IsNew}}<a class="button" href="/admin/types/{{.Form.Name}}/export">Export YAML</a>{{end}}
+    <button class="primary" type="submit" form="type-form" name="_action" value="save">Save type</button>
+  </div>
+</div>
+
+{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{if .Problems}}<div class="error-banner" role="alert">The type was refused:
+  <ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}{{if .XKBEntry}} — <a href="/admin/entries/{{.XKBEntry}}">open the affected entry</a>{{end}}</li>{{end}}</ul>
+</div>{{end}}
+
+<nav class="tabs" aria-label="Type sections">
+  <a href="#basics">Basics</a><a href="#fields">Fields</a><a href="#keys">Keys</a><a href="#relations">Relations</a><a href="#renderers">Renderers</a><a href="#emits">Emits</a><a href="#checks">Checks</a>{{if .Preview}}<a href="#preview">Preview</a>{{end}}<a href="#advanced">Advanced</a>
+</nav>
+
+<form id="type-form" method="post" action="{{if .Form.IsNew}}/admin/types{{else}}/admin/types/{{.Form.Name}}{{end}}" data-dirty-warn>
+  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+  <input type="hidden" name="_ui" value="1">
+  <input type="hidden" name="base_rev" value="{{.Form.BaseRev}}">
+  <input type="hidden" name="field_count" value="{{len .Form.Fields}}">
+  <input type="hidden" name="relation_count" value="{{len .Form.Relations}}">
+  <input type="hidden" name="renderer_count" value="{{len .Form.Renderers}}">
+  <input type="hidden" name="emit_count" value="{{len .Form.Emits}}">
+
+  <div class="grid side">
+    <div class="grid">
+      <section class="card" id="basics">
+        <h2>Basics</h2>
+        <div class="form-grid two">
+          <div class="field required">
+            <label for="type-name">Name</label>
+            {{if .Form.IsNew}}
+            <input id="type-name" name="name" type="text" required value="{{.Form.Name}}" placeholder="report-finding" autocomplete="off">
+            <span class="help">Lower-case slug. It cannot change after creation.</span>
+            {{else}}
+            <input id="type-name" type="text" value="{{.Form.Name}}" readonly>
+            <span class="help">The name is immutable.</span>
+            {{end}}
+          </div>
+          <div class="field required">
+            <label for="type-title">Title</label>
+            <input id="type-title" name="title" type="text" required value="{{.Form.Title}}">
+          </div>
+          <div class="field">
+            <label for="type-group">Group</label>
+            <input id="type-group" name="group" type="text" value="{{.Form.Group}}" placeholder="Reports">
+            <span class="help">Groups types in the UI only.</span>
+          </div>
+          <div class="field">
+            <label for="type-default-format">Default format</label>
+            <select id="type-default-format" name="default_format">
+              <option value=""{{if eq .Form.DefaultFormat ""}} selected{{end}}>markdown (default)</option>
+              {{range .Formats}}{{if ne . "markdown"}}<option value="{{.}}"{{if eq . $.Data.Form.DefaultFormat}} selected{{end}}>{{.}}</option>{{end}}{{end}}
+            </select>
+          </div>
+        </div>
+        <div class="field mt-sm">
+          <label for="type-description">Description</label>
+          <textarea id="type-description" name="description" rows="2">
+{{.Form.Description}}</textarea>
+        </div>
+      </section>
+
+      <section class="card" id="fields">
+        <div class="spread"><h2>Fields</h2><button class="small" type="submit" name="_action" value="add_field">Add another field</button></div>
+        <p class="muted small">The last row is blank: fill it in to add a field. Order sorts the fields; tick Remove to drop one.</p>
+        {{range .Form.Fields}}
+        <div class="row-card{{if .Delete}} deleted{{end}}">
+          <div class="form-grid six">
+            <div class="field"><label for="field-{{.Index}}-name">Name</label><input id="field-{{.Index}}-name" name="field.{{.Index}}.name" type="text" value="{{.Name}}" placeholder="new field"></div>
+            <div class="field"><label for="field-{{.Index}}-label">Label</label><input id="field-{{.Index}}-label" name="field.{{.Index}}.label" type="text" value="{{.Label}}"></div>
+            <div class="field"><label for="field-{{.Index}}-type">Kind</label><select id="field-{{.Index}}-type" name="field.{{.Index}}.type">{{$kind := .Type}}{{range $.Data.FieldKinds}}<option value="{{.}}"{{if eq . $kind}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+            <div class="field"><label for="field-{{.Index}}-order">Order</label><input id="field-{{.Index}}-order" name="field.{{.Index}}.order" type="number" step="any" value="{{.Order}}">{{with index $.Data.Errors (printf "field.%d.order" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+            <div class="field"><span class="label">Required</span><div class="checkline"><input id="field-{{.Index}}-required" type="checkbox" name="field.{{.Index}}.required" value="1"{{if .Required}} checked{{end}}><label class="sr-only" for="field-{{.Index}}-required">Required</label></div></div>
+            <div class="field"><span class="label">Remove</span><div class="checkline"><input id="field-{{.Index}}-delete" type="checkbox" name="field.{{.Index}}.delete" value="1"{{if .Delete}} checked{{end}}><label class="sr-only" for="field-{{.Index}}-delete">Remove</label></div></div>
+          </div>
+          <details class="mt-xs"{{if .HasDetails}} open{{end}}>
+            <summary>Constraints, default and help</summary>
+            <div class="form-grid three mt-xs">
+              <div class="field"><label for="field-{{.Index}}-description">Help text</label><input id="field-{{.Index}}-description" name="field.{{.Index}}.description" type="text" value="{{.Description}}"></div>
+              <div class="field"><label for="field-{{.Index}}-default">Default</label><input id="field-{{.Index}}-default" name="field.{{.Index}}.default" type="text" value="{{.Default}}">{{with index $.Data.Errors (printf "field.%d.default" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+              <div class="field"><label for="field-{{.Index}}-format">Format hint</label><select id="field-{{.Index}}-format" name="field.{{.Index}}.format">{{$format := .Format}}{{range $.Data.FieldFormats}}<option value="{{.}}"{{if eq . $format}} selected{{end}}>{{if .}}{{.}}{{else}}none{{end}}</option>{{end}}</select></div>
+              <div class="field"><label for="field-{{.Index}}-min">Min (number, list items)</label><input id="field-{{.Index}}-min" name="field.{{.Index}}.min" type="text" inputmode="decimal" value="{{.Min}}">{{with index $.Data.Errors (printf "field.%d.min" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+              <div class="field"><label for="field-{{.Index}}-max">Max (number, list items)</label><input id="field-{{.Index}}-max" name="field.{{.Index}}.max" type="text" inputmode="decimal" value="{{.Max}}">{{with index $.Data.Errors (printf "field.%d.max" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+              <div class="field"><label for="field-{{.Index}}-values">Enum values</label><input id="field-{{.Index}}-values" name="field.{{.Index}}.values" type="text" value="{{.Values}}" placeholder="high, medium, low"></div>
+              <div class="field"><label for="field-{{.Index}}-min-length">Min length</label><input id="field-{{.Index}}-min-length" name="field.{{.Index}}.min_length" type="text" inputmode="numeric" value="{{.MinLength}}">{{with index $.Data.Errors (printf "field.%d.min_length" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+              <div class="field"><label for="field-{{.Index}}-max-length">Max length</label><input id="field-{{.Index}}-max-length" name="field.{{.Index}}.max_length" type="text" inputmode="numeric" value="{{.MaxLength}}">{{with index $.Data.Errors (printf "field.%d.max_length" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+              <div class="field"><label for="field-{{.Index}}-pattern">Pattern</label><input id="field-{{.Index}}-pattern" name="field.{{.Index}}.pattern" type="text" value="{{.Pattern}}" placeholder="^REF-[0-9]+$"></div>
+              <div class="field"><label for="field-{{.Index}}-of">List item kind</label><select id="field-{{.Index}}-of" name="field.{{.Index}}.of"><option value=""{{if eq .Of ""}} selected{{end}}>default (string)</option><option value="string"{{if eq .Of "string"}} selected{{end}}>string</option></select></div>
+            </div>
+          </details>
+        </div>
+        {{end}}
+      </section>
+
+      <section class="card" id="keys">
+        <h2>Keys</h2>
+        {{if .Form.Keys}}
+        <p class="muted small">Bind registry keys this type may carry. A required key must have at least one value.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Key</th><th>Title</th><th>Bound</th><th>Required</th></tr></thead>
+          <tbody>{{range .Form.Keys}}<tr>
+            <td class="mono">{{.Name}}<input type="hidden" name="key_order" value="{{.Name}}"></td>
+            <td>{{.Title}}</td>
+            <td><input aria-label="Bind {{.Name}}" type="checkbox" name="key.{{.Name}}.bound" value="1"{{if .Bound}} checked{{end}}></td>
+            <td><input aria-label="Require {{.Name}}" type="checkbox" name="key.{{.Name}}.required" value="1"{{if .Required}} checked{{end}}></td>
+          </tr>{{end}}</tbody>
+        </table></div>
+        {{else}}<p class="muted">The key registry is empty. <a href="/admin/keys/new">Add a key</a> first.</p>{{end}}
+      </section>
+
+      <section class="card" id="relations">
+        <div class="spread"><h2>Relations</h2><button class="small" type="submit" name="_action" value="add_relation">Add another relation</button></div>
+        {{range .Form.Relations}}
+        <div class="row-card{{if .Delete}} deleted{{end}}">
+          <div class="form-grid three">
+            <div class="field"><label for="relation-{{.Index}}-name">Name</label><input id="relation-{{.Index}}-name" name="relation.{{.Index}}.name" type="text" value="{{.Name}}" placeholder="related"></div>
+            <div class="field"><label for="relation-{{.Index}}-label">Label</label><input id="relation-{{.Index}}-label" name="relation.{{.Index}}.label" type="text" value="{{.Label}}"></div>
+            <div class="field"><label for="relation-{{.Index}}-targets">Target types</label><input id="relation-{{.Index}}-targets" name="relation.{{.Index}}.targets" type="text" value="{{.Targets}}" placeholder="any type"></div>
+            <div class="field"><label for="relation-{{.Index}}-description">Description</label><input id="relation-{{.Index}}-description" name="relation.{{.Index}}.description" type="text" value="{{.Description}}"></div>
+            <div class="field"><span class="label">Options</span>
+              <div class="checkline"><input id="relation-{{.Index}}-multiple" type="checkbox" name="relation.{{.Index}}.multiple" value="1"{{if .Multiple}} checked{{end}}><label for="relation-{{.Index}}-multiple">Multiple</label></div>
+              <div class="checkline"><input id="relation-{{.Index}}-required" type="checkbox" name="relation.{{.Index}}.required" value="1"{{if .Required}} checked{{end}}><label for="relation-{{.Index}}-required">Required</label></div>
+            </div>
+            <div class="field"><span class="label">Remove</span><div class="checkline"><input id="relation-{{.Index}}-delete" type="checkbox" name="relation.{{.Index}}.delete" value="1"{{if .Delete}} checked{{end}}><label class="sr-only" for="relation-{{.Index}}-delete">Remove</label></div></div>
+          </div>
+        </div>
+        {{end}}
+      </section>
+
+      <section class="card" id="renderers">
+        <div class="spread"><h2>Renderers</h2><button class="small" type="submit" name="_action" value="add_renderer">Add another renderer</button></div>
+        <p class="muted small">Go templates with the fixed render function set. <span class="mono">markdown</span> and <span class="mono">text</span> have built-in defaults when the template is empty.</p>
+        {{range .Form.Renderers}}
+        <div class="row-card{{if .Delete}} deleted{{end}}">
+          <div class="form-grid three">
+            <div class="field"><label for="renderer-{{.Index}}-name">Format</label><input id="renderer-{{.Index}}-name" name="renderer.{{.Index}}.name" type="text" value="{{.Name}}" placeholder="navi">{{with index $.Data.Errors (printf "renderer.%d.name" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
+            <div class="field"><label for="renderer-{{.Index}}-scope">Scope</label><select id="renderer-{{.Index}}-scope" name="renderer.{{.Index}}.scope">{{$scope := .Scope}}{{range $.Data.Scopes}}<option value="{{.}}"{{if eq . $scope}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+            <div class="field"><span class="label">Remove</span><div class="checkline"><input id="renderer-{{.Index}}-delete" type="checkbox" name="renderer.{{.Index}}.delete" value="1"{{if .Delete}} checked{{end}}><label class="sr-only" for="renderer-{{.Index}}-delete">Remove</label></div></div>
+          </div>
+          <div class="field mt-xs"><label for="renderer-{{.Index}}-template">Template</label><textarea id="renderer-{{.Index}}-template" name="renderer.{{.Index}}.template" class="code short" rows="6" spellcheck="false">
+{{.Template}}</textarea></div>
+        </div>
+        {{end}}
+        <div class="actions mt"><button type="submit" name="_action" value="preview">Preview renderers and emits</button></div>
+      </section>
+
+      <section class="card" id="emits">
+        <div class="spread"><h2>Emits</h2><button class="small" type="submit" name="_action" value="add_emit">Add another emit</button></div>
+        <p class="muted small">An emit renders one record for another tool, such as an rpt finding.</p>
+        {{range .Form.Emits}}
+        <div class="row-card{{if .Delete}} deleted{{end}}">
+          <div class="form-grid three">
+            <div class="field"><label for="emit-{{.Index}}-name">Name</label><input id="emit-{{.Index}}-name" name="emit.{{.Index}}.name" type="text" value="{{.Name}}" placeholder="finding"></div>
+            <div class="field"><label for="emit-{{.Index}}-kind">Record kind</label><input id="emit-{{.Index}}-kind" name="emit.{{.Index}}.kind" type="text" value="{{.Kind}}" placeholder="finding"></div>
+            <div class="field"><span class="label">Remove</span><div class="checkline"><input id="emit-{{.Index}}-delete" type="checkbox" name="emit.{{.Index}}.delete" value="1"{{if .Delete}} checked{{end}}><label class="sr-only" for="emit-{{.Index}}-delete">Remove</label></div></div>
+          </div>
+          <div class="field mt-xs"><label for="emit-{{.Index}}-description">Description</label><input id="emit-{{.Index}}-description" name="emit.{{.Index}}.description" type="text" value="{{.Description}}"></div>
+          <div class="field mt-xs"><label for="emit-{{.Index}}-template">Template</label><textarea id="emit-{{.Index}}-template" name="emit.{{.Index}}.template" class="code short" rows="6" spellcheck="false">
+{{.Template}}</textarea></div>
+        </div>
+        {{end}}
+        <div class="field mt">
+          <label for="emit-inputs">Sample inputs for the preview</label>
+          <textarea id="emit-inputs" name="emit_inputs" class="code short" rows="4" spellcheck="false" placeholder='{"kind":"nessus-result","host":"app.example.test","port":443}'>
+{{.Form.EmitInputs}}</textarea>
+          <span class="help">JSON records, one per line. Used only for the preview, never stored.</span>
+          {{with index .Errors "emit_inputs"}}<span class="err">{{.}}</span>{{end}}
+        </div>
+        <div class="actions mt"><button type="submit" name="_action" value="preview">Preview renderers and emits</button></div>
+      </section>
+
+      <section class="card" id="checks">
+        <h2>Checks</h2>
+        <div class="form-grid two">
+          <div class="field"><span class="label">Global set</span><div class="checkline"><input id="checks-inherit" type="checkbox" name="checks.inherit" value="1"{{if .Form.Inherit}} checked{{end}}><label for="checks-inherit">Run the global check set first</label></div></div>
+          <div class="field">
+            <label for="checks-set">Check set</label>
+            <select id="checks-set" name="checks.set">
+              <option value=""{{if eq .Form.Set ""}} selected{{end}}>none (configuration error at check time)</option>
+              {{range .Sets}}<option value="{{.}}"{{if eq . $.Data.Form.Set}} selected{{end}}>{{.}}</option>{{end}}
+              {{if .SetMissing}}<option value="{{.Form.Set}}" selected>{{.Form.Set}} (missing)</option>{{end}}
+            </select>
+            {{if .SetMissing}}<span class="err">The set {{.Form.Set}} does not exist; changes of this type will fail their checks.</span>{{end}}
+          </div>
+        </div>
+      </section>
+
+      {{with .Preview}}
+      <section class="card" id="preview">
+        <h2>Preview</h2>
+        <p class="muted small">Rendered with {{.Source}}. Nothing is saved.</p>
+        {{range .Outputs}}
+        <div class="row-card">
+          <div class="row mb-xs"><span class="badge tag">{{.Kind}}</span><strong class="mono">{{.Name}}</strong></div>
+          {{if .Problems}}<div class="warning-banner"><ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul></div>{{end}}
+          {{if .HTML}}<div class="prose preview-pane">{{.HTML}}</div>{{else if .Text}}<pre>{{.Text}}</pre>{{else if not .Problems}}<p class="muted small">Empty output.</p>{{end}}
+        </div>
+        {{end}}
+      </section>
+      {{end}}
+
+      <section class="card" id="advanced">
+        <h2>Advanced: YAML</h2>
+        <p class="muted small">The full definition in authoring YAML. Paste a definition here to import it, then use Save from YAML. The structured sections above are ignored for that save.</p>
+        <div class="field">
+          <label for="definition">Type YAML</label>
+          <textarea id="definition" name="definition" class="code" spellcheck="false">
+{{.Form.YAML}}</textarea>
+        </div>
+        <div class="actions mt"><button type="submit" name="_action" value="save_yaml">Save from YAML</button></div>
+      </section>
+    </div>
+
+    <aside class="grid">
+      <section class="card">
+        <h2>Current state</h2>
+        {{if .Saved}}
+        <dl class="kv">
+          <dt>Name</dt><dd class="mono">{{.Saved.Name}}</dd>
+          <dt>Entries</dt><dd>{{.EntryCount}}</dd>
+          <dt>Fields</dt><dd>{{len .Saved.Fields}}</dd>
+          <dt>Keys</dt><dd>{{len .Saved.Keys}}</dd>
+          <dt>Relations</dt><dd>{{len .Saved.Relations}}</dd>
+          <dt>Revision</dt><dd class="mono small">{{.Saved.Rev | truncate 18}}</dd>
+          <dt>Updated</dt><dd>{{.Saved.UpdatedAt | shorttime}}</dd>
+        </dl>
+        {{else}}<p class="muted small">Not saved yet.</p>{{end}}
+      </section>
+      {{if not .Form.IsNew}}
+      <section class="card">
+        <h2>Entries of this type</h2>
+        {{if .Entries}}<ul class="split-list">{{range .Entries}}<li><a href="/admin/entries/{{.Slug}}">{{.Title}}</a> <span class="muted small mono">{{.Slug}}</span></li>{{end}}</ul>
+        {{if gt .EntryCount (len .Entries)}}<p class="small mt-xs"><a href="/admin/entries?type={{.Form.Name}}">All {{.EntryCount}} entries →</a></p>{{end}}
+        {{else}}<p class="muted small">No entries yet.</p>{{end}}
+      </section>
+      <section class="card">
+        <h2>Danger zone</h2>
+        {{if .EntryCount}}<p class="muted small">A type cannot be deleted while {{.EntryCount}} entries use it.</p><span class="button danger disabled" aria-disabled="true">Delete type</span>
+        {{else}}<p class="muted small">No entries use this type.</p><a class="button danger" href="/admin/types/{{.Form.Name}}/delete">Delete type…</a>{{end}}
+      </section>
+      {{end}}
+    </aside>
+  </div>
+</form>
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "type_delete"}}{{template "head" .}}{{with .Data}}
+<div class="page-head"><div class="grow"><h1>Delete type</h1><p class="subtitle">{{.Type.Title}} · <span class="mono">{{.Type.Name}}</span></p></div></div>
+{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{if .Problems}}<div class="error-banner" role="alert"><ul class="problems">{{range .Problems}}<li>{{.Message}}</li>{{end}}</ul></div>{{end}}
+<form class="card" method="post" action="/admin/types/{{.Type.Name}}/delete">
+  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+  <input type="hidden" name="_ui" value="1">
+  {{if .EntryCount}}
+  <p>{{.EntryCount}} entries still use this type, so it cannot be deleted. Remove or migrate them first.</p>
+  <div class="actions"><button class="danger" type="submit" disabled>Delete type</button><a class="button" href="/admin/types/{{.Type.Name}}">Back</a></div>
+  {{else}}
+  <p>This removes the type definition <strong>{{.Type.Name}}</strong>. No entries use it.</p>
+  <div class="actions"><button class="danger" type="submit">Delete type</button><a class="button" href="/admin/types/{{.Type.Name}}">Cancel</a></div>
+  {{end}}
+</form>
+{{end}}{{template "foot" .}}{{end}}

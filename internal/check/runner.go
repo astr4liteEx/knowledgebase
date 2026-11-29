@@ -57,7 +57,7 @@ type stage struct {
 func (r *Runner) Run(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) Outcome {
 	runs, definitions, strict, err := r.run(ctx, change, snapshot)
 	if err != nil {
-		return Outcome{Status: domain.ChangeFailed, Runs: []domain.CheckRun{configFailure(err)}}
+		return Outcome{Status: domain.ChangeFailed, Runs: []domain.CheckRun{r.configFailure(err)}}
 	}
 	return Outcome{Status: EvaluateStrict(runs, definitions, strict), Runs: runs}
 }
@@ -67,7 +67,7 @@ func (r *Runner) Run(ctx context.Context, change *domain.Change, snapshot *domai
 func (r *Runner) RunPostForce(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) Outcome {
 	runs, _, _, err := r.run(ctx, change, snapshot)
 	if err != nil {
-		run := configFailure(err)
+		run := r.configFailure(err)
 		run.Status = domain.CheckFailedAfterForce
 		return Outcome{Status: domain.ChangeApplied, Runs: []domain.CheckRun{run}}
 	}
@@ -84,7 +84,7 @@ func (r *Runner) RunDefinition(ctx context.Context, change *domain.Change, snaps
 	}
 	staged, err := r.prepare(ctx, change, snapshot)
 	if err != nil {
-		return failedRun(def.Name, 1, err)
+		return r.failedRun(def.Name, 1, err)
 	}
 	return r.runOne(ctx, def, 1, change, snapshot, staged)
 }
@@ -256,7 +256,7 @@ func (r *Runner) runOne(ctx context.Context, def Definition, stageNumber int, ch
 	}
 	if !def.Enabled {
 		run.Status = domain.CheckSkipped
-		return finishRun(run)
+		return r.finishRun(run)
 	}
 	switch def.Kind {
 	case KindBuiltin:
@@ -269,15 +269,17 @@ func (r *Runner) runOne(ctx context.Context, def Definition, stageNumber int, ch
 		run.Status = domain.CheckFailed
 		run.Error = "unknown check kind " + string(def.Kind)
 	}
-	return finishRun(run)
+	return r.finishRun(run)
 }
 
-func finishRun(run domain.CheckRun) domain.CheckRun {
+// finishRun stamps the run with the runner's clock, so records are
+// deterministic under a test clock.
+func (r *Runner) finishRun(run domain.CheckRun) domain.CheckRun {
 	if run.StartedAt == "" {
-		run.StartedAt = time.Now().UTC().Format(time.RFC3339)
+		run.StartedAt = r.now().UTC().Format(time.RFC3339)
 	}
 	if run.FinishedAt == "" {
-		run.FinishedAt = time.Now().UTC().Format(time.RFC3339)
+		run.FinishedAt = r.now().UTC().Format(time.RFC3339)
 	}
 	return run
 }
@@ -320,16 +322,16 @@ func afterForce(status domain.CheckStatus) domain.CheckStatus {
 	}
 }
 
-func failedRun(name string, stage int, err error) domain.CheckRun {
+func (r *Runner) failedRun(name string, stage int, err error) domain.CheckRun {
+	now := r.now().UTC().Format(time.RFC3339)
 	return domain.CheckRun{
 		Name: name, Stage: stage, Status: domain.CheckFailed,
-		Error: err.Error(), StartedAt: time.Now().UTC().Format(time.RFC3339),
-		FinishedAt: time.Now().UTC().Format(time.RFC3339),
+		Error: err.Error(), StartedAt: now, FinishedAt: now,
 	}
 }
 
-func configFailure(err error) domain.CheckRun {
-	return failedRun("configuration", 1, err)
+func (r *Runner) configFailure(err error) domain.CheckRun {
+	return r.failedRun("configuration", 1, err)
 }
 
 func (r *Runner) now() time.Time {

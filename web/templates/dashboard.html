@@ -1,0 +1,83 @@
+{{define "dashboard"}}{{template "head" .}}{{with .Data}}
+<div class="page-head">
+  <div class="grow">
+    <h1>Dashboard</h1>
+    <p class="subtitle">{{.EntryTotal}} published entries across {{len .TypeCounts}} types · {{.DBBytes | bytes}} database · version {{.Version}}</p>
+  </div>
+  <div class="actions">
+    {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/new">New entry</a>{{end}}
+    <a class="button" href="/admin/review">Review queue</a>
+  </div>
+</div>
+
+{{range .Warnings}}<div class="warning-banner" role="status">{{.}}</div>{{end}}
+
+<div class="grid auto mb">
+  <div class="stat"><div class="label">Entries</div><div class="value">{{.EntryTotal}}</div><div class="hint">{{len .TypeCounts}} types</div></div>
+  <div class="stat"><div class="label">Pending</div><div class="value">{{.Pending}}</div><div class="hint">submitted, not checked</div></div>
+  <div class="stat"><div class="label">Ready</div><div class="value">{{.Ready}}</div><div class="hint">waiting for review</div></div>
+  <div class="stat"><div class="label">Blocked</div><div class="value">{{.Blocked}}</div><div class="hint">policy failures</div></div>
+  <div class="stat"><div class="label">Failed</div><div class="value">{{.Failed}}</div><div class="hint">check infrastructure</div></div>
+  <div class="stat"><div class="label">Forced with problems</div><div class="value">{{.ForcedProblems}}</div><div class="hint">review and fix</div></div>
+</div>
+
+<div class="grid two">
+  <section class="card flush">
+    <div class="card-head"><h2>Review queue</h2><span class="spacer flex-1"></span><a href="/admin/review">All changes →</a></div>
+    {{if .Review}}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Change</th><th>Type</th><th>Status</th><th>Age</th></tr></thead>
+      <tbody>{{range .Review}}<tr>
+        <td><a href="/admin/changes/{{.ID}}"><span class="mono">{{.ShortID}}</span></a><span class="sub">{{.Title}}</span></td>
+        <td class="nowrap">{{.Type}}</td>
+        <td>{{template "status" .Status}}</td>
+        <td class="nowrap muted small">{{.Age}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}<div class="empty"><h2>Nothing to review</h2><p>Ready and blocked changes appear here.</p></div>{{end}}
+  </section>
+
+  <div class="grid">
+    <section class="card flush">
+      <div class="card-head"><h2>Recent changes</h2></div>
+      {{if .Recent}}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Seq</th><th>Entry</th><th>Who</th><th>When</th></tr></thead>
+        <tbody>{{range .Recent}}<tr>
+          <td class="mono">{{.Sequence}}</td>
+          <td><span class="nowrap">{{.Action}}</span> <a href="/admin/entries/{{.Slug}}">{{.Slug}}</a><span class="sub">{{.Message}}</span></td>
+          <td class="nowrap">{{.Author.Name}}</td>
+          <td class="nowrap muted small">{{.Time | shorttime}}</td>
+        </tr>{{end}}</tbody>
+      </table></div>
+      {{else}}<div class="empty"><p>No applied changes yet.</p></div>{{end}}
+    </section>
+
+    {{if $.CanAdmin}}
+    <section class="card flush">
+      <div class="card-head"><h2>Recent audit</h2><span class="flex-1"></span><a href="/admin/audit">All →</a></div>
+      {{if .Audit}}
+      <div class="table-wrap"><table>
+        <tbody>{{range .Audit}}<tr>
+          <td><span class="mono small">{{.Action}}</span><span class="sub">{{.ActorName}}</span></td>
+          <td class="right muted small nowrap">{{.Time | shorttime}}</td>
+        </tr>{{end}}</tbody>
+      </table></div>
+      {{else}}<div class="empty"><p>No audit events yet.</p></div>{{end}}
+    </section>
+    {{end}}
+  </div>
+</div>
+
+<section class="card mt">
+  <h2>Entries by type</h2>
+  {{if .TypeCounts}}
+  <div class="grid auto">
+    {{range .TypeCounts}}<a class="choice" href="/admin/entries?type={{.Name}}">
+      <strong>{{.Title}}</strong>
+      <span>{{.Count}} entries · <span class="mono">{{.Name}}</span></span>
+    </a>{{end}}
+  </div>
+  {{else}}<p class="muted">No types are registered. <a href="/admin/types/new">Create the first type</a>.</p>{{end}}
+</section>
+{{end}}{{template "foot" .}}{{end}}

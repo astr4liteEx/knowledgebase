@@ -1,0 +1,87 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · kb</title>
+<link rel="stylesheet" href="/admin/static/app.css">
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+<script src="/admin/static/htmx.min.js" defer></script>
+<script src="/admin/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "{{.CSRF}}"}'>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topline">
+      <a class="brand" href="/admin">kb<span>.</span></a>
+      <span class="server-name">{{.ServerName}}</span>
+      <span class="spacer"></span>
+      {{if .CanReview}}
+      <form class="searchform" method="get" action="/admin/entries" role="search">
+        <label class="muted small" for="global-search">Search</label>
+        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
+        <button class="small" type="submit">Go</button>
+      </form>
+      {{end}}
+      <span class="who">signed in as <strong>{{.Token.Name}}</strong> · {{.Token.Role}}</span>
+      <form class="inline" method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="{{.CSRF}}">
+        <input type="hidden" name="_ui" value="1">
+        <button class="small ghost" type="submit">Log out</button>
+      </form>
+    </div>
+    <nav class="mainnav" aria-label="Main">
+      <a href="/admin"{{if eq .Active "dashboard"}} class="active" aria-current="page"{{end}}>Dashboard</a>
+      <a href="/admin/entries"{{if eq .Active "entries"}} class="active" aria-current="page"{{end}}>Entries</a>
+      <a href="/admin/review"{{if eq .Active "review"}} class="active" aria-current="page"{{end}}>Review{{if .ReviewCount}}<span class="count">{{.ReviewCount}}</span>{{end}}</a>
+      {{if .CanAdmin}}<a href="/admin/types"{{if eq .Active "types"}} class="active" aria-current="page"{{end}}>Types</a>{{end}}
+      {{if .CanAdmin}}<a href="/admin/keys"{{if eq .Active "keys"}} class="active" aria-current="page"{{end}}>Keys</a>{{end}}
+      <a href="/admin/checks"{{if or (eq .Active "checks") (eq .Active "check-sets")}} class="active" aria-current="page"{{end}}>Checks</a>
+      <a href="/admin/changelog"{{if eq .Active "changelog"}} class="active" aria-current="page"{{end}}>Changelog</a>
+      {{if .CanAdmin}}<a href="/admin/audit"{{if eq .Active "audit"}} class="active" aria-current="page"{{end}}>Audit</a>{{end}}
+      {{if .CanAdmin}}<a href="/admin/tokens"{{if eq .Active "tokens"}} class="active" aria-current="page"{{end}}>Tokens</a>{{end}}
+      {{if .CanAdmin}}<a href="/admin/settings"{{if eq .Active "settings"}} class="active" aria-current="page"{{end}}>Settings</a>{{end}}
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+{{if .Notice}}<div class="notice" role="status">{{.Notice}}</div>{{end}}
+{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{end}}
+
+{{define "foot"}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "status"}}<span class="badge status-{{.}}">{{.}}</span>{{end}}
+
+{{define "pagination"}}
+{{if or .HasPrev .HasNext}}
+<div class="pagination">
+  {{if .HasPrev}}<a class="button small" href="{{.PrevQuery}}">← Previous</a>{{else}}<span class="button small disabled">← Previous</span>{{end}}
+  <span class="muted small">page {{.Page}} · {{.Total}} total</span>
+  <span class="spacer"></span>
+  {{if .HasNext}}<a class="button small" href="{{.NextQuery}}">Next →</a>{{else}}<span class="button small disabled">Next →</span>{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "problems"}}
+{{if .}}
+<ul class="problems">
+  {{range .}}<li><span class="rule">{{.Rule}}</span> {{.Message}}{{if .XKBField}} <span class="muted small">({{.XKBField}})</span>{{end}}</li>{{end}}
+</ul>
+{{end}}
+{{end}}
+
+{{define "empty"}}
+<div class="empty">
+  <h2>{{.Title}}</h2>
+  <p>{{.Text}}</p>
+  {{if .Href}}<a class="button primary" href="{{.Href}}">{{.Action}}</a>{{end}}
+</div>
+{{end}}

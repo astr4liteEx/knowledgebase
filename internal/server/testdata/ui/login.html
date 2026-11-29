@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · kb</title>
+<link rel="stylesheet" href="/admin/static/app.css">
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="login-shell">
+  <div class="login-card">
+    <a class="brand" href="/admin/login">kb<span>.</span></a>
+    <h1>Admin</h1>
+    <p class="muted">example.com</p>
+    
+    <form method="post" action="/admin/login">
+      <input type="hidden" name="_ui" value="1">
+      <input type="hidden" name="next" value="/admin">
+      <div class="field required">
+        <label for="token">Token</label>
+        <input id="token" name="token" type="password" autocomplete="current-password" autofocus required>
+        <span class="help">Paste an admin or review token. Client tokens cannot use the admin UI.</span>
+      </div>
+      <div class="actions mt">
+        <button class="primary" type="submit">Log in</button>
+      </div>
+    </form>
+    <p class="login-foot">Sessions last 12 hours idle and 7 days absolute. Failed attempts are rate-limited and audited.</p>
+  </div>
+</div>
+</body>
+</html>
