@@ -257,6 +257,179 @@ paths:
         - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
       responses:
         "200": { description: Audit entries }
+  /api/v1/changes:
+    get:
+      summary: List changes
+      parameters:
+        - { name: review, in: query, schema: { type: string, enum: ["1"] } }
+        - { name: all, in: query, schema: { type: string, enum: ["1"] } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 500 } }
+      responses:
+        "200": { description: Change records }
+    post:
+      summary: Submit a change
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeCreate" }
+      responses:
+        "201": { description: Stored change }
+        "409": { description: Stale base revision or duplicate ID }
+        "422": { description: Structural validation failed }
+  /api/v1/changes/{id}:
+    get:
+      summary: Get a change with its diff
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Change and diff }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/changes/{id}/withdraw:
+    post:
+      summary: Withdraw an open change
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Withdrawn change }
+  /api/v1/changes/{id}/recheck:
+    post:
+      summary: Re-run checks
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "202": { description: Change queued for checks }
+  /api/v1/changes/{id}/approve:
+    post:
+      summary: Approve and apply a ready change
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Decision" }
+      responses:
+        "200": { description: Applied change }
+        "409": { description: Stale base revision }
+  /api/v1/changes/{id}/reject:
+    post:
+      summary: Reject a change with a reason
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Decision" }
+      responses:
+        "200": { description: Rejected change }
+  /api/v1/changes/{id}/force:
+    post:
+      summary: Force apply after structural validation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Decision" }
+      responses:
+        "200": { description: Applied change with queued post-force checks }
+        "422": { description: Structural failure; force is refused }
+  /api/v1/checks:
+    get:
+      summary: List check definitions
+      responses:
+        "200": { description: Check definitions }
+    post:
+      summary: Create a check definition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "201": { description: Created check }
+  /api/v1/checks/{name}:
+    get:
+      summary: Get a check definition
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Check definition }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Replace a check definition
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: Updated check }
+    delete:
+      summary: Delete an unused check
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+  /api/v1/checks/{name}/test:
+    post:
+      summary: Run one check against an existing entry
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entry_id: { type: string }
+              required: [entry_id]
+      responses:
+        "200": { description: Check run }
+  /api/v1/check-sets:
+    get:
+      summary: List check sets
+      responses:
+        "200": { description: Check sets }
+    post:
+      summary: Create a check set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "201": { description: Created check set }
+  /api/v1/check-sets/{name}:
+    get:
+      summary: Get a check set
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Check set }
+    put:
+      summary: Replace a check set
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: Updated check set }
+    delete:
+      summary: Delete a check set
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
   /admin/login:
     post:
       summary: Exchange a token for an admin UI session
@@ -376,3 +549,23 @@ components:
         settings:
           type: object
           additionalProperties: { type: string }
+    ChangeCreate:
+      type: object
+      properties:
+        id: { type: string }
+        message: { type: string }
+        ops:
+          type: array
+          items:
+            type: object
+            properties:
+              op: { type: string, enum: [add, set, remove] }
+              entry_id: { type: string }
+              base_rev: { type: string }
+              entry: { type: object }
+            required: [op, entry_id]
+    Decision:
+      type: object
+      properties:
+        note: { type: string }
+        reason: { type: string }

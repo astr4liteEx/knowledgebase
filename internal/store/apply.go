@@ -153,15 +153,18 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 		if err := writeChangelog(ctx, conn, &applied, touched, seq, nowStr); err != nil {
 			return err
 		}
-		auditAction := "change.apply"
-		if applied.Forced {
-			auditAction = "change.force"
-		}
-		if err := appendAudit(ctx, conn, AuditEntry{
+		audit := AuditEntry{
 			Time: nowStr, ActorID: applied.Author.ID, ActorName: applied.Author.Name,
-			Action: auditAction, Target: applied.ID,
-			Detail: applied.ForceReason,
-		}, nowStr); err != nil {
+			Action: "change.apply", Target: applied.ID, Detail: applied.ForceReason,
+		}
+		if applied.Forced {
+			audit.Action = "change.force"
+			if applied.Reviewer != nil {
+				audit.ActorID = applied.Reviewer.ID
+				audit.ActorName = applied.Reviewer.Name
+			}
+		}
+		if err := appendAudit(ctx, conn, audit, nowStr); err != nil {
 			return err
 		}
 		result = &ApplyResult{Sequence: seq, Change: &applied}
@@ -193,7 +196,7 @@ func applyOne(ctx context.Context, conn *sql.Conn, s *Store, op *domain.Op, worl
 		if op.BaseRev != "" {
 			return nil, fmt.Errorf("%w: add %s has a base revision", ErrInvalid, op.EntryID)
 		}
-		if current != nil {
+		if current != nil && current.Status != domain.StatusDeleted {
 			return nil, fmt.Errorf("%w: entry %s already exists", ErrExists, op.EntryID)
 		}
 		if op.After == nil {

@@ -364,7 +364,7 @@ func ValidateChange(c *Change, w World) Problems {
 				p.AddAt(RuleInput, "", "", "op %d add has no after snapshot", i+1)
 				continue
 			}
-			if _, ok := base.Entry(op.EntryID); ok {
+			if existing, ok := base.Entry(op.EntryID); ok && existing.Status != StatusDeleted {
 				p.AddAt(RuleExists, "", "", "op %d adds %s, which already exists", i+1, op.EntryID)
 			}
 			seen[op.EntryID] = OpAdd

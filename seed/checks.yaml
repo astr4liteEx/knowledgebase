@@ -1,0 +1,93 @@
+definitions:
+  - name: secrets
+    title: Secrets
+    kind: command
+    enabled: true
+    required: true
+    timeout: 120s
+    config:
+      command: themis
+      args: [secrets, --input, markdown]
+      format: markdown
+  - name: spell
+    title: Spelling
+    kind: command
+    enabled: true
+    required: true
+    timeout: 120s
+    config:
+      command: themis
+      args: [spell, --input, markdown]
+      format: markdown
+  - name: style
+    title: House style
+    kind: command
+    enabled: true
+    required: true
+    timeout: 120s
+    config:
+      command: themis
+      args: [style, --input, markdown]
+      format: markdown
+  - name: lint
+    title: Prose lint
+    kind: command
+    enabled: true
+    required: true
+    timeout: 120s
+    config:
+      command: themis
+      args: [lint, --input, markdown]
+      format: markdown
+  - name: required-tags
+    title: Required tags
+    kind: builtin
+    enabled: true
+    required: true
+    config:
+      tags: []
+  - name: required-links
+    title: Required links
+    kind: builtin
+    enabled: true
+    required: false
+    config:
+      relation: related
+  - name: key-collisions
+    title: Key collisions
+    kind: builtin
+    enabled: true
+    required: true
+  - name: title-unique
+    title: Unique titles
+    kind: builtin
+    enabled: true
+    required: true
+  - name: render
+    title: Renderers and emits
+    kind: builtin
+    enabled: true
+    required: true
+
+sets:
+  - name: baseline
+    title: Every change
+    stop_on_error: true
+    stages:
+      - [secrets, key-collisions]
+  - name: full
+    title: Full report treatment
+    stop_on_error: true
+    stages:
+      - [spell, style]
+      - [lint]
+      - [required-tags]
+  - name: commands
+    title: Command cheatsheets
+    stop_on_error: true
+    stages:
+      - [spell, secrets]
+      - [required-tags]
+  - name: minimal
+    title: Structure and the global set only
+    stages: []

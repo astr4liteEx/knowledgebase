@@ -223,6 +223,25 @@ func (s *Store) Lookup(ctx context.Context, keyName string, values []string, typ
 	return matches, nil
 }
 
+// EntryVersion returns one stored revision's entry snapshot.
+func (s *Store) EntryVersion(ctx context.Context, entryID, rev string) (*domain.Entry, error) {
+	var data string
+	err := s.read.QueryRowContext(ctx,
+		"SELECT data FROM entry_versions WHERE entry_id = ? AND rev = ? ORDER BY sequence DESC LIMIT 1",
+		entryID, rev).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var entry domain.Entry
+	if err := json.Unmarshal([]byte(data), &entry); err != nil {
+		return nil, err
+	}
+	return &entry, nil
+}
+
 // IncomingLinks returns the published links pointing at targetID.
 func (s *Store) IncomingLinks(ctx context.Context, targetID string) ([]domain.LinkRef, error) {
 	rows, err := s.read.QueryContext(ctx, `

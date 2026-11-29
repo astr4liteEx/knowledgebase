@@ -2,11 +2,15 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/astr4liteEx/kb/internal/domain"
 )
 
 type goldenCase struct {
@@ -36,6 +40,7 @@ func goldenCases(ts *testServer) []goldenCase {
 			name: "lookup.json", method: "POST", path: "/api/v1/lookup", token: ts.client,
 			body: map[string]any{"key": "nessus.plugin_id", "type": "report-finding", "values": []string{"12345", "99999"}},
 		},
+		{name: "change.json", method: "GET", path: "/api/v1/changes/chg_01arz3ndektsv4rrffq69g5faz", token: ts.admin},
 	}
 }
 
@@ -44,6 +49,23 @@ func goldenSetup(t *testing.T) *testServer {
 	ts := newTestServer(t)
 	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5fav", "reflected-xss", "Reflected XSS", "12345")
 	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5faw", "smb-signing", "SMB signing", "67890")
+	before, err := ts.store.Entry(context.Background(), "kb_01arz3ndektsv4rrffq69g5fav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := *before
+	after.Title = "Reflected XSS, revised"
+	after.Summary = "A revised summary."
+	c := &domain.Change{
+		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
+		ID: "chg_01arz3ndektsv4rrffq69g5faz", Author: domain.Author{ID: "tok_golden", Name: "golden"},
+		Message: "Revise the title", Status: domain.ChangePending,
+		Ops:       []domain.Op{{Op: domain.OpSet, EntryID: before.ID, BaseRev: before.Rev, Before: before, After: &after}},
+		CreatedAt: testClock.Format(time.RFC3339), UpdatedAt: testClock.Format(time.RFC3339),
+	}
+	if err := ts.store.SaveChange(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
 	return ts
 }
 

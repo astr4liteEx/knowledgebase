@@ -1,6 +1,6 @@
 // Package server implements the kb-server HTTP surface: health, read API,
-// admin configuration, bearer and cookie auth. It does not contain the admin
-// HTML pages (step 07) or the check runner (step 06).
+// admin configuration, bearer and cookie auth, changes and checks. It does not
+// contain the admin HTML pages (step 07).
 package server
 
 import (
@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/api"
+	"github.com/astr4liteEx/kb/internal/change"
+	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
 	"github.com/astr4liteEx/kb/internal/store"
 )
@@ -33,6 +35,7 @@ type Server struct {
 	handler      http.Handler
 	apiLimiter   *limiter
 	loginLimiter *limiter
+	changes      *change.Service
 }
 
 // New builds a server. The configuration must already be validated.
@@ -51,6 +54,7 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 		apiLimiter:   newLimiter(apiRatePerMinute, apiRatePerMinute, time.Now),
 		loginLimiter: newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
 	}
+	s.changes = change.NewService(st, check.NewRunner(st, nil))
 	mux := http.NewServeMux()
 	s.routes(mux)
 	var h http.Handler = mux
@@ -64,6 +68,15 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 
 // Handler returns the middleware-wrapped HTTP handler.
 func (s *Server) Handler() http.Handler { return s.handler }
+
+// WithChanges replaces the default change service, used by the command to
+// start the check worker with the process context.
+func (s *Server) WithChanges(service *change.Service) *Server {
+	if service != nil {
+		s.changes = service
+	}
+	return s
+}
 
 // Serve runs the HTTP server until ctx is cancelled, then shuts down
 // gracefully.
@@ -144,6 +157,27 @@ func (s *Server) routeDefs() []routeDef {
 		{"PUT", "/api/v1/settings", s.scope(store.ScopeAdmin, s.handleUpdateSettings)},
 		{"GET", "/api/v1/audit", s.scope(store.ScopeAdmin, s.handleAudit)},
 
+		{"POST", "/api/v1/changes", s.scope(store.ScopePropose, s.handleCreateChange)},
+		{"GET", "/api/v1/changes", s.scopeAny([]string{store.ScopePropose, store.ScopeReview, store.ScopeAdmin}, s.handleChanges)},
+		{"GET", "/api/v1/changes/{id}", s.scopeAny([]string{store.ScopePropose, store.ScopeReview, store.ScopeAdmin}, s.handleChange)},
+		{"POST", "/api/v1/changes/{id}/withdraw", s.scope(store.ScopePropose, s.handleWithdraw)},
+		{"POST", "/api/v1/changes/{id}/recheck", s.scope(store.ScopeReview, s.handleRecheck)},
+		{"POST", "/api/v1/changes/{id}/approve", s.scope(store.ScopeReview, s.handleApprove)},
+		{"POST", "/api/v1/changes/{id}/reject", s.scope(store.ScopeReview, s.handleReject)},
+		{"POST", "/api/v1/changes/{id}/force", s.scope(store.ScopeForce, s.handleForce)},
+
+		{"GET", "/api/v1/checks", s.scopeAny([]string{store.ScopeReview, store.ScopeAdmin}, s.handleChecks)},
+		{"GET", "/api/v1/checks/{name}", s.scopeAny([]string{store.ScopeReview, store.ScopeAdmin}, s.handleCheck)},
+		{"POST", "/api/v1/checks", s.scope(store.ScopeAdmin, s.handleCreateCheck)},
+		{"PUT", "/api/v1/checks/{name}", s.scope(store.ScopeAdmin, s.handleUpdateCheck)},
+		{"DELETE", "/api/v1/checks/{name}", s.scope(store.ScopeAdmin, s.handleDeleteCheck)},
+		{"POST", "/api/v1/checks/{name}/test", s.scope(store.ScopeAdmin, s.handleTestCheck)},
+		{"GET", "/api/v1/check-sets", s.scopeAny([]string{store.ScopeReview, store.ScopeAdmin}, s.handleCheckSets)},
+		{"GET", "/api/v1/check-sets/{name}", s.scopeAny([]string{store.ScopeReview, store.ScopeAdmin}, s.handleCheckSet)},
+		{"POST", "/api/v1/check-sets", s.scope(store.ScopeAdmin, s.handleCreateCheckSet)},
+		{"PUT", "/api/v1/check-sets/{name}", s.scope(store.ScopeAdmin, s.handleUpdateCheckSet)},
+		{"DELETE", "/api/v1/check-sets/{name}", s.scope(store.ScopeAdmin, s.handleDeleteCheckSet)},
+
 		{"POST", "/admin/login", s.handleLogin},
 		{"POST", "/admin/logout", s.withSession(s.requireCSRF(s.handleLogout))},
 	}
@@ -158,13 +192,24 @@ func (s *Server) routes(mux *http.ServeMux) {
 // scope authenticates a bearer token, checks a scope and applies the API rate
 // limit. Bearer requests are exempt from CSRF by construction.
 func (s *Server) scope(scope string, next http.HandlerFunc) http.HandlerFunc {
+	return s.scopeAny([]string{scope}, next)
+}
+
+func (s *Server) scopeAny(scopes []string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := s.authenticateBearer(w, r)
 		if !ok {
 			return
 		}
-		if !token.HasScope(scope) {
-			writeError(w, r, http.StatusForbidden, api.CodePermission, "token lacks the "+scope+" scope", nil)
+		allowed := false
+		for _, scope := range scopes {
+			if token.HasScope(scope) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			writeError(w, r, http.StatusForbidden, api.CodePermission, "token lacks the required scope", nil)
 			return
 		}
 		if !s.apiLimiter.Allow(token.ID) {

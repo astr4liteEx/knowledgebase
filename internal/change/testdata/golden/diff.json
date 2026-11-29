@@ -1,0 +1,38 @@
+{
+  "ops": [
+    {
+      "op": "set",
+      "entry_id": "kb_01arz3ndektsv4rrffq69g5fav",
+      "slug": "test-note",
+      "title": "New title",
+      "fields": [
+        {
+          "name": "title",
+          "before": "Old title",
+          "after": "New title"
+        },
+        {
+          "name": "summary",
+          "before": "",
+          "after": "A summary."
+        },
+        {
+          "name": "tags",
+          "before": [
+            "web"
+          ],
+          "after": [
+            "web",
+            "xss"
+          ]
+        },
+        {
+          "name": "content.body",
+          "before": "Body.",
+          "after": "Changed body."
+        }
+      ]
+    }
+  ],
+  "text": "--- test-note\n+++ test-note\n-title: \"Old title\"\n+title: \"New title\"\n-summary: \"\"\n+summary: \"A summary.\"\n-tags: [\"web\"]\n+tags: [\"web\",\"xss\"]\n-content.body: \"Body.\"\n+content.body: \"Changed body.\"\n"
+}

@@ -17,6 +17,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/change"
+	"github.com/astr4liteEx/kb/internal/check"
+	"github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/kb/internal/seedstore"
 	"github.com/astr4liteEx/kb/internal/server"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
@@ -118,6 +122,10 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	}
 	defer st.Close()
 	ctx := context.Background()
+	if err := seedstore.Ensure(ctx, st, store.Actor{ID: "init", Name: "seed"}); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
 	exists, err := st.AdminExists(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
@@ -179,19 +187,30 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 		return 3
 	}
 	defer st.Close()
+	if err := seedstore.Ensure(context.Background(), st, store.Actor{ID: "serve", Name: "seed"}); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
 	logger := cfg.NewLogger(stderr)
 	if err := ensureAdmin(st, logger); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
+	service := change.NewService(st, check.NewRunner(st, render.New()))
 	srv, err := server.New(cfg, st, logger)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
+	srv.WithChanges(service)
+	workerCtx, stopWorkers := context.WithCancel(ctx)
+	service.Start(workerCtx)
 	logger.Info("listening", "address", cfg.Listen, "database", cfg.DBPath(), "version", version.Get())
-	if err := srv.Serve(ctx); err != nil {
-		logger.Error("server stopped", "error", err)
+	serveErr := srv.Serve(ctx)
+	stopWorkers()
+	service.Wait()
+	if serveErr != nil {
+		logger.Error("server stopped", "error", serveErr)
 		return 3
 	}
 	return 0
