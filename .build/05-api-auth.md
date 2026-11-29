@@ -1,8 +1,8 @@
 # 05 — API, auth and server commands
 
-Status: todo
+Status: in-progress
 Depends on: 03, 04
-Owner: -
+Owner: agent
 
 ## Goal
 
