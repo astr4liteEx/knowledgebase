@@ -17,7 +17,7 @@ and the work is committed.
 | 06 | [Change pipeline and checks](06-change-pipeline.md) | 03, 04, 05 | **done** |
 | 07 | [Admin UI](07-admin-ui.md) | 06 | **done** |
 | 08 | [Backups, export, import and settings](08-backups-and-settings.md) | 06, 07 | **done** |
-| 09 | [Client foundation](09-client-foundation.md) | 05 | todo |
+| 09 | [Client foundation](09-client-foundation.md) | 05 | in-progress |
 | 10 | [Client reads, sync and cache](10-client-reads-sync.md) | 05, 09 | todo |
 | 11 | [Client writes and pending changes](11-client-writes.md) | 06, 10 | todo |
 | 12 | [Match, render and pipeline integration](12-match-render.md) | 03, 10, 11 | todo |

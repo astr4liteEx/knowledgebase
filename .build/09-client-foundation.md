@@ -1,8 +1,8 @@
 # 09 — Client foundation
 
-Status: todo
+Status: in-progress
 Depends on: 05
-Owner: -
+Owner: agent
 
 ## Goal
 
