@@ -1,0 +1,11 @@
+{
+  "description": "A CVE identifier.",
+  "input": "cve",
+  "kind": "kb-key",
+  "name": "cve",
+  "normalize": "upper",
+  "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$",
+  "rev": "sha256:25945e2d18aa8df12ee58664c0aca6a90ee99c3bc169add7f6bcc9044ed42471",
+  "schema_version": 1,
+  "title": "CVE"
+}

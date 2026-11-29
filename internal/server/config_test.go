@@ -1,0 +1,133 @@
+package server
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDefaults(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.Listen != "127.0.0.1:8080" || cfg.DataDir != "./data" {
+		t.Fatalf("defaults = %#v", cfg)
+	}
+	if cfg.RequestBodyLimit() != 32*1024*1024 {
+		t.Fatalf("body limit = %d", cfg.RequestBodyLimit())
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadConfigFileAndEnv(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	data := []byte(`
+listen: 127.0.0.1:9090
+data_dir: /tmp/kb-data
+x-plugin: {anything: true}
+log:
+  level: debug
+  format: json
+limits:
+  request_body: 1MiB
+backup:
+  enabled: false
+`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Listen != "127.0.0.1:9090" || cfg.DataDir != "/tmp/kb-data" || cfg.Log.Format != "json" {
+		t.Fatalf("config = %#v", cfg)
+	}
+	if cfg.RequestBodyLimit() != 1024*1024 {
+		t.Fatalf("body limit = %d", cfg.RequestBodyLimit())
+	}
+	if cfg.Backup.Enabled {
+		t.Fatal("backup enabled = true")
+	}
+	if cfg.Backup.Keep != 14 || cfg.Backup.Every != "24h" {
+		t.Fatalf("backup defaults lost: %#v", cfg.Backup)
+	}
+	t.Setenv("KB_LISTEN", "127.0.0.1:9191")
+	t.Setenv("KB_LOG_LEVEL", "warn")
+	cfg, err = LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Listen != "127.0.0.1:9191" || cfg.Log.Level != "warn" {
+		t.Fatalf("env config = %#v", cfg)
+	}
+}
+
+func TestLoadConfigUnknownKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("bogus: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "bogus") {
+		t.Fatalf("unknown key error = %v", err)
+	}
+	if _, err := LoadConfig(filepath.Join(dir, "missing.yaml")); err == nil {
+		t.Fatal("explicit missing config accepted")
+	}
+}
+
+func TestParseSize(t *testing.T) {
+	tests := map[string]int64{
+		"32MiB": 32 * 1024 * 1024,
+		"1GiB":  1024 * 1024 * 1024,
+		"1024":  1024,
+		"2KB":   2000,
+	}
+	for text, want := range tests {
+		got, err := ParseSize(text)
+		if err != nil || got != want {
+			t.Errorf("ParseSize(%q) = %d, %v; want %d", text, got, err, want)
+		}
+	}
+	if _, err := ParseSize("nope"); err == nil {
+		t.Fatal("accepted invalid size")
+	}
+}
+
+func TestValidateConfig(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Listen = "nope"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("accepted invalid listen")
+	}
+	cfg = DefaultConfig()
+	cfg.BaseURL = "ftp://example.test"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("accepted non-http base URL")
+	}
+	cfg = DefaultConfig()
+	cfg.Log.Level = "loud"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("accepted invalid log level")
+	}
+	cfg = DefaultConfig()
+	cfg.Checks.Timeout = "soon"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("accepted invalid duration")
+	}
+}
+
+func TestSecureCookies(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BaseURL = "https://kb.example.test"
+	if !cfg.SecureCookies() {
+		t.Fatal("https base URL should set Secure")
+	}
+	cfg.BaseURL = "http://kb.example.test"
+	if cfg.SecureCookies() {
+		t.Fatal("http base URL should not set Secure")
+	}
+}

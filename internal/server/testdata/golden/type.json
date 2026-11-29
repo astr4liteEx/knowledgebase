@@ -1,0 +1,89 @@
+{
+  "checks": {
+    "inherit": true,
+    "set": "full"
+  },
+  "description": "A reusable finding body, correlated to scanner and CVE IDs.",
+  "emits": [
+    {
+      "description": "An rpt finding record.",
+      "kind": "finding",
+      "name": "finding",
+      "template": "{\n  \"kind\": \"finding\",\n  \"title\": {{ toJSON .entry.title }},\n  \"severity\": {{ toJSON (default \"\" .entry.content.severity) }},\n  \"sections\": {\n    \"description\": {{ toJSON (default \"\" .entry.content.description) }},\n    \"remediation\": {{ toJSON (default \"\" .entry.content.remediation) }},\n    \"poc\": {{ toJSON (default \"\" .entry.content.poc) }}\n  },\n  \"targets\": [\n    {{- $first := true }}\n    {{- range $in := .inputs }}\n      {{- if eq (printf \"%T\" $in) \"map[string]interface {}\" }}\n        {{- with $in.host }}\n          {{- $host := \"\" }}\n          {{- with .ip }}{{ $host = . }}{{ end }}\n          {{- with .fqdn }}{{ $host = . }}{{ end }}\n          {{- if not $host }}{{ with .name }}{{ $host = . }}{{ end }}{{ end }}\n          {{- with $host }}\n            {{- if not $first }},{{ end }}\n            {{- $first = false }}\n            {\"host\": {{ toJSON . }}{{ with $in.port }},\"port\": {{ . }}{{ end }}{{ with $in.protocol }},\"protocol\": {{ toJSON . }}{{ end }}}\n          {{- end }}\n        {{- end }}\n      {{- end }}\n    {{- end }}\n  ],\n  \"x-kb\": {\"id\": {{ toJSON .entry.id }}, \"slug\": {{ toJSON .entry.slug }}}\n}\n"
+    }
+  ],
+  "fields": [
+    {
+      "label": "Severity",
+      "name": "severity",
+      "required": true,
+      "type": "enum",
+      "values": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    {
+      "label": "Description",
+      "name": "description",
+      "required": true,
+      "type": "markdown"
+    },
+    {
+      "label": "Remediation",
+      "name": "remediation",
+      "required": true,
+      "type": "markdown"
+    },
+    {
+      "label": "Proof of concept",
+      "name": "poc",
+      "type": "markdown"
+    },
+    {
+      "label": "References",
+      "max": 50,
+      "name": "references",
+      "of": "string",
+      "type": "list"
+    },
+    {
+      "label": "CVSS",
+      "max": 10,
+      "min": 0,
+      "name": "cvss",
+      "type": "number"
+    }
+  ],
+  "group": "Reports",
+  "keys": [
+    {
+      "name": "nessus.plugin_id"
+    },
+    {
+      "name": "nuclei.template_id"
+    },
+    {
+      "name": "cve"
+    },
+    {
+      "name": "cwe"
+    }
+  ],
+  "kind": "kb-type",
+  "name": "report-finding",
+  "relations": [
+    {
+      "label": "Related entries",
+      "multiple": true,
+      "name": "related"
+    }
+  ],
+  "rev": "sha256:f94f4580803a912243d2963874bf30f1b618985ab54019054a38e2bafef4728c",
+  "schema_version": 1,
+  "title": "Report finding",
+  "updated_at": "2026-11-28T12:00:00Z"
+}

@@ -1,0 +1,378 @@
+openapi: 3.0.3
+info:
+  title: kb API
+  version: "1"
+  description: |
+    The kb-server JSON API. Records use the shapes published in `schema/`;
+    this file describes the HTTP surface and the payload envelopes. Records
+    and schema_version are separate from the `/api/v1` path version.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      summary: Liveness
+      security: []
+      responses:
+        "200": { description: Process alive }
+  /readyz:
+    get:
+      summary: Readiness
+      security: []
+      responses:
+        "200": { description: Database ready }
+        "503": { description: Database not ready }
+  /api/v1/info:
+    get:
+      summary: Server identity and versions
+      security: []
+      responses:
+        "200":
+          description: A kb-server-info record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServerInfo" }
+  /api/v1/me:
+    get:
+      summary: The authenticated token
+      responses:
+        "200":
+          description: Token identity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { description: Missing or invalid token }
+  /api/v1/entries:
+    get:
+      summary: List published entries
+      parameters:
+        - { name: type, in: query, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { name: all_tags, in: query, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { name: key, in: query, schema: { type: string } }
+        - { name: value, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [type, title, updated] } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 1000 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntriesPage" }
+  /api/v1/entries/{id}:
+    get:
+      summary: Get an entry by ID or slug
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: incoming, in: query, schema: { type: string, enum: ["1"] } }
+      responses:
+        "200": { description: A kb-entry record, plus incoming links when requested }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/entries/{id}/history:
+    get:
+      summary: Entry revision history
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 500 } }
+      responses:
+        "200":
+          description: Revision records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/History" }
+  /api/v1/types:
+    get:
+      summary: List types
+      responses:
+        "200": { description: Type records }
+    post:
+      summary: Create a type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TypeWrite" }
+      responses:
+        "201": { description: Created type }
+        "409": { description: Type already exists }
+        "422": { description: Validation failed }
+  /api/v1/types/{name}:
+    get:
+      summary: Get a type
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Type record }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Replace a type
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TypeWrite" }
+      responses:
+        "200": { description: Updated type }
+        "409": { description: Revision conflict }
+        "422": { description: Validation failed }
+    delete:
+      summary: Delete an unused type
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "409": { description: Type is in use }
+  /api/v1/types/{name}/schema:
+    get:
+      summary: Generated JSON Schema for a type's entries
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: JSON Schema 2020-12 document }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/keys:
+    get:
+      summary: List key definitions
+      responses:
+        "200": { description: Key records }
+    post:
+      summary: Create a key definition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KeyWrite" }
+      responses:
+        "201": { description: Created key }
+        "409": { description: Key already exists }
+        "422": { description: Validation failed }
+  /api/v1/keys/{name}:
+    get:
+      summary: Get a key definition
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Key record }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Replace a key definition
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KeyWrite" }
+      responses:
+        "200": { description: Updated key }
+        "409": { description: Revision conflict }
+        "422": { description: Validation failed }
+    delete:
+      summary: Delete an unused key definition
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "409": { description: Key is in use }
+  /api/v1/tags:
+    get:
+      summary: Tag counts
+      responses:
+        "200": { description: Tag counts }
+  /api/v1/log:
+    get:
+      summary: Changelog
+      parameters:
+        - { name: since, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 1000 } }
+      responses:
+        "200": { description: Changelog records }
+  /api/v1/sync:
+    get:
+      summary: Delta or full sync
+      parameters:
+        - { name: since, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 5000 } }
+      responses:
+        "200": { description: A sync batch with updated_seq members }
+  /api/v1/lookup:
+    post:
+      summary: Batch key lookup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LookupRequest" }
+      responses:
+        "200": { description: One group per requested value, including empty groups }
+        "413": { description: More than 10,000 values }
+        "422": { description: Invalid key value }
+  /api/v1/tokens:
+    get:
+      summary: List tokens
+      responses:
+        "200": { description: Token metadata, never hashes or plaintext }
+    post:
+      summary: Create a token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenCreate" }
+      responses:
+        "201": { description: The plaintext token is returned once }
+  /api/v1/tokens/{id}:
+    delete:
+      summary: Revoke a token
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/settings:
+    get:
+      summary: Read application settings
+      responses:
+        "200": { description: Settings map }
+    put:
+      summary: Update application settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsWrite" }
+      responses:
+        "200": { description: Updated settings map }
+  /api/v1/audit:
+    get:
+      summary: Audit log
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, maximum: 1000 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200": { description: Audit entries }
+  /admin/login:
+    post:
+      summary: Exchange a token for an admin UI session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                token: { type: string }
+      responses:
+        "200": { description: Session and CSRF cookies are set }
+        "401": { description: Invalid token }
+        "429": { description: Login rate limit }
+  /admin/logout:
+    post:
+      summary: Destroy the admin UI session
+      security:
+        - sessionCookie: []
+      responses:
+        "204": { description: Session destroyed }
+        "403": { description: Missing or invalid CSRF token }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: kb_session
+  responses:
+    NotFound:
+      description: No such record
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: string }
+    ServerInfo:
+      type: object
+      properties:
+        kind: { enum: [kb-server-info] }
+        schema_version: { enum: [1] }
+        name: { type: string }
+        version: { type: string }
+        api: { type: integer }
+        cursor: { type: integer }
+        capabilities:
+          type: array
+          items: { type: string }
+    Me:
+      type: object
+      properties:
+        name: { type: string }
+        role: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+    EntriesPage:
+      type: object
+      properties:
+        entries:
+          type: array
+          items: { type: object }
+        next:
+          type: string
+          nullable: true
+        total: { type: integer }
+    History:
+      type: object
+      properties:
+        revisions:
+          type: array
+          items: { type: object }
+    LookupRequest:
+      type: object
+      properties:
+        key: { type: string }
+        type: { type: string }
+        values:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items: { type: string }
+    TypeWrite:
+      type: object
+      properties:
+        base_rev: { type: string }
+        type: { type: object }
+    KeyWrite:
+      type: object
+      properties:
+        base_rev: { type: string }
+        key: { type: object }
+    TokenCreate:
+      type: object
+      properties:
+        name: { type: string }
+        role: { type: string, enum: [admin, client, custom] }
+        scopes:
+          type: array
+          items: { type: string }
+    SettingsWrite:
+      type: object
+      properties:
+        settings:
+          type: object
+          additionalProperties: { type: string }

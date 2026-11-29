@@ -223,6 +223,26 @@ func (s *Store) Lookup(ctx context.Context, keyName string, values []string, typ
 	return matches, nil
 }
 
+// IncomingLinks returns the published links pointing at targetID.
+func (s *Store) IncomingLinks(ctx context.Context, targetID string) ([]domain.LinkRef, error) {
+	rows, err := s.read.QueryContext(ctx, `
+		SELECT from_id, relation, to_id FROM entry_links
+		WHERE to_id = ? ORDER BY from_id, relation`, targetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.LinkRef
+	for rows.Next() {
+		var ref domain.LinkRef
+		if err := rows.Scan(&ref.FromID, &ref.Relation, &ref.Target); err != nil {
+			return nil, err
+		}
+		out = append(out, ref)
+	}
+	return out, rows.Err()
+}
+
 // TagCounts returns tags used by published entries, ordered by tag.
 func (s *Store) TagCounts(ctx context.Context) ([]TagCount, error) {
 	rows, err := s.read.QueryContext(ctx, `

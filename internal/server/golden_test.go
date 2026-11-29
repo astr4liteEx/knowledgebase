@@ -1,0 +1,110 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type goldenCase struct {
+	name   string
+	method string
+	path   string
+	token  string
+	body   any
+}
+
+func goldenCases(ts *testServer) []goldenCase {
+	return []goldenCase{
+		{name: "info.json", method: "GET", path: "/api/v1/info"},
+		{name: "me.json", method: "GET", path: "/api/v1/me", token: ts.client},
+		{name: "entries.json", method: "GET", path: "/api/v1/entries", token: ts.client},
+		{name: "entry.json", method: "GET", path: "/api/v1/entries/reflected-xss", token: ts.client},
+		{name: "history.json", method: "GET", path: "/api/v1/entries/kb_01arz3ndektsv4rrffq69g5fav/history", token: ts.client},
+		{name: "types.json", method: "GET", path: "/api/v1/types", token: ts.client},
+		{name: "type.json", method: "GET", path: "/api/v1/types/report-finding", token: ts.client},
+		{name: "type-schema.json", method: "GET", path: "/api/v1/types/report-finding/schema", token: ts.client},
+		{name: "keys.json", method: "GET", path: "/api/v1/keys", token: ts.client},
+		{name: "key.json", method: "GET", path: "/api/v1/keys/cve", token: ts.client},
+		{name: "tags.json", method: "GET", path: "/api/v1/tags", token: ts.client},
+		{name: "log.json", method: "GET", path: "/api/v1/log", token: ts.client},
+		{name: "sync.json", method: "GET", path: "/api/v1/sync", token: ts.client},
+		{
+			name: "lookup.json", method: "POST", path: "/api/v1/lookup", token: ts.client,
+			body: map[string]any{"key": "nessus.plugin_id", "type": "report-finding", "values": []string{"12345", "99999"}},
+		},
+	}
+}
+
+func goldenSetup(t *testing.T) *testServer {
+	t.Helper()
+	ts := newTestServer(t)
+	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5fav", "reflected-xss", "Reflected XSS", "12345")
+	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5faw", "smb-signing", "SMB signing", "67890")
+	return ts
+}
+
+func prettyJSON(t *testing.T, data []byte) []byte {
+	t.Helper()
+	var value any
+	if err := json.Unmarshal(data, &value); err != nil {
+		t.Fatalf("response is not JSON: %v\n%s", err, data)
+	}
+	out, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(out, '\n')
+}
+
+func runGoldenCase(t *testing.T, ts *testServer, c goldenCase) []byte {
+	t.Helper()
+	rec := ts.call(t, c.method, c.path, c.token, c.body)
+	if rec.Code < 200 || rec.Code >= 300 {
+		t.Fatalf("%s returned %d: %s", c.name, rec.Code, rec.Body.String())
+	}
+	pretty := prettyJSON(t, rec.Body.Bytes())
+	for _, token := range []string{ts.admin, ts.client} {
+		if strings.Contains(string(pretty), token) {
+			t.Fatalf("%s contains a plaintext token", c.name)
+		}
+	}
+	return pretty
+}
+
+func TestGoldenAPIResponses(t *testing.T) {
+	ts := goldenSetup(t)
+	for _, c := range goldenCases(ts) {
+		t.Run(c.name, func(t *testing.T) {
+			got := runGoldenCase(t, ts, c)
+			path := filepath.Join("testdata", "golden", c.name)
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatalf("%s mismatch\n--- got ---\n%s\n--- want ---\n%s", c.name, got, want)
+			}
+		})
+	}
+}
+
+func TestUpdateGoldenAPIResponses(t *testing.T) {
+	if os.Getenv("UPDATE_GOLDEN") == "" {
+		t.Skip("set UPDATE_GOLDEN=1 to rewrite internal/server/testdata/golden")
+	}
+	ts := goldenSetup(t)
+	dir := filepath.Join("testdata", "golden")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range goldenCases(ts) {
+		got := runGoldenCase(t, ts, c)
+		if err := os.WriteFile(filepath.Join(dir, c.name), got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

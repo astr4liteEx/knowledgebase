@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "content": {
+      "additionalProperties": true,
+      "properties": {
+        "cvss": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "number"
+        },
+        "description": {
+          "type": "string"
+        },
+        "poc": {
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "description",
+        "remediation"
+      ],
+      "type": "object"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$",
+      "type": "string"
+    },
+    "keys": {
+      "additionalProperties": {
+        "items": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "kind": {
+      "const": "kb-entry"
+    },
+    "links": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "relation": {
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^kb_[0-9a-hjkmnp-tv-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relation",
+          "target"
+        ],
+        "type": "object"
+      },
+      "maxItems": 500,
+      "type": "array"
+    },
+    "rev": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "slug": {
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "published",
+        "deleted"
+      ]
+    },
+    "summary": {
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "tags": {
+      "items": {
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+        "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "type": {
+      "const": "report-finding"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "id",
+    "type",
+    "slug",
+    "title",
+    "content",
+    "tags",
+    "keys",
+    "links"
+  ],
+  "title": "kb-entry: Report finding",
+  "type": "object"
+}

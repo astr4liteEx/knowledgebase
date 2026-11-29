@@ -1,14 +1,24 @@
 // Command kb-server is the knowledge base server: API, admin UI, review
-// pipeline, checks and backups. This scaffold answers help, version and
-// --describe; the server arrives in build steps 04-08. See
-// .design/02-architecture.md.
+// pipeline, checks and backups. This build provides the read API, auth and
+// server commands. See .design/02-architecture.md and .design/13-operations.md.
 package main
 
 import (
+	"context"
+	"crypto/tls"
+	"flag"
 	"fmt"
 	"io"
+	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
 
+	"github.com/astr4liteEx/kb/internal/server"
+	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
 )
 
@@ -31,10 +41,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s %s\n", prog, version.Get())
 		return 0
 	case "--describe":
-		fmt.Fprintf(stdout, `{"summary":"Serve a knowledge base API, admin UI and review pipeline","usage":"kb-server <noun> <action> [flags]","version":"%s"}`+"\n", version.Get())
+		fmt.Fprintf(stdout, `{"summary":"Serve a knowledge base API, admin UI and review pipeline","usage":"kb-server <command> [flags]","version":"%s"}`+"\n", version.Get())
 		return 0
+	case "init":
+		return runInit(args[1:], stdout, stderr)
+	case "serve":
+		return runServe(args[1:], stdout, stderr)
+	case "token":
+		return runToken(args[1:], stdout, stderr)
+	case "healthcheck":
+		return runHealthcheck(args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "%s: unknown command %q: the server is a scaffold; see .build/\n", prog, args[0])
+		fmt.Fprintf(stderr, "%s: unknown command %q (see %s help)\n", prog, args[0], prog)
 		return 2
 	}
 }
@@ -42,14 +60,315 @@ func run(args []string, stdout, stderr io.Writer) int {
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `%s %s: serve a knowledge base API and admin UI
 
-This binary is a scaffold. The server, store, checks and admin UI arrive
-in the build steps under .build/.
-
 usage:
-  kb-server serve [flags]
-  kb-server init | backup | token | type | key | export | import
-  kb-server help | version
+  kb-server serve [--config file] [--listen addr] [--data dir] [--base-url url]
+  kb-server init [--config file] [--data dir] [--admin-name name]
+  kb-server token create --name name [--role admin|client|custom] [--scope scope]...
+  kb-server token list [--config file] [--data dir]
+  kb-server token revoke <id> [--config file] [--data dir]
+  kb-server healthcheck --url url
+  kb-server help | version | --describe
 
-See .design/13-operations.md.
+The server stores only token hashes. A token is shown once, by init or
+token create. See .design/13-operations.md.
 `, prog, version.Get())
+}
+
+func commonFlags(name string, stderr io.Writer) (*flag.FlagSet, *string, *string) {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	configPath := fs.String("config", "", "configuration file")
+	dataDir := fs.String("data", "", "data directory")
+	return fs, configPath, dataDir
+}
+
+func loadConfig(configPath, dataDir string) (server.Config, error) {
+	cfg, err := server.LoadConfig(configPath)
+	if err != nil {
+		return cfg, err
+	}
+	if dataDir != "" {
+		cfg.DataDir = dataDir
+	}
+	if err := cfg.Validate(); err != nil {
+		return cfg, err
+	}
+	return cfg, nil
+}
+
+func openStore(cfg server.Config) (*store.Store, error) {
+	return store.Open(cfg.DBPath())
+}
+
+func runInit(args []string, stdout, stderr io.Writer) int {
+	fs, configPath, dataDir := commonFlags("init", stderr)
+	adminName := fs.String("admin-name", "admin", "admin token name")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	cfg, err := loadConfig(*configPath, *dataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	st, err := openStore(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	defer st.Close()
+	ctx := context.Background()
+	exists, err := st.AdminExists(ctx)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	if exists {
+		fmt.Fprintf(stderr, "%s: an admin token already exists; use %s token create\n", prog, prog)
+		return 1
+	}
+	token, _, err := st.CreateToken(ctx, *adminName, "admin", nil, store.Actor{ID: "init", Name: *adminName})
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	fmt.Fprintln(stdout, token)
+	fmt.Fprintf(stderr, "%s: admin token shown once; store it in a 0600 file\n", prog)
+	return 0
+}
+
+func runServe(args []string, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return runServeContext(ctx, args, stdout, stderr)
+}
+
+func runServeContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs, configPath, dataDir := commonFlags("serve", stderr)
+	listen := fs.String("listen", "", "listen address")
+	baseURL := fs.String("base-url", "", "public base URL")
+	logLevel := fs.String("log-level", "", "debug, info, warn or error")
+	logFormat := fs.String("log-format", "", "text or json")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	cfg, err := loadConfig(*configPath, *dataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	if *listen != "" {
+		cfg.Listen = *listen
+	}
+	if *baseURL != "" {
+		cfg.BaseURL = *baseURL
+	}
+	if *logLevel != "" {
+		cfg.Log.Level = *logLevel
+	}
+	if *logFormat != "" {
+		cfg.Log.Format = *logFormat
+	}
+	if err := cfg.Validate(); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	st, err := openStore(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	defer st.Close()
+	logger := cfg.NewLogger(stderr)
+	if err := ensureAdmin(st, logger); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	srv, err := server.New(cfg, st, logger)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	logger.Info("listening", "address", cfg.Listen, "database", cfg.DBPath(), "version", version.Get())
+	if err := srv.Serve(ctx); err != nil {
+		logger.Error("server stopped", "error", err)
+		return 3
+	}
+	return 0
+}
+
+func ensureAdmin(st *store.Store, logger *slog.Logger) error {
+	ctx := context.Background()
+	exists, err := st.AdminExists(ctx)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	plain := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN"))
+	if file := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN_FILE")); plain == "" && file != "" {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return fmt.Errorf("read KB_ADMIN_TOKEN_FILE: %w", err)
+		}
+		plain = strings.TrimSpace(string(data))
+	}
+	if plain == "" {
+		return fmt.Errorf("no admin token: run %s init or set KB_ADMIN_TOKEN", prog)
+	}
+	_, _, err = st.CreateTokenWithValue(ctx, "bootstrap", "admin", nil, plain, store.Actor{ID: "bootstrap", Name: "bootstrap"})
+	if err != nil {
+		return fmt.Errorf("create first admin token: %w", err)
+	}
+	logger.Info("created bootstrap admin token")
+	return nil
+}
+
+func runToken(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintf(stderr, "%s: token action is required (create, list, revoke)\n", prog)
+		return 2
+	}
+	switch args[0] {
+	case "create":
+		return runTokenCreate(args[1:], stdout, stderr)
+	case "list":
+		return runTokenList(args[1:], stdout, stderr)
+	case "revoke":
+		return runTokenRevoke(args[1:], stdout, stderr)
+	default:
+		fmt.Fprintf(stderr, "%s: unknown token action %q\n", prog, args[0])
+		return 2
+	}
+}
+
+func runTokenCreate(args []string, stdout, stderr io.Writer) int {
+	fs, configPath, dataDir := commonFlags("token create", stderr)
+	name := fs.String("name", "", "token name")
+	role := fs.String("role", "client", "admin, client or custom")
+	var scopes stringList
+	fs.Var(&scopes, "scope", "scope (repeatable, for custom roles)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *name == "" {
+		fmt.Fprintf(stderr, "%s: --name is required\n", prog)
+		return 2
+	}
+	cfg, err := loadConfig(*configPath, *dataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	st, err := openStore(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	defer st.Close()
+	plain, _, err := st.CreateToken(context.Background(), *name, *role, []string(scopes), store.Actor{ID: "cli", Name: "kb-server"})
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 1
+	}
+	fmt.Fprintln(stdout, plain)
+	return 0
+}
+
+func runTokenList(args []string, stdout, stderr io.Writer) int {
+	fs, configPath, dataDir := commonFlags("token list", stderr)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	cfg, err := loadConfig(*configPath, *dataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	st, err := openStore(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	defer st.Close()
+	tokens, err := st.Tokens(context.Background())
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	for _, token := range tokens {
+		state := "active"
+		if token.Disabled || token.RevokedAt != "" {
+			state = "revoked"
+		}
+		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\t%s\n", token.ID, token.Name, token.Role, token.Prefix, state)
+	}
+	return 0
+}
+
+func runTokenRevoke(args []string, stdout, stderr io.Writer) int {
+	fs, configPath, dataDir := commonFlags("token revoke", stderr)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintf(stderr, "%s: token revoke needs one token ID\n", prog)
+		return 2
+	}
+	cfg, err := loadConfig(*configPath, *dataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	st, err := openStore(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	defer st.Close()
+	if err := st.RevokeToken(context.Background(), fs.Arg(0), store.Actor{ID: "cli", Name: "kb-server"}); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 1
+	}
+	return 0
+}
+
+func runHealthcheck(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("healthcheck", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	rawURL := fs.String("url", "", "readiness URL")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *rawURL == "" {
+		fmt.Fprintf(stderr, "%s: --url is required\n", prog)
+		return 2
+	}
+	client := &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+		},
+	}
+	resp, err := client.Get(*rawURL)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 1
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(stderr, "%s: readiness returned %s\n", prog, resp.Status)
+		return 1
+	}
+	return 0
+}
+
+type stringList []string
+
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+func (s *stringList) Set(value string) error {
+	*s = append(*s, value)
+	return nil
 }

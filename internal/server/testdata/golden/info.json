@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "capabilities": [
+    "lookup",
+    "sync",
+    "fts5"
+  ],
+  "cursor": 11,
+  "kind": "kb-server-info",
+  "name": "kb",
+  "schema_version": 1,
+  "version": "0.0.0-dev"
+}

@@ -74,7 +74,8 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The binaries are stubs. The build plan starts at step 01; steps 01 through 04
-are complete: the scaffold, the shared domain model and JSON Schemas, the
-rendering and emit engine with seeded types, and the SQLite server store. No
-command in this design is implemented yet.
+The build plan starts at step 01; steps 01 through 05 are complete: the
+scaffold, the shared domain model and JSON Schemas, the rendering and emit
+engine with seeded types, the SQLite server store, and the read API with
+authentication and server commands. `kb` is still a stub; no client command is
+implemented yet.

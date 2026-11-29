@@ -13,7 +13,7 @@
 </div>
 
 > [!IMPORTANT]
-> This repository is at the design and scaffold stage. The design is locked in [`.design/`](.design/README.md), the implementation is broken into steps in [`.build/`](.build/README.md), and the two binaries are usage-only stubs. Nothing is queryable or deployable yet.
+> This repository is at the design and scaffold stage. The design is locked in [`.design/`](.design/README.md), the implementation is broken into steps in [`.build/`](.build/README.md), and `kb-server` now serves the read API while `kb` remains a usage-only stub. Nothing is released yet.
 
 `kb` is a central store for knowledge that other tools reuse: report finding and page text, scanner-to-report correlations, and command cheatsheets for tools such as [navi](https://github.com/denisidoro/navi) and [Arsenal](https://github.com/Orange-Cyberdefense/arsenal). A server holds the data, its admin UI and its review pipeline. A CLI queries it, caches it and proposes changes, and emits records that chain with [rpt](https://github.com/astr4liteEx/rpt), [nessie](https://github.com/astr4liteEx/nessie) and [themis](https://github.com/astr4liteEx/themis).
 
@@ -48,8 +48,8 @@ The toolchain is Go 1.27. From the repository root:
 scripts/check.sh
 ```
 
-At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, and a static build of both stubs. Later build steps add API, check and integration tests, and the container smoke test.
+At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API, auth and OpenAPI route tests, and a static build of both binaries. Later build steps add change, check, client and integration tests, and the container smoke test.
 
 ## Status
 
-The next work is build step 05 in [`.build/README.md`](.build/README.md). Steps 03 and 04 are complete, so the API and server commands are unblocked. The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.
+The next work is build step 06 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.

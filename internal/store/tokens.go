@@ -55,6 +55,17 @@ func (t Token) HasScope(scope string) bool {
 // CreateToken creates a token and returns its plaintext once. Only the
 // SHA-256 hash and the 8-character prefix are stored.
 func (s *Store) CreateToken(ctx context.Context, name, role string, scopes []string, actor Actor) (string, *Token, error) {
+	return s.createToken(ctx, name, role, scopes, "", actor)
+}
+
+// CreateTokenWithValue is CreateToken with a caller-supplied plaintext, used
+// for the first admin token from KB_ADMIN_TOKEN. The value is hashed, never
+// stored.
+func (s *Store) CreateTokenWithValue(ctx context.Context, name, role string, scopes []string, plain string, actor Actor) (string, *Token, error) {
+	return s.createToken(ctx, name, role, scopes, plain, actor)
+}
+
+func (s *Store) createToken(ctx context.Context, name, role string, scopes []string, plain string, actor Actor) (string, *Token, error) {
 	if strings.TrimSpace(name) == "" {
 		return "", nil, fmt.Errorf("%w: token name is required", ErrInvalid)
 	}
@@ -66,15 +77,24 @@ func (s *Store) CreateToken(ctx context.Context, name, role string, scopes []str
 	if err != nil {
 		return "", nil, err
 	}
-	prefix, err := randomPrefix()
-	if err != nil {
-		return "", nil, err
+	var prefix string
+	if plain == "" {
+		prefix, err = randomPrefix()
+		if err != nil {
+			return "", nil, err
+		}
+		secret, err := randomSecret(32)
+		if err != nil {
+			return "", nil, err
+		}
+		plain = "kb_" + prefix + "_" + secret
+	} else {
+		var ok bool
+		prefix, ok = tokenPrefix(plain)
+		if !ok {
+			return "", nil, fmt.Errorf("%w: token must look like kb_<prefix>_<secret>", ErrInvalid)
+		}
 	}
-	secret, err := randomSecret(32)
-	if err != nil {
-		return "", nil, err
-	}
-	plain := "kb_" + prefix + "_" + secret
 	hash := hashString(plain)
 	now := s.nowString()
 	token := &Token{
@@ -100,6 +120,15 @@ func (s *Store) CreateToken(ctx context.Context, name, role string, scopes []str
 		return "", nil, err
 	}
 	return plain, token, nil
+}
+
+// AdminExists reports whether any active admin token exists.
+func (s *Store) AdminExists(ctx context.Context) (bool, error) {
+	var count int
+	err := s.read.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM tokens
+		WHERE role = 'admin' AND disabled = 0 AND revoked_at = ''`).Scan(&count)
+	return count > 0, err
 }
 
 // AuthenticateToken verifies a plaintext token and returns its public view.

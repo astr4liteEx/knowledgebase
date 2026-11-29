@@ -1,0 +1,8 @@
+{
+  "name": "client",
+  "role": "client",
+  "scopes": [
+    "read",
+    "propose"
+  ]
+}
