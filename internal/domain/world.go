@@ -28,6 +28,7 @@ type MapWorld struct {
 	Types   map[string]*Type
 	Keys    map[string]*KeyDef
 	Entries map[string]*Entry
+	slugs   map[string]string
 }
 
 // NewMapWorld returns an empty world.
@@ -36,6 +37,7 @@ func NewMapWorld() *MapWorld {
 		Types:   make(map[string]*Type),
 		Keys:    make(map[string]*KeyDef),
 		Entries: make(map[string]*Entry),
+		slugs:   make(map[string]string),
 	}
 }
 
@@ -62,7 +64,8 @@ func (w *MapWorld) AddKey(k *KeyDef) {
 }
 
 // AddEntry registers an entry by ID. Deleted entries are kept so their IDs and
-// slugs stay reserved.
+// slugs stay reserved. AddEntry maintains the slug index used by
+// EntryBySlug; callers should not assign to Entries directly.
 func (w *MapWorld) AddEntry(e *Entry) {
 	if e == nil {
 		return
@@ -70,7 +73,20 @@ func (w *MapWorld) AddEntry(e *Entry) {
 	if w.Entries == nil {
 		w.Entries = make(map[string]*Entry)
 	}
+	if w.slugs == nil {
+		w.slugs = make(map[string]string)
+	}
+	if old, ok := w.Entries[e.ID]; ok && old.Slug != e.Slug {
+		if w.slugs[old.Slug] == e.ID {
+			delete(w.slugs, old.Slug)
+		}
+	}
 	w.Entries[e.ID] = e
+	if e.Slug != "" {
+		if current, ok := w.slugs[e.Slug]; !ok || e.ID < current {
+			w.slugs[e.Slug] = e.ID
+		}
+	}
 }
 
 func (w *MapWorld) Type(name string) (*Type, bool) {
@@ -99,6 +115,13 @@ func (w *MapWorld) Entry(id string) (*Entry, bool) {
 
 func (w *MapWorld) EntryBySlug(slug string) (*Entry, bool) {
 	if w == nil {
+		return nil, false
+	}
+	if w.slugs != nil {
+		if id, ok := w.slugs[slug]; ok {
+			entry, ok := w.Entries[id]
+			return entry, ok
+		}
 		return nil, false
 	}
 	ids := make([]string, 0, len(w.Entries))

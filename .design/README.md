@@ -74,7 +74,7 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The binaries are stubs. The build plan starts at step 01; steps 01, 02 and 03
-are complete: the scaffold, the shared domain model and JSON Schemas, and the
-rendering and emit engine with seeded types. No command in this design is
-implemented yet.
+The binaries are stubs. The build plan starts at step 01; steps 01 through 04
+are complete: the scaffold, the shared domain model and JSON Schemas, the
+rendering and emit engine with seeded types, and the SQLite server store. No
+command in this design is implemented yet.

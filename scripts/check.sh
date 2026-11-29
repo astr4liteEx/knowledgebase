@@ -46,6 +46,13 @@ echo "== govulncheck"
 go -C tools build -o "$tmp/govulncheck" golang.org/x/vuln/cmd/govulncheck
 "$tmp/govulncheck" -mode=binary "$tmp/kb"
 "$tmp/govulncheck" -mode=binary "$tmp/kb-server"
+# The binaries are still stubs, so also audit the packages that are not linked
+# into them yet. Remove these two scans once the server and client import the
+# render and store packages directly.
+CGO_ENABLED=0 go test -c -o "$tmp/render.test" ./internal/render
+CGO_ENABLED=0 go test -c -o "$tmp/store.test" ./internal/store
+"$tmp/govulncheck" -mode=binary "$tmp/render.test"
+"$tmp/govulncheck" -mode=binary "$tmp/store.test"
 
 got=$("$tmp/kb" version)
 want="kb 0.0.0-dev"

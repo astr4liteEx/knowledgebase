@@ -1,0 +1,483 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/astr4liteEx/kb/internal/domain"
+)
+
+// ApplyOptions controls one apply. A zero Now uses the store clock.
+type ApplyOptions struct {
+	Now time.Time
+}
+
+// ApplyResult is the committed change and its sync sequence.
+type ApplyResult struct {
+	Sequence int64
+	Change   *domain.Change
+}
+
+// Apply validates and commits a change in one BEGIN IMMEDIATE transaction.
+// It rechecks base revisions and link integrity inside the transaction. An
+// already applied change with the same author is returned unchanged
+// (idempotent retry).
+func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOptions) (*ApplyResult, error) {
+	if change == nil {
+		return nil, fmt.Errorf("%w: null change", ErrInvalid)
+	}
+	switch change.Status {
+	case domain.ChangeRejected, domain.ChangeWithdrawn:
+		return nil, fmt.Errorf("%w: change %s is %s", ErrInvalid, change.ID, change.Status)
+	}
+	// Normalise add + set into one add before validating, as design 07 says.
+	normalized := *change
+	normalized.Ops = domain.NormalizeOps(change.Ops)
+	change = &normalized
+
+	now := opts.Now
+	if now.IsZero() {
+		now = s.now()
+	}
+	now = now.UTC().Truncate(time.Second)
+	nowStr := now.Format(time.RFC3339)
+
+	var result *ApplyResult
+	err := s.withWrite(ctx, func(conn *sql.Conn) error {
+		var existingAuthor, existingStatus, existingData string
+		var existingSeq int64
+		rowErr := conn.QueryRowContext(ctx,
+			"SELECT author_id, status, sequence, data FROM changes WHERE id = ?",
+			change.ID).Scan(&existingAuthor, &existingStatus, &existingSeq, &existingData)
+		if rowErr != nil && !errors.Is(rowErr, sql.ErrNoRows) {
+			return rowErr
+		}
+		if rowErr == nil {
+			if existingAuthor != "" && change.Author.ID != "" && existingAuthor != change.Author.ID {
+				return fmt.Errorf("%w: change %s belongs to another author", ErrExists, change.ID)
+			}
+			switch existingStatus {
+			case string(domain.ChangeApplied):
+				var applied domain.Change
+				if err := json.Unmarshal([]byte(existingData), &applied); err != nil {
+					return err
+				}
+				result = &ApplyResult{Sequence: existingSeq, Change: &applied}
+				return nil
+			case string(domain.ChangeRejected), string(domain.ChangeWithdrawn):
+				return fmt.Errorf("%w: change %s is %s", ErrInvalid, change.ID, existingStatus)
+			}
+		}
+
+		world, err := snapshot(ctx, conn)
+		if err != nil {
+			return err
+		}
+		if p := domain.ValidateChange(change, world); p.HasErrors() {
+			revs := p.ByRule(domain.RuleRev)
+			if len(revs) > 0 && len(revs) == len(p.Errors()) {
+				return &StaleError{Target: "change " + change.ID}
+			}
+			return validationError(p)
+		}
+
+		seq, err := nextSeq(ctx, conn)
+		if err != nil {
+			return err
+		}
+		applied := *change
+		applied.Status = domain.ChangeApplied
+		applied.Sequence = seq
+		applied.AppliedAt = nowStr
+		applied.UpdatedAt = nowStr
+		if applied.CreatedAt == "" {
+			applied.CreatedAt = nowStr
+		}
+		appliedData, err := json.Marshal(&applied)
+		if err != nil {
+			return err
+		}
+		if err := upsertChange(ctx, conn, &applied, string(appliedData)); err != nil {
+			return err
+		}
+		if err := replaceChangeOps(ctx, conn, &applied); err != nil {
+			return err
+		}
+
+		touched := make(map[string]*domain.Entry, len(applied.Ops))
+		removed := make([]string, 0)
+		for i := range applied.Ops {
+			if s.applyHook != nil {
+				if err := s.applyHook(i); err != nil {
+					return err
+				}
+			}
+			entry, err := applyOne(ctx, conn, s, &applied.Ops[i], world, seq, applied.ID, now)
+			if err != nil {
+				return err
+			}
+			touched[applied.Ops[i].EntryID] = entry
+			if applied.Ops[i].Op == domain.OpRemove {
+				removed = append(removed, applied.Ops[i].EntryID)
+			}
+		}
+		// Links are inserted after every entry row exists, so an add may link
+		// to another add later in the same change.
+		for id, entry := range touched {
+			if entry.Status != domain.StatusPublished {
+				continue
+			}
+			for _, link := range entry.Links {
+				if _, err := conn.ExecContext(ctx,
+					"INSERT INTO entry_links (from_id, relation, to_id) VALUES (?, ?, ?)",
+					id, link.Relation, link.Target); err != nil {
+					return fmt.Errorf("store: link %s -%s-> %s: %w", id, link.Relation, link.Target, err)
+				}
+			}
+		}
+		for _, id := range removed {
+			var incoming int
+			if err := conn.QueryRowContext(ctx,
+				"SELECT COUNT(*) FROM entry_links WHERE to_id = ?", id).Scan(&incoming); err != nil {
+				return err
+			}
+			if incoming > 0 {
+				return fmt.Errorf("%w: entry %s still has %d incoming links", ErrInUse, id, incoming)
+			}
+		}
+		if err := writeChangelog(ctx, conn, &applied, touched, seq, nowStr); err != nil {
+			return err
+		}
+		auditAction := "change.apply"
+		if applied.Forced {
+			auditAction = "change.force"
+		}
+		if err := appendAudit(ctx, conn, AuditEntry{
+			Time: nowStr, ActorID: applied.Author.ID, ActorName: applied.Author.Name,
+			Action: auditAction, Target: applied.ID,
+			Detail: applied.ForceReason,
+		}, nowStr); err != nil {
+			return err
+		}
+		result = &ApplyResult{Sequence: seq, Change: &applied}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func applyOne(ctx context.Context, conn *sql.Conn, s *Store, op *domain.Op, world *domain.MapWorld, seq int64, changeID string, now time.Time) (*domain.Entry, error) {
+	nowStr := now.Format(time.RFC3339)
+	var current *domain.Entry
+	var currentData string
+	rowErr := conn.QueryRowContext(ctx, "SELECT data FROM entries WHERE id = ?", op.EntryID).Scan(&currentData)
+	if rowErr == nil {
+		var entry domain.Entry
+		if err := json.Unmarshal([]byte(currentData), &entry); err != nil {
+			return nil, err
+		}
+		current = &entry
+	} else if !errors.Is(rowErr, sql.ErrNoRows) {
+		return nil, rowErr
+	}
+
+	switch op.Op {
+	case domain.OpAdd:
+		if op.BaseRev != "" {
+			return nil, fmt.Errorf("%w: add %s has a base revision", ErrInvalid, op.EntryID)
+		}
+		if current != nil {
+			return nil, fmt.Errorf("%w: entry %s already exists", ErrExists, op.EntryID)
+		}
+		if op.After == nil {
+			return nil, fmt.Errorf("%w: add %s has no after entry", ErrInvalid, op.EntryID)
+		}
+		entry := domain.NormalizeEntry(op.After, world)
+		entry.ID = op.EntryID
+		entry.Status = domain.StatusPublished
+		if entry.CreatedAt == "" {
+			entry.CreatedAt = nowStr
+		}
+		entry.UpdatedAt = nowStr
+		entry.Rev = ""
+		rev, err := domain.ComputeRev(entry)
+		if err != nil {
+			return nil, err
+		}
+		entry.Rev = rev
+		if err := writeEntry(ctx, conn, s, entry, changeID, seq, nowStr); err != nil {
+			return nil, err
+		}
+		return entry, nil
+
+	case domain.OpSet:
+		if current == nil || current.Status == domain.StatusDeleted {
+			return nil, fmt.Errorf("%w: entry %s does not exist", ErrNotFound, op.EntryID)
+		}
+		if op.BaseRev == "" {
+			return nil, fmt.Errorf("%w: set %s has no base revision", ErrInvalid, op.EntryID)
+		}
+		if current.Rev != op.BaseRev {
+			return nil, &StaleError{Target: "entry " + op.EntryID, Want: op.BaseRev, Have: current.Rev}
+		}
+		if op.After == nil {
+			return nil, fmt.Errorf("%w: set %s has no after entry", ErrInvalid, op.EntryID)
+		}
+		if op.After.Type != current.Type || op.After.Slug != current.Slug {
+			return nil, fmt.Errorf("%w: set %s changes its type or slug", ErrInvalid, op.EntryID)
+		}
+		entry := domain.NormalizeEntry(op.After, world)
+		entry.ID = op.EntryID
+		entry.CreatedAt = current.CreatedAt
+		entry.UpdatedAt = nowStr
+		entry.Status = domain.StatusPublished
+		entry.Rev = ""
+		rev, err := domain.ComputeRev(entry)
+		if err != nil {
+			return nil, err
+		}
+		entry.Rev = rev
+		if err := writeEntry(ctx, conn, s, entry, changeID, seq, nowStr); err != nil {
+			return nil, err
+		}
+		return entry, nil
+
+	case domain.OpRemove:
+		if current == nil || current.Status == domain.StatusDeleted {
+			return nil, fmt.Errorf("%w: entry %s does not exist", ErrNotFound, op.EntryID)
+		}
+		if op.BaseRev == "" {
+			return nil, fmt.Errorf("%w: remove %s has no base revision", ErrInvalid, op.EntryID)
+		}
+		if current.Rev != op.BaseRev {
+			return nil, &StaleError{Target: "entry " + op.EntryID, Want: op.BaseRev, Have: current.Rev}
+		}
+		tombstone := *current
+		tombstone.Status = domain.StatusDeleted
+		tombstone.UpdatedAt = nowStr
+		tombstone.Tags = nil
+		tombstone.Keys = nil
+		tombstone.Links = nil
+		tombstone.Rev = ""
+		rev, err := domain.ComputeRev(&tombstone)
+		if err != nil {
+			return nil, err
+		}
+		tombstone.Rev = rev
+		if err := writeEntry(ctx, conn, s, &tombstone, changeID, seq, nowStr); err != nil {
+			return nil, err
+		}
+		return &tombstone, nil
+	default:
+		return nil, fmt.Errorf("%w: unknown op %q", ErrInvalid, op.Op)
+	}
+}
+
+func writeEntry(ctx context.Context, conn *sql.Conn, s *Store, entry *domain.Entry, changeID string, seq int64, nowStr string) error {
+	data, err := json.Marshal(entry)
+	if err != nil {
+		return err
+	}
+	var deletedSeq any
+	if entry.Status == domain.StatusDeleted {
+		deletedSeq = seq
+	}
+	_, err = conn.ExecContext(ctx, `
+		INSERT INTO entries (id, type, slug, status, rev, updated_seq, deleted_seq, data,
+		                     title, summary, search_body, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			type = excluded.type,
+			slug = excluded.slug,
+			status = excluded.status,
+			rev = excluded.rev,
+			updated_seq = excluded.updated_seq,
+			deleted_seq = excluded.deleted_seq,
+			data = excluded.data,
+			title = excluded.title,
+			summary = excluded.summary,
+			search_body = excluded.search_body,
+			created_at = excluded.created_at,
+			updated_at = excluded.updated_at`,
+		entry.ID, entry.Type, entry.Slug, entry.Status, entry.Rev, seq, deletedSeq, string(data),
+		entry.Title, entry.Summary, searchBody(entry), entry.CreatedAt, entry.UpdatedAt)
+	if err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "DELETE FROM entry_tags WHERE entry_id = ?", entry.ID); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "DELETE FROM entry_keys WHERE entry_id = ?", entry.ID); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "DELETE FROM entry_links WHERE from_id = ?", entry.ID); err != nil {
+		return err
+	}
+	if s.fts {
+		if _, err := conn.ExecContext(ctx, "DELETE FROM entries_fts WHERE entry_id = ?", entry.ID); err != nil {
+			return err
+		}
+	}
+	if entry.Status == domain.StatusPublished {
+		for _, tag := range entry.Tags {
+			if _, err := conn.ExecContext(ctx, "INSERT INTO entry_tags (tag, entry_id) VALUES (?, ?)", tag, entry.ID); err != nil {
+				return err
+			}
+		}
+		for _, kv := range entry.KeyValues() {
+			if _, err := conn.ExecContext(ctx,
+				"INSERT INTO entry_keys (key_name, value, entry_id) VALUES (?, ?, ?)",
+				kv.Name, kv.Value, entry.ID); err != nil {
+				return err
+			}
+		}
+		if s.fts {
+			var keys []string
+			for _, kv := range entry.KeyValues() {
+				keys = append(keys, kv.Value)
+			}
+			if _, err := conn.ExecContext(ctx,
+				"INSERT INTO entries_fts (entry_id, title, summary, body, tags, keys) VALUES (?, ?, ?, ?, ?, ?)",
+				entry.ID, entry.Title, entry.Summary, searchBody(entry),
+				strings.Join(entry.Tags, " "), strings.Join(keys, " ")); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = conn.ExecContext(ctx, `
+		INSERT INTO entry_versions (entry_id, rev, change_id, status, sequence, data, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(entry_id, sequence) DO UPDATE SET
+			change_id = excluded.change_id,
+			rev = excluded.rev,
+			status = excluded.status,
+			data = excluded.data,
+			created_at = excluded.created_at`,
+		entry.ID, entry.Rev, changeID, entry.Status, seq, string(data), nowStr)
+	return err
+}
+
+func upsertChange(ctx context.Context, conn *sql.Conn, change *domain.Change, data string) error {
+	reviewerID, reviewerName := "", ""
+	if change.Reviewer != nil {
+		reviewerID, reviewerName = change.Reviewer.ID, change.Reviewer.Name
+	}
+	_, err := conn.ExecContext(ctx, `
+		INSERT INTO changes (id, author_id, author_name, message, status, forced, force_reason,
+		                     reviewer_id, reviewer_name, review_note, created_at, updated_at,
+		                     applied_at, sequence, data)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			author_id = excluded.author_id,
+			author_name = excluded.author_name,
+			message = excluded.message,
+			status = excluded.status,
+			forced = excluded.forced,
+			force_reason = excluded.force_reason,
+			reviewer_id = excluded.reviewer_id,
+			reviewer_name = excluded.reviewer_name,
+			review_note = excluded.review_note,
+			created_at = excluded.created_at,
+			updated_at = excluded.updated_at,
+			applied_at = excluded.applied_at,
+			sequence = excluded.sequence,
+			data = excluded.data`,
+		change.ID, change.Author.ID, change.Author.Name, change.Message, change.Status,
+		boolInt(change.Forced), change.ForceReason, reviewerID, reviewerName,
+		change.ReviewNote, change.CreatedAt, change.UpdatedAt, change.AppliedAt,
+		change.Sequence, data)
+	return err
+}
+
+func replaceChangeOps(ctx context.Context, conn *sql.Conn, change *domain.Change) error {
+	if _, err := conn.ExecContext(ctx, "DELETE FROM change_ops WHERE change_id = ?", change.ID); err != nil {
+		return err
+	}
+	for i, op := range change.Ops {
+		before, err := marshalEntry(op.Before)
+		if err != nil {
+			return err
+		}
+		after, err := marshalEntry(op.After)
+		if err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, `
+			INSERT INTO change_ops (change_id, ordinal, op, entry_id, base_rev, before, after)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			change.ID, i, op.Op, op.EntryID, op.BaseRev, before, after); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func marshalEntry(entry *domain.Entry) (string, error) {
+	if entry == nil {
+		return "", nil
+	}
+	data, err := json.Marshal(entry)
+	return string(data), err
+}
+
+func writeChangelog(ctx context.Context, conn *sql.Conn, change *domain.Change, touched map[string]*domain.Entry, seq int64, nowStr string) error {
+	for _, op := range change.Ops {
+		entry := touched[op.EntryID]
+		nilEntry := entry == nil
+		action := string(op.Op)
+		slug, title, typ := "", "", ""
+		if !nilEntry {
+			slug, title, typ = entry.Slug, entry.Title, entry.Type
+		} else if op.After != nil {
+			slug, title, typ = op.After.Slug, op.After.Title, op.After.Type
+		} else if op.Before != nil {
+			slug, title, typ = op.Before.Slug, op.Before.Title, op.Before.Type
+		}
+		if action == string(domain.OpRemove) {
+			if op.Before != nil {
+				slug, title, typ = op.Before.Slug, op.Before.Title, op.Before.Type
+			}
+		}
+		if _, err := conn.ExecContext(ctx, `
+			INSERT INTO changelog (sequence, change_id, entry_id, action, slug, title, type,
+			                       author_id, author_name, message, forced, time)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			seq, change.ID, op.EntryID, action, slug, title, typ,
+			change.Author.ID, change.Author.Name, change.Message,
+			boolInt(change.Forced), nowStr); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func boolInt(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
+
+// Change returns a stored change by ID.
+func (s *Store) Change(ctx context.Context, id string) (*domain.Change, error) {
+	var data string
+	err := s.read.QueryRowContext(ctx, "SELECT data FROM changes WHERE id = ?", id).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var change domain.Change
+	if err := json.Unmarshal([]byte(data), &change); err != nil {
+		return nil, err
+	}
+	return &change, nil
+}

@@ -1,0 +1,188 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+
+	"github.com/astr4liteEx/kb/internal/domain"
+)
+
+// SyncType is one changed type and its sync sequence.
+type SyncType struct {
+	Type       *domain.Type
+	UpdatedSeq int64
+}
+
+// SyncKey is one changed key definition and its sync sequence.
+type SyncKey struct {
+	Key        *domain.KeyDef
+	UpdatedSeq int64
+}
+
+// SyncEntry is one published entry and its sync sequence.
+type SyncEntry struct {
+	Entry      *domain.Entry
+	UpdatedSeq int64
+}
+
+// SyncDeleted is one tombstone the client must remove.
+type SyncDeleted struct {
+	ID  string
+	Seq int64
+}
+
+// SyncBatch is one delta or full-snapshot batch. More says to call again with
+// Cursor. A sequence boundary is returned whole, so a batch may exceed limit
+// by at most the ops in one change.
+type SyncBatch struct {
+	Cursor  int64
+	More    bool
+	Types   []SyncType
+	Keys    []SyncKey
+	Entries []SyncEntry
+	Deleted []SyncDeleted
+}
+
+type syncItem struct {
+	seq  int64
+	kind int // 0 type, 1 key, 2 entry, 3 deleted
+	id   string
+}
+
+// Sync returns rows changed after since, in sequence order. since=0 is a full
+// snapshot of types, keys and published entries. rowLimit defaults to 2000 and
+// is capped at 5000.
+func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch, error) {
+	if since < 0 {
+		since = 0
+	}
+	if rowLimit <= 0 {
+		rowLimit = 2000
+	}
+	if rowLimit > 5000 {
+		rowLimit = 5000
+	}
+	full := since == 0
+	batch := &SyncBatch{Cursor: since, Types: []SyncType{}, Keys: []SyncKey{}, Entries: []SyncEntry{}, Deleted: []SyncDeleted{}}
+
+	typeRows, err := s.read.QueryContext(ctx, "SELECT name, updated_seq, data FROM types WHERE updated_seq > ?", since)
+	if err != nil {
+		return nil, err
+	}
+	typeData := make(map[string]string)
+	var items []syncItem
+	for typeRows.Next() {
+		var name, data string
+		var seq int64
+		if err := typeRows.Scan(&name, &seq, &data); err != nil {
+			typeRows.Close()
+			return nil, err
+		}
+		typeData[name] = data
+		items = append(items, syncItem{seq: seq, kind: 0, id: name})
+	}
+	if err := typeRows.Err(); err != nil {
+		typeRows.Close()
+		return nil, err
+	}
+	typeRows.Close()
+
+	keyRows, err := s.read.QueryContext(ctx, "SELECT name, updated_seq, data FROM key_defs WHERE updated_seq > ?", since)
+	if err != nil {
+		return nil, err
+	}
+	keyData := make(map[string]string)
+	for keyRows.Next() {
+		var name, data string
+		var seq int64
+		if err := keyRows.Scan(&name, &seq, &data); err != nil {
+			keyRows.Close()
+			return nil, err
+		}
+		keyData[name] = data
+		items = append(items, syncItem{seq: seq, kind: 1, id: name})
+	}
+	if err := keyRows.Err(); err != nil {
+		keyRows.Close()
+		return nil, err
+	}
+	keyRows.Close()
+
+	entryRows, err := s.read.QueryContext(ctx, "SELECT id, status, updated_seq, data FROM entries WHERE updated_seq > ?", since)
+	if err != nil {
+		return nil, err
+	}
+	entryData := make(map[string]string)
+	entryStatus := make(map[string]string)
+	for entryRows.Next() {
+		var id, status, data string
+		var seq int64
+		if err := entryRows.Scan(&id, &status, &seq, &data); err != nil {
+			entryRows.Close()
+			return nil, err
+		}
+		entryData[id] = data
+		entryStatus[id] = status
+		if full && status == string(domain.StatusDeleted) {
+			continue
+		}
+		kind := 2
+		if status == string(domain.StatusDeleted) {
+			kind = 3
+		}
+		items = append(items, syncItem{seq: seq, kind: kind, id: id})
+	}
+	if err := entryRows.Err(); err != nil {
+		entryRows.Close()
+		return nil, err
+	}
+	entryRows.Close()
+
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].seq != items[j].seq {
+			return items[i].seq < items[j].seq
+		}
+		if items[i].kind != items[j].kind {
+			return items[i].kind < items[j].kind
+		}
+		return items[i].id < items[j].id
+	})
+	more := false
+	if len(items) > rowLimit {
+		original := len(items)
+		cut := rowLimit
+		for cut < len(items) && items[cut].seq == items[cut-1].seq {
+			cut++
+		}
+		items = items[:cut]
+		more = cut < original
+	}
+	for _, item := range items {
+		batch.Cursor = item.seq
+		switch item.kind {
+		case 0:
+			var typ domain.Type
+			if err := json.Unmarshal([]byte(typeData[item.id]), &typ); err != nil {
+				return nil, err
+			}
+			batch.Types = append(batch.Types, SyncType{Type: &typ, UpdatedSeq: item.seq})
+		case 1:
+			var key domain.KeyDef
+			if err := json.Unmarshal([]byte(keyData[item.id]), &key); err != nil {
+				return nil, err
+			}
+			batch.Keys = append(batch.Keys, SyncKey{Key: &key, UpdatedSeq: item.seq})
+		case 2:
+			var entry domain.Entry
+			if err := json.Unmarshal([]byte(entryData[item.id]), &entry); err != nil {
+				return nil, err
+			}
+			batch.Entries = append(batch.Entries, SyncEntry{Entry: &entry, UpdatedSeq: item.seq})
+		case 3:
+			batch.Deleted = append(batch.Deleted, SyncDeleted{ID: item.id, Seq: item.seq})
+		}
+	}
+	batch.More = more
+	return batch, nil
+}

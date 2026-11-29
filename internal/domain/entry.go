@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"math"
 	"regexp"
@@ -85,52 +87,47 @@ type Entry struct {
 func (e Entry) MarshalJSON() ([]byte, error) { return e.encode(false) }
 
 func (e *Entry) UnmarshalJSON(data []byte) error {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
+	type entryWire struct {
+		Kind          string                    `json:"kind"`
+		SchemaVersion int                       `json:"schema_version"`
+		ID            string                    `json:"id"`
+		Type          string                    `json:"type"`
+		Slug          string                    `json:"slug"`
+		Title         string                    `json:"title"`
+		Summary       string                    `json:"summary"`
+		Content       jsontext.Value            `json:"content"`
+		Tags          []string                  `json:"tags"`
+		Keys          map[string][]string       `json:"keys"`
+		Links         []Link                    `json:"links"`
+		Rev           string                    `json:"rev"`
+		CreatedAt     string                    `json:"created_at"`
+		UpdatedAt     string                    `json:"updated_at"`
+		Status        EntryStatus               `json:"status"`
+		Extra         map[string]jsontext.Value `json:",embed"`
+	}
+	var wire entryWire
+	if err := jsonv2.Unmarshal(data, &wire); err != nil {
 		return err
 	}
-	var out Entry
-	for name, value := range raw {
-		var err error
-		switch name {
-		case "kind":
-			err = json.Unmarshal(value, &out.Kind)
-		case "schema_version":
-			err = json.Unmarshal(value, &out.SchemaVersion)
-		case "id":
-			err = json.Unmarshal(value, &out.ID)
-		case "type":
-			err = json.Unmarshal(value, &out.Type)
-		case "slug":
-			err = json.Unmarshal(value, &out.Slug)
-		case "title":
-			err = json.Unmarshal(value, &out.Title)
-		case "summary":
-			err = json.Unmarshal(value, &out.Summary)
-		case "content":
-			out.Content, err = decodeAnyMap(value)
-		case "tags":
-			err = json.Unmarshal(value, &out.Tags)
-		case "keys":
-			err = json.Unmarshal(value, &out.Keys)
-		case "links":
-			err = json.Unmarshal(value, &out.Links)
-		case "rev":
-			err = json.Unmarshal(value, &out.Rev)
-		case "created_at":
-			err = json.Unmarshal(value, &out.CreatedAt)
-		case "updated_at":
-			err = json.Unmarshal(value, &out.UpdatedAt)
-		case "status":
-			err = json.Unmarshal(value, &out.Status)
-		default:
-			if out.Extra == nil {
-				out.Extra = make(map[string]json.RawMessage)
-			}
-			out.Extra[name] = value
-		}
+	out := Entry{
+		Kind: wire.Kind, SchemaVersion: wire.SchemaVersion,
+		ID: wire.ID, Type: wire.Type, Slug: wire.Slug,
+		Title: wire.Title, Summary: wire.Summary,
+		Tags: wire.Tags, Keys: wire.Keys, Links: wire.Links,
+		Rev: wire.Rev, CreatedAt: wire.CreatedAt, UpdatedAt: wire.UpdatedAt,
+		Status: wire.Status,
+	}
+	if len(wire.Content) > 0 {
+		content, err := decodeAnyMap(wire.Content)
 		if err != nil {
-			return fmt.Errorf("entry member %q: %w", name, err)
+			return fmt.Errorf("entry member %q: %w", "content", err)
+		}
+		out.Content = content
+	}
+	if len(wire.Extra) > 0 {
+		out.Extra = make(map[string]json.RawMessage, len(wire.Extra))
+		for name, value := range wire.Extra {
+			out.Extra[name] = json.RawMessage(value)
 		}
 	}
 	*e = out
