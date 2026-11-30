@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>{{.Title}} · kb</title>
+<script src="/admin/static/theme.js"></script>
+<link rel="preload" href="/admin/static/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/admin/static/app.css">
 <link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
@@ -12,60 +15,62 @@
 </head>
 <body hx-headers='{"X-CSRF-Token": "{{.CSRF}}"}'>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="topline">
-      <a class="brand" href="/admin">kb<span>.</span></a>
-      <span class="server-name">{{.ServerName}}</span>
-      <span class="spacer"></span>
+<header class="header">
+  <div class="header-bar">
+    <a class="logo" href="/admin" title="kb on {{.ServerName}}">kb</a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-item" href="/admin"{{if eq .Active "dashboard"}} aria-current="page"{{end}}>Dashboard</a>
+      <a class="nav-item" href="/admin/entries"{{if eq .Active "entries"}} aria-current="page"{{end}}>Entries</a>
+      <a class="nav-item" href="/admin/review"{{if eq .Active "review"}} aria-current="page"{{end}}>Review{{if .ReviewCount}} <span class="nav-count">{{.ReviewCount}}</span>{{end}}</a>
+      {{if .CanAdmin}}<a class="nav-item" href="/admin/types"{{if eq .Active "types"}} aria-current="page"{{end}}>Types</a>{{end}}
+      {{if .CanAdmin}}<a class="nav-item" href="/admin/keys"{{if eq .Active "keys"}} aria-current="page"{{end}}>Keys</a>{{end}}
+      <a class="nav-item" href="/admin/checks"{{if or (eq .Active "checks") (eq .Active "check-sets")}} aria-current="page"{{end}}>Checks</a>
+      <a class="nav-item" href="/admin/changelog"{{if eq .Active "changelog"}} aria-current="page"{{end}}>Changelog</a>
+      {{if .CanAdmin}}<a class="nav-item" href="/admin/audit"{{if eq .Active "audit"}} aria-current="page"{{end}}>Audit</a>{{end}}
+      {{if .CanAdmin}}<a class="nav-item" href="/admin/tokens"{{if eq .Active "tokens"}} aria-current="page"{{end}}>Tokens</a>{{end}}
+      {{if .CanAdmin}}<a class="nav-item" href="/admin/settings"{{if eq .Active "settings"}} aria-current="page"{{end}}>Settings</a>{{end}}
+    </nav>
+    <div class="header-tools">
       {{if .CanReview}}
-      <form class="searchform" method="get" action="/admin/entries" role="search">
-        <label class="muted small" for="global-search">Search</label>
-        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
-        <button class="small" type="submit">Go</button>
+      <form class="header-search" method="get" action="/admin/entries" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <label class="sr-only" for="global-search">Search entries</label>
+        <input id="global-search" type="search" name="q" placeholder="Search entries" value="">
       </form>
       {{end}}
-      <span class="who">signed in as <strong>{{.Token.Name}}</strong> · {{.Token.Role}}</span>
-      <form class="inline" method="post" action="/admin/logout">
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle data-js-only hidden aria-label="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.6 12.7A7 7 0 0 1 7.3 3.4a7 7 0 1 0 9.3 9.3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <svg class="icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.6v2.1M10 16.3v2.1M1.6 10h2.1M16.3 10h2.1M4.1 4.1l1.5 1.5M14.4 14.4l1.5 1.5M4.1 15.9l1.5-1.5M14.4 5.6l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      {{with .Token}}<span class="header-user"><span class="sr-only">Signed in as </span><strong>{{.Name}}</strong> · {{.Role}}</span>{{end}}
+      <form class="header-logout" method="post" action="/admin/logout">
         <input type="hidden" name="_csrf" value="{{.CSRF}}">
         <input type="hidden" name="_ui" value="1">
-        <button class="small ghost" type="submit">Log out</button>
+        <button class="header-button" type="submit">Log out</button>
       </form>
     </div>
-    <nav class="mainnav" aria-label="Main">
-      <a href="/admin"{{if eq .Active "dashboard"}} class="active" aria-current="page"{{end}}>Dashboard</a>
-      <a href="/admin/entries"{{if eq .Active "entries"}} class="active" aria-current="page"{{end}}>Entries</a>
-      <a href="/admin/review"{{if eq .Active "review"}} class="active" aria-current="page"{{end}}>Review{{if .ReviewCount}}<span class="count">{{.ReviewCount}}</span>{{end}}</a>
-      {{if .CanAdmin}}<a href="/admin/types"{{if eq .Active "types"}} class="active" aria-current="page"{{end}}>Types</a>{{end}}
-      {{if .CanAdmin}}<a href="/admin/keys"{{if eq .Active "keys"}} class="active" aria-current="page"{{end}}>Keys</a>{{end}}
-      <a href="/admin/checks"{{if or (eq .Active "checks") (eq .Active "check-sets")}} class="active" aria-current="page"{{end}}>Checks</a>
-      <a href="/admin/changelog"{{if eq .Active "changelog"}} class="active" aria-current="page"{{end}}>Changelog</a>
-      {{if .CanAdmin}}<a href="/admin/audit"{{if eq .Active "audit"}} class="active" aria-current="page"{{end}}>Audit</a>{{end}}
-      {{if .CanAdmin}}<a href="/admin/tokens"{{if eq .Active "tokens"}} class="active" aria-current="page"{{end}}>Tokens</a>{{end}}
-      {{if .CanAdmin}}<a href="/admin/settings"{{if eq .Active "settings"}} class="active" aria-current="page"{{end}}>Settings</a>{{end}}
-    </nav>
   </div>
 </header>
-<main id="main" tabindex="-1">
-{{if .Notice}}<div class="notice" role="status">{{.Notice}}</div>{{end}}
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}{{range .Banners}}<div class="warning-banner" role="alert">{{.}}</div>{{end}}
+<main id="main" class="page" tabindex="-1">
+<div class="page-alerts">{{if .Notice}}<p class="alert alert-ok" role="status">{{.Notice}}</p>{{end}}{{if .Error}}<p class="alert alert-error" role="alert">{{.Error}}</p>{{end}}{{range .Banners}}<p class="alert alert-warning" role="alert">{{.}}</p>{{end}}</div>
 {{end}}
 
 {{define "foot"}}
 </main>
+<footer class="footer"><span>kb {{.Version}}</span><span>{{.ServerName}}</span></footer>
 </body>
 </html>
 {{end}}
 
-{{define "status"}}<span class="badge status-{{.}}">{{.}}</span>{{end}}
+{{define "status"}}<span class="status status-{{.}}">{{.}}</span>{{end}}
 
 {{define "pagination"}}
 {{if or .HasPrev .HasNext}}
 <div class="pagination">
-  {{if .HasPrev}}<a class="button small" href="{{.PrevQuery}}">← Previous</a>{{else}}<span class="button small disabled">← Previous</span>{{end}}
+  {{if .HasPrev}}<a class="button small" href="{{.PrevQuery}}">← Previous</a>{{else}}<span class="button small disabled" aria-disabled="true">← Previous</span>{{end}}
   <span class="muted small">page {{.Page}} · {{.Total}} total</span>
   <span class="spacer"></span>
-  {{if .HasNext}}<a class="button small" href="{{.NextQuery}}">Next →</a>{{else}}<span class="button small disabled">Next →</span>{{end}}
+  {{if .HasNext}}<a class="button small" href="{{.NextQuery}}">Next →</a>{{else}}<span class="button small disabled" aria-disabled="true">Next →</span>{{end}}
 </div>
 {{end}}
 {{end}}
@@ -76,12 +81,4 @@
   {{range .}}<li><span class="rule">{{.Rule}}</span> {{.Message}}{{if .XKBField}} <span class="muted small">({{.XKBField}})</span>{{end}}</li>{{end}}
 </ul>
 {{end}}
-{{end}}
-
-{{define "empty"}}
-<div class="empty">
-  <h2>{{.Title}}</h2>
-  <p>{{.Text}}</p>
-  {{if .Href}}<a class="button primary" href="{{.Href}}">{{.Action}}</a>{{end}}
-</div>
 {{end}}

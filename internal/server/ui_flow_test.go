@@ -150,13 +150,15 @@ func TestUICSPHygiene(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := web.Files.ReadFile("static/app.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, banned := range []string{"eval(", "new Function", "innerHTML", ".style."} {
-		if strings.Contains(string(app), banned) {
-			t.Errorf("app.js uses %s", banned)
+	for _, script := range []string{"static/app.js", "static/theme.js"} {
+		code, err := web.Files.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, banned := range []string{"eval(", "new Function", "innerHTML", ".style."} {
+			if strings.Contains(string(code), banned) {
+				t.Errorf("%s uses %s", script, banned)
+			}
 		}
 	}
 	ts := seededUIServer(t)
@@ -172,6 +174,13 @@ func TestUICSPHygiene(t *testing.T) {
 	}
 	if !strings.Contains(body, `hx-headers='{"X-CSRF-Token": "`+csrf.Value+`"}'`) {
 		t.Fatal("htmx requests do not carry the CSRF token")
+	}
+	// The saved theme is applied by a blocking first-party script before the
+	// stylesheet, so a light page never flashes dark first.
+	theme := strings.Index(body, `<script src="/admin/static/theme.js"></script>`)
+	sheet := strings.Index(body, `<link rel="stylesheet" href="/admin/static/app.css">`)
+	if theme < 0 || sheet < 0 || theme > sheet {
+		t.Fatalf("theme.js must load before app.css (theme %d, stylesheet %d)", theme, sheet)
 	}
 	// The header form carries the token too, so htmx and plain posts agree.
 	rec = uiCall(t, ts, "POST", "/admin/entries/preview", session, csrf, url.Values{"type": {"note"}}, map[string]string{

@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Reflected XSS · kb</title>
+<script src="/admin/static/theme.js"></script>
+<link rel="preload" href="/admin/static/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/admin/static/app.css">
 <link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
@@ -12,49 +15,51 @@
 </head>
 <body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="topline">
-      <a class="brand" href="/admin">kb<span>.</span></a>
-      <span class="server-name">example.com</span>
-      <span class="spacer"></span>
+<header class="header">
+  <div class="header-bar">
+    <a class="logo" href="/admin" title="kb on example.com">kb</a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-item" href="/admin">Dashboard</a>
+      <a class="nav-item" href="/admin/entries" aria-current="page">Entries</a>
+      <a class="nav-item" href="/admin/review">Review</a>
+      <a class="nav-item" href="/admin/types">Types</a>
+      <a class="nav-item" href="/admin/keys">Keys</a>
+      <a class="nav-item" href="/admin/checks">Checks</a>
+      <a class="nav-item" href="/admin/changelog">Changelog</a>
+      <a class="nav-item" href="/admin/audit">Audit</a>
+      <a class="nav-item" href="/admin/tokens">Tokens</a>
+      <a class="nav-item" href="/admin/settings">Settings</a>
+    </nav>
+    <div class="header-tools">
       
-      <form class="searchform" method="get" action="/admin/entries" role="search">
-        <label class="muted small" for="global-search">Search</label>
-        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
-        <button class="small" type="submit">Go</button>
+      <form class="header-search" method="get" action="/admin/entries" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <label class="sr-only" for="global-search">Search entries</label>
+        <input id="global-search" type="search" name="q" placeholder="Search entries" value="">
       </form>
       
-      <span class="who">signed in as <strong>admin</strong> · admin</span>
-      <form class="inline" method="post" action="/admin/logout">
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle data-js-only hidden aria-label="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.6 12.7A7 7 0 0 1 7.3 3.4a7 7 0 1 0 9.3 9.3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <svg class="icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.6v2.1M10 16.3v2.1M1.6 10h2.1M16.3 10h2.1M4.1 4.1l1.5 1.5M14.4 14.4l1.5 1.5M4.1 15.9l1.5-1.5M14.4 5.6l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      <span class="header-user"><span class="sr-only">Signed in as </span><strong>admin</strong> · admin</span>
+      <form class="header-logout" method="post" action="/admin/logout">
         <input type="hidden" name="_csrf" value="test-csrf">
         <input type="hidden" name="_ui" value="1">
-        <button class="small ghost" type="submit">Log out</button>
+        <button class="header-button" type="submit">Log out</button>
       </form>
     </div>
-    <nav class="mainnav" aria-label="Main">
-      <a href="/admin">Dashboard</a>
-      <a href="/admin/entries" class="active" aria-current="page">Entries</a>
-      <a href="/admin/review">Review</a>
-      <a href="/admin/types">Types</a>
-      <a href="/admin/keys">Keys</a>
-      <a href="/admin/checks">Checks</a>
-      <a href="/admin/changelog">Changelog</a>
-      <a href="/admin/audit">Audit</a>
-      <a href="/admin/tokens">Tokens</a>
-      <a href="/admin/settings">Settings</a>
-    </nav>
   </div>
 </header>
-<main id="main" tabindex="-1">
-
-
+<main id="main" class="page" tabindex="-1">
+<div class="page-alerts"></div>
 
 <div class="page-head">
-  <div class="grow">
-    <div class="muted small"><a href="/admin/entries?type=report-finding">Report finding</a> · <span class="mono">reflected-xss</span></div>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/entries?type=report-finding">Report finding</a> · <span class="ident">reflected-xss</span></p>
     <h1>Reflected XSS</h1>
-    <p class="subtitle"><span class="muted">No summary.</span></p>
+    <p class="subtitle">No summary.</p>
+    <div class="meta mt-xxs"><span><span class="tag-row"><span class="tag">web</span></span></span><span>rev sha256:e51bc6935c40bb…</span><span>updated 2026-11-28 12:00 UTC</span></div>
   </div>
   <div class="actions">
     <a class="button primary" href="/admin/entries/kb_01arz3ndektsv4rrffq69g5fav/edit">Edit</a>
@@ -63,20 +68,18 @@
   </div>
 </div>
 
-<div class="row mb">
-  <span class="pill-row"><span class="badge tag">web</span></span>
-  <span class="muted small">rev <span class="mono">sha256:e51bc6935c40bb…</span></span>
-  <span class="muted small">updated 2026-11-28 12:00 UTC</span>
-  <span class="spacer flex-1"></span>
-  <span class="muted small">View:</span>
-  <a class="button small primary" href="?format=markdown">markdown</a><a class="button small" href="?format=text">text</a>
-</div>
-
-<div class="grid side">
-  <section class="card">
-    
-    
-      <div class="prose"><h1>Reflected XSS</h1>
+<div class="layout-split">
+  <section class="widget" aria-labelledby="w-rendered">
+    <div class="widget-header">
+      <h2 id="w-rendered" class="sr-only">Rendered</h2>
+      <nav class="widget-tabs" aria-label="Render format">
+        <a href="?format=markdown" aria-current="true">markdown</a><a href="?format=text">text</a>
+      </nav>
+    </div>
+    <div class="widget-content">
+      
+      
+        <div class="prose"><h1>Reflected XSS</h1>
 <h2>Severity</h2>
 <p>high</p>
 <h2>Description</h2>
@@ -84,8 +87,8 @@
 <h2>Remediation</h2>
 <p>Remediate it.</p>
 </div>
-      <details class="mt"><summary>Markdown source</summary>
-        <textarea id="rendered-source" class="code short" readonly>
+        <details class="mt"><summary>Markdown source</summary>
+          <textarea id="rendered-source" class="code short" readonly>
 # Reflected XSS
 
 ## Severity
@@ -100,64 +103,72 @@ Reflected XSS description.
 
 Remediate it.
 </textarea>
-        <button class="small mt-xs" type="button" data-copy="#rendered-source" hidden>Copy Markdown</button>
-      </details>
-    
+          <button class="small mt-xs" type="button" data-copy="#rendered-source" hidden>Copy Markdown</button>
+        </details>
+      
+    </div>
   </section>
 
-  <div class="grid">
-    <section class="card">
-      <h2>Fields</h2>
-      <dl class="kv">
-        <dt>Severity</dt><dd>high</dd><dt>Description</dt><dd><details><summary>Reflected XSS description.</summary><pre>Reflected XSS description.</pre></details></dd><dt>Remediation</dt><dd><details><summary>Remediate it.</summary><pre>Remediate it.</pre></details></dd><dt>Proof of concept</dt><dd><details><summary></summary><pre></pre></details></dd><dt>References</dt><dd></dd><dt>CVSS</dt><dd></dd>
-      </dl>
+  <div class="column">
+    <section class="widget" aria-labelledby="w-fields">
+      <div class="widget-header"><h2 id="w-fields">Fields</h2></div>
+      <div class="widget-content">
+        <dl class="kv stacked">
+          <dt>Severity</dt><dd>high</dd><dt>Description</dt><dd><details><summary>Reflected XSS description.</summary><pre>Reflected XSS description.</pre></details></dd><dt>Remediation</dt><dd><details><summary>Remediate it.</summary><pre>Remediate it.</pre></details></dd><dt>Proof of concept</dt><dd><details><summary></summary><pre></pre></details></dd><dt>References</dt><dd></dd><dt>CVSS</dt><dd></dd>
+        </dl>
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Keys</h2>
-      <dl class="kv"><dt class="mono">nessus.plugin_id</dt><dd><span class="badge tag">12345</span> </dd></dl>
-      
+    <section class="widget" aria-labelledby="w-keys">
+      <div class="widget-header"><h2 id="w-keys">Keys</h2></div>
+      <div class="widget-content">
+        <dl class="kv"><dt>nessus.plugin_id</dt><dd><span class="tag-row"><span class="tag">12345</span></span></dd></dl>
+        
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Links</h2>
-      <h3>Outgoing</h3>
-      <p class="muted">None.</p>
-      <h3 class="mt">Incoming</h3>
-      <p class="muted">None.</p>
+    <section class="widget" aria-labelledby="w-links">
+      <div class="widget-header"><h2 id="w-links">Links</h2></div>
+      <div class="widget-content">
+        <h3>Outgoing</h3>
+        <p class="muted">None.</p>
+        <h3>Incoming</h3>
+        <p class="muted">None.</p>
+      </div>
     </section>
   </div>
 </div>
 
-<div class="grid two mt">
-  <section class="card flush">
-    <div class="card-head"><h2>History</h2></div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Rev</th><th>Change</th><th>Author</th><th>When</th></tr></thead>
-      <tbody><tr>
-        <td><span class="mono">sha256:e51bc6935c…</span></td>
-        <td><a href="/admin/changes/chg_01m8h0djg0adv6ed7w6wdb08qb" class="mono">chg_01m8h0djg0adv…</a><span class="sub">add reflected-xss</span></td>
-        <td class="nowrap">tester</td>
-        <td class="nowrap muted small">2026-11-28 12:00 UTC</td>
-      </tr></tbody>
-    </table></div>
-    
+<div class="layout-halves">
+  <section class="widget" aria-labelledby="w-history">
+    <div class="widget-header"><h2 id="w-history">History</h2></div>
+    <div class="widget-content flush">
+      <div class="table-wrap"><table>
+        <thead><tr><th>Rev</th><th>Change</th><th>Author</th><th>When</th></tr></thead>
+        <tbody><tr>
+          <td class="highlight">sha256:e51bc6935c…</td>
+          <td><a href="/admin/changes/chg_01m8h0djg0adv6ed7w6wdb08qb">chg_01m8h0djg0adv…</a><span class="sub">add reflected-xss</span></td>
+          <td class="nowrap">tester</td>
+          <td class="nowrap muted small">2026-11-28 12:00 UTC</td>
+        </tr></tbody>
+      </table></div>
+      
+    </div>
   </section>
 
-  <section class="card flush">
-    <div class="card-head"><h2>Changes</h2></div>
-    <div class="table-wrap"><table>
-      <tbody><tr>
-        <td><a href="/admin/changes/chg_01m8h0djg0adv6ed7w6wdb08qb" class="mono">chg_01m8h0djg0adv6ed7…</a><span class="sub">add reflected-xss</span></td>
-        <td><span class="badge status-applied">applied</span></td>
-        <td class="nowrap muted small">just now</td>
-      </tr></tbody>
-    </table></div>
-    
+  <section class="widget" aria-labelledby="w-changes">
+    <div class="widget-header"><h2 id="w-changes">Changes</h2></div>
+    <div class="widget-content">
+      <ul class="item-list separated"><li>
+        <a class="item-title small" href="/admin/changes/chg_01m8h0djg0adv6ed7w6wdb08qb">add reflected-xss</a>
+        <div class="meta"><span><span class="status status-applied">applied</span></span><span>just now</span><span>chg_01m8h0djg0adv6ed7…</span></div>
+      </li></ul>
+      
+    </div>
   </section>
 </div>
 
-<details class="disclosure mt">
+<details class="disclosure">
   <summary>Record</summary>
   <div class="field">
     <label for="record">JSON record</label>
@@ -195,5 +206,6 @@ Remediate it.
 </details>
 
 </main>
+<footer class="footer"><span>kb 0.0.0-dev</span><span>example.com</span></footer>
 </body>
 </html>

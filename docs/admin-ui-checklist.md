@@ -24,8 +24,11 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
 ### Security headers and scripts
 
 - [ ] The console shows no Content Security Policy violation on any page.
-- [ ] The only scripts are `/admin/static/htmx.min.js` and
-      `/admin/static/app.js`; no inline `<script>`, `style` or `on*` attribute.
+- [ ] The only scripts are `/admin/static/theme.js`, `/admin/static/htmx.min.js`
+      and `/admin/static/app.js`; no inline `<script>`, `style` or `on*`
+      attribute.
+- [ ] JetBrains Mono loads from `/admin/static/fonts/`; the network panel shows
+      no font or stylesheet request to another host.
 - [ ] With JavaScript disabled: log in, search, filter and paginate entries,
       submit an entry, preview a type, approve and reject. Every flow still
       works as plain forms and links.
@@ -36,14 +39,18 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
 - [ ] Tab order follows the visual order on the dashboard, entry editor,
       type editor and change page; every control shows a focus ring.
 - [ ] The type editor's section links (Basics … Advanced) scroll the section
-      heading into view below the sticky header.
+      heading into view below the sticky section tabs.
 - [ ] The force disclosure and the Constraints disclosures open and close with
       Enter or Space.
 
 ### Colour schemes and layout
 
-- [ ] Light and dark schemes (follow the operating system setting) keep text,
-      badges and diff colours readable; status is never shown by colour alone.
+- [ ] Dark (the default) and light (the header toggle) keep text, statuses
+      and diff colours readable; status is never shown by colour alone.
+- [ ] The theme toggle switches at once, survives a reload and a new tab, and
+      is hidden with JavaScript off (the page stays dark).
+- [ ] The dashboard shows three columns at 1440 px, two at 1280 px and one at
+      a phone width; the header tools move to a second row below 1340 px.
 - [ ] The change page stacks diff, structure, decision and checks at tablet
       and phone widths without horizontal page scrolling.
 - [ ] Long tables scroll horizontally inside their card.
@@ -90,6 +97,7 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
 | --- | --- | --- |
 | 2026-11-28 | build agent (automated Chromium pass) | Partial; see below. |
 | 2026-11-29 | build agent (automated Chromium pass, step 08 pages) | Partial; see below. |
+| 2026-11-30 | build agent (automated Chromium pass, Glance redesign) | Partial; see below. |
 
 The 2026-11-28 pass drove headless Chromium through the DevTools protocol
 against a real `kb-server` with seeded data and the CSP on. It covered 25
@@ -118,3 +126,14 @@ or JavaScript exception; the only message was the refused import's intended
 422. Screenshots of the settings page and the import refusal report were
 reviewed. The same limits as the first pass apply: keyboard order, focus,
 screen readers and a person's judgement of the new items above remain open.
+
+The 2026-11-30 pass followed the Glance redesign (ADR 0013). Headless
+Chromium loaded fourteen admin pages through the DevTools protocol against a
+real `kb-server` with demo entries, a forced change, check runs and a backup,
+with the CSP on: no CSP violation, console error or exception, and JetBrains
+Mono loaded on every page. The theme toggle switched to light, stored the
+choice, kept it across a navigation and switched back. Screenshots of every
+page in dark, the dashboard, change and entries pages in light, and the
+dashboard at 1280, 1024 and 390 px, the change page at 768 px and the entries
+page at 390 px were reviewed against Glance's own screenshots. Keyboard
+order, focus visibility, screen readers and a person's judgement remain open.

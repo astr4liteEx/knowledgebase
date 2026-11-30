@@ -1,12 +1,12 @@
 {{define "change"}}{{template "head" .}}{{with .Data}}
 <div class="page-head">
-  <div class="grow">
-    <div class="muted small">Change <span class="mono">{{.Change.ID}}</span></div>
-    <h1>{{if .Title}}{{.Title}}{{else}}Change{{end}} {{template "status" .Change.Status}}{{if .Change.Forced}} <span class="badge forced">forced</span>{{end}}</h1>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/review">Review</a> · change <span class="ident">{{.Change.ID}}</span></p>
+    <h1>{{if .Title}}{{.Title}}{{else}}Change{{end}} {{template "status" .Change.Status}}{{if .Change.Forced}} {{template "status" "forced"}}{{end}}</h1>
     <p class="subtitle">{{.Change.Message}}</p>
-    <p class="muted small">by {{.Change.Author.Name}} · created {{.Change.CreatedAt | shorttime}} · updated {{.Change.UpdatedAt | shorttime}}{{if .Change.Reviewer}} · reviewer {{.Change.Reviewer.Name}}{{end}}{{if .Change.ReviewNote}} · note “{{.Change.ReviewNote}}”{{end}}</p>
-    {{if .ApplyWhenBy}}{{if not (eq (printf "%s" .Change.Status) "applied")}}<p class="small"><span class="badge status-approved">applies when ready</span> {{.ApplyWhenBy}} approved this at submission; it applies as soon as its checks pass.</p>{{end}}{{end}}
-    {{if eq (printf "%s" .Change.Status) "applied"}}<p class="small">Applied {{.Change.AppliedAt | shorttime}} at sequence {{.Change.Sequence}} · <a href="/admin/changelog">changelog</a></p>{{end}}
+    <div class="meta mt-xxs"><span>by {{.Change.Author.Name}}</span><span>created {{.Change.CreatedAt | shorttime}}</span><span>updated {{.Change.UpdatedAt | shorttime}}</span>{{if .Change.Reviewer}}<span>reviewer {{.Change.Reviewer.Name}}</span>{{end}}{{if .Change.ReviewNote}}<span>note “{{.Change.ReviewNote}}”</span>{{end}}</div>
+    {{if .ApplyWhenBy}}{{if not (eq (printf "%s" .Change.Status) "applied")}}<p class="byline mt-xxs"><span class="status status-approved">applies when ready</span> {{.ApplyWhenBy}} approved this at submission; it applies as soon as its checks pass.</p>{{end}}{{end}}
+    {{if eq (printf "%s" .Change.Status) "applied"}}<p class="byline mt-xxs">Applied {{.Change.AppliedAt | shorttime}} at sequence {{.Change.Sequence}} · <a href="/admin/changelog">changelog</a></p>{{end}}
   </div>
   <div class="actions">
     <a class="button" href="/admin/review">Back to review</a>
@@ -15,119 +15,129 @@
   </div>
 </div>
 
-{{if .Change.Forced}}
-<div class="error-banner" role="alert"><strong>Forced change.</strong> Reason: {{.Change.ForceReason}}. Policy checks ran after apply; problems are shown below.</div>
-{{end}}
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{if or .Change.Forced .Error}}<div class="page-alerts">
+{{if .Change.Forced}}<p class="alert alert-error" role="alert"><strong>Forced change.</strong> Reason: {{.Change.ForceReason}}. Policy checks ran after apply; problems are shown below.</p>{{end}}
+{{if .Error}}<p class="alert alert-error" role="alert">{{.Error}}</p>{{end}}
+</div>{{end}}
 
-<div class="grid side">
-  <div class="grid">
-    <section class="card">
-      <h2>Diff</h2>
-      {{range .Ops}}
-      <div class="op mb-lg">
-        <div class="row mb-xs">
-          <span class="badge tag">{{.Op}}</span>
-          <strong>{{if .Href}}<a href="{{.Href}}">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a>{{else}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}</strong>
-          <span class="muted small">{{.Type}} · <span class="mono">{{.Slug}}</span></span>
+<div class="layout-split">
+  <div class="column">
+    <section class="widget" aria-labelledby="w-diff">
+      <div class="widget-header"><h2 id="w-diff">Diff</h2><span class="count">{{len .Ops}} op(s)</span></div>
+      <div class="widget-content">
+        {{range .Ops}}
+        <div class="op">
+          <div class="op-head">
+            <span class="tag op">{{.Op}}</span>
+            {{if .Href}}<a class="item-title" href="{{.Href}}">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a>{{else}}<span class="item-title">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</span>{{end}}
+            <span class="meta"><span>{{.Type}}</span><span>{{.Slug}}</span></span>
+          </div>
+          {{if .Fields}}
+          <div class="table-wrap"><table class="diff-table">
+            <thead><tr><th>Member</th><th>Change</th></tr></thead>
+            <tbody>{{range .Fields}}<tr>
+              <td>{{.Name}}</td>
+              <td>
+                {{if eq .Kind "lines"}}
+                  <div class="diff" role="group" aria-label="Line diff of {{.Name}}">{{range .Lines}}<span class="line{{if eq .Kind "+"}} add{{else if eq .Kind "-"}} del{{end}}"><span class="marker" aria-hidden="true">{{.Kind}}</span>{{.Text}}</span>{{end}}</div>
+                {{else if eq .Kind "set"}}
+                  <ul class="split-list">{{range .Removed}}<li class="del-text"><span class="marker">−</span> {{.}}</li>{{end}}{{range .Added}}<li class="add-text"><span class="marker">+</span> {{.}}</li>{{end}}</ul>
+                {{else}}
+                  <div class="value-diff">{{if .ShowBefore}}<div class="before"><span class="marker">−</span> {{.Before}}</div>{{end}}{{if .ShowAfter}}<div class="after"><span class="marker">+</span> {{.After}}</div>{{end}}</div>
+                {{end}}
+              </td>
+            </tr>{{end}}</tbody>
+          </table></div>
+          {{else}}<p class="muted">No member changes.</p>{{end}}
+          {{if .Preview}}<details class="mt-xs"><summary>Rendered preview</summary><div class="prose preview-pane">{{.Preview}}</div></details>{{end}}
         </div>
-        {{if .Fields}}
-        <div class="table-wrap"><table class="diff-table">
-          <thead><tr><th>Member</th><th>Change</th></tr></thead>
-          <tbody>{{range .Fields}}<tr>
-            <td class="mono nowrap">{{.Name}}</td>
-            <td>
-              {{if eq .Kind "lines"}}
-                <div class="diff" role="group" aria-label="Line diff of {{.Name}}">{{range .Lines}}<span class="line{{if eq .Kind "+"}} add{{else if eq .Kind "-"}} del{{end}}"><span class="marker" aria-hidden="true">{{.Kind}}</span>{{.Text}}</span>{{end}}</div>
-              {{else if eq .Kind "set"}}
-                <ul class="split-list">{{range .Removed}}<li class="del-text"><span class="marker">−</span> {{.}}</li>{{end}}{{range .Added}}<li class="add-text"><span class="marker">+</span> {{.}}</li>{{end}}</ul>
-              {{else}}
-                <div class="value-diff">{{if .ShowBefore}}<div class="before"><span class="marker">−</span> {{.Before}}</div>{{end}}{{if .ShowAfter}}<div class="after"><span class="marker">+</span> {{.After}}</div>{{end}}</div>
-              {{end}}
-            </td>
-          </tr>{{end}}</tbody>
-        </table></div>
-        {{else}}<p class="muted">No member changes.</p>{{end}}
-        {{if .Preview}}<details class="mt-xs"><summary>Rendered preview</summary><div class="prose preview-pane">{{.Preview}}</div></details>{{end}}
+        {{else}}<p class="muted">This change has no ops.</p>{{end}}
+        {{if .Diff.Text}}<details class="mt-xs"><summary>Unified text diff</summary><pre class="diff">{{.Diff.Text}}</pre></details>{{end}}
       </div>
-      {{else}}<p class="muted">This change has no ops.</p>{{end}}
-      {{if .Diff.Text}}<details><summary>Unified text diff</summary><pre class="diff">{{.Diff.Text}}</pre></details>{{end}}
     </section>
 
-    <section class="card">
-      <h2>Checks</h2>
-      {{template "checks_panel" .ChecksPanel}}
+    <section class="widget" aria-labelledby="w-checks">
+      <div class="widget-header"><h2 id="w-checks">Checks</h2></div>
+      <div class="widget-content">
+        {{template "checks_panel" .ChecksPanel}}
+      </div>
     </section>
   </div>
 
-  <aside class="grid">
-    <section class="card">
-      <h2>Structure</h2>
-      {{if .Structure.OK}}<p><span class="badge status-passed">valid</span> {{.Structure.Note}}</p>
-      {{else if .Structure.Stale}}<p><span class="badge status-stale">stale</span> {{.Structure.Note}}</p>
-      {{else if .Structure.Checked}}<p><span class="badge status-failed">invalid</span> {{.Structure.Note}}</p>
-      {{else}}<p class="muted small">{{.Structure.Note}}</p>{{end}}
-      {{template "problems" .Structure.Problems}}
+  <div class="column">
+    <section class="widget" aria-labelledby="w-structure">
+      <div class="widget-header"><h2 id="w-structure">Structure</h2></div>
+      <div class="widget-content">
+        {{if .Structure.OK}}<p><span class="status status-valid">valid</span> {{.Structure.Note}}</p>
+        {{else if .Structure.Stale}}<p><span class="status status-stale">stale</span> {{.Structure.Note}}</p>
+        {{else if .Structure.Checked}}<p><span class="status status-invalid">invalid</span> {{.Structure.Note}}</p>
+        {{else}}<p class="muted">{{.Structure.Note}}</p>{{end}}
+        {{template "problems" .Structure.Problems}}
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Decision</h2>
-      {{if .CanApprove}}
-      <form method="post" action="/admin/changes/{{.Change.ID}}/approve" class="stack">
-        <input type="hidden" name="_csrf" value="{{$.CSRF}}">
-        <input type="hidden" name="_ui" value="1">
-        <div class="field"><label for="approve-note">Note (optional)</label><input id="approve-note" name="note" type="text" placeholder="Why approve?"></div>
-        <button class="primary" type="submit">Approve and apply</button>
-      </form>
-      {{else}}<p class="muted small">Approval is available when the change is ready and the token has the review scope. Current status: {{.Change.Status}}.</p>{{end}}
+    <section class="widget" aria-labelledby="w-decision">
+      <div class="widget-header"><h2 id="w-decision">Decision</h2></div>
+      <div class="widget-content">
+        {{if .CanApprove}}
+        <form method="post" action="/admin/changes/{{.Change.ID}}/approve" class="stack">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="_ui" value="1">
+          <div class="field"><label for="approve-note">Note (optional)</label><input id="approve-note" name="note" type="text" placeholder="Why approve?"></div>
+          <button class="primary" type="submit">Approve and apply</button>
+        </form>
+        {{else}}<p class="muted">Approval is available when the change is ready and the token has the review scope. Current status: {{.Change.Status}}.</p>{{end}}
 
-      {{if .CanReject}}
-      <hr>
-      <form method="post" action="/admin/changes/{{.Change.ID}}/reject" class="stack">
-        <input type="hidden" name="_csrf" value="{{$.CSRF}}">
-        <input type="hidden" name="_ui" value="1">
-        <div class="field required"><label for="reject-reason">Reason</label><textarea id="reject-reason" name="reason" rows="3" required placeholder="Tell the author what to change."></textarea></div>
-        <button class="danger" type="submit">Reject</button>
-      </form>
-      {{end}}
+        {{if .CanReject}}
+        <hr>
+        <form method="post" action="/admin/changes/{{.Change.ID}}/reject" class="stack">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="_ui" value="1">
+          <div class="field required"><label for="reject-reason">Reason</label><textarea id="reject-reason" name="reason" rows="3" required placeholder="Tell the author what to change."></textarea></div>
+          <button class="danger" type="submit">Reject</button>
+        </form>
+        {{end}}
+      </div>
     </section>
 
     {{if .CanForce}}
     <details class="disclosure force-dialog">
       <summary>Force this change…</summary>
-      <p class="small"><strong>Force does not bypass structural validation.</strong> Policy checks do not gate this change: they run after apply and their problems are attached. A change that fails the secrets check can publish a secret, and a revert does not un-publish it.</p>
-      {{if .KnownProblems}}<div class="warning-banner"><strong>Known problems</strong><ul class="problems">{{range .KnownProblems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul></div>{{end}}
-      <form method="post" action="/admin/changes/{{.Change.ID}}/force" class="stack">
-        <input type="hidden" name="_csrf" value="{{$.CSRF}}">
-        <input type="hidden" name="_ui" value="1">
-        <div class="field required"><label for="force-reason">Reason</label><textarea id="force-reason" name="reason" rows="3" required placeholder="Why is force justified?"></textarea></div>
-        <div class="checkline"><input id="force-ack" type="checkbox" name="ack" value="1" required><label for="force-ack">I understand the risk and accept that policy checks will not gate this change.</label></div>
-        <button class="danger" type="submit">Force apply</button>
-      </form>
+      <div class="stack">
+        <p><strong>Force does not bypass structural validation.</strong> Policy checks do not gate this change: they run after apply and their problems are attached. A change that fails the secrets check can publish a secret, and a revert does not un-publish it.</p>
+        {{if .KnownProblems}}<div class="alert alert-warning"><strong>Known problems</strong><ul class="problems">{{range .KnownProblems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul></div>{{end}}
+        <form method="post" action="/admin/changes/{{.Change.ID}}/force" class="stack">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="_ui" value="1">
+          <div class="field required"><label for="force-reason">Reason</label><textarea id="force-reason" name="reason" rows="3" required placeholder="Why is force justified?"></textarea></div>
+          <div class="checkline"><input id="force-ack" type="checkbox" name="ack" value="1" required><label for="force-ack">I understand the risk and accept that policy checks will not gate this change.</label></div>
+          <button class="danger" type="submit">Force apply</button>
+        </form>
+      </div>
     </details>
     {{end}}
-  </aside>
+  </div>
 </div>
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "checks_panel"}}
 <div id="checks-panel"{{if .Checking}} hx-get="/admin/changes/{{.ChangeID}}/checks" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
-  <div class="spread"><span class="muted small" role="status" aria-live="polite">{{.Summary}}</span>{{if .Checking}}<span class="muted small">polling… <a href="">refresh</a></span>{{end}}</div>
+  <div class="checks-summary"><span role="status" aria-live="polite">{{.Summary}}</span><span class="spacer"></span>{{if .Checking}}<span class="small">polling… <a href="">refresh</a></span>{{end}}</div>
   {{if .Checks}}
-  <div class="checks mt-xs">
+  <ul class="checks">
     {{range .Checks}}
-    <div class="check">
+    <li class="check">
       <div class="check-head">
         <span class="name">{{.Name}}</span>
         {{template "status" .Status}}
-        <span class="meta">{{if .ExitCode}}exit {{.ExitCode}} · {{end}}{{duration .StartedAt .FinishedAt}}{{if .Stage}} · stage {{.Stage}}{{end}}</span>
+        <span class="meta">{{if .ExitCode}}<span>exit {{.ExitCode}}</span>{{end}}<span>{{duration .StartedAt .FinishedAt}}</span>{{if .Stage}}<span>stage {{.Stage}}</span>{{end}}</span>
       </div>
-      {{if .Error}}<p class="small check-error">{{.Error}}</p>{{end}}
+      {{if .Error}}<p class="check-error">{{.Error}}</p>{{end}}
       {{if .Problems}}<ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}{{if .XKBField}} <span class="muted small">({{.XKBField}})</span>{{end}}</li>{{end}}</ul>{{end}}
       {{if $.ShowLogs}}{{if or .Stdout .Stderr}}<details><summary>Logs</summary>{{if .Stdout}}<pre>{{.Stdout}}</pre>{{end}}{{if .Stderr}}<pre>{{.Stderr}}</pre>{{end}}</details>{{end}}{{end}}
-    </div>
+    </li>
     {{end}}
-  </div>
+  </ul>
   {{end}}
 </div>
 {{end}}

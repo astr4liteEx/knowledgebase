@@ -66,9 +66,39 @@
   function showScriptControls(root) {
     root.querySelectorAll("[data-js-only]").forEach(function (element) { element.hidden = false; });
   }
+
+  // The header's theme toggle switches between the dark default and the
+  // light palette. theme.js applies the saved choice before the first paint.
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  }
+  function labelThemeToggle(button) {
+    var next = currentTheme() === "light" ? "dark" : "light";
+    button.setAttribute("aria-label", "Switch to the " + next + " theme");
+    button.setAttribute("title", "Switch to the " + next + " theme");
+  }
+  function setupThemeToggle() {
+    var button = document.querySelector("button[data-theme-toggle]");
+    if (!button) {
+      return;
+    }
+    labelThemeToggle(button);
+    button.addEventListener("click", function () {
+      var next = currentTheme() === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        window.localStorage.setItem("kb-theme", next);
+      } catch (err) {
+        // Not saved; the choice lasts for this page only.
+      }
+      labelThemeToggle(button);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     setupCopyButtons(document);
     showScriptControls(document);
+    setupThemeToggle();
   });
   document.addEventListener("htmx:load", function (event) { setupCopyButtons(event.target); });
 })();

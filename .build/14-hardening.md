@@ -33,13 +33,14 @@ tag v0.1.0 with documentation that matches behaviour.
   - run the `.design/10-cli.md` checklist on every command and `kb-stats`;
   - terminal table/detail, pipe, EPIPE, malformed input, `--describe`,
     completion, exit codes.
-- [ ] Admin UI review:
-  - keyboard-only pass, dark/light, responsive review page, CSP, XSS fixtures;
+- [ ] Admin UI review (the Glance look of ADR 0013, issue 11):
+  - keyboard-only pass, dark/light toggle, responsive review page, CSP, XSS
+    fixtures;
   - permission matrix for client/reviewer/admin;
   - force dialog wording and post-apply problems.
 - [ ] Dependency and release:
   - `govulncheck` clean or documented exceptions;
-  - licence/attribution for htmx and vendored schemas;
+  - licence/attribution for htmx, JetBrains Mono and vendored schemas;
   - reproducible build check; image digest; archive checksums.
 - [ ] Documentation audit:
   - README quick start on a clean host;

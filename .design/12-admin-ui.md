@@ -2,7 +2,8 @@
 
 The admin UI is served by `kb-server` at `/admin`, rendered with Go
 `html/template` and enhanced with vendored htmx. No SPA, no Node build chain,
-no external assets. See ADR 0005.
+no external assets. See ADR 0005. It looks like the Glance dashboard: see
+ADR 0013 and [Visual design](#visual-design).
 
 ## Principles
 
@@ -10,20 +11,22 @@ no external assets. See ADR 0005.
   or link; htmx only makes search, previews and check polling feel immediate.
 - **Show the data and the decision.** A reviewer sees the diff, the checks and
   the force risks on one page.
-- **One visual language.** System fonts, a restrained palette, clear status
-  colours, generous whitespace, no decorative dashboards.
+- **One visual language.** Glance's dashboard look (ADR 0013): JetBrains
+  Mono, a dark blue-grey page, titled widgets, one sand accent and clear
+  status colours. Nothing decorative beyond that.
 - **Safe by default.** Markdown is sanitized, all user text is escaped, forms
   carry CSRF tokens, and no third-party script or font is loaded.
-- **Fast on a small host.** Server-rendered pages, small CSS, no image assets
-  except a wordmark and icons drawn as SVG.
+- **Fast on a small host.** Server-rendered pages, one stylesheet, two
+  vendored font files, no image assets except the favicon and icons drawn as
+  inline SVG.
 
 ## Authentication and layout
 
 - `/admin/login`: token paste form. A successful login creates a session
   cookie and redirects to the dashboard. Failed attempts are rate-limited and
   audited.
-- Every page shows the server name, the logged-in token name, and a logout
-  action.
+- Every page shows the logged-in token name, its role and a logout action in
+  the header, and the server name and version in the footer.
 - Navigation: Dashboard, Entries, Review, Types, Keys, Checks, Changelog,
   Audit, Tokens, Settings.
 - A global search box queries entries from any page.
@@ -52,6 +55,11 @@ that is a custom token, not a third role.
 
 ### Dashboard
 
+- Three widget columns, as Glance lays out a page: a 300 px column with the
+  knowledge base (entry total, types, DB size, server version), the change
+  counts (pending, ready, blocked, failed, forced with problems) and entries
+  by type; a flexible column with the review queue and recent changes; and a
+  300 px column with shortcuts, the last backup and recent audit events.
 - Counts: entries by type, pending/ready/blocked changes, failed check runs,
   last backup age, DB size, server version.
 - Review queue summary with the oldest ready/blocked changes.
@@ -73,7 +81,8 @@ that is a custom token, not a third role.
 
 Tabs or sections:
 
-- **Rendered**: the type's Markdown renderer, sanitized.
+- **Rendered**: the type's Markdown renderer, sanitized; the type's other
+  formats are tabs in the widget title.
 - **Fields**: every field with its label and value, raw.
 - **Keys**: key names and values, with a warning if a value collides.
 - **Links**: outgoing grouped by relation, incoming computed, missing targets
@@ -102,6 +111,9 @@ Actions: Edit, Remove, Render as…, Copy record, Copy a format.
 ### Review queue and change detail
 
 Queue: status (ready, blocked, failed), type, author, age, check summary.
+Status tabs in the widget title (queue, ready, blocked, failed, checking,
+pending, applied, all) are plain links, so the filter works without
+JavaScript.
 
 Change detail:
 
@@ -216,19 +228,44 @@ cannot recover an old token.
 
 ## Visual design
 
-- One stylesheet, CSS custom properties, light and dark via
-  `prefers-color-scheme`.
-- System font stack; 14–16 px body; max content width for prose.
-- Colours: neutral surfaces, one accent, status colours for
-  pending/checking/ready/blocked/failed/applied/forced. Do not use colour
-  alone; pair with text or an icon.
+The look is Glance's (ADR 0013), written for kb; no Glance code is copied.
+
+- One stylesheet, `web/static/app.css`, built on CSS custom properties.
+- **Type**: JetBrains Mono everywhere, vendored as Regular and Bold woff2
+  under `web/static/fonts/` with its licence. Body text 13 px; list titles
+  15 px; navigation 15 px; widget titles 14 px upper case.
+- **Palette**: dark by default. Page `hsl(240 8% 9%)`; widget boxes one step
+  lighter with a border four steps lighter and a 3 px base shadow; text at
+  85 % (highlight), 73 % (paragraph), 58 % (base) and 35 % (separators and
+  placeholders only) lightness; a `hsl(43 50% 70%)` sand accent for links,
+  the current tab and primary buttons. Status colours: green ready and
+  passed, blue pending and checking, orange blocked and warned, red failed,
+  rejected and forced. A status is a dot plus its word, never colour alone.
+- **Light theme**: the same structure on `hsl(240 8% 94%)` with dark text
+  and a darker amber accent. The header toggle switches themes and the
+  browser remembers the choice; `static/theme.js` applies it before the first
+  paint. Without JavaScript the page is dark.
+- **Header**: one bordered bar: the `kb` mark behind a divider, the
+  navigation as tabs with an accent underline on the current page, then the
+  entry search, the theme toggle, the user and log out. Below 1340 px the
+  tools move to a second row of the bar; the navigation scrolls sideways
+  rather than wrapping.
+- **Widgets**: an upper-case title (with an optional count, link, tabs or
+  small button) above a bordered box with 15 × 17 px padding. Lists inside
+  use a title line and a meta line of items separated by `·`; tables use
+  small upper-case headers and separator lines; name-and-value rows use the
+  markets layout (name left, value right).
+- **Columns**: the dashboard is 300 px / flexible / 300 px; detail and editor
+  pages are flexible / 340 px; widgets stack 23 px apart and columns sit 25 px
+  apart. Below 1300 px the dashboard has two columns, below 1100 px detail
+  pages have one, below 900 px everything is one column.
 - Tables: sticky header on long lists, horizontal scroll rather than clipped
   columns.
-- Diff: red/green backgrounds with `+`/`-` markers, line numbers, and a
-  no-colour fallback.
-- Forms: labels above inputs, help text, 44 px touch targets, keyboard focus
-  rings.
-- Responsive down to a tablet; the review page stacks the diff and checks.
+- Diff: tinted green and red rows with `+`/`-` markers, monospace; the
+  markers keep the meaning without colour.
+- Forms: labels above inputs, help text, inputs darker than their widget, an
+  accent focus ring; 36 px controls on a mouse and 44 px on a touch screen.
+- Responsive down to a phone; the review page stacks the diff and checks.
 
 ## Security
 
@@ -251,7 +288,9 @@ cannot recover an old token.
 - Keyboard operable: navigation, filters, diff toggles, dialogs.
 - Focus moved to the main heading after htmx navigation; live regions for
   check status changes.
-- Contrast checked for both themes; no colour-only status.
+- Contrast checked for both themes: body and meta text at least 5:1, the
+  accent at least 5:1 on light widgets; the 35 % grey is for separators and
+  placeholders only. No colour-only status.
 - `prefers-reduced-motion` respected.
 
 ## Testing

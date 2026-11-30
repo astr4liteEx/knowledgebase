@@ -1,7 +1,7 @@
 {{define "entry_edit"}}{{template "head" .}}{{with .Data}}
 <div class="page-head">
-  <div class="grow">
-    <div class="muted small">{{if .IsNew}}New entry{{else}}Edit entry{{end}} · {{.Type.Title}} · <span class="mono">{{.Type.Name}}</span></div>
+  <div class="page-head-text">
+    <p class="eyebrow">{{if .IsNew}}<a href="/admin/entries/new">New entry</a>{{else}}<a href="/admin/entries/{{.Entry.Slug}}">Edit entry</a>{{end}} · {{.Type.Title}} · <span class="ident">{{.Type.Name}}</span></p>
     <h1>{{if .IsNew}}New {{.Type.Title}}{{else}}{{.Entry.Title}}{{end}}</h1>
   </div>
   <div class="actions">
@@ -10,10 +10,12 @@
   </div>
 </div>
 
-{{if .GeneralErrors}}<div class="error-banner" role="alert">The entry has validation errors:<ul class="problems">{{range .GeneralErrors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
-{{if .Problems}}<div class="warning-banner">Structural validation reported {{len .Problems}} problem(s). Nothing is stored until the change is valid.</div>{{end}}
+{{if or .GeneralErrors .Problems}}<div class="page-alerts">
+{{if .GeneralErrors}}<div class="alert alert-error" role="alert">The entry has validation errors:<ul class="problems">{{range .GeneralErrors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{if .Problems}}<p class="alert alert-warning">Structural validation reported {{len .Problems}} problem(s). Nothing is stored until the change is valid.</p>{{end}}
+</div>{{end}}
 
-<form id="entry-form" method="post" action="/admin/entries/save" data-dirty-warn>
+<form id="entry-form" class="layout-split" method="post" action="/admin/entries/save" data-dirty-warn>
   <input type="hidden" name="_csrf" value="{{$.CSRF}}">
   <input type="hidden" name="_ui" value="1">
   <input type="hidden" name="entry_id" value="{{.Entry.ID}}">
@@ -21,10 +23,10 @@
   <input type="hidden" name="base_rev" value="{{.BaseRev}}">
   <input type="hidden" name="created_at" value="{{.Entry.CreatedAt}}">
 
-  <div class="grid side">
-    <div class="grid">
-      <section class="card">
-        <h2>Identity</h2>
+  <div class="column">
+    <section class="widget" aria-labelledby="w-identity">
+      <div class="widget-header"><h2 id="w-identity">Identity</h2></div>
+      <div class="widget-content">
         <div class="form-grid two">
           <div class="field required">
             <label for="title">Title</label>
@@ -61,10 +63,12 @@
             <span class="help">Required. Appears in history and review.</span>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="card">
-        <h2>{{.Type.Title}} fields</h2>
+    <section class="widget" aria-labelledby="w-fields">
+      <div class="widget-header"><h2 id="w-fields">{{.Type.Title}} fields</h2></div>
+      <div class="widget-content">
         <div class="form-grid">
           {{range .Type.Fields}}
           <div class="field{{if .Required}} required{{end}}">
@@ -96,17 +100,19 @@
           </div>
           {{end}}
         </div>
-      </section>
+      </div>
+    </section>
 
-      {{if or .Type.Keys .Type.Relations}}
-      <section class="card">
-        <h2>Keys and links</h2>
+    {{if or .Type.Keys .Type.Relations}}
+    <section class="widget" aria-labelledby="w-keys">
+      <div class="widget-header"><h2 id="w-keys">Keys and links</h2></div>
+      <div class="widget-content">
         {{if .Type.Keys}}
         <h3>Keys</h3>
         <div class="form-grid two">
           {{range .Type.Keys}}
           <div class="field{{if .Required}} required{{end}}">
-            <label for="key-{{.Name}}" class="mono">{{.Name}}</label>
+            <label for="key-{{.Name}}">{{.Name}}</label>
             <input id="key-{{.Name}}" name="key.{{.Name}}" type="text" value="{{index $.Data.KeyValues .Name}}" placeholder="values, comma separated">
             {{with index $.Data.FieldErrors (printf "key.%s" .Name)}}<span class="err">{{.}}</span>{{end}}
           </div>
@@ -114,11 +120,11 @@
         </div>
         {{end}}
         {{if .Type.Relations}}
-        <h3 class="mt">Links</h3>
+        <h3>Links</h3>
         <div class="form-grid two">
           {{range .Type.Relations}}
           <div class="field{{if .Required}} required{{end}}">
-            <label for="link-{{.Name}}"><span class="mono">{{.Name}}</span>{{if .Label}} · {{.Label}}{{end}}</label>
+            <label for="link-{{.Name}}">{{.Name}}{{if .Label}} · {{.Label}}{{end}}</label>
             <input id="link-{{.Name}}" name="link.{{.Name}}" type="text" value="{{index $.Data.LinkValues .Name}}" placeholder="entry slug or id{{if .AllowsMultiple}}, comma separated{{end}}">
             <span class="help">Targets: {{if .TargetTypes}}{{join .TargetTypes ", "}}{{else}}any type{{end}}{{if .AllowsMultiple}}; multiple allowed{{else}}; one only{{end}}.</span>
             {{with index $.Data.FieldErrors (printf "link.%s" .Name)}}<span class="err">{{.}}</span>{{end}}
@@ -126,30 +132,38 @@
           {{end}}
         </div>
         {{end}}
-      </section>
-      {{end}}
+      </div>
+    </section>
+    {{end}}
 
-      <section class="card">
+    <section class="widget" aria-labelledby="w-submit">
+      <div class="widget-header"><h2 id="w-submit">Submit</h2></div>
+      <div class="widget-content">
         <div class="checkline">
           <input id="apply" type="checkbox" name="apply" value="1" {{if .ApplyIfChecks}}checked{{end}}>
           <label for="apply">Apply automatically if checks pass</label>
         </div>
         <p class="help help-indent">Without this, the change goes to the review queue. Policy checks still run first.</p>
-      </section>
-    </div>
+        <div class="actions mt"><button class="primary" type="submit">Submit for review</button></div>
+      </div>
+    </section>
+  </div>
 
-    <aside class="grid">
-      <section class="card">
-        <div class="spread"><h2>Preview</h2><button id="preview-refresh" class="small" type="button" data-js-only hidden>Refresh</button></div>
+  <div class="column">
+    <section class="widget" aria-labelledby="w-preview">
+      <div class="widget-header"><h2 id="w-preview">Preview</h2><button id="preview-refresh" class="text-button" type="button" data-js-only hidden>Refresh</button></div>
+      <div class="widget-content">
         <div id="preview" class="prose preview-pane" aria-live="polite" hx-post="/admin/entries/preview" hx-trigger="load, input delay:800ms from:closest form, click from:#preview-refresh">
           <p class="muted">With JavaScript on, the preview renders the whole entry with this type's Markdown renderer and validates it as you type. Without it, submitting the form validates the entry and keeps your input.</p>
         </div>
-      </section>
-      <section class="card">
-        <h2>Validation</h2>
-        {{if .Problems}}{{template "problems" .Problems}}{{else}}<p class="muted small">Submission runs structural validation against the live store. Required fields, key patterns, link targets and slug uniqueness are checked.</p>{{end}}
-      </section>
-    </aside>
+      </div>
+    </section>
+    <section class="widget" aria-labelledby="w-validation">
+      <div class="widget-header"><h2 id="w-validation">Validation</h2></div>
+      <div class="widget-content">
+        {{if .Problems}}{{template "problems" .Problems}}{{else}}<p class="muted">Submission runs structural validation against the live store. Required fields, key patterns, link targets and slug uniqueness are checked.</p>{{end}}
+      </div>
+    </section>
   </div>
 </form>
 {{end}}{{template "foot" .}}{{end}}

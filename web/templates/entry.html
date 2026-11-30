@@ -1,9 +1,10 @@
 {{define "entry"}}{{template "head" .}}{{with .Data}}
 <div class="page-head">
-  <div class="grow">
-    <div class="muted small"><a href="/admin/entries?type={{.Entry.Type}}">{{.Type.Title}}</a> · <span class="mono">{{.Entry.Slug}}</span></div>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/entries?type={{.Entry.Type}}">{{.Type.Title}}</a> · <span class="ident">{{.Entry.Slug}}</span></p>
     <h1>{{.Entry.Title}}</h1>
-    <p class="subtitle">{{if .Entry.Summary}}{{.Entry.Summary}}{{else}}<span class="muted">No summary.</span>{{end}}</p>
+    <p class="subtitle">{{if .Entry.Summary}}{{.Entry.Summary}}{{else}}No summary.{{end}}</p>
+    <div class="meta mt-xxs"><span>{{template "tags" .Entry.Tags}}</span><span>rev {{.Entry.Rev | truncate 22}}</span><span>updated {{.Entry.UpdatedAt | shorttime}}</span></div>
   </div>
   <div class="actions">
     {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/{{.Entry.ID}}/edit">Edit</a>{{end}}
@@ -12,86 +13,92 @@
   </div>
 </div>
 
-<div class="row mb">
-  {{template "tags" .Entry.Tags}}
-  <span class="muted small">rev <span class="mono">{{.Entry.Rev | truncate 22}}</span></span>
-  <span class="muted small">updated {{.Entry.UpdatedAt | shorttime}}</span>
-  <span class="spacer flex-1"></span>
-  <span class="muted small">View:</span>
-  {{range .Formats}}<a class="button small{{if eq . $.Data.Format}} primary{{end}}" href="?format={{.}}">{{.}}</a>{{end}}
-</div>
-
-<div class="grid side">
-  <section class="card">
-    {{if .RenderProblems}}<div class="warning-banner">{{range .RenderProblems}}{{.Message}} {{end}}</div>{{end}}
-    {{if eq .Format "markdown"}}
-      <div class="prose">{{.Rendered}}</div>
-      <details class="mt"><summary>Markdown source</summary>
-        <textarea id="rendered-source" class="code short" readonly>
+<div class="layout-split">
+  <section class="widget" aria-labelledby="w-rendered">
+    <div class="widget-header">
+      <h2 id="w-rendered" class="sr-only">Rendered</h2>
+      <nav class="widget-tabs" aria-label="Render format">
+        {{range .Formats}}<a href="?format={{.}}"{{if eq . $.Data.Format}} aria-current="true"{{end}}>{{.}}</a>{{end}}
+      </nav>
+    </div>
+    <div class="widget-content">
+      {{if .RenderProblems}}<div class="alert alert-warning">{{range .RenderProblems}}{{.Message}} {{end}}</div>{{end}}
+      {{if eq .Format "markdown"}}
+        <div class="prose">{{.Rendered}}</div>
+        <details class="mt"><summary>Markdown source</summary>
+          <textarea id="rendered-source" class="code short" readonly>
 {{.Raw}}</textarea>
-        <button class="small mt-xs" type="button" data-copy="#rendered-source" hidden>Copy Markdown</button>
-      </details>
-    {{else if .Raw}}
-      <pre id="rendered-output">{{.Raw}}</pre>
-      <button class="small" type="button" data-copy="#rendered-output" hidden>Copy {{.Format}}</button>
-    {{else}}
-      <div class="empty"><p>No renderer produced output for this format.</p></div>
-    {{end}}
+          <button class="small mt-xs" type="button" data-copy="#rendered-source" hidden>Copy Markdown</button>
+        </details>
+      {{else if .Raw}}
+        <pre id="rendered-output">{{.Raw}}</pre>
+        <button class="small mt-xs" type="button" data-copy="#rendered-output" hidden>Copy {{.Format}}</button>
+      {{else}}
+        <div class="empty"><p>No renderer produced output for this format.</p></div>
+      {{end}}
+    </div>
   </section>
 
-  <div class="grid">
-    <section class="card">
-      <h2>Fields</h2>
-      <dl class="kv">
-        {{range .Fields}}<dt>{{.Label}}</dt><dd>{{if .IsMarkdown}}<details><summary>{{.Preview}}</summary><pre>{{.Value}}</pre></details>{{else}}{{.Value}}{{end}}</dd>{{end}}
-      </dl>
+  <div class="column">
+    <section class="widget" aria-labelledby="w-fields">
+      <div class="widget-header"><h2 id="w-fields">Fields</h2></div>
+      <div class="widget-content">
+        <dl class="kv stacked">
+          {{range .Fields}}<dt>{{.Label}}</dt><dd>{{if .IsMarkdown}}<details><summary>{{.Preview}}</summary><pre>{{.Value}}</pre></details>{{else}}{{.Value}}{{end}}</dd>{{end}}
+        </dl>
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Keys</h2>
-      {{if .Keys}}<dl class="kv">{{range .Keys}}<dt class="mono">{{.Name}}</dt><dd>{{range .Values}}<span class="badge tag">{{.}}</span> {{end}}{{if .Collisions}}<div class="warning-banner warning-inline">Also carried by {{range $i, $c := .Collisions}}{{if $i}}, {{end}}{{$c}}{{end}}.</div>{{end}}</dd>{{end}}</dl>
-      {{else}}<p class="muted">No keys.</p>{{end}}
+    <section class="widget" aria-labelledby="w-keys">
+      <div class="widget-header"><h2 id="w-keys">Keys</h2></div>
+      <div class="widget-content">
+        {{if .Keys}}<dl class="kv">{{range .Keys}}<dt>{{.Name}}</dt><dd><span class="tag-row">{{range .Values}}<span class="tag">{{.}}</span>{{end}}</span>{{if .Collisions}}<div class="alert alert-warning small warning-inline">Also carried by {{range $i, $c := .Collisions}}{{if $i}}, {{end}}{{$c}}{{end}}.</div>{{end}}</dd>{{end}}</dl>
+        {{else}}<p class="muted">No keys.</p>{{end}}
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Links</h2>
-      <h3>Outgoing</h3>
-      {{if .Links}}<ul class="split-list">{{range .Links}}<li><span class="badge tag">{{.Relation}}</span> → <a href="/admin/entries/{{.TargetSlug}}">{{.TargetTitle}}</a></li>{{end}}</ul>{{else}}<p class="muted">None.</p>{{end}}
-      <h3 class="mt">Incoming</h3>
-      {{if .Incoming}}<ul class="split-list">{{range .Incoming}}<li><a href="/admin/entries/{{.FromSlug}}">{{.FromTitle}}</a> <span class="badge tag">{{.Relation}}</span></li>{{end}}</ul>{{else}}<p class="muted">None.</p>{{end}}
+    <section class="widget" aria-labelledby="w-links">
+      <div class="widget-header"><h2 id="w-links">Links</h2></div>
+      <div class="widget-content">
+        <h3>Outgoing</h3>
+        {{if .Links}}<ul class="split-list">{{range .Links}}<li><span class="tag">{{.Relation}}</span> <span class="subdue">→</span> <a href="/admin/entries/{{.TargetSlug}}">{{.TargetTitle}}</a></li>{{end}}</ul>{{else}}<p class="muted">None.</p>{{end}}
+        <h3>Incoming</h3>
+        {{if .Incoming}}<ul class="split-list">{{range .Incoming}}<li><a href="/admin/entries/{{.FromSlug}}">{{.FromTitle}}</a> <span class="tag">{{.Relation}}</span></li>{{end}}</ul>{{else}}<p class="muted">None.</p>{{end}}
+      </div>
     </section>
   </div>
 </div>
 
-<div class="grid two mt">
-  <section class="card flush">
-    <div class="card-head"><h2>History</h2></div>
-    {{if .History}}<div class="table-wrap"><table>
-      <thead><tr><th>Rev</th><th>Change</th><th>Author</th><th>When</th></tr></thead>
-      <tbody>{{range .History}}<tr>
-        <td><span class="mono">{{.Rev | truncate 18}}</span>{{if eq .Status "deleted"}} <span class="badge status-deleted">deleted</span>{{end}}</td>
-        <td><a href="/admin/changes/{{.ChangeID}}" class="mono">{{.ChangeID | truncate 18}}</a><span class="sub">{{.Message}}</span></td>
-        <td class="nowrap">{{.Author.Name}}</td>
-        <td class="nowrap muted small">{{.CreatedAt | shorttime}}</td>
-      </tr>{{end}}</tbody>
-    </table></div>
-    {{else}}<div class="empty"><p>No revisions.</p></div>{{end}}
+<div class="layout-halves">
+  <section class="widget" aria-labelledby="w-history">
+    <div class="widget-header"><h2 id="w-history">History</h2></div>
+    <div class="widget-content flush">
+      {{if .History}}<div class="table-wrap"><table>
+        <thead><tr><th>Rev</th><th>Change</th><th>Author</th><th>When</th></tr></thead>
+        <tbody>{{range .History}}<tr>
+          <td class="highlight">{{.Rev | truncate 18}}{{if eq .Status "deleted"}} {{template "status" "deleted"}}{{end}}</td>
+          <td><a href="/admin/changes/{{.ChangeID}}">{{.ChangeID | truncate 18}}</a><span class="sub">{{.Message}}</span></td>
+          <td class="nowrap">{{.Author.Name}}</td>
+          <td class="nowrap muted small">{{.CreatedAt | shorttime}}</td>
+        </tr>{{end}}</tbody>
+      </table></div>
+      {{else}}<div class="empty"><p>No revisions.</p></div>{{end}}
+    </div>
   </section>
 
-  <section class="card flush">
-    <div class="card-head"><h2>Changes</h2></div>
-    {{if .Changes}}<div class="table-wrap"><table>
-      <tbody>{{range .Changes}}<tr>
-        <td><a href="/admin/changes/{{.ID}}" class="mono">{{.ShortID}}</a><span class="sub">{{.Message}}</span></td>
-        <td>{{template "status" .Status}}</td>
-        <td class="nowrap muted small">{{.Age}}</td>
-      </tr>{{end}}</tbody>
-    </table></div>
-    {{else}}<div class="empty"><p>No changes touch this entry yet.</p></div>{{end}}
+  <section class="widget" aria-labelledby="w-changes">
+    <div class="widget-header"><h2 id="w-changes">Changes</h2></div>
+    <div class="widget-content">
+      {{if .Changes}}<ul class="item-list separated">{{range .Changes}}<li>
+        <a class="item-title small" href="/admin/changes/{{.ID}}">{{if .Message}}{{.Message}}{{else}}{{.ShortID}}{{end}}</a>
+        <div class="meta"><span>{{template "status" .Status}}</span><span>{{.Age}}</span><span>{{.ShortID}}</span></div>
+      </li>{{end}}</ul>
+      {{else}}<div class="empty"><p>No changes touch this entry yet.</p></div>{{end}}
+    </div>
   </section>
 </div>
 
-<details class="disclosure mt">
+<details class="disclosure">
   <summary>Record</summary>
   <div class="field">
     <label for="record">JSON record</label>

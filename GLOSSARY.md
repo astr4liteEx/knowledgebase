@@ -257,3 +257,7 @@ _Avoid_: build number, tag (the tag is `v0.1.0`)
 **Completion script**:
 The shell script printed by `kb completion bash|zsh|fish`, which calls `kb __complete` on each tab.
 _Avoid_: completion, plugin
+
+**Widget**:
+A titled panel of the admin UI: an upper-case title, with an optional count, link or tabs, above a bordered box, as on a Glance dashboard. Pages are columns of widgets.
+_Avoid_: card, box, panel (in prose about the admin UI)

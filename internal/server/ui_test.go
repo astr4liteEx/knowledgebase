@@ -104,8 +104,11 @@ func TestUILoginAndPages(t *testing.T) {
 	}
 	// Static assets are embedded and served without a session.
 	for path, wantType := range map[string]string{
-		"/admin/static/app.css":     "text/css",
-		"/admin/static/htmx.min.js": "text/javascript",
+		"/admin/static/app.css":                           "text/css",
+		"/admin/static/htmx.min.js":                       "text/javascript",
+		"/admin/static/theme.js":                          "text/javascript",
+		"/admin/static/fonts/JetBrainsMono-Regular.woff2": "font/woff2",
+		"/admin/static/fonts/JetBrainsMono-Bold.woff2":    "font/woff2",
 	} {
 		rec := uiCall(t, ts, "GET", path, nil, nil, nil, nil)
 		if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), wantType) {

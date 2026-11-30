@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Entries · kb</title>
+<script src="/admin/static/theme.js"></script>
+<link rel="preload" href="/admin/static/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/admin/static/app.css">
 <link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
@@ -12,107 +15,103 @@
 </head>
 <body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="topline">
-      <a class="brand" href="/admin">kb<span>.</span></a>
-      <span class="server-name">example.com</span>
-      <span class="spacer"></span>
+<header class="header">
+  <div class="header-bar">
+    <a class="logo" href="/admin" title="kb on example.com">kb</a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-item" href="/admin">Dashboard</a>
+      <a class="nav-item" href="/admin/entries" aria-current="page">Entries</a>
+      <a class="nav-item" href="/admin/review">Review</a>
+      <a class="nav-item" href="/admin/types">Types</a>
+      <a class="nav-item" href="/admin/keys">Keys</a>
+      <a class="nav-item" href="/admin/checks">Checks</a>
+      <a class="nav-item" href="/admin/changelog">Changelog</a>
+      <a class="nav-item" href="/admin/audit">Audit</a>
+      <a class="nav-item" href="/admin/tokens">Tokens</a>
+      <a class="nav-item" href="/admin/settings">Settings</a>
+    </nav>
+    <div class="header-tools">
       
-      <form class="searchform" method="get" action="/admin/entries" role="search">
-        <label class="muted small" for="global-search">Search</label>
-        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
-        <button class="small" type="submit">Go</button>
+      <form class="header-search" method="get" action="/admin/entries" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <label class="sr-only" for="global-search">Search entries</label>
+        <input id="global-search" type="search" name="q" placeholder="Search entries" value="">
       </form>
       
-      <span class="who">signed in as <strong>admin</strong> · admin</span>
-      <form class="inline" method="post" action="/admin/logout">
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle data-js-only hidden aria-label="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.6 12.7A7 7 0 0 1 7.3 3.4a7 7 0 1 0 9.3 9.3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <svg class="icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.6v2.1M10 16.3v2.1M1.6 10h2.1M16.3 10h2.1M4.1 4.1l1.5 1.5M14.4 14.4l1.5 1.5M4.1 15.9l1.5-1.5M14.4 5.6l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      <span class="header-user"><span class="sr-only">Signed in as </span><strong>admin</strong> · admin</span>
+      <form class="header-logout" method="post" action="/admin/logout">
         <input type="hidden" name="_csrf" value="test-csrf">
         <input type="hidden" name="_ui" value="1">
-        <button class="small ghost" type="submit">Log out</button>
+        <button class="header-button" type="submit">Log out</button>
       </form>
     </div>
-    <nav class="mainnav" aria-label="Main">
-      <a href="/admin">Dashboard</a>
-      <a href="/admin/entries" class="active" aria-current="page">Entries</a>
-      <a href="/admin/review">Review</a>
-      <a href="/admin/types">Types</a>
-      <a href="/admin/keys">Keys</a>
-      <a href="/admin/checks">Checks</a>
-      <a href="/admin/changelog">Changelog</a>
-      <a href="/admin/audit">Audit</a>
-      <a href="/admin/tokens">Tokens</a>
-      <a href="/admin/settings">Settings</a>
-    </nav>
   </div>
 </header>
-<main id="main" tabindex="-1">
+<main id="main" class="page" tabindex="-1">
+<div class="page-alerts"></div>
 
-
-
-<div class="page-head">
-  <div class="grow">
-    <h1>Entries</h1>
-    <p class="subtitle">1 matching entries.</p>
+<section class="widget" aria-labelledby="w-entries">
+  <div class="widget-header">
+    <h1 id="w-entries">Entries</h1>
+    <span class="count">1 matching entries</span>
+    <span class="spacer"></span>
+    <a class="button primary small" href="/admin/entries/new">New entry</a>
   </div>
-  <div class="actions">
-    <a class="button primary" href="/admin/entries/new">New entry</a>
-  </div>
-</div>
-
-<section class="card flush">
-  <form class="toolbar" method="get" action="/admin/entries"
-        hx-get="/admin/entries" hx-target="#entries-table" hx-select="#entries-table" hx-push-url="true"
-        hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name=q]">
-    <div class="field grow">
-      <label for="q">Search</label>
-      <input id="q" type="search" name="q" value="" placeholder="title, body, slug…">
-    </div>
-    <div class="field">
-      <label for="type">Type</label>
-      <select id="type" name="type">
-        <option value="">All types</option>
-        <option value="command">Command</option><option value="note">Note</option><option value="report-finding">Report finding</option><option value="report-page">Report page</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="tag">Tags</label>
-      <input id="tag" type="text" name="tag" value="" placeholder="web, xss">
-      <span class="help">Comma separated; all must match.</span>
-    </div>
-    <div class="field">
-      <label for="key">Key</label>
-      <input id="key" type="text" name="key" value="" placeholder="nessus.plugin_id">
-    </div>
-    <div class="field">
-      <label for="value">Key value</label>
-      <input id="value" type="text" name="value" value="" placeholder="12345">
-    </div>
-    <div class="field">
-      <label for="sort">Sort</label>
-      <select id="sort" name="sort">
-        <option value="updated" selected>Updated</option>
-        <option value="title">Title</option>
-        <option value="type">Type</option>
-      </select>
-    </div>
-    <div class="actions">
-      <button type="submit">Filter</button>
-      <a class="button ghost" href="/admin/entries">Reset</a>
-    </div>
-  </form>
-
-  
+  <div class="widget-content flush">
+    <form class="toolbar" method="get" action="/admin/entries"
+          hx-get="/admin/entries" hx-target="#entries-table" hx-select="#entries-table" hx-push-url="true"
+          hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name=q]">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input id="q" type="search" name="q" value="" placeholder="title, body, slug…">
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type" name="type">
+          <option value="">All types</option>
+          <option value="command">Command</option><option value="note">Note</option><option value="report-finding">Report finding</option><option value="report-page">Report page</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="tag">Tags</label>
+        <input id="tag" type="text" name="tag" value="" placeholder="web, xss" aria-describedby="tag-help">
+        <span id="tag-help" class="help">Comma separated; all must match.</span>
+      </div>
+      <div class="field">
+        <label for="key">Key</label>
+        <input id="key" type="text" name="key" value="" placeholder="nessus.plugin_id">
+      </div>
+      <div class="field">
+        <label for="value">Key value</label>
+        <input id="value" type="text" name="value" value="" placeholder="12345">
+      </div>
+      <div class="field">
+        <label for="sort">Sort</label>
+        <select id="sort" name="sort">
+          <option value="updated" selected>Updated</option>
+          <option value="title">Title</option>
+          <option value="type">Type</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="submit">Filter</button>
+        <a class="button ghost" href="/admin/entries">Reset</a>
+      </div>
+    </form>
+    
 <div id="entries-table">
 
 <div class="table-wrap"><table>
-  <thead><tr><th>Slug</th><th>Title</th><th>Type</th><th>Tags</th><th>Keys</th><th>Updated</th></tr></thead>
+  <thead><tr><th>Entry</th><th>Type</th><th>Tags</th><th>Keys</th><th>Updated</th></tr></thead>
   <tbody><tr>
-    <td><a class="mono" href="/admin/entries/reflected-xss">reflected-xss</a></td>
-    <td class="title"><a href="/admin/entries/reflected-xss">Reflected XSS</a></td>
+    <td class="title"><a href="/admin/entries/reflected-xss">Reflected XSS</a><span class="sub">reflected-xss</span></td>
     <td class="nowrap">report-finding</td>
-    <td><span class="pill-row"><span class="badge tag">web</span></span></td>
-    <td class="small muted">nessus.plugin_id=12345</td>
+    <td><span class="tag-row"><span class="tag">web</span></span></td>
+    <td class="small">nessus.plugin_id=12345</td>
     <td class="nowrap muted small">2026-11-28 12:00 UTC</td>
   </tr></tbody>
 </table></div>
@@ -122,8 +121,10 @@
 
 </div>
 
+  </div>
 </section>
 
 </main>
+<footer class="footer"><span>kb 0.0.0-dev</span><span>example.com</span></footer>
 </body>
 </html>

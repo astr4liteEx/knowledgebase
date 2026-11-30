@@ -1,7 +1,7 @@
 {{define "type_edit"}}{{template "head" .}}{{with .Data}}
 <div class="page-head">
-  <div class="grow">
-    <div class="muted small">{{if .Form.IsNew}}New type{{else}}Type · <span class="mono">{{.Form.Name}}</span>{{end}}</div>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/types">Types</a> · {{if .Form.IsNew}}new type{{else}}<span class="ident">{{.Form.Name}}</span>{{end}}</p>
     <h1>{{if .Form.IsNew}}New type{{else if .Saved}}{{.Saved.Title}}{{else}}{{.Form.Name}}{{end}}</h1>
     <p class="subtitle">One form saves the whole definition. Saving validates the type and every existing entry of it.</p>
   </div>
@@ -12,16 +12,18 @@
   </div>
 </div>
 
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
-{{if .Problems}}<div class="error-banner" role="alert">The type was refused:
+{{if or .Error .Problems}}<div class="page-alerts">
+{{if .Error}}<p class="alert alert-error" role="alert">{{.Error}}</p>{{end}}
+{{if .Problems}}<div class="alert alert-error" role="alert">The type was refused:
   <ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}{{if .XKBEntry}} — <a href="/admin/entries/{{.XKBEntry}}">open the affected entry</a>{{end}}</li>{{end}}</ul>
+</div>{{end}}
 </div>{{end}}
 
 <nav class="tabs" aria-label="Type sections">
   <a href="#basics">Basics</a><a href="#fields">Fields</a><a href="#keys">Keys</a><a href="#relations">Relations</a><a href="#renderers">Renderers</a><a href="#emits">Emits</a><a href="#checks">Checks</a>{{if .Preview}}<a href="#preview">Preview</a>{{end}}<a href="#advanced">Advanced</a>
 </nav>
 
-<form id="type-form" method="post" action="{{if .Form.IsNew}}/admin/types{{else}}/admin/types/{{.Form.Name}}{{end}}" data-dirty-warn>
+<form id="type-form" class="layout-split" method="post" action="{{if .Form.IsNew}}/admin/types{{else}}/admin/types/{{.Form.Name}}{{end}}" data-dirty-warn>
   <input type="hidden" name="_csrf" value="{{$.CSRF}}">
   <input type="hidden" name="_ui" value="1">
   <input type="hidden" name="base_rev" value="{{.Form.BaseRev}}">
@@ -30,10 +32,10 @@
   <input type="hidden" name="renderer_count" value="{{len .Form.Renderers}}">
   <input type="hidden" name="emit_count" value="{{len .Form.Emits}}">
 
-  <div class="grid side">
-    <div class="grid">
-      <section class="card" id="basics">
-        <h2>Basics</h2>
+  <div class="column">
+    <section class="widget" id="basics" aria-labelledby="w-basics">
+      <div class="widget-header"><h2 id="w-basics">Basics</h2></div>
+      <div class="widget-content">
         <div class="form-grid two">
           <div class="field required">
             <label for="type-name">Name</label>
@@ -67,11 +69,13 @@
           <textarea id="type-description" name="description" rows="2">
 {{.Form.Description}}</textarea>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="card" id="fields">
-        <div class="spread"><h2>Fields</h2><button class="small" type="submit" name="_action" value="add_field">Add another field</button></div>
-        <p class="muted small">The last row is blank: fill it in to add a field. Order sorts the fields; tick Remove to drop one.</p>
+    <section class="widget" id="fields" aria-labelledby="w-fields">
+      <div class="widget-header"><h2 id="w-fields">Fields</h2><button class="text-button" type="submit" name="_action" value="add_field">+ Add another field</button></div>
+      <div class="widget-content">
+        <p class="help mb">The last row is blank: fill it in to add a field. Order sorts the fields; tick Remove to drop one.</p>
         {{range .Form.Fields}}
         <div class="row-card{{if .Delete}} deleted{{end}}">
           <div class="form-grid six">
@@ -84,7 +88,7 @@
           </div>
           <details class="mt-xs"{{if .HasDetails}} open{{end}}>
             <summary>Constraints, default and help</summary>
-            <div class="form-grid three mt-xs">
+            <div class="form-grid three">
               <div class="field"><label for="field-{{.Index}}-description">Help text</label><input id="field-{{.Index}}-description" name="field.{{.Index}}.description" type="text" value="{{.Description}}"></div>
               <div class="field"><label for="field-{{.Index}}-default">Default</label><input id="field-{{.Index}}-default" name="field.{{.Index}}.default" type="text" value="{{.Default}}">{{with index $.Data.Errors (printf "field.%d.default" .Index)}}<span class="err">{{.}}</span>{{end}}</div>
               <div class="field"><label for="field-{{.Index}}-format">Format hint</label><select id="field-{{.Index}}-format" name="field.{{.Index}}.format">{{$format := .Format}}{{range $.Data.FieldFormats}}<option value="{{.}}"{{if eq . $format}} selected{{end}}>{{if .}}{{.}}{{else}}none{{end}}</option>{{end}}</select></div>
@@ -99,26 +103,30 @@
           </details>
         </div>
         {{end}}
-      </section>
+      </div>
+    </section>
 
-      <section class="card" id="keys">
-        <h2>Keys</h2>
+    <section class="widget" id="keys" aria-labelledby="w-keys">
+      <div class="widget-header"><h2 id="w-keys">Keys</h2></div>
+      <div class="widget-content{{if .Form.Keys}} flush{{end}}">
         {{if .Form.Keys}}
-        <p class="muted small">Bind registry keys this type may carry. A required key must have at least one value.</p>
+        <p class="widget-section help">Bind registry keys this type may carry. A required key must have at least one value.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Key</th><th>Title</th><th>Bound</th><th>Required</th></tr></thead>
           <tbody>{{range .Form.Keys}}<tr>
-            <td class="mono">{{.Name}}<input type="hidden" name="key_order" value="{{.Name}}"></td>
+            <td class="highlight">{{.Name}}<input type="hidden" name="key_order" value="{{.Name}}"></td>
             <td>{{.Title}}</td>
             <td><input aria-label="Bind {{.Name}}" type="checkbox" name="key.{{.Name}}.bound" value="1"{{if .Bound}} checked{{end}}></td>
             <td><input aria-label="Require {{.Name}}" type="checkbox" name="key.{{.Name}}.required" value="1"{{if .Required}} checked{{end}}></td>
           </tr>{{end}}</tbody>
         </table></div>
         {{else}}<p class="muted">The key registry is empty. <a href="/admin/keys/new">Add a key</a> first.</p>{{end}}
-      </section>
+      </div>
+    </section>
 
-      <section class="card" id="relations">
-        <div class="spread"><h2>Relations</h2><button class="small" type="submit" name="_action" value="add_relation">Add another relation</button></div>
+    <section class="widget" id="relations" aria-labelledby="w-relations">
+      <div class="widget-header"><h2 id="w-relations">Relations</h2><button class="text-button" type="submit" name="_action" value="add_relation">+ Add another relation</button></div>
+      <div class="widget-content">
         {{range .Form.Relations}}
         <div class="row-card{{if .Delete}} deleted{{end}}">
           <div class="form-grid three">
@@ -134,11 +142,13 @@
           </div>
         </div>
         {{end}}
-      </section>
+      </div>
+    </section>
 
-      <section class="card" id="renderers">
-        <div class="spread"><h2>Renderers</h2><button class="small" type="submit" name="_action" value="add_renderer">Add another renderer</button></div>
-        <p class="muted small">Go templates with the fixed render function set. <span class="mono">markdown</span> and <span class="mono">text</span> have built-in defaults when the template is empty.</p>
+    <section class="widget" id="renderers" aria-labelledby="w-renderers">
+      <div class="widget-header"><h2 id="w-renderers">Renderers</h2><button class="text-button" type="submit" name="_action" value="add_renderer">+ Add another renderer</button></div>
+      <div class="widget-content">
+        <p class="help mb">Go templates with the fixed render function set. <code>markdown</code> and <code>text</code> have built-in defaults when the template is empty.</p>
         {{range .Form.Renderers}}
         <div class="row-card{{if .Delete}} deleted{{end}}">
           <div class="form-grid three">
@@ -151,11 +161,13 @@
         </div>
         {{end}}
         <div class="actions mt"><button type="submit" name="_action" value="preview">Preview renderers and emits</button></div>
-      </section>
+      </div>
+    </section>
 
-      <section class="card" id="emits">
-        <div class="spread"><h2>Emits</h2><button class="small" type="submit" name="_action" value="add_emit">Add another emit</button></div>
-        <p class="muted small">An emit renders one record for another tool, such as an rpt finding.</p>
+    <section class="widget" id="emits" aria-labelledby="w-emits">
+      <div class="widget-header"><h2 id="w-emits">Emits</h2><button class="text-button" type="submit" name="_action" value="add_emit">+ Add another emit</button></div>
+      <div class="widget-content">
+        <p class="help mb">An emit renders one record for another tool, such as an rpt finding.</p>
         {{range .Form.Emits}}
         <div class="row-card{{if .Delete}} deleted{{end}}">
           <div class="form-grid three">
@@ -176,10 +188,12 @@
           {{with index .Errors "emit_inputs"}}<span class="err">{{.}}</span>{{end}}
         </div>
         <div class="actions mt"><button type="submit" name="_action" value="preview">Preview renderers and emits</button></div>
-      </section>
+      </div>
+    </section>
 
-      <section class="card" id="checks">
-        <h2>Checks</h2>
+    <section class="widget" id="checks" aria-labelledby="w-checks">
+      <div class="widget-header"><h2 id="w-checks">Checks</h2></div>
+      <div class="widget-content">
         <div class="form-grid two">
           <div class="field"><span class="label">Global set</span><div class="checkline"><input id="checks-inherit" type="checkbox" name="checks.inherit" value="1"{{if .Form.Inherit}} checked{{end}}><label for="checks-inherit">Run the global check set first</label></div></div>
           <div class="field">
@@ -192,80 +206,89 @@
             {{if .SetMissing}}<span class="err">The set {{.Form.Set}} does not exist; changes of this type will fail their checks.</span>{{end}}
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      {{with .Preview}}
-      <section class="card" id="preview">
-        <h2>Preview</h2>
-        <p class="muted small">Rendered with {{.Source}}. Nothing is saved.</p>
+    {{with .Preview}}
+    <section class="widget" id="preview" aria-labelledby="w-preview">
+      <div class="widget-header"><h2 id="w-preview">Preview</h2><span class="count">rendered with {{.Source}} · nothing is saved</span></div>
+      <div class="widget-content">
         {{range .Outputs}}
         <div class="row-card">
-          <div class="row mb-xs"><span class="badge tag">{{.Kind}}</span><strong class="mono">{{.Name}}</strong></div>
-          {{if .Problems}}<div class="warning-banner"><ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul></div>{{end}}
-          {{if .HTML}}<div class="prose preview-pane">{{.HTML}}</div>{{else if .Text}}<pre>{{.Text}}</pre>{{else if not .Problems}}<p class="muted small">Empty output.</p>{{end}}
+          <div class="op-head"><span class="tag op">{{.Kind}}</span><span class="item-title small">{{.Name}}</span></div>
+          {{if .Problems}}<div class="alert alert-warning"><ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul></div>{{end}}
+          {{if .HTML}}<div class="prose preview-pane">{{.HTML}}</div>{{else if .Text}}<pre>{{.Text}}</pre>{{else if not .Problems}}<p class="muted">Empty output.</p>{{end}}
         </div>
         {{end}}
-      </section>
-      {{end}}
+      </div>
+    </section>
+    {{end}}
 
-      <section class="card" id="advanced">
-        <h2>Advanced: YAML</h2>
-        <p class="muted small">The full definition in authoring YAML. Paste a definition here to import it, then use Save from YAML. The structured sections above are ignored for that save.</p>
+    <section class="widget" id="advanced" aria-labelledby="w-advanced">
+      <div class="widget-header"><h2 id="w-advanced">Advanced: YAML</h2></div>
+      <div class="widget-content">
+        <p class="help mb">The full definition in authoring YAML. Paste a definition here to import it, then use Save from YAML. The structured sections above are ignored for that save.</p>
         <div class="field">
           <label for="definition">Type YAML</label>
           <textarea id="definition" name="definition" class="code" spellcheck="false">
 {{.Form.YAML}}</textarea>
         </div>
         <div class="actions mt"><button type="submit" name="_action" value="save_yaml">Save from YAML</button></div>
-      </section>
-    </div>
+      </div>
+    </section>
+  </div>
 
-    <aside class="grid">
-      <section class="card">
-        <h2>Current state</h2>
+  <div class="column">
+    <section class="widget" aria-labelledby="w-state">
+      <div class="widget-header"><h2 id="w-state">Current state</h2></div>
+      <div class="widget-content">
         {{if .Saved}}
-        <dl class="kv">
-          <dt>Name</dt><dd class="mono">{{.Saved.Name}}</dd>
-          <dt>Entries</dt><dd>{{.EntryCount}}</dd>
-          <dt>Fields</dt><dd>{{len .Saved.Fields}}</dd>
-          <dt>Keys</dt><dd>{{len .Saved.Keys}}</dd>
-          <dt>Relations</dt><dd>{{len .Saved.Relations}}</dd>
-          <dt>Revision</dt><dd class="mono small">{{.Saved.Rev | truncate 18}}</dd>
-          <dt>Updated</dt><dd>{{.Saved.UpdatedAt | shorttime}}</dd>
-        </dl>
-        {{else}}<p class="muted small">Not saved yet.</p>{{end}}
-      </section>
-      {{if not .Form.IsNew}}
-      <section class="card">
-        <h2>Entries of this type</h2>
-        {{if .Entries}}<ul class="split-list">{{range .Entries}}<li><a href="/admin/entries/{{.Slug}}">{{.Title}}</a> <span class="muted small mono">{{.Slug}}</span></li>{{end}}</ul>
-        {{if gt .EntryCount (len .Entries)}}<p class="small mt-xs"><a href="/admin/entries?type={{.Form.Name}}">All {{.EntryCount}} entries →</a></p>{{end}}
-        {{else}}<p class="muted small">No entries yet.</p>{{end}}
-      </section>
-      <section class="card">
-        <h2>Danger zone</h2>
-        {{if .EntryCount}}<p class="muted small">A type cannot be deleted while {{.EntryCount}} entries use it.</p><span class="button danger disabled" aria-disabled="true">Delete type</span>
-        {{else}}<p class="muted small">No entries use this type.</p><a class="button danger" href="/admin/types/{{.Form.Name}}/delete">Delete type…</a>{{end}}
-      </section>
-      {{end}}
-    </aside>
+        <ul class="stat-list">
+          <li><span class="stat-name">Name</span><span class="stat-value">{{.Saved.Name}}</span></li>
+          <li><span class="stat-name">Entries</span><span class="stat-value">{{.EntryCount}}</span></li>
+          <li><span class="stat-name">Fields</span><span class="stat-value">{{len .Saved.Fields}}</span></li>
+          <li><span class="stat-name">Keys</span><span class="stat-value">{{len .Saved.Keys}}</span></li>
+          <li><span class="stat-name">Relations</span><span class="stat-value">{{len .Saved.Relations}}</span></li>
+          <li><span class="stat-name">Revision<small>{{.Saved.Rev | truncate 18}}</small></span><span class="stat-value">{{.Saved.UpdatedAt | shorttime}}</span></li>
+        </ul>
+        {{else}}<p class="muted">Not saved yet.</p>{{end}}
+      </div>
+    </section>
+    {{if not .Form.IsNew}}
+    <section class="widget" aria-labelledby="w-entries">
+      <div class="widget-header"><h2 id="w-entries">Entries of this type</h2>{{if gt .EntryCount (len .Entries)}}<a class="widget-link" href="/admin/entries?type={{.Form.Name}}">All {{.EntryCount}} →</a>{{end}}</div>
+      <div class="widget-content">
+        {{if .Entries}}<ul class="item-list">{{range .Entries}}<li><a class="item-title small" href="/admin/entries/{{.Slug}}">{{.Title}}</a><div class="meta"><span>{{.Slug}}</span></div></li>{{end}}</ul>
+        {{else}}<p class="muted">No entries yet.</p>{{end}}
+      </div>
+    </section>
+    <section class="widget widget-danger" aria-labelledby="w-danger">
+      <div class="widget-header"><h2 id="w-danger">Danger zone</h2></div>
+      <div class="widget-content">
+        {{if .EntryCount}}<p class="muted">A type cannot be deleted while {{.EntryCount}} entries use it.</p><span class="button danger disabled mt-xs" aria-disabled="true">Delete type</span>
+        {{else}}<p class="muted">No entries use this type.</p><a class="button danger mt-xs" href="/admin/types/{{.Form.Name}}/delete">Delete type…</a>{{end}}
+      </div>
+    </section>
+    {{end}}
   </div>
 </form>
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "type_delete"}}{{template "head" .}}{{with .Data}}
-<div class="page-head"><div class="grow"><h1>Delete type</h1><p class="subtitle">{{.Type.Title}} · <span class="mono">{{.Type.Name}}</span></p></div></div>
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
-{{if .Problems}}<div class="error-banner" role="alert"><ul class="problems">{{range .Problems}}<li>{{.Message}}</li>{{end}}</ul></div>{{end}}
-<form class="card" method="post" action="/admin/types/{{.Type.Name}}/delete">
-  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
-  <input type="hidden" name="_ui" value="1">
-  {{if .EntryCount}}
-  <p>{{.EntryCount}} entries still use this type, so it cannot be deleted. Remove or migrate them first.</p>
-  <div class="actions"><button class="danger" type="submit" disabled>Delete type</button><a class="button" href="/admin/types/{{.Type.Name}}">Back</a></div>
-  {{else}}
-  <p>This removes the type definition <strong>{{.Type.Name}}</strong>. No entries use it.</p>
-  <div class="actions"><button class="danger" type="submit">Delete type</button><a class="button" href="/admin/types/{{.Type.Name}}">Cancel</a></div>
-  {{end}}
-</form>
+<div class="page-head"><div class="page-head-text"><p class="eyebrow"><a href="/admin/types">Types</a> · <span class="ident">{{.Type.Name}}</span></p><h1>Delete type</h1><p class="subtitle">{{.Type.Title}}</p></div></div>
+{{if or .Error .Problems}}<div class="page-alerts">{{if .Error}}<p class="alert alert-error" role="alert">{{.Error}}</p>{{end}}{{if .Problems}}<div class="alert alert-error" role="alert"><ul class="problems">{{range .Problems}}<li>{{.Message}}</li>{{end}}</ul></div>{{end}}</div>{{end}}
+<section class="widget widget-danger" aria-labelledby="w-confirm">
+  <div class="widget-header"><h2 id="w-confirm">Confirm</h2></div>
+  <form class="widget-content" method="post" action="/admin/types/{{.Type.Name}}/delete">
+    <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+    <input type="hidden" name="_ui" value="1">
+    {{if .EntryCount}}
+    <p>{{.EntryCount}} entries still use this type, so it cannot be deleted. Remove or migrate them first.</p>
+    <div class="actions mt"><button class="danger" type="submit" disabled>Delete type</button><a class="button" href="/admin/types/{{.Type.Name}}">Back</a></div>
+    {{else}}
+    <p>This removes the type definition <strong>{{.Type.Name}}</strong>. No entries use it.</p>
+    <div class="actions mt"><button class="danger" type="submit">Delete type</button><a class="button" href="/admin/types/{{.Type.Name}}">Cancel</a></div>
+    {{end}}
+  </form>
+</section>
 {{end}}{{template "foot" .}}{{end}}

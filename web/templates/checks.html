@@ -1,242 +1,290 @@
 {{define "checks"}}{{template "head" .}}{{with .Data}}
-<div class="page-head">
-  <div class="grow"><h1>Checks</h1><p class="subtitle">Policy checks gate approval unless a change is forced. Structural validation is never a policy check.</p></div>
-  {{if $.CanAdmin}}<div class="actions"><a class="button primary" href="/admin/checks/new">New check</a><a class="button" href="/admin/check-sets/new">New check set</a></div>{{end}}
-</div>
-
-<section class="card flush mb">
-  <div class="card-head"><h2>Definitions</h2><span class="flex-1"></span><span class="muted small">{{len .Checks}} configured</span></div>
-  {{if .Checks}}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Name</th><th>Kind</th><th>Required</th><th>Enabled</th><th>Timeout</th><th>Used in</th><th>Last run</th></tr></thead>
-    <tbody>{{range .Checks}}<tr>
-      <td><a class="mono" href="/admin/checks/{{.Definition.Name}}">{{.Definition.Name}}</a>{{if .Definition.Title}}<span class="sub">{{.Definition.Title}}</span>{{end}}</td>
-      <td>{{.Definition.Kind}}</td>
-      <td>{{if .Definition.Required}}yes{{else}}<span class="muted">optional</span>{{end}}</td>
-      <td>{{if .Definition.Enabled}}yes{{else}}<span class="badge status-skipped">disabled</span>{{end}}</td>
-      <td class="small">{{if .Definition.Timeout}}{{.Definition.Timeout}}{{else}}120s{{end}}</td>
-      <td class="small mono">{{if .UsedIn}}{{.UsedIn}}{{else}}<span class="muted">—</span>{{end}}</td>
-      <td class="small">{{if .LastRun}}<a href="/admin/checks?check={{.Definition.Name}}#runs">{{.LastRun}}</a>{{else}}<span class="muted">never</span>{{end}}</td>
-    </tr>{{end}}</tbody>
-  </table></div>
-  {{else}}<div class="empty"><h2>No checks</h2><p>Checks are seeded on first start. Create one to add a policy gate.</p></div>{{end}}
+<section class="widget" aria-labelledby="w-checks">
+  <div class="widget-header">
+    <h1 id="w-checks">Checks</h1>
+    <span class="count">{{len .Checks}} configured · policy checks gate approval unless a change is forced</span>
+    <span class="spacer"></span>
+    {{if $.CanAdmin}}<a class="button small" href="/admin/check-sets/new">New check set</a><a class="button primary small" href="/admin/checks/new">New check</a>{{end}}
+  </div>
+  <div class="widget-content flush">
+    {{if .Checks}}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Check</th><th>Kind</th><th>Required</th><th>Enabled</th><th>Timeout</th><th>Used in</th><th>Last run</th></tr></thead>
+      <tbody>{{range .Checks}}<tr>
+        <td class="title"><a href="/admin/checks/{{.Definition.Name}}">{{.Definition.Name}}</a>{{if .Definition.Title}}<span class="sub">{{.Definition.Title}}</span>{{end}}</td>
+        <td>{{.Definition.Kind}}</td>
+        <td>{{if .Definition.Required}}yes{{else}}<span class="muted">optional</span>{{end}}</td>
+        <td>{{if .Definition.Enabled}}yes{{else}}<span class="status status-skipped">disabled</span>{{end}}</td>
+        <td class="small">{{if .Definition.Timeout}}{{.Definition.Timeout}}{{else}}120s{{end}}</td>
+        <td class="small">{{if .UsedIn}}{{.UsedIn}}{{else}}<span class="subdue">—</span>{{end}}</td>
+        <td class="small">{{if .LastRun}}<a href="/admin/checks?check={{.Definition.Name}}#runs">{{.LastRun}}</a>{{else}}<span class="muted">never</span>{{end}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}<div class="empty"><h3>No checks</h3><p>Checks are seeded on first start. Create one to add a policy gate. Structural validation is never a policy check.</p></div>{{end}}
+  </div>
 </section>
 
-<div class="grid two">
-  <section class="card flush">
-    <div class="card-head"><h2>Check sets</h2></div>
-    {{if .Sets}}
-    <div class="table-wrap"><table>
-      <thead><tr><th>Name</th><th>Stages</th><th>Strict</th><th>Stop on error</th></tr></thead>
-      <tbody>{{range .Sets}}<tr>
-        <td><a class="mono" href="/admin/check-sets/{{.Set.Name}}">{{.Set.Name}}</a>{{if .Set.Title}}<span class="sub">{{.Set.Title}}</span>{{end}}</td>
-        <td class="small mono">{{if .Set.Stages}}{{range $i, $stage := .Set.Stages}}{{if $i}} → {{end}}{{range $j, $c := $stage}}{{if $j}}, {{end}}{{$c}}{{end}}{{end}}{{else}}<span class="muted">none</span>{{end}}</td>
-        <td>{{if .Set.Strict}}yes{{else}}no{{end}}</td>
-        <td>{{if .Set.StopOnError}}yes{{else}}no{{end}}</td>
-      </tr>{{end}}</tbody>
-    </table></div>
-    {{else}}<div class="empty"><p>No sets configured.</p></div>{{end}}
+<div class="layout-halves">
+  <section class="widget" aria-labelledby="w-sets">
+    <div class="widget-header"><h2 id="w-sets">Check sets</h2></div>
+    <div class="widget-content flush">
+      {{if .Sets}}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Set</th><th>Stages</th><th>Strict</th><th>Stop on error</th></tr></thead>
+        <tbody>{{range .Sets}}<tr>
+          <td class="title"><a href="/admin/check-sets/{{.Set.Name}}">{{.Set.Name}}</a>{{if .Set.Title}}<span class="sub">{{.Set.Title}}</span>{{end}}</td>
+          <td class="small">{{if .Set.Stages}}{{range $i, $stage := .Set.Stages}}{{if $i}} <span class="subdue">→</span> {{end}}{{range $j, $c := $stage}}{{if $j}}, {{end}}{{$c}}{{end}}{{end}}{{else}}<span class="muted">none</span>{{end}}</td>
+          <td>{{if .Set.Strict}}yes{{else}}no{{end}}</td>
+          <td>{{if .Set.StopOnError}}yes{{else}}no{{end}}</td>
+        </tr>{{end}}</tbody>
+      </table></div>
+      {{else}}<div class="empty"><p>No sets configured.</p></div>{{end}}
+    </div>
   </section>
 
-  <section class="card flush">
-    <div class="card-head"><h2>Bindings</h2></div>
-    <div class="card-body">
-      <h3>Global set</h3>
-      {{if .GlobalSetMissed}}<div class="warning-banner">The global set <span class="mono">{{.GlobalSet}}</span> does not exist. Every change of an inheriting type fails its checks until it is fixed.</div>{{end}}
-      {{if $.CanAdmin}}
-      <form method="post" action="/admin/settings/checks" class="row">
-        <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
-        <div class="field flex-1"><label for="global-set">Runs first for types that inherit</label><input id="global-set" name="global_set" type="text" value="{{.GlobalSet}}" placeholder="baseline or none"></div>
-        <button type="submit">Save binding</button>
-      </form>
-      {{else}}<p class="mono">{{.GlobalSet}}</p>{{end}}
+  <section class="widget" aria-labelledby="w-bindings">
+    <div class="widget-header"><h2 id="w-bindings">Bindings</h2></div>
+    <div class="widget-content flush">
+      <div class="widget-section">
+        <h3>Global set</h3>
+        {{if .GlobalSetMissed}}<p class="alert alert-warning">The global set <strong>{{.GlobalSet}}</strong> does not exist. Every change of an inheriting type fails its checks until it is fixed.</p>{{end}}
+        {{if $.CanAdmin}}
+        <form method="post" action="/admin/settings/checks" class="toolbar inline-toolbar">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+          <div class="field grow"><label for="global-set">Runs first for types that inherit</label><input id="global-set" name="global_set" type="text" value="{{.GlobalSet}}" placeholder="baseline or none"></div>
+          <div class="actions"><button type="submit">Save binding</button></div>
+        </form>
+        {{else}}<p class="highlight">{{.GlobalSet}}</p>{{end}}
+      </div>
+      {{if .Bindings}}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Type</th><th>Inherits global</th><th>Set</th></tr></thead>
+        <tbody>{{range .Bindings}}<tr>
+          <td class="title">{{if $.CanAdmin}}<a href="/admin/types/{{.Type.Name}}#checks">{{.Type.Name}}</a>{{else}}{{.Type.Name}}{{end}}</td>
+          <td>{{if .Inherits}}yes{{else}}no{{end}}</td>
+          <td class="small">{{if .Set}}{{.Set}}{{else}}—{{end}}{{if .SetMissing}} <span class="status status-failed">missing</span>{{end}}</td>
+        </tr>{{end}}</tbody>
+      </table></div>
+      {{end}}
     </div>
-    {{if .Bindings}}
-    <div class="table-wrap"><table>
-      <thead><tr><th>Type</th><th>Inherits global</th><th>Set</th></tr></thead>
-      <tbody>{{range .Bindings}}<tr>
-        <td>{{if $.CanAdmin}}<a class="mono" href="/admin/types/{{.Type.Name}}#checks">{{.Type.Name}}</a>{{else}}<span class="mono">{{.Type.Name}}</span>{{end}}</td>
-        <td>{{if .Inherits}}yes{{else}}no{{end}}</td>
-        <td class="mono small">{{if .Set}}{{.Set}}{{else}}—{{end}}{{if .SetMissing}} <span class="badge status-failed">missing</span>{{end}}</td>
-      </tr>{{end}}</tbody>
-    </table></div>
-    {{end}}
   </section>
 </div>
 
-<section class="card flush mt" id="runs">
-  <div class="card-head"><h2>Recent runs</h2><span class="flex-1"></span>
+<section class="widget" id="runs" aria-labelledby="w-runs">
+  <div class="widget-header">
+    <h2 id="w-runs">Recent runs</h2>
+    <span class="spacer"></span>
     <form method="get" action="/admin/checks" class="row">
-      <label class="muted small" for="run-filter">Check</label>
-      <select id="run-filter" name="check"><option value="">all</option>{{range .Checks}}<option value="{{.Definition.Name}}"{{if eq .Definition.Name $.Data.RunFilter}} selected{{end}}>{{.Definition.Name}}</option>{{end}}</select>
+      <label class="sr-only" for="run-filter">Check</label>
+      <select id="run-filter" name="check" class="compact"><option value="">all checks</option>{{range .Checks}}<option value="{{.Definition.Name}}"{{if eq .Definition.Name $.Data.RunFilter}} selected{{end}}>{{.Definition.Name}}</option>{{end}}</select>
       <button class="small" type="submit">Filter</button>
     </form>
   </div>
-  {{if .Runs}}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Check</th><th>Status</th><th>Change</th><th>Problems</th><th>Duration</th><th>Finished</th></tr></thead>
-    <tbody>{{range .Runs}}<tr>
-      <td class="mono">{{.Check}}</td>
-      <td>{{template "status" .Status}}{{if .Error}}<span class="sub">{{.Error | truncate 80}}</span>{{end}}</td>
-      <td><a class="mono small" href="/admin/changes/{{.ChangeID}}">{{.ChangeID | truncate 20}}</a></td>
-      <td>{{.Problems}}</td>
-      <td class="small">{{.Duration}}</td>
-      <td class="nowrap muted small">{{.Finished | shorttime}}</td>
-    </tr>{{end}}</tbody>
-  </table></div>
-  {{else}}<div class="empty"><p>No check runs{{if .RunFilter}} for {{.RunFilter}}{{end}} yet.</p></div>{{end}}
+  <div class="widget-content flush">
+    {{if .Runs}}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Check</th><th>Status</th><th>Change</th><th>Problems</th><th>Duration</th><th>Finished</th></tr></thead>
+      <tbody>{{range .Runs}}<tr>
+        <td class="highlight">{{.Check}}</td>
+        <td>{{template "status" .Status}}{{if .Error}}<span class="sub">{{.Error | truncate 80}}</span>{{end}}</td>
+        <td><a href="/admin/changes/{{.ChangeID}}">{{.ChangeID | truncate 20}}</a></td>
+        <td>{{.Problems}}</td>
+        <td class="small">{{.Duration}}</td>
+        <td class="nowrap muted small">{{.Finished | shorttime}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}<div class="empty"><p>No check runs{{if .RunFilter}} for {{.RunFilter}}{{end}} yet.</p></div>{{end}}
+  </div>
 </section>
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "check_edit"}}{{template "head" .}}{{with .Data}}
 <div class="page-head">
-  <div class="grow"><div class="muted small">{{if .Form.IsNew}}New check{{else}}Check · <span class="mono">{{.Form.Name}}</span>{{end}}</div><h1>{{if .Form.IsNew}}New check{{else if .Form.Title}}{{.Form.Title}}{{else}}{{.Form.Name}}{{end}}</h1></div>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/checks">Checks</a> · {{if .Form.IsNew}}new check{{else}}<span class="ident">{{.Form.Name}}</span>{{end}}</p>
+    <h1>{{if .Form.IsNew}}New check{{else if .Form.Title}}{{.Form.Title}}{{else}}{{.Form.Name}}{{end}}</h1>
+  </div>
   <div class="actions"><a class="button" href="/admin/checks">Back</a>{{if not .ReadOnly}}<button class="primary" type="submit" form="check-form">Save check</button>{{end}}</div>
 </div>
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
+{{if .Error}}<div class="page-alerts"><p class="alert alert-error" role="alert">{{.Error}}</p></div>{{end}}
 
 {{if .ReadOnly}}
-<div class="grid side">
-  <section class="card">
-    <h2>Definition</h2>
-    <dl class="kv">
-      <dt>Name</dt><dd class="mono">{{.Definition.Name}}</dd>
-      <dt>Title</dt><dd>{{.Definition.Title}}</dd>
-      <dt>Kind</dt><dd>{{.Definition.Kind}}</dd>
-      <dt>Enabled</dt><dd>{{if .Definition.Enabled}}yes{{else}}no{{end}}</dd>
-      <dt>Required</dt><dd>{{if .Definition.Required}}yes{{else}}no{{end}}</dd>
-      <dt>Timeout</dt><dd>{{if .Definition.Timeout}}{{.Definition.Timeout}}{{else}}120s{{end}}</dd>
-      <dt>Used in</dt><dd class="mono">{{if .UsedIn}}{{join .UsedIn ", "}}{{else}}—{{end}}</dd>
-    </dl>
-    <h3 class="mt-sm">Configuration</h3>
-    <pre>{{.ConfigJSON}}</pre>
+<div class="layout-split">
+  <section class="widget" aria-labelledby="w-definition">
+    <div class="widget-header"><h2 id="w-definition">Definition</h2></div>
+    <div class="widget-content">
+      <dl class="kv">
+        <dt>Name</dt><dd>{{.Definition.Name}}</dd>
+        <dt>Title</dt><dd>{{.Definition.Title}}</dd>
+        <dt>Kind</dt><dd>{{.Definition.Kind}}</dd>
+        <dt>Enabled</dt><dd>{{if .Definition.Enabled}}yes{{else}}no{{end}}</dd>
+        <dt>Required</dt><dd>{{if .Definition.Required}}yes{{else}}no{{end}}</dd>
+        <dt>Timeout</dt><dd>{{if .Definition.Timeout}}{{.Definition.Timeout}}{{else}}120s{{end}}</dd>
+        <dt>Used in</dt><dd>{{if .UsedIn}}{{join .UsedIn ", "}}{{else}}—{{end}}</dd>
+      </dl>
+      <h3>Configuration</h3>
+      <pre>{{.ConfigJSON}}</pre>
+    </div>
   </section>
-  <section class="card"><h2>Read-only</h2><p class="muted small">A review token can inspect checks but not edit or test them. An admin token is required.</p></section>
+  <section class="widget" aria-labelledby="w-readonly">
+    <div class="widget-header"><h2 id="w-readonly">Read-only</h2></div>
+    <div class="widget-content"><p class="muted">A review token can inspect checks but not edit or test them. An admin token is required.</p></div>
+  </section>
 </div>
 {{else}}
-<div class="grid side">
-  <form id="check-form" class="card" method="post" action="{{if .Form.IsNew}}/admin/checks{{else}}/admin/checks/{{.Form.Name}}{{end}}" data-dirty-warn>
-    <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
-    <div class="form-grid two">
-      <div class="field required"><label for="name">Name</label>{{if .Form.IsNew}}<input id="name" name="name" type="text" required value="{{.Form.Name}}" placeholder="prose" autocomplete="off">{{else}}<input id="name" type="text" value="{{.Form.Name}}" readonly autocomplete="off"><span class="help">Immutable.</span>{{end}}</div>
-      <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" value="{{.Form.Title}}"></div>
-    </div>
-    <div class="field mt-sm"><label for="description">Description</label><textarea id="description" name="description" rows="2">
+<div class="layout-split">
+  <section class="widget" aria-labelledby="w-check">
+    <div class="widget-header"><h2 id="w-check">Definition</h2></div>
+    <form id="check-form" class="widget-content" method="post" action="{{if .Form.IsNew}}/admin/checks{{else}}/admin/checks/{{.Form.Name}}{{end}}" data-dirty-warn>
+      <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+      <div class="form-grid two">
+        <div class="field required"><label for="name">Name</label>{{if .Form.IsNew}}<input id="name" name="name" type="text" required value="{{.Form.Name}}" placeholder="prose" autocomplete="off">{{else}}<input id="name" type="text" value="{{.Form.Name}}" readonly autocomplete="off"><span class="help">Immutable.</span>{{end}}</div>
+        <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" value="{{.Form.Title}}"></div>
+      </div>
+      <div class="field mt-sm"><label for="description">Description</label><textarea id="description" name="description" rows="2">
 {{.Form.Description}}</textarea></div>
-    <div class="form-grid three mt-sm">
-      <div class="field"><label for="kind">Kind</label><select id="kind" name="kind">{{$kind := .Form.Kind}}<option value="command"{{if eq $kind "command"}} selected{{end}}>command</option><option value="http"{{if eq $kind "http"}} selected{{end}}>http</option><option value="builtin"{{if eq $kind "builtin"}} selected{{end}}>builtin</option></select><span class="help">Only the settings for this kind are saved.</span></div>
-      <div class="field"><label for="timeout">Timeout</label><input id="timeout" name="timeout" type="text" value="{{.Form.Timeout}}" placeholder="120s"></div>
-      <div class="field"><span class="label">Flags</span><div class="checkline"><input id="enabled" type="checkbox" name="enabled" value="1"{{if .Form.Enabled}} checked{{end}}><label for="enabled">Enabled</label></div><div class="checkline"><input id="required" type="checkbox" name="required" value="1"{{if .Form.Required}} checked{{end}}><label for="required">Required (a failure blocks approval)</label></div></div>
-    </div>
-
-    <fieldset class="row-card mt">
-      <legend>Command settings <span class="muted small">(kind command)</span></legend>
-      <div class="form-grid two">
-        <div class="field"><label for="command-command">Command</label><input id="command-command" name="command.command" type="text" value="{{.Form.Command}}" placeholder="themis"><span class="help">Run directly, never through a shell.</span></div>
-        <div class="field"><label for="command-format">Files passed</label><select id="command-format" name="command.format">{{$format := .Form.Format}}<option value=""{{if eq $format ""}} selected{{end}}>none (default)</option>{{range .Formats}}<option value="{{.}}"{{if eq . $format}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+      <div class="form-grid three mt-sm">
+        <div class="field"><label for="kind">Kind</label><select id="kind" name="kind">{{$kind := .Form.Kind}}<option value="command"{{if eq $kind "command"}} selected{{end}}>command</option><option value="http"{{if eq $kind "http"}} selected{{end}}>http</option><option value="builtin"{{if eq $kind "builtin"}} selected{{end}}>builtin</option></select><span class="help">Only the settings for this kind are saved.</span></div>
+        <div class="field"><label for="timeout">Timeout</label><input id="timeout" name="timeout" type="text" value="{{.Form.Timeout}}" placeholder="120s"></div>
+        <div class="field"><span class="label">Flags</span><div class="checkline"><input id="enabled" type="checkbox" name="enabled" value="1"{{if .Form.Enabled}} checked{{end}}><label for="enabled">Enabled</label></div><div class="checkline"><input id="required" type="checkbox" name="required" value="1"{{if .Form.Required}} checked{{end}}><label for="required">Required (a failure blocks approval)</label></div></div>
       </div>
-      <div class="form-grid two mt-xs">
-        <div class="field"><label for="command-args">Arguments</label><textarea id="command-args" name="command.args" class="code short" rows="3" spellcheck="false">
+
+      <fieldset class="mt">
+        <legend>Command settings · kind command</legend>
+        <div class="form-grid two">
+          <div class="field"><label for="command-command">Command</label><input id="command-command" name="command.command" type="text" value="{{.Form.Command}}" placeholder="themis"><span class="help">Run directly, never through a shell.</span></div>
+          <div class="field"><label for="command-format">Files passed</label><select id="command-format" name="command.format">{{$format := .Form.Format}}<option value=""{{if eq $format ""}} selected{{end}}>none (default)</option>{{range .Formats}}<option value="{{.}}"{{if eq . $format}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+        </div>
+        <div class="form-grid two mt-xs">
+          <div class="field"><label for="command-args">Arguments</label><textarea id="command-args" name="command.args" class="code short" rows="3" spellcheck="false">
 {{.Form.Args}}</textarea><span class="help">One argument per line, before the staged files.</span></div>
-        <div class="field"><label for="command-env">Environment</label><textarea id="command-env" name="command.env" class="code short" rows="3" spellcheck="false">
+          <div class="field"><label for="command-env">Environment</label><textarea id="command-env" name="command.env" class="code short" rows="3" spellcheck="false">
 {{.Form.Env}}</textarea><span class="help">NAME=value per line. Do not put secrets here; use the next field.</span>{{with index .Errors "command.env"}}<span class="err">{{.}}</span>{{end}}</div>
-      </div>
-      <div class="field mt-xs"><label for="command-env-from">Pass from the server environment</label><input id="command-env-from" name="command.env_from" type="text" value="{{.Form.EnvFrom}}" placeholder="THEMIS_BACKENDS"><span class="help">Comma-separated variable names copied from the server's environment.</span></div>
-    </fieldset>
+        </div>
+        <div class="field mt-xs"><label for="command-env-from">Pass from the server environment</label><input id="command-env-from" name="command.env_from" type="text" value="{{.Form.EnvFrom}}" placeholder="THEMIS_BACKENDS"><span class="help">Comma-separated variable names copied from the server's environment.</span></div>
+      </fieldset>
 
-    <fieldset class="row-card mt">
-      <legend>HTTP settings <span class="muted small">(kind http)</span></legend>
-      <div class="field"><label for="http-url">URL</label><input id="http-url" name="http.url" type="url" value="{{.Form.URL}}" placeholder="https://policy.example.test/check"></div>
-      <div class="form-grid two mt-xs">
-        <div class="field"><label for="http-headers">Static headers</label><textarea id="http-headers" name="http.headers" class="code short" rows="3" spellcheck="false">
+      <fieldset class="mt">
+        <legend>HTTP settings · kind http</legend>
+        <div class="field"><label for="http-url">URL</label><input id="http-url" name="http.url" type="url" value="{{.Form.URL}}" placeholder="https://policy.example.test/check"></div>
+        <div class="form-grid two mt-xs">
+          <div class="field"><label for="http-headers">Static headers</label><textarea id="http-headers" name="http.headers" class="code short" rows="3" spellcheck="false">
 {{.Form.Headers}}</textarea><span class="help">Name: value per line.</span>{{with index .Errors "http.headers"}}<span class="err">{{.}}</span>{{end}}</div>
-        <div class="field"><label for="http-headers-from">Headers from the server environment</label><input id="http-headers-from" name="http.headers_from" type="text" value="{{.Form.HeadersFrom}}"><span class="help">Comma-separated variable names; each becomes a header of the same name.</span></div>
-      </div>
-    </fieldset>
+          <div class="field"><label for="http-headers-from">Headers from the server environment</label><input id="http-headers-from" name="http.headers_from" type="text" value="{{.Form.HeadersFrom}}"><span class="help">Comma-separated variable names; each becomes a header of the same name.</span></div>
+        </div>
+      </fieldset>
 
-    <fieldset class="row-card mt">
-      <legend>Builtin settings <span class="muted small">(kind builtin)</span></legend>
-      <div class="form-grid two">
-        <div class="field"><label for="builtin-tags">Required tags (required-tags)</label><input id="builtin-tags" name="builtin.tags" type="text" value="{{.Form.Tags}}" placeholder="any tag"></div>
-        <div class="field"><label for="builtin-relation">Relation (required-links)</label><input id="builtin-relation" name="builtin.relation" type="text" value="{{.Form.Relation}}" placeholder="related"></div>
-      </div>
-    </fieldset>
+      <fieldset class="mt">
+        <legend>Builtin settings · kind builtin</legend>
+        <div class="form-grid two">
+          <div class="field"><label for="builtin-tags">Required tags (required-tags)</label><input id="builtin-tags" name="builtin.tags" type="text" value="{{.Form.Tags}}" placeholder="any tag"></div>
+          <div class="field"><label for="builtin-relation">Relation (required-links)</label><input id="builtin-relation" name="builtin.relation" type="text" value="{{.Form.Relation}}" placeholder="related"></div>
+        </div>
+      </fieldset>
 
-    <details class="disclosure mt"{{if .Form.Extra}} open{{end}}>
-      <summary>Other settings (JSON)</summary>
-      <div class="field"><label for="extra">Extra configuration members</label><textarea id="extra" name="extra" class="code short" rows="4" spellcheck="false">
+      <details class="mt"{{if .Form.Extra}} open{{end}}>
+        <summary>Other settings (JSON)</summary>
+        <div class="field"><label for="extra">Extra configuration members</label><textarea id="extra" name="extra" class="code short" rows="4" spellcheck="false">
 {{.Form.Extra}}</textarea><span class="help">Members the form above does not cover. They are kept as is.</span>{{with index .Errors "extra"}}<span class="err">{{.}}</span>{{end}}</div>
-    </details>
-    <div class="actions mt"><button class="primary" type="submit">Save check</button></div>
-  </form>
+      </details>
+      <div class="actions mt"><button class="primary" type="submit">Save check</button></div>
+    </form>
+  </section>
 
-  <aside class="grid">
+  <div class="column">
     {{if not .Form.IsNew}}
-    <section class="card">
-      <h2>Test</h2>
-      <p class="muted small">Runs this check against an existing entry, staged as if it were added. No change is created.</p>
-      {{if .Entries}}
-      <form method="post" action="/admin/checks/{{.Form.Name}}/test" class="stack">
-        <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
-        <div class="field"><label for="entry">Entry</label><select id="entry" name="entry_id">{{range .Entries}}<option value="{{.ID}}">{{.Title}} ({{.Slug}})</option>{{end}}</select></div>
-        <button type="submit">Run test</button>
-      </form>
-      {{else}}<p class="muted small">No entries to test against.</p>{{end}}
-      {{with .TestResult}}
-      <hr><div class="check" role="status"><div class="check-head"><span class="name">{{.Name}}</span>{{template "status" .Status}}<span class="meta">{{if .ExitCode}}exit {{.ExitCode}} · {{end}}{{duration .StartedAt .FinishedAt}}</span></div>{{if .Error}}<p class="check-error">{{.Error}}</p>{{end}}{{if .Problems}}<ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul>{{end}}{{if .Stdout}}<details><summary>stdout</summary><pre>{{.Stdout}}</pre></details>{{end}}{{if .Stderr}}<details><summary>stderr</summary><pre>{{.Stderr}}</pre></details>{{end}}</div>
-      {{end}}
+    <section class="widget" aria-labelledby="w-test">
+      <div class="widget-header"><h2 id="w-test">Test</h2></div>
+      <div class="widget-content">
+        <p class="muted">Runs this check against an existing entry, staged as if it were added. No change is created.</p>
+        {{if .Entries}}
+        <form method="post" action="/admin/checks/{{.Form.Name}}/test" class="stack mt-xs">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+          <div class="field"><label for="entry">Entry</label><select id="entry" name="entry_id">{{range .Entries}}<option value="{{.ID}}">{{.Title}} ({{.Slug}})</option>{{end}}</select></div>
+          <button type="submit">Run test</button>
+        </form>
+        {{else}}<p class="muted">No entries to test against.</p>{{end}}
+        {{with .TestResult}}
+        <hr><ul class="checks"><li class="check" role="status"><div class="check-head"><span class="name">{{.Name}}</span>{{template "status" .Status}}<span class="meta">{{if .ExitCode}}<span>exit {{.ExitCode}}</span>{{end}}<span>{{duration .StartedAt .FinishedAt}}</span></span></div>{{if .Error}}<p class="check-error">{{.Error}}</p>{{end}}{{if .Problems}}<ul class="problems">{{range .Problems}}<li><span class="rule">{{.Rule}}</span> {{.Message}}</li>{{end}}</ul>{{end}}{{if .Stdout}}<details><summary>stdout</summary><pre>{{.Stdout}}</pre></details>{{end}}{{if .Stderr}}<details><summary>stderr</summary><pre>{{.Stderr}}</pre></details>{{end}}</li></ul>
+        {{end}}
+      </div>
     </section>
-    <section class="card"><h2>Used in</h2>{{if .UsedIn}}<ul class="split-list">{{range .UsedIn}}<li><a class="mono" href="/admin/check-sets/{{.}}">{{.}}</a></li>{{end}}</ul>{{else}}<p class="muted small">No check set uses this check.</p>{{end}}</section>
-    <section class="card"><h2>Danger zone</h2>
-      {{if .UsedIn}}<p class="muted small">A check cannot be deleted while a check set uses it.</p><span class="button danger disabled" aria-disabled="true">Delete check</span>
-      {{else}}<a class="button danger" href="/admin/checks/{{.Form.Name}}/delete">Delete check…</a>{{end}}
+    <section class="widget" aria-labelledby="w-used">
+      <div class="widget-header"><h2 id="w-used">Used in</h2></div>
+      <div class="widget-content">{{if .UsedIn}}<ul class="split-list">{{range .UsedIn}}<li><a href="/admin/check-sets/{{.}}">{{.}}</a></li>{{end}}</ul>{{else}}<p class="muted">No check set uses this check.</p>{{end}}</div>
+    </section>
+    <section class="widget widget-danger" aria-labelledby="w-danger">
+      <div class="widget-header"><h2 id="w-danger">Danger zone</h2></div>
+      <div class="widget-content">
+        {{if .UsedIn}}<p class="muted">A check cannot be deleted while a check set uses it.</p><span class="button danger disabled mt-xs" aria-disabled="true">Delete check</span>
+        {{else}}<a class="button danger" href="/admin/checks/{{.Form.Name}}/delete">Delete check…</a>{{end}}
+      </div>
     </section>
     {{end}}
-  </aside>
+  </div>
 </div>
 {{end}}
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "check_set_edit"}}{{template "head" .}}{{with .Data}}
 <div class="page-head">
-  <div class="grow"><div class="muted small">{{if .IsNew}}New check set{{else}}Check set · <span class="mono">{{.Set.Name}}</span>{{end}}</div><h1>{{if .IsNew}}New check set{{else if .Set.Title}}{{.Set.Title}}{{else}}{{.Set.Name}}{{end}}</h1></div>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/checks">Checks</a> · {{if .IsNew}}new check set{{else}}check set <span class="ident">{{.Set.Name}}</span>{{end}}</p>
+    <h1>{{if .IsNew}}New check set{{else if .Set.Title}}{{.Set.Title}}{{else}}{{.Set.Name}}{{end}}</h1>
+  </div>
   <div class="actions"><a class="button" href="/admin/checks">Cancel</a>{{if $.CanAdmin}}<button class="primary" type="submit" form="set-form">Save set</button>{{end}}</div>
 </div>
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
-<div class="grid side">
-<form id="set-form" class="card" method="post" action="{{if .IsNew}}/admin/check-sets{{else}}/admin/check-sets/{{.Set.Name}}{{end}}" data-dirty-warn>
-  <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
-  <div class="form-grid two">
-    <div class="field required"><label for="name">Name</label>{{if .IsNew}}<input id="name" name="name" type="text" required value="{{.Set.Name}}" placeholder="report-pages" autocomplete="off">{{else}}<input id="name" type="text" value="{{.Set.Name}}" readonly autocomplete="off">{{end}}</div>
-    <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" value="{{.Set.Title}}"></div>
-  </div>
-  <div class="row mt-sm">
-    <div class="checkline"><input id="strict" type="checkbox" name="strict" value="1"{{if .Set.Strict}} checked{{end}}><label for="strict">Strict: warnings block approval</label></div>
-    <div class="checkline"><input id="stop" type="checkbox" name="stop_on_error" value="1"{{if .Set.StopOnError}} checked{{end}}><label for="stop">Stop later stages after an error</label></div>
-  </div>
-  <div class="field mt-sm">
-    <label for="stages">Stages</label>
-    <textarea id="stages" name="stages" class="code short" rows="8" spellcheck="false">
+{{if .Error}}<div class="page-alerts"><p class="alert alert-error" role="alert">{{.Error}}</p></div>{{end}}
+<div class="layout-split">
+  <section class="widget" aria-labelledby="w-set">
+    <div class="widget-header"><h2 id="w-set">Stages</h2></div>
+    <form id="set-form" class="widget-content" method="post" action="{{if .IsNew}}/admin/check-sets{{else}}/admin/check-sets/{{.Set.Name}}{{end}}" data-dirty-warn>
+      <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+      <div class="form-grid two">
+        <div class="field required"><label for="name">Name</label>{{if .IsNew}}<input id="name" name="name" type="text" required value="{{.Set.Name}}" placeholder="report-pages" autocomplete="off">{{else}}<input id="name" type="text" value="{{.Set.Name}}" readonly autocomplete="off">{{end}}</div>
+        <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" value="{{.Set.Title}}"></div>
+      </div>
+      <div class="row mt-sm">
+        <div class="checkline"><input id="strict" type="checkbox" name="strict" value="1"{{if .Set.Strict}} checked{{end}}><label for="strict">Strict: warnings block approval</label></div>
+        <div class="checkline"><input id="stop" type="checkbox" name="stop_on_error" value="1"{{if .Set.StopOnError}} checked{{end}}><label for="stop">Stop later stages after an error</label></div>
+      </div>
+      <div class="field mt-sm">
+        <label for="stages">Stages</label>
+        <textarea id="stages" name="stages" class="code short" rows="8" spellcheck="false">
 {{.StagesText}}</textarea>
-    <span class="help">One stage per line, in order. Checks in a stage are comma-separated and run in parallel; a later line is a later stage.</span>
+        <span class="help">One stage per line, in order. Checks in a stage are comma-separated and run in parallel; a later line is a later stage.</span>
+      </div>
+      <div class="actions mt"><button class="primary" type="submit">Save set</button></div>
+    </form>
+  </section>
+  <div class="column">
+    <section class="widget" aria-labelledby="w-order">
+      <div class="widget-header"><h2 id="w-order">Order</h2></div>
+      <div class="widget-content">{{if .Set.Stages}}<ol class="number-list">{{range .Set.Stages}}<li class="highlight">{{range $i, $c := .}}{{if $i}}, {{end}}{{$c}}{{end}}</li>{{end}}</ol>{{else}}<p class="muted">No stages: the set runs nothing.</p>{{end}}</div>
+    </section>
+    <section class="widget" aria-labelledby="w-available">
+      <div class="widget-header"><h2 id="w-available">Available checks</h2></div>
+      <div class="widget-content">{{if .Available}}<ul class="split-list">{{range .Available}}<li><span class="highlight">{{.Name}}</span> <span class="muted small">{{.Kind}}{{if not .Enabled}}, disabled{{end}}{{if not .Required}}, optional{{end}}</span></li>{{end}}</ul>{{else}}<p class="muted">No checks are configured.</p>{{end}}</div>
+    </section>
+    {{if not .IsNew}}
+    <section class="widget widget-danger" aria-labelledby="w-danger">
+      <div class="widget-header"><h2 id="w-danger">Danger zone</h2></div>
+      <div class="widget-content"><p class="muted">Deleting a set does not delete its checks.</p><a class="button danger mt-xs" href="/admin/check-sets/{{.Set.Name}}/delete">Delete set…</a></div>
+    </section>
+    {{end}}
   </div>
-  <div class="actions mt"><button class="primary" type="submit">Save set</button></div>
-</form>
-<aside class="grid">
-  <section class="card"><h2>Order</h2>{{if .Set.Stages}}<ol>{{range .Set.Stages}}<li><span class="mono">{{range $i, $c := .}}{{if $i}}, {{end}}{{$c}}{{end}}</span></li>{{end}}</ol>{{else}}<p class="muted small">No stages: the set runs nothing.</p>{{end}}</section>
-  <section class="card"><h2>Available checks</h2>{{if .Available}}<ul class="split-list">{{range .Available}}<li><span class="mono">{{.Name}}</span> <span class="muted small">{{.Kind}}{{if not .Enabled}}, disabled{{end}}{{if not .Required}}, optional{{end}}</span></li>{{end}}</ul>{{else}}<p class="muted small">No checks are configured.</p>{{end}}</section>
-  {{if not .IsNew}}<section class="card"><h2>Danger zone</h2><p class="muted small">Deleting a set does not delete its checks.</p><a class="button danger" href="/admin/check-sets/{{.Set.Name}}/delete">Delete set…</a></section>{{end}}
-</aside>
 </div>
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "delete_confirm"}}{{template "head" .}}{{with .Data}}
-<div class="page-head"><div class="grow"><h1>{{.Title}}</h1><p class="subtitle mono">{{.Name}}</p></div></div>
-{{if .Error}}<div class="error-banner" role="alert">{{.Error}}</div>{{end}}
-{{if .Problems}}<div class="error-banner" role="alert"><ul class="problems">{{range .Problems}}<li>{{.Message}}</li>{{end}}</ul></div>{{end}}
-<form class="card" method="post" action="{{.Action}}">
-  <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
-  <p>{{.Text}}</p>
-  <div class="actions"><button class="danger" type="submit"{{if .Blocked}} disabled{{end}}>{{.Button}}</button><a class="button" href="{{.Cancel}}">Cancel</a></div>
-</form>
+<div class="page-head"><div class="page-head-text"><p class="eyebrow"><span class="ident">{{.Name}}</span></p><h1>{{.Title}}</h1></div></div>
+{{if or .Error .Problems}}<div class="page-alerts">{{if .Error}}<p class="alert alert-error" role="alert">{{.Error}}</p>{{end}}{{if .Problems}}<div class="alert alert-error" role="alert"><ul class="problems">{{range .Problems}}<li>{{.Message}}</li>{{end}}</ul></div>{{end}}</div>{{end}}
+<section class="widget widget-danger" aria-labelledby="w-confirm">
+  <div class="widget-header"><h2 id="w-confirm">Confirm</h2></div>
+  <form class="widget-content" method="post" action="{{.Action}}">
+    <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+    <p>{{.Text}}</p>
+    <div class="actions mt"><button class="danger" type="submit"{{if .Blocked}} disabled{{end}}>{{.Button}}</button><a class="button" href="{{.Cancel}}">Cancel</a></div>
+  </form>
+</section>
 {{end}}{{template "foot" .}}{{end}}

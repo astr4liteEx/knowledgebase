@@ -20,7 +20,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Review | Admin approves or rejects a change. No in-place amendment in v1. |
 | Force | Force requires the `force` scope and a reason; it skips policy checks, never structural validation. Policy checks still run after apply and their problems are attached. [ADR 0007](../docs/adr/0007-force-never-bypasses-structure.md) |
 | Checks | Structural validation is built in; policy checks are staged builtin, command and HTTP checks, configured per type. themis is the first command preset. [ADR 0004](../docs/adr/0004-checks-are-staged-and-external.md) |
-| Admin UI | Server-rendered Go templates plus vendored htmx; no SPA or Node toolchain. [ADR 0005](../docs/adr/0005-admin-ui-is-server-rendered.md) |
+| Admin UI | Server-rendered Go templates plus vendored htmx; no SPA or Node toolchain. [ADR 0005](../docs/adr/0005-admin-ui-is-server-rendered.md) It looks like Glance: vendored JetBrains Mono, dark by default with a light toggle, titled widgets in columns; the CSS is kb's own. [ADR 0013](../docs/adr/0013-admin-ui-follows-glance-look.md) |
 | Templates | Renderers and emits are sandboxed Go templates; custom code lives in checks. [ADR 0009](../docs/adr/0009-templates-not-code.md) |
 | Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
 | Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |

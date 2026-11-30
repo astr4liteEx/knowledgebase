@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Change chg_01arz3ndektsv4rrffq69g5faz · kb</title>
+<script src="/admin/static/theme.js"></script>
+<link rel="preload" href="/admin/static/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/admin/static/app.css">
 <link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
@@ -12,50 +15,51 @@
 </head>
 <body hx-headers='{"X-CSRF-Token": "test-csrf"}'>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="topline">
-      <a class="brand" href="/admin">kb<span>.</span></a>
-      <span class="server-name">example.com</span>
-      <span class="spacer"></span>
+<header class="header">
+  <div class="header-bar">
+    <a class="logo" href="/admin" title="kb on example.com">kb</a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-item" href="/admin">Dashboard</a>
+      <a class="nav-item" href="/admin/entries">Entries</a>
+      <a class="nav-item" href="/admin/review" aria-current="page">Review</a>
+      <a class="nav-item" href="/admin/types">Types</a>
+      <a class="nav-item" href="/admin/keys">Keys</a>
+      <a class="nav-item" href="/admin/checks">Checks</a>
+      <a class="nav-item" href="/admin/changelog">Changelog</a>
+      <a class="nav-item" href="/admin/audit">Audit</a>
+      <a class="nav-item" href="/admin/tokens">Tokens</a>
+      <a class="nav-item" href="/admin/settings">Settings</a>
+    </nav>
+    <div class="header-tools">
       
-      <form class="searchform" method="get" action="/admin/entries" role="search">
-        <label class="muted small" for="global-search">Search</label>
-        <input id="global-search" type="search" name="q" placeholder="entries…" value="">
-        <button class="small" type="submit">Go</button>
+      <form class="header-search" method="get" action="/admin/entries" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <label class="sr-only" for="global-search">Search entries</label>
+        <input id="global-search" type="search" name="q" placeholder="Search entries" value="">
       </form>
       
-      <span class="who">signed in as <strong>admin</strong> · admin</span>
-      <form class="inline" method="post" action="/admin/logout">
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle data-js-only hidden aria-label="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.6 12.7A7 7 0 0 1 7.3 3.4a7 7 0 1 0 9.3 9.3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <svg class="icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.6v2.1M10 16.3v2.1M1.6 10h2.1M16.3 10h2.1M4.1 4.1l1.5 1.5M14.4 14.4l1.5 1.5M4.1 15.9l1.5-1.5M14.4 5.6l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      <span class="header-user"><span class="sr-only">Signed in as </span><strong>admin</strong> · admin</span>
+      <form class="header-logout" method="post" action="/admin/logout">
         <input type="hidden" name="_csrf" value="test-csrf">
         <input type="hidden" name="_ui" value="1">
-        <button class="small ghost" type="submit">Log out</button>
+        <button class="header-button" type="submit">Log out</button>
       </form>
     </div>
-    <nav class="mainnav" aria-label="Main">
-      <a href="/admin">Dashboard</a>
-      <a href="/admin/entries">Entries</a>
-      <a href="/admin/review" class="active" aria-current="page">Review</a>
-      <a href="/admin/types">Types</a>
-      <a href="/admin/keys">Keys</a>
-      <a href="/admin/checks">Checks</a>
-      <a href="/admin/changelog">Changelog</a>
-      <a href="/admin/audit">Audit</a>
-      <a href="/admin/tokens">Tokens</a>
-      <a href="/admin/settings">Settings</a>
-    </nav>
   </div>
 </header>
-<main id="main" tabindex="-1">
-
-
+<main id="main" class="page" tabindex="-1">
+<div class="page-alerts"></div>
 
 <div class="page-head">
-  <div class="grow">
-    <div class="muted small">Change <span class="mono">chg_01arz3ndektsv4rrffq69g5faz</span></div>
-    <h1>Reflected XSS, revised <span class="badge status-pending">pending</span></h1>
+  <div class="page-head-text">
+    <p class="eyebrow"><a href="/admin/review">Review</a> · change <span class="ident">chg_01arz3ndektsv4rrffq69g5faz</span></p>
+    <h1>Reflected XSS, revised <span class="status status-pending">pending</span></h1>
     <p class="subtitle">Revise the title</p>
-    <p class="muted small">by golden · created 2026-11-28 12:00 UTC · updated 2026-11-28 12:00 UTC</p>
+    <div class="meta mt-xxs"><span>by golden</span><span>created 2026-11-28 12:00 UTC</span><span>updated 2026-11-28 12:00 UTC</span></div>
     
     
   </div>
@@ -68,39 +72,39 @@
 
 
 
-
-<div class="grid side">
-  <div class="grid">
-    <section class="card">
-      <h2>Diff</h2>
-      
-      <div class="op mb-lg">
-        <div class="row mb-xs">
-          <span class="badge tag">set</span>
-          <strong><a href="/admin/entries/reflected-xss">Reflected XSS, revised</a></strong>
-          <span class="muted small">report-finding · <span class="mono">reflected-xss</span></span>
-        </div>
+<div class="layout-split">
+  <div class="column">
+    <section class="widget" aria-labelledby="w-diff">
+      <div class="widget-header"><h2 id="w-diff">Diff</h2><span class="count">1 op(s)</span></div>
+      <div class="widget-content">
         
-        <div class="table-wrap"><table class="diff-table">
-          <thead><tr><th>Member</th><th>Change</th></tr></thead>
-          <tbody><tr>
-            <td class="mono nowrap">title</td>
-            <td>
-              
-                <div class="value-diff"><div class="before"><span class="marker">−</span> Reflected XSS</div><div class="after"><span class="marker">+</span> Reflected XSS, revised</div></div>
-              
-            </td>
-          </tr><tr>
-            <td class="mono nowrap">summary</td>
-            <td>
-              
-                <div class="value-diff"><div class="before"><span class="marker">−</span> (empty)</div><div class="after"><span class="marker">+</span> A revised summary.</div></div>
-              
-            </td>
-          </tr></tbody>
-        </table></div>
-        
-        <details class="mt-xs"><summary>Rendered preview</summary><div class="prose preview-pane"><h1>Reflected XSS, revised</h1>
+        <div class="op">
+          <div class="op-head">
+            <span class="tag op">set</span>
+            <a class="item-title" href="/admin/entries/reflected-xss">Reflected XSS, revised</a>
+            <span class="meta"><span>report-finding</span><span>reflected-xss</span></span>
+          </div>
+          
+          <div class="table-wrap"><table class="diff-table">
+            <thead><tr><th>Member</th><th>Change</th></tr></thead>
+            <tbody><tr>
+              <td>title</td>
+              <td>
+                
+                  <div class="value-diff"><div class="before"><span class="marker">−</span> Reflected XSS</div><div class="after"><span class="marker">+</span> Reflected XSS, revised</div></div>
+                
+              </td>
+            </tr><tr>
+              <td>summary</td>
+              <td>
+                
+                  <div class="value-diff"><div class="before"><span class="marker">−</span> (empty)</div><div class="after"><span class="marker">+</span> A revised summary.</div></div>
+                
+              </td>
+            </tr></tbody>
+          </table></div>
+          
+          <details class="mt-xs"><summary>Rendered preview</summary><div class="prose preview-pane"><h1>Reflected XSS, revised</h1>
 <p>A revised summary.</p>
 <h2>Severity</h2>
 <p>high</p>
@@ -109,62 +113,72 @@
 <h2>Remediation</h2>
 <p>Remediate it.</p>
 </div></details>
-      </div>
-      
-      <details><summary>Unified text diff</summary><pre class="diff">--- reflected-xss
+        </div>
+        
+        <details class="mt-xs"><summary>Unified text diff</summary><pre class="diff">--- reflected-xss
 &#43;&#43;&#43; reflected-xss
 -title: &#34;Reflected XSS&#34;
 &#43;title: &#34;Reflected XSS, revised&#34;
 -summary: &#34;&#34;
 &#43;summary: &#34;A revised summary.&#34;
 </pre></details>
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Checks</h2>
-      
+    <section class="widget" aria-labelledby="w-checks">
+      <div class="widget-header"><h2 id="w-checks">Checks</h2></div>
+      <div class="widget-content">
+        
 <div id="checks-panel" hx-get="/admin/changes/chg_01arz3ndektsv4rrffq69g5faz/checks" hx-trigger="every 2s" hx-swap="outerHTML">
-  <div class="spread"><span class="muted small" role="status" aria-live="polite">waiting for the check worker</span><span class="muted small">polling… <a href="">refresh</a></span></div>
+  <div class="checks-summary"><span role="status" aria-live="polite">waiting for the check worker</span><span class="spacer"></span><span class="small">polling… <a href="">refresh</a></span></div>
   
 </div>
 
+      </div>
     </section>
   </div>
 
-  <aside class="grid">
-    <section class="card">
-      <h2>Structure</h2>
-      <p><span class="badge status-passed">valid</span> Structurally valid against the current knowledge base.</p>
-      
-      
+  <div class="column">
+    <section class="widget" aria-labelledby="w-structure">
+      <div class="widget-header"><h2 id="w-structure">Structure</h2></div>
+      <div class="widget-content">
+        <p><span class="status status-valid">valid</span> Structurally valid against the current knowledge base.</p>
+        
+        
 
 
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Decision</h2>
-      <p class="muted small">Approval is available when the change is ready and the token has the review scope. Current status: pending.</p>
+    <section class="widget" aria-labelledby="w-decision">
+      <div class="widget-header"><h2 id="w-decision">Decision</h2></div>
+      <div class="widget-content">
+        <p class="muted">Approval is available when the change is ready and the token has the review scope. Current status: pending.</p>
 
-      
+        
+      </div>
     </section>
 
     
     <details class="disclosure force-dialog">
       <summary>Force this change…</summary>
-      <p class="small"><strong>Force does not bypass structural validation.</strong> Policy checks do not gate this change: they run after apply and their problems are attached. A change that fails the secrets check can publish a secret, and a revert does not un-publish it.</p>
-      
-      <form method="post" action="/admin/changes/chg_01arz3ndektsv4rrffq69g5faz/force" class="stack">
-        <input type="hidden" name="_csrf" value="test-csrf">
-        <input type="hidden" name="_ui" value="1">
-        <div class="field required"><label for="force-reason">Reason</label><textarea id="force-reason" name="reason" rows="3" required placeholder="Why is force justified?"></textarea></div>
-        <div class="checkline"><input id="force-ack" type="checkbox" name="ack" value="1" required><label for="force-ack">I understand the risk and accept that policy checks will not gate this change.</label></div>
-        <button class="danger" type="submit">Force apply</button>
-      </form>
+      <div class="stack">
+        <p><strong>Force does not bypass structural validation.</strong> Policy checks do not gate this change: they run after apply and their problems are attached. A change that fails the secrets check can publish a secret, and a revert does not un-publish it.</p>
+        
+        <form method="post" action="/admin/changes/chg_01arz3ndektsv4rrffq69g5faz/force" class="stack">
+          <input type="hidden" name="_csrf" value="test-csrf">
+          <input type="hidden" name="_ui" value="1">
+          <div class="field required"><label for="force-reason">Reason</label><textarea id="force-reason" name="reason" rows="3" required placeholder="Why is force justified?"></textarea></div>
+          <div class="checkline"><input id="force-ack" type="checkbox" name="ack" value="1" required><label for="force-ack">I understand the risk and accept that policy checks will not gate this change.</label></div>
+          <button class="danger" type="submit">Force apply</button>
+        </form>
+      </div>
     </details>
     
-  </aside>
+  </div>
 </div>
 
 </main>
+<footer class="footer"><span>kb 0.0.0-dev</span><span>example.com</span></footer>
 </body>
 </html>

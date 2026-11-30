@@ -1,47 +1,53 @@
 {{define "changelog"}}{{template "head" .}}{{with .Data}}
-<div class="page-head">
-  <div class="grow"><h1>Changelog</h1><p class="subtitle">Applied changes in sequence order. This is the client-visible <span class="mono">kb log</span> stream.</p></div>
-</div>
-<section class="card flush">
-  {{if .Entries}}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Seq</th><th>When</th><th>Author</th><th>Action</th><th>Entry</th><th>Message</th></tr></thead>
-    <tbody>{{range .Entries}}<tr>
-      <td class="mono">{{.Sequence}}</td>
-      <td class="nowrap muted small">{{.Time | shorttime}}</td>
-      <td class="nowrap">{{.Author.Name}}</td>
-      <td class="nowrap">{{.Action}}{{if .Forced}} <span class="badge forced">forced</span>{{end}}</td>
-      <td><a href="/admin/entries/{{.Slug}}">{{.Slug}}</a>{{if .Title}}<span class="sub">{{.Title}}</span>{{end}}</td>
-      <td><a href="/admin/changes/{{.ChangeID}}" class="mono small">{{.ChangeID | truncate 20}}</a><span class="sub">{{.Message}}</span></td>
-    </tr>{{end}}</tbody>
-  </table></div>
-  {{else}}<div class="empty"><h2>No applied changes</h2><p>Approved changes appear here.</p></div>{{end}}
+<section class="widget" aria-labelledby="w-changelog">
+  <div class="widget-header">
+    <h1 id="w-changelog">Changelog</h1>
+    <span class="count">applied changes in sequence order · the <code>kb log</code> stream</span>
+  </div>
+  <div class="widget-content flush">
+    {{if .Entries}}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Seq</th><th>Entry</th><th>Action</th><th>Change</th><th>Author</th><th>When</th></tr></thead>
+      <tbody>{{range .Entries}}<tr>
+        <td class="highlight">{{.Sequence}}</td>
+        <td class="title"><a href="/admin/entries/{{.Slug}}">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a><span class="sub">{{.Slug}}</span></td>
+        <td class="nowrap">{{.Action}}{{if .Forced}} {{template "status" "forced"}}{{end}}</td>
+        <td><a href="/admin/changes/{{.ChangeID}}">{{.ChangeID | truncate 20}}</a><span class="sub">{{.Message}}</span></td>
+        <td class="nowrap">{{.Author.Name}}</td>
+        <td class="nowrap muted small">{{.Time | shorttime}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}<div class="empty"><h3>No applied changes</h3><p>Approved changes appear here.</p></div>{{end}}
+  </div>
 </section>
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "audit"}}{{template "head" .}}{{with .Data}}
-<div class="page-head">
-  <div class="grow"><h1>Audit</h1><p class="subtitle">Append-only security and configuration events. Admin-only.</p></div>
-</div>
-<form class="toolbar card mb" method="get" action="/admin/audit">
-  <div class="field grow"><label for="actor">Actor</label><input id="actor" type="search" name="actor" value="{{.Actor}}" placeholder="token name or ID"></div>
-  <div class="field grow"><label for="action">Action</label><input id="action" type="search" name="action" value="{{.Action}}" placeholder="change.force"></div>
-  <div class="field grow"><label for="target">Subject</label><input id="target" type="search" name="target" value="{{.Target}}" placeholder="chg_… or a type name"></div>
-  <div class="actions"><button type="submit">Filter</button><a class="button ghost" href="/admin/audit">Reset</a></div>
-</form>
-<section class="card flush">
-  {{if .Entries}}
-  <div class="table-wrap"><table>
-    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th><th>Request</th></tr></thead>
-    <tbody>{{range .Entries}}<tr>
-      <td class="nowrap muted small">{{.Time | shorttime}}</td>
-      <td>{{.ActorName}}<span class="sub mono small">{{.ActorID}}</span></td>
-      <td class="mono small">{{.Action}}</td>
-      <td class="mono small">{{.Target}}</td>
-      <td class="small">{{if .Detail}}{{.Detail | truncate 120}}{{else}}<span class="muted">—</span>{{end}}</td>
-      <td class="mono small muted">{{.RequestID}}</td>
-    </tr>{{end}}</tbody>
-  </table></div>
-  {{else}}<div class="empty"><p>No audit events match.</p></div>{{end}}
+<section class="widget" aria-labelledby="w-audit">
+  <div class="widget-header">
+    <h1 id="w-audit">Audit</h1>
+    <span class="count">append-only security and configuration events</span>
+  </div>
+  <div class="widget-content flush">
+    <form class="toolbar" method="get" action="/admin/audit">
+      <div class="field grow"><label for="actor">Actor</label><input id="actor" type="search" name="actor" value="{{.Actor}}" placeholder="token name or ID"></div>
+      <div class="field grow"><label for="action">Action</label><input id="action" type="search" name="action" value="{{.Action}}" placeholder="change.force"></div>
+      <div class="field grow"><label for="target">Subject</label><input id="target" type="search" name="target" value="{{.Target}}" placeholder="chg_… or a type name"></div>
+      <div class="actions"><button type="submit">Filter</button><a class="button ghost" href="/admin/audit">Reset</a></div>
+    </form>
+    {{if .Entries}}
+    <div class="table-wrap"><table>
+      <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th><th>Request</th></tr></thead>
+      <tbody>{{range .Entries}}<tr>
+        <td class="nowrap muted small">{{.Time | shorttime}}</td>
+        <td class="highlight">{{.ActorName}}<span class="sub">{{.ActorID}}</span></td>
+        <td class="highlight">{{.Action}}</td>
+        <td>{{.Target}}</td>
+        <td class="small break">{{if .Detail}}{{.Detail | truncate 120}}{{else}}<span class="subdue">—</span>{{end}}</td>
+        <td class="small muted">{{.RequestID}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}<div class="empty"><p>No audit events match.</p></div>{{end}}
+  </div>
 </section>
 {{end}}{{template "foot" .}}{{end}}
