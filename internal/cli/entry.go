@@ -84,43 +84,9 @@ func runEntryGet(c *Context) int {
 	}
 	s.publishedOnly = c.Flags.Bool("published-only")
 	s.pendingOnly = status == string(domain.StatusPending)
-	var entries []*domain.Entry
-	failed := false
-	if len(c.Args) > 0 {
-		seen := map[string]bool{}
-		for _, ref := range c.Args {
-			e, p, err := s.entry(ref)
-			if err != nil {
-				return c.Report(err)
-			}
-			if p != nil {
-				c.Problem(*p)
-				failed = true
-				continue
-			}
-			if !seen[e.ID] {
-				seen[e.ID] = true
-				entries = append(entries, e)
-			}
-		}
-	} else {
-		var err error
-		if entries, err = s.entries(f); err != nil {
-			return c.Report(err)
-		}
-		if s.offline {
-			for _, typ := range uniqueStrings(f.Types) {
-				if _, p, err := s.typeDef(typ); err != nil {
-					return c.Report(err)
-				} else if p != nil {
-					c.Problem(*p)
-					failed = true
-				}
-			}
-		}
-	}
-	if !s.offline {
-		s.keepEntries(entries)
+	entries, failed, code := c.readSelection(s, f)
+	if code != ExitOK {
+		return code
 	}
 	if !s.publishedOnly && !s.pendingOnly {
 		c.warnPending(entries)
@@ -147,6 +113,51 @@ func runEntryGet(c *Context) int {
 		return ExitProblems
 	}
 	return ExitOK
+}
+
+// readSelection reads the entries named, or the filter's selection. It
+// reports problems and returns failed for names it skipped; code is non-zero
+// when the read itself could not be done. entry get and render share it.
+func (c *Context) readSelection(s *source, f cache.Filter) ([]*domain.Entry, bool, int) {
+	failed := false
+	var entries []*domain.Entry
+	if len(c.Args) > 0 {
+		seen := map[string]bool{}
+		for _, ref := range c.Args {
+			e, p, err := s.entry(ref)
+			if err != nil {
+				return nil, false, c.Report(err)
+			}
+			if p != nil {
+				c.Problem(*p)
+				failed = true
+				continue
+			}
+			if !seen[e.ID] {
+				seen[e.ID] = true
+				entries = append(entries, e)
+			}
+		}
+	} else {
+		var err error
+		if entries, err = s.entries(f); err != nil {
+			return nil, false, c.Report(err)
+		}
+		if s.offline {
+			for _, typ := range uniqueStrings(f.Types) {
+				if _, p, err := s.typeDef(typ); err != nil {
+					return nil, false, c.Report(err)
+				} else if p != nil {
+					c.Problem(*p)
+					failed = true
+				}
+			}
+		}
+	}
+	if !s.offline {
+		s.keepEntries(entries)
+	}
+	return entries, failed, ExitOK
 }
 
 // warnPending is the one line that tells a reader (or a pipeline author)

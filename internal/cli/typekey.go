@@ -87,6 +87,7 @@ func keyGetCommand() *Command {
 		Usage:   "key get [<name>...]",
 		Output:  "records",
 		Roles:   []string{"source"},
+		Args:    CompleteKey,
 		Notes: "Prints a kb-key record per key definition named, or every one: the input path that extracts it from " +
 			"scanner records, its normalisation and its pattern. Key definitions are admin configuration; kb only " +
 			"reads them. Online reads are written through to the cache; --offline reads the cache.",

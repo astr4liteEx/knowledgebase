@@ -210,13 +210,37 @@ kb match --key <name> --type <t> [--emit <name>] [--input-field <path>]
          [<file>...]
 ```
 
-- Reads records or values from files/stdin.
-- Groups by the key, looks up entries in one batch and emits the chosen
-  projection per entry (default `kb-entry`).
-- `--report-missing` emits a warning per unmatched value; `--require-all`
-  makes them errors.
-- `--dedupe` collapses byte-identical inputs.
-- `--offline` uses the cache; otherwise the server is the source.
+- `--key` and `--type` are required; there is no guessing by key name alone.
+- Reads records or values from the files named or stdin. Each source is
+  detected on its own: the first non-blank byte `{` means JSON Lines
+  records, otherwise lines are values. A line that is a complete JSON scalar
+  is decoded, so `jq .plugin_id` works without `-r`; `--input` overrides the
+  detection. `--input-field` overrides the key's `input` path for records.
+- Extracts the key value, normalises it with the key definition and checks
+  its pattern. A non-scalar (an array or object) is a `key` problem with a
+  hint to explode it with jq first; a missing or empty value is a warning.
+  A malformed line is an `input` problem; both make the exit 1, and the
+  other inputs still come out.
+- Groups by the normalised value in first-seen order; `--dedupe` collapses
+  byte-identical input lines. One entry is emitted once, with every matching
+  input in first-seen order.
+- Looks up every distinct value in batches of 10,000: online one
+  `POST /lookup` per batch, offline the cache's indexed lookup. An entry
+  with several matching key values gets all their inputs.
+- `--emit kb-entry` (the default) prints the entry record with a `matched`
+  member listing the key values; a pending view also carries the overlay's
+  `status`/`pending_change` and a `pending` flag. `--emit <type emit>`
+  projects it with `.entry`, `.inputs` (the raw objects or value strings)
+  and `.input`.
+- Your own pending entries are merged in and marked, with one warning;
+  `--published-only` leaves them out. A bare-value stream gives an emit that
+  reads hosts no targets; kb says so in one note.
+- A value with no entry is quiet by default with one stderr summary;
+  `--report-missing` makes each a warning problem, `--require-all` an error,
+  and `--quiet` drops the summary, the missing warnings and the pending
+  warning, never errors.
+- `--offline` uses the cache and gives the same records as an online run
+  after `kb sync`; otherwise the server is the source.
 
 ### `kb render`
 
@@ -226,18 +250,28 @@ kb render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
           [--out <file>] [--offline] [--include-pending|--published-only]
 ```
 
-- Selects entries like `entry get`.
+- Selects entries by name or with the same filters as `entry get` (no
+  `--sort` or `--limit`): type then slug order.
 - `--format` defaults to the type's default; `json` prints `kb-entry` records,
-  all other formats print rendered documents.
+  all other formats print rendered documents. `--format json` needs no type
+  definition and always works across types.
 - If the selection spans types and no `--format` is given, every selected type
-  must share the same default; otherwise it is a usage error. `--format json`
-  always works across types.
+  must share the same default; otherwise it is a usage error. With an
+  entry-scope format the selection renders one document per entry, in
+  selection order; a selection-scope format needs one type, and a selection
+  spanning types with one is a usage error.
 - With several entries and an entry-scope format, documents are concatenated
   with one blank line; selection-scope formats get one document.
-- `--out` writes atomically; stdout otherwise.
+- `--out` writes atomically (a temporary file renamed into place, an existing
+  file's mode kept); stdout otherwise. Nothing is written if any entry fails
+  to render or a named entry or type is missing: render is all or nothing.
+- An unknown format or a type without it is a `render` problem, exit 1.
 - `--json` on a non-json format emits `kb-render` records
-  (`{entry_id, format, content}`) for automation.
-- An unknown format or a type without it is a data problem, exit 1.
+  (`{entry_id, format, content}`) for automation: one per entry for an
+  entry-scope format, and one for a selection document, named by its first
+  entry. `--json` with `--format json` is still the `kb-entry` records.
+- Your own pending entries are included and warned about; `--published-only`
+  leaves them out.
 
 ### `kb type` and `kb key`
 
@@ -434,8 +468,9 @@ network:
 - stdout carries records only; JSON Lines when piped or `--json`.
 - On a TTY, `entry get`, `change get`, `type get`, `key get`, `log`, `status`,
   `sync`, `server info`/`login` and `cache verify`/`clear` draw tables or
-  details. `render` writes the document (that is its purpose). `table` draws
-  any records.
+  details. `render` writes the document (that is its purpose). `match` is a
+  pipeline source, so its records stay JSON Lines on a terminal too. `table`
+  draws any records.
 - Records are one complete line, LF, deterministic; unknown members are
   preserved when passing records through.
 - stderr messages: `kb: <path>:<line>:<column>: [warning: ]<message>`, with
@@ -480,8 +515,12 @@ extension's. `KB_BIN` is set to the running binary. Every extension answers
 `"output":"records"` has its output drawn as kb tables, unless `--json`,
 `--help`, `--describe` or a non-terminal stdout is in play.
 
-A starter `kb-stats` ships as the template. It counts entries by type and tag
-using `kb entry get --json` and jq 1.7.
+A starter `kb-stats` ships as the template. It reads `kb-entry` records from
+the files named or stdin (usually `kb entry get --json`), refuses a terminal
+stdin with exit 2, needs jq 1.7 (exit 3 when it is missing or older), and
+counts entries by type and tag. `--json` prints one `kb-stats` record with
+the entries, types and tags. `scripts/check.sh` and a pseudo-terminal test
+cover it; step 13 installs it.
 
 ## Conformance checklist
 

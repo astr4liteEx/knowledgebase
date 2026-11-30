@@ -234,7 +234,7 @@ func runCommand(ctx context.Context, env *Env, cmd *Command, args []string) int 
 		return ExitUsage
 	}
 	jsonOut := flags.Bool("json")
-	tables := env.StdoutTTY && !jsonOut && cmd.Output == "records"
+	tables := env.StdoutTTY && !jsonOut && cmd.Output == "records" && !cmd.NoTables
 	c := &Context{
 		Ctx: ctx, Env: env, Cmd: cmd, Args: positional, Flags: flags,
 		Out:  newOutput(env.Stdout, env.stdoutStyle(), tables),

@@ -223,6 +223,8 @@ type Overlay struct {
 	views map[string]*domain.Entry
 	// removed is an entry a pending remove hides, with its change ID.
 	removed map[string]string
+	// kinds is the last op that touched each entry.
+	kinds map[string]domain.OpKind
 	// changes is the change that last touched each entry.
 	changes map[string]string
 	// slugs finds a pending add by slug.
@@ -239,7 +241,8 @@ func (c *Cache) Overlay(ctx context.Context) (*Overlay, error) {
 	}
 	o := &Overlay{
 		views: map[string]*domain.Entry{}, removed: map[string]string{},
-		changes: map[string]string{}, slugs: map[string]string{},
+		kinds: map[string]domain.OpKind{}, changes: map[string]string{},
+		slugs: map[string]string{},
 	}
 	for _, change := range changes {
 		for _, op := range change.Ops {
@@ -250,6 +253,7 @@ func (c *Cache) Overlay(ctx context.Context) (*Overlay, error) {
 				}
 				view := pendingView(op.After, change.ID)
 				o.views[view.ID] = view
+				o.kinds[view.ID] = domain.OpAdd
 				o.changes[view.ID] = change.ID
 				o.slugs[view.Slug] = view.ID
 				o.added = append(o.added, view.ID)
@@ -260,6 +264,7 @@ func (c *Cache) Overlay(ctx context.Context) (*Overlay, error) {
 				}
 				view := pendingView(op.After, change.ID)
 				o.views[view.ID] = view
+				o.kinds[view.ID] = domain.OpSet
 				o.changes[view.ID] = change.ID
 				delete(o.removed, view.ID)
 			case domain.OpRemove:
@@ -268,6 +273,7 @@ func (c *Cache) Overlay(ctx context.Context) (*Overlay, error) {
 				}
 				delete(o.views, op.EntryID)
 				delete(o.changes, op.EntryID)
+				o.kinds[op.EntryID] = domain.OpRemove
 				o.removed[op.EntryID] = change.ID
 			}
 		}
@@ -322,6 +328,14 @@ func (o *Overlay) Has(id string) bool {
 	}
 	_, ok := o.removed[id]
 	return ok
+}
+
+// Kind is the last op the overlay applied to an entry: add, set or remove.
+func (o *Overlay) Kind(id string) domain.OpKind {
+	if o == nil {
+		return ""
+	}
+	return o.kinds[id]
 }
 
 // Change is the change that last touched an entry.

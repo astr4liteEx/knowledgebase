@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# kb-stats: count entries by type and tag. Part of kb; needs bash and jq 1.7
+# or later. It reads kb-entry records, usually from kb entry get --json.
+set -uo pipefail
+VERSION=0.0.0-dev # release.sh stamps the release's version
+NAME=kb-stats
+
+describe() {
+	cat <<EOF
+{"summary":"Count entries by type and tag","usage":"kb stats [--json] [<file>...] (or kb-entry records on stdin)","version":"$VERSION","input":"records","output":"text","roles":["sink"]}
+EOF
+}
+
+usage() {
+	cat <<'EOF'
+Count entries by type and tag
+
+Usage: kb stats [--json] [<file>...]   (or kb-entry records on stdin)
+
+Examples:
+  kb entry get --json | kb stats
+  kb stats entries.jsonl
+  kb entry get --type report-finding --json | kb stats --json
+
+--json prints one kb-stats record with entries, types and tags. Other record
+kinds are ignored. Malformed input is reported and exits 1.
+EOF
+}
+
+fail() { # code message
+	echo "$NAME: $2" >&2
+	exit "$1"
+}
+
+need_jq() {
+	command -v jq >/dev/null || fail 3 "needs jq 1.7 or later, and there is no jq on PATH"
+	local v
+	v=$(jq --version 2>/dev/null)
+	v=${v#jq-}
+	[[ $v =~ ^1\.([0-9]+) && ${BASH_REMATCH[1]} -ge 7 ]] || fail 3 "needs jq 1.7 or later, and this is jq $v"
+}
+
+json=0
+files=()
+while (($#)); do
+	case $1 in
+	--describe) describe; exit 0 ;;
+	-h | --help) usage; exit 0 ;;
+	--json) json=1; shift ;;
+	--) shift; files+=("$@"); break ;;
+	-?*) fail 2 "unknown flag $1 (see kb stats --help)" ;;
+	*) files+=("$1"); shift ;;
+	esac
+done
+
+if ((${#files[@]} == 0)) && [[ -t 0 ]]; then
+	fail 2 "no input: name a file, or pipe kb entry get --json in"
+fi
+need_jq
+
+if ((${#files[@]})); then
+	input=$(cat -- "${files[@]}") || fail 1 "cannot read the input"
+else
+	input=$(cat)
+fi
+
+err=$(mktemp)
+trap 'rm -f "$err"' EXIT
+if ! entries=$(jq -s '[.[] | select(.kind == "kb-entry")]' <<<"$input" 2>"$err"); then
+	fail 1 "$(head -n 1 "$err")"
+fi
+total=$(jq 'length' <<<"$entries")
+
+if ((json)); then
+	jq -c '{kind:"kb-stats",entries:length,types:(group_by(.type) | map({name: .[0].type, count: length})),tags:([.[].tags[]?] | group_by(.) | map({name: .[0], count: length}))}' <<<"$entries"
+	exit 0
+fi
+
+if ((total == 0)); then
+	echo "0 entries"
+	exit 0
+fi
+printf '%-28s %7s\n' TYPE ENTRIES
+jq -r '.[].type' <<<"$entries" | sort | uniq -c | while read -r count type; do
+	printf '%-28s %7d\n' "$type" "$count"
+done
+if ((total == 1)); then
+	word=entry
+else
+	word=entries
+fi
+printf '\n%d %s\n' "$total" "$word"
+if jq -e 'any(.[]; (.tags | length) > 0)' <<<"$entries" >/dev/null; then
+	printf '\n%-28s %7s\n' TAG ENTRIES
+	jq -r '.[] | .tags[]?' <<<"$entries" | sort | uniq -c | while read -r count tag; do
+		printf '%-28s %7d\n' "$tag" "$count"
+	done
+fi

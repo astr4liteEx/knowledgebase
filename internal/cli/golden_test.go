@@ -19,13 +19,29 @@ import (
 // UPDATE_GOLDEN=1 rewrites them. A golden change is a contract change:
 // review the diff and update the design and schemas with it.
 type goldenRun struct {
-	name  string
-	args  []string
-	stdin string
-	tty   bool
+	name string
+	args []string
+	// stdin or stdinFile is the run's input; a file keeps a larger fixture
+	// out of Go source.
+	stdin     string
+	stdinFile string
+	tty       bool
 	// text is stdout that is not records, such as help.
 	text bool
 	code int
+}
+
+// input reads the run's input, from the string or the file.
+func (r goldenRun) input(t *testing.T) string {
+	t.Helper()
+	if r.stdinFile == "" {
+		return r.stdin
+	}
+	data, err := os.ReadFile(r.stdinFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
 
 // goldenInput mixes kinds kb draws, a kind it does not, a malformed line,
@@ -93,7 +109,7 @@ func goldenEnv(t *testing.T, tty bool) *testEnv {
 func goldenOutput(t *testing.T, run goldenRun) (stdout, stderr string) {
 	t.Helper()
 	te := goldenEnv(t, run.tty)
-	te.stdin = strings.NewReader(run.stdin)
+	te.stdin = strings.NewReader(run.input(t))
 	r := te.run(run.args...)
 	if r.code != run.code {
 		t.Fatalf("%s: exit %d, want %d\nstdout:\n%s\nstderr:\n%s", run.name, r.code, run.code, r.stdout, r.stderr)
@@ -275,6 +291,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 	}
 	files = append(files, serverGoldenFiles()...)
 	files = append(files, serverWriteGoldenFiles()...)
+	files = append(files, serverPipelineGoldenFiles()...)
 	seen := map[string]bool{}
 	for _, file := range files {
 		content := readGolden(t, file)
@@ -317,7 +334,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 	}
 	for _, kind := range []string{
 		"problem", "version", "command", "kb-config", "kb-entry", "kb-type", "kb-key", "kb-revision",
-		"kb-log", "kb-status", "kb-sync", "kb-server-info", "kb-cache",
+		"kb-log", "kb-status", "kb-sync", "kb-server-info", "kb-cache", "kb-render", "finding",
 	} {
 		if !seen[kind] {
 			t.Errorf("no golden holds a %s record", kind)

@@ -1,0 +1,7 @@
+% git
+# Show the current branch
+git branch --show-current
+
+% git, web
+# show the log as a graph
+git log --graph --oneline

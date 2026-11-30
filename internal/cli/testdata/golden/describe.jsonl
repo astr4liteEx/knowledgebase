@@ -27,6 +27,8 @@
 {"summary":"List the commands, built in and on PATH, or show one command's help","usage":"kb help [<command>]","version":"0.0.0-dev","output":"records","roles":["source"]}
 {"summary":"Print key definitions","usage":"kb key get [<name>...]","version":"0.0.0-dev","output":"records","roles":["source"]}
 {"summary":"Print the changelog of applied changes, newest first","usage":"kb log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <type>] [--limit <n>]","version":"0.0.0-dev","output":"records","roles":["source"]}
+{"summary":"Turn scanner records or values into the entries their keys point at","usage":"kb match --key <key> --type <type> [--emit <name>] [--input records|values] [--input-field <path>] [--dedupe] [--report-missing] [--require-all] [--quiet] [--include-pending|--published-only] [<file>...]","version":"0.0.0-dev","output":"records","roles":["source"]}
+{"summary":"Render selected entries as a document, or as records with --json","usage":"kb render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--format <name>] [--out <file>] [--include-pending|--published-only]","version":"0.0.0-dev","output":"<format>","roles":["source"]}
 {"summary":"Show the server, its versions and who you are logged in as","usage":"kb server info","version":"0.0.0-dev","output":"records","roles":["source"]}
 {"summary":"Log in to a kb-server and remember it","usage":"kb server login [--url <url>] [--token-file <file>]","version":"0.0.0-dev","output":"records"}
 {"summary":"Forget the token","usage":"kb server logout [--yes]","version":"0.0.0-dev"}

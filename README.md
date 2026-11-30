@@ -13,7 +13,7 @@
 </div>
 
 > [!IMPORTANT]
-> This repository is in implementation, against the locked design in [`.design/`](.design/README.md) and the steps in [`.build/`](.build/README.md). `kb-server` serves the read, change and check API and the admin UI, takes scheduled and manual backups, restores, exports and imports. `kb` logs in, reads, syncs and caches, proposes changes, and follows and reviews them; `match` and `render` are still to come. Nothing is released yet.
+> This repository is in implementation, against the locked design in [`.design/`](.design/README.md) and the steps in [`.build/`](.build/README.md). `kb-server` serves the read, change and check API and the admin UI, takes scheduled and manual backups, restores, exports and imports. `kb` logs in, reads, syncs and caches, proposes changes, follows and reviews them, matches scanner records to entries and renders them. Packaging, release and hardening are still to come. Nothing is released yet.
 
 `kb` is a central store for knowledge that other tools reuse: report finding and page text, scanner-to-report correlations, and command cheatsheets for tools such as [navi](https://github.com/denisidoro/navi) and [Arsenal](https://github.com/Orange-Cyberdefense/arsenal). A server holds the data, its admin UI and its review pipeline. A CLI queries it, caches it and proposes changes, and emits records that chain with [rpt](https://github.com/astr4liteEx/rpt), [nessie](https://github.com/astr4liteEx/nessie) and [themis](https://github.com/astr4liteEx/themis).
 
@@ -56,11 +56,14 @@ terminal.
 | `kb entry add`, `set`, `unset`, `remove`, `revert` | Proposes changes: new entries from records or flags, one value, cleared fields, removals with `--cleanup`, and a revert to a revision |
 | `kb change get` | Lists your changes, the review queue (`--review`) or every author's (`--all`); one change in detail with its diff and checks |
 | `kb change withdraw`, `recheck`, `approve`, `reject`, `force` | Stops, re-runs, approves, rejects or forces a change; force needs the scope and a reason |
+| `kb match --key <name> --type <t> [--emit finding]` | Turns scanner records or bare values into the entries their keys point at, with every matching input for an emit; your pending entries are included and marked |
+| `kb render [<id\|slug>...] [--format navi\|arsenal\|json] [--out <file>]` | Renders selected entries with a type's templates, concatenating entry documents or writing one selection document; `--json` gives records and `--out` writes atomically |
 | `kb entry history <id\|slug>` | Lists an entry's revisions |
 | `kb type get`, `kb key get` | Print type and key definitions |
 | `kb log [--since 7d]` | Prints the changelog of applied changes |
 | `kb status` | Shows the server's health, the cache's cursor and age, and pending changes |
 | `kb cache verify` / `kb cache clear` | Checks and empties the cache; never drops pending changes quietly |
+| `kb stats` (extension) | Counts entries by type and tag from `kb entry get --json`; the starter `kb-<name>` extension |
 
 ```sh
 kb server login --url https://kb.example.test
@@ -72,6 +75,10 @@ kb entry set --wait reflected-xss content.remediation "Encode output in context.
 kb change get                       # ready, blocked or still checking
 kb change approve chg_... --note "clearer"
 kb sync                             # the overlay becomes the published entry
+
+kb render --type command --format navi > commands.cheat
+kb render --type command --format arsenal --out commands.yml
+cat results.jsonl | kb match --key nessus.plugin_id --type report-finding --emit finding
 ```
 
 An unreachable server is exit 3 with a hint, never a silent fall back to the
@@ -112,8 +119,8 @@ The toolchain is Go 1.27. From the repository root:
 scripts/check.sh
 ```
 
-At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, backups, restore drills, the export golden and import round trips, settings, the client's cache, sync, read, write and review commands against a real server with their goldens, a pseudo-terminal login, and a static build of both binaries with the client's conformance basics. Later steps add the match and render tests and the container smoke test.
+At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, backups, restore drills, the export golden and import round trips, settings, the client's cache, sync, read, write and review commands, `kb match` and `kb render` with the Nessus-to-rpt pipeline and their goldens, the starter `kb-stats` extension, a pseudo-terminal login, and a static build of both binaries with the client's conformance basics. Later steps add the container and release smoke tests and the conformance pass.
 
 ## Status
 
-The next work is build step 12 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.
+The next work is build step 13 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.

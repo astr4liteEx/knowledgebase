@@ -207,7 +207,7 @@ func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) (
 			out = append(out, candidate{k.path, k.help})
 		}
 		return out, directiveNoFiles
-	case CompleteType, CompleteTag, CompleteEntry, CompleteChange, CompleteFormat, CompleteEmit:
+	case CompleteType, CompleteKey, CompleteTag, CompleteEntry, CompleteChange, CompleteFormat, CompleteEmit:
 		return cacheCandidates(ctx, env, kind, cur), directiveNoFiles
 	case CompleteStatus:
 		var out []candidate
@@ -249,6 +249,8 @@ func cacheCandidates(ctx context.Context, env *Env, kind Complete, cur string) [
 	switch kind {
 	case CompleteType:
 		found, err = ch.TypeCandidates(ctx)
+	case CompleteKey:
+		found, err = ch.KeyCandidates(ctx)
 	case CompleteTag:
 		found, err = ch.TagCandidates(ctx)
 	case CompleteEntry:

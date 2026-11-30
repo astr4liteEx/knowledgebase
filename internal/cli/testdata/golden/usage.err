@@ -10,6 +10,8 @@ commands:
   help       List the commands, built in and on PATH, or show one command's help
   key        Read key definitions
   log        Print the changelog of applied changes, newest first
+  match      Turn scanner records or values into the entries their keys point at
+  render     Render selected entries as a document, or as records with --json
   server     Log in to a kb-server and show it
   status     Show the server's health, the cache and the pending changes
   sync       Bring the cache up to date with the server

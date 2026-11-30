@@ -583,3 +583,64 @@ func TestBusyCacheFailsFast(t *testing.T) {
 		t.Fatalf("busy write = %v after %s", err, time.Since(start))
 	}
 }
+
+func TestLookupAndKeyCandidates(t *testing.T) {
+	c := newCache(t)
+	syncFixture(t, c)
+	matches, err := c.Lookup(ctx, "nessus.plugin_id", []string{"11219", "57608", "nope", "11219"}, "report-finding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 2 {
+		t.Fatalf("matches = %v", matches)
+	}
+	if got := matches["11219"]; len(got) != 1 || got[0].Slug != "reflected-xss" {
+		t.Fatalf("11219 = %v", got)
+	}
+	if got := matches["57608"]; len(got) != 1 || got[0].Slug != "smb-signing" {
+		t.Fatalf("57608 = %v", got)
+	}
+	if _, ok := matches["nope"]; ok {
+		t.Fatal("an unknown value is in the map")
+	}
+	// The type filter excludes another type carrying the same value.
+	if got, err := c.Lookup(ctx, "cve", []string{"CVE-2024-0001"}, "command"); err != nil || len(got) != 0 {
+		t.Fatalf("type filter = %v, %v", got, err)
+	}
+	// A full 10,000-value query fits one SQLite statement and still finds
+	// the entry.
+	many := make([]string, 10000)
+	for i := range many {
+		many[i] = fmt.Sprintf("v%d", i)
+	}
+	many[0] = "11219"
+	matches, err = c.Lookup(ctx, "nessus.plugin_id", many, "report-finding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := matches["11219"]; len(got) != 1 || got[0].Slug != "reflected-xss" {
+		t.Fatalf("10,000-value lookup = %v", got)
+	}
+	// A small batch runs several queries and still returns every value.
+	old := LookupBatch
+	LookupBatch = 1
+	t.Cleanup(func() { LookupBatch = old })
+	matches, err = c.Lookup(ctx, "nessus.plugin_id", []string{"11219", "57608"}, "report-finding")
+	if err != nil || len(matches) != 2 {
+		t.Fatalf("batched lookup = %v, %v", matches, err)
+	}
+
+	candidates, err := c.KeyCandidates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, candidate := range candidates {
+		if candidate.Name == "nessus.plugin_id" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("key candidates = %v", candidates)
+	}
+}

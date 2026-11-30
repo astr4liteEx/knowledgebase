@@ -11,7 +11,6 @@ can proceed; resolve it in the step that first needs the answer.
 | 6 | themis version pinned in the image | 0.1.0 (current release at design time); pin in `versions` with sha256 and backend set at step 13. | 13 |
 | 7 | Site name/branding in the UI | Fixed "kb" in v1; `site_name` setting is v1.1. | 07 |
 | 10 | Check problem count cap | 10,000 per run, then truncate with a problem saying so. | 06 |
-| 12 | `kb render --json` payload | Records with `{entry_id, format, content}`, not a path; `--out` is separate. | 12 |
 | 15 | Admin UI type YAML: full editor or import only? | Both: structured editor plus an Advanced YAML tab; YAML-only is not acceptable for a v1 admin. | 07 |
 | 16 | `kb-server` OpenAPI file | Hand-maintained `docs/api/openapi.yaml` generated from the shared route/DTO tests; not a runtime endpoint. | 05 |
 

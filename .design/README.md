@@ -75,7 +75,7 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The build plan starts at step 01; steps 01 through 11 are complete: the
+The build plan starts at step 01; steps 01 through 12 are complete: the
 scaffold, the shared domain model and JSON Schemas, the rendering and emit
 engine with seeded types, the SQLite server store, the read, change and check
 API with authentication, the review pipeline with the check runner, the
@@ -84,6 +84,9 @@ settings, the client foundation (`kb`'s command table, settings, API client,
 records, terminal tables and extensions), the client's reads (the SQLite
 cache, `kb sync`, read-through, `--offline`, `kb entry get|history`,
 `type get`, `key get`, `log`, `status`, `cache verify|clear` and
-`server login|info|logout`), and the client's proposals: `entry
-add|set|unset|remove|revert`, the `change` commands, the local validation and
-diff, and the pending overlay. `kb match` and `kb render` come next.
+`server login|info|logout`), the client's proposals (`entry
+add|set|unset|remove|revert`, the `change` commands, local validation and
+diff, and the pending overlay), and its pipeline commands: `kb match`,
+`kb render`, the navi and Arsenal documents, the Nessus-to-rpt pipeline and
+the starter `kb-stats` extension. Packaging, release and hardening come
+next.

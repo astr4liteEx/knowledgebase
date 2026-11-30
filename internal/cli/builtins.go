@@ -34,7 +34,7 @@ func commands() *registry {
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		helpCommand(), keyGetCommand(), logCommand(),
+		helpCommand(), keyGetCommand(), logCommand(), matchCommand(), renderCommand(),
 		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
 		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), versionCommand(),
 	} {

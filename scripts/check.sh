@@ -4,9 +4,10 @@
 #
 # The scaffold proved the module, the two entry points and the test setup.
 # Step 02 added the domain schema and golden tests, staticcheck and
-# govulncheck; steps 04-10 the store, API, check, UI, operations, client
-# foundation and client cache, sync and read tests. Later steps add container
-# and release smoke tests (13) and the conformance pass (14).
+# govulncheck; steps 04-12 the store, API, check, UI, operations, client
+# foundation, cache, sync, reads, writes, match and render tests, and the
+# starter extension. Later steps add container and release smoke tests (13)
+# and the conformance pass (14).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -75,6 +76,39 @@ awk 'BEGIN { for (i = 0; i < 200000; i++) print "{\"kind\":\"kb-key\",\"name\":\
 if ! "$tmp/kb" table <"$tmp/many.jsonl" 2>"$tmp/head.err" | head -n 1 >/dev/null || [ -s "$tmp/head.err" ]; then
 	echo "kb table | head -1 did not exit quietly:" >&2
 	cat "$tmp/head.err" >&2
+	exit 1
+fi
+
+# The starter extension: standalone, dispatched as kb stats, and listed by
+# kb help as an extension.
+echo "== starter extension"
+ext="$PWD/extensions/kb-stats"
+if [ ! -x "$ext" ]; then
+	echo "extensions/kb-stats is missing or not executable" >&2
+	exit 1
+fi
+desc=$("$ext" --describe)
+case "$desc" in
+'{"summary":'*) ;;
+*) echo "kb-stats --describe: $desc" >&2; exit 1 ;;
+esac
+ext_path="$PWD/extensions:$PATH"
+stats_input=$(printf '%s\n' '{"kind":"kb-entry","type":"note","tags":["a"]}' '{"kind":"kb-entry","type":"note","tags":["a","b"]}' '{"kind":"kb-entry","type":"command","tags":[]}')
+got=$(printf '%s\n' "$stats_input" | PATH="$ext_path" "$tmp/kb" stats)
+for want in '^note ' '^command ' '^3 entries$' '^a ' '^b '; do
+	if ! grep -q "$want" <<<"$got"; then
+		echo "kb stats lacks $want:" >&2
+		echo "$got" >&2
+		exit 1
+	fi
+done
+got=$(printf '%s\n' "$stats_input" | PATH="$ext_path" "$tmp/kb" stats --json)
+if ! grep -q '^{"kind":"kb-stats","entries":3,' <<<"$got"; then
+	echo "kb stats --json: $got" >&2
+	exit 1
+fi
+if ! PATH="$ext_path" "$tmp/kb" help --json | grep -q '"name":"stats"'; then
+	echo "kb help does not list the stats extension" >&2
 	exit 1
 fi
 

@@ -22,6 +22,8 @@
 │ help            │ builtin │ List the commands, built in and on PATH, or sho… │
 │ key get         │ builtin │ Print key definitions                            │
 │ log             │ builtin │ Print the changelog of applied changes, newest … │
+│ match           │ builtin │ Turn scanner records or values into the entries… │
+│ render          │ builtin │ Render selected entries as a document, or as re… │
 │ server info     │ builtin │ Show the server, its versions and who you are l… │
 │ server login    │ builtin │ Log in to a kb-server and remember it            │
 │ server logout   │ builtin │ Forget the token                                 │
@@ -31,4 +33,4 @@
 │ type get        │ builtin │ Print type definitions                           │
 │ version         │ builtin │ Print kb's version, its API version and its rec… │
 ╰─────────────────┴─────────┴──────────────────────────────────────────────────╯
-29 commands
+31 commands

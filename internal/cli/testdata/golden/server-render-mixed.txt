@@ -1,0 +1,79 @@
+# Show the current branch
+
+Show the current branch.
+
+## Command
+
+```bash
+git branch --show-current
+```
+
+## Description
+
+Show the current branch.
+
+# show the log as a graph
+
+show the log as a graph.
+
+## Command
+
+```bash
+git log --graph --oneline
+```
+
+## Description
+
+show the log as a graph.
+
+# Reflected cross-site scripting
+
+Reflected cross-site scripting, in short.
+
+## Severity
+
+high
+
+## Description
+
+How reflected cross-site scripting shows itself.
+
+## Remediation
+
+How to remediate reflected cross-site scripting.
+
+# SMB signing not required
+
+SMB signing not required, in short.
+
+## Severity
+
+medium
+
+## Description
+
+How smb signing not required shows itself.
+
+## Remediation
+
+How to remediate smb signing not required.
+
+## Related
+
+- Reflected cross-site scripting (reflected-xss)
+
+# Weak TLS protocol versions
+
+Weak TLS protocol versions, in short.
+
+## Severity
+
+medium
+
+## Description
+
+How weak tls protocol versions shows itself.
+
+## Remediation
+
+How to remediate weak tls protocol versions.

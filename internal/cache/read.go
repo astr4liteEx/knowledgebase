@@ -332,6 +332,19 @@ func (c *Cache) TypeCandidates(ctx context.Context) ([]Candidate, error) {
 	return out, nil
 }
 
+// KeyCandidates are the cached key definitions, with their titles.
+func (c *Cache) KeyCandidates(ctx context.Context) ([]Candidate, error) {
+	keys, err := c.Keys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Candidate, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, Candidate{Name: k.Name, Help: k.Title})
+	}
+	return out, nil
+}
+
 // TagCandidates are the tags of cached published entries, with counts.
 func (c *Cache) TagCandidates(ctx context.Context) ([]Candidate, error) {
 	rows, err := c.db.QueryContext(ctx, `

@@ -30,6 +30,9 @@ type Command struct {
 	// FlagsFirst stops flag parsing at the first argument, for commands
 	// whose values may start with "-" (entry set).
 	FlagsFirst bool
+	// NoTables keeps records as JSON Lines on a terminal too: a pipeline
+	// source such as match must not draw a table.
+	NoTables bool
 	// Run does the work and returns the exit code.
 	Run func(*Context) int
 }
@@ -63,6 +66,7 @@ const (
 	CompleteCommands Complete = "commands"
 	CompleteConfig   Complete = "config"
 	CompleteType     Complete = "type"
+	CompleteKey      Complete = "key"
 	CompleteTag      Complete = "tag"
 	CompleteEntry    Complete = "entry"
 	CompleteChange   Complete = "change"

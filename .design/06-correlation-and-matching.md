@@ -56,12 +56,12 @@ deleted until those entries and types stop using it.
 
 `kb match` accepts files or stdin. Input is detected per the house rules:
 
-- The first non-blank byte `{` means JSON Lines records.
-- Otherwise each non-blank line is a value.
+- The first non-blank byte of each source `{` means JSON Lines records.
+- Otherwise each non-blank line is a value. Each file is detected on its own;
+  `--input records|values` overrides it for every source.
 - A line that is a complete JSON scalar (a string, number or boolean) is
   decoded as that scalar; this makes `jq .plugin_id` work without `-r`.
-- A file extension does not change the detection; `--input records|values`
-  overrides it.
+- A file name or extension does not change the detection.
 
 A malformed JSON line is a `problem` (rule `input`), skipped, and the run
 exits 1 at the end. Other records are read as data; kb does not require a
@@ -72,16 +72,18 @@ particular `kind`, because scanner tools own their own kinds.
 `kb match --key <key> --type <type> [--emit <name>]`:
 
 1. Parse flags and resolve the key definition and type (online or from the
-   cache). `--key` and `--type` are required unless a config profile supplies
-   them; there is no guessing by key name alone.
+   cache). `--key` and `--type` are required in v1; there is no guessing by
+   key name alone.
 2. Read inputs. For each JSON record, extract the value at the key's `input`
    path (or the member named by `--input-field`). For each bare value, use
-   the value itself. The path must resolve to a scalar in v1; an array is a
-   `key` problem with a hint to explode it with jq first, not a silent set of
-   matches.
+   the line (or the scalar a JSON scalar line decodes to) itself. The path
+   must resolve to a scalar in v1; an array is a `key` problem with a hint to
+   explode it with jq first, not a silent set of matches. A record with no
+   value at the path is skipped with an empty-value warning. A key with no
+   `input` used on records needs `--input-field`.
 3. Normalise with the key definition. An invalid value (pattern mismatch) is
    a `problem` with rule `key`, skipped, and makes the exit 1. Empty values
-   are skipped with a warning.
+   are skipped with a warning problem, not an error.
 4. Group inputs by normalised value, preserving first-seen order. Identical
    records are kept (the emit may care about duplicates); use `--dedupe` to
    collapse byte-identical records.
@@ -130,7 +132,8 @@ quiet:
 - `--report-missing` emits one warning `problem` per missing value (rule
   `no-entry`), after the good records.
 - `--require-all` makes any missing value an error-level problem and exits 1.
-- `--quiet` suppresses the summary and warnings (but not errors).
+- `--quiet` suppresses the summary, the missing warnings and the pending
+  warning, but not errors.
 
 Warnings do not change the exit code unless `--strict` is given. rpt writers
 stop only on error-level problems, so the default pipeline continues when the
@@ -207,6 +210,8 @@ the CLI.
 - `kb match` never merges duplicate records produced by the emit; if two
   entries emit the same finding, both are emitted. Deduplicate downstream
   with jq or fix the keys.
+- `.inputs` holds the raw JSON objects for records and strings for values;
+  a value line that is a JSON scalar contributes its decoded text.
 
 ## Errors and exit codes
 
@@ -232,8 +237,11 @@ the CLI.
 ## Testing
 
 - Fixture `nessus-result` records with two hosts, three plugin IDs, one
-  missing and one duplicate.
-- Golden `kb match` output for `--emit kb-entry` and `--emit finding`.
+  missing and one duplicate, all on documentation addresses and
+  `example.test` names.
+- Golden `kb match` output for `--emit kb-entry` and `--emit finding`, and
+  the same pipeline validated with rpt in a temporary report when rpt is on
+  `PATH`.
 - A malformed line, a missing key, `--report-missing`, `--require-all`.
 - Offline and online results identical for the same cache state.
 - One entry with two keys matching two input groups.

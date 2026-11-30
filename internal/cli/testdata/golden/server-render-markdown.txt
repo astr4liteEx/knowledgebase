@@ -1,0 +1,15 @@
+# Reflected cross-site scripting
+
+Reflected cross-site scripting, in short.
+
+## Severity
+
+high
+
+## Description
+
+How reflected cross-site scripting shows itself.
+
+## Remediation
+
+How to remediate reflected cross-site scripting.

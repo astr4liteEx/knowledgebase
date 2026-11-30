@@ -1,0 +1,8 @@
+- name: "Show the current branch"
+  description: "Show the current branch."
+  command: "git branch --show-current"
+  tags: [git]
+- name: "show the log as a graph"
+  description: "show the log as a graph."
+  command: "git log --graph --oneline"
+  tags: [git, web]

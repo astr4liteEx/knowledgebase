@@ -43,6 +43,7 @@ func serverGoldenOutputs(t *testing.T) map[string][2]string {
 	te := k.clientEnv(t)
 	out := map[string][2]string{}
 	for _, run := range serverGoldenRuns() {
+		te.stdin = strings.NewReader(run.input(t))
 		te.env.StdoutTTY, te.env.StderrTTY, te.env.Width = run.tty, run.tty, 0
 		delete(te.vars, "NO_COLOR")
 		if run.tty {

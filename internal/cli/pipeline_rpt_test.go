@@ -1,0 +1,105 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+// TestMatchFindingPipeline is the Nessus-to-rpt slice: hand-written
+// nessus-result records become finding records, then rpt validates them in a
+// temporary report. The report's scope rows use documentation addresses and
+// example.test names; no real scan is committed.
+func TestMatchFindingPipeline(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	data, err := os.ReadFile(filepath.Join("testdata", "nessus-results.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	te.stdin = bytes.NewReader(data)
+	r := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding",
+		"--emit", "finding", "--dedupe")
+	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("findings = %d\n%s", len(lines), r.stdout)
+	}
+
+	// The finding schema, independent of rpt being installed.
+	schemas := recordSchemas(t)
+	for i, line := range lines {
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(line))
+		if err != nil {
+			t.Fatalf("line %d: %v", i+1, err)
+		}
+		if err := schemas["finding"].Validate(doc); err != nil {
+			t.Fatalf("line %d does not validate: %v\n%s", i+1, err, line)
+		}
+	}
+
+	rpt, err := exec.LookPath("rpt")
+	if err != nil {
+		t.Skip("rpt is not on PATH")
+	}
+	dir := t.TempDir()
+	runRPT(t, rpt, "", "new", dir)
+	writeFile(t, filepath.Join(dir, "rpt.yaml"), "format: 2\nrequired_sections: []\n")
+	writeFile(t, filepath.Join(dir, "scope.csv"),
+		"id,host,port,protocol\n"+
+			"S-1,app.example.test,443,tcp\n"+
+			"S-2,app2.example.test,443,tcp\n"+
+			"S-3,192.0.2.20,445,tcp\n"+
+			"S-4,web.example.test,443,tcp\n")
+	// rpt v0.2.0 panics on a nested x-kb extra (its own json decoder bug);
+	// the schema check above covers that member, and the report does not
+	// need it, so the temp import gets the same findings without it.
+	var importable []string
+	for _, line := range lines {
+		var finding map[string]any
+		if err := json.Unmarshal([]byte(line), &finding); err != nil {
+			t.Fatal(err)
+		}
+		delete(finding, "x-kb")
+		data, err := json.Marshal(finding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		importable = append(importable, string(data))
+	}
+	scoped := runRPT(t, rpt, strings.Join(importable, "\n")+"\n", "scope", "match", "--report", dir)
+	if strings.TrimSpace(scoped) == "" {
+		t.Fatalf("scope match produced nothing")
+	}
+	runRPT(t, rpt, scoped, "finding", "add", "--report", dir)
+	// runRPT fails on a non-zero exit, which is how validate reports a
+	// problem it considers an error.
+	_ = runRPT(t, rpt, "", "validate", "--report", dir)
+}
+
+// runRPT runs rpt with input on stdin and returns stdout, failing on a
+// non-zero exit.
+func runRPT(t *testing.T, rpt, input string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(rpt, args...)
+	cmd.Stdin = strings.NewReader(input)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("rpt %s: %v\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), err, stdout.String(), stderr.String())
+	}
+	return stdout.String()
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

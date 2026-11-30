@@ -45,6 +45,9 @@ allows it.
 A template with `scope: selection` receives all selected entries and produces
 one document. Use it for formats that are a list or a file: Arsenal YAML, a
 report section, a generated index. The template ranges over `.entries`.
+A selection-scope format belongs to one type, so `kb render` refuses a
+selection spanning types with one; entry-scope formats render each entry with
+its own type and may span types.
 
 ## Template data
 
@@ -66,7 +69,7 @@ report section, a generated index. The template ranges over `.entries`.
 | `.entry` | The entry being projected. |
 | `.type` | Its type. |
 | `.links` | Resolved outgoing links. |
-| `.inputs` | All input values/records grouped to this entry by `kb match`, in first-seen order. Empty for `kb entry get`. |
+| `.inputs` | All input records (JSON objects) or values (strings) grouped to this entry by `kb match`, in first-seen order. Empty for `kb entry get`. |
 | `.input` | The first input, or `nil`. |
 | `.now` | The render time, UTC RFC 3339. |
 
@@ -206,7 +209,10 @@ cheat file.
 ```
 
 The template ranges over `.entries`; `kb render --type command --format
-arsenal` writes one YAML document.
+arsenal` writes one YAML document. `kb render --json` on a non-json format
+emits one `kb-render` record per entry for entry scope, and one record for a
+selection document, named by its first entry; `--out` writes either the
+document or the records atomically, and nothing if a render fails.
 
 ## Determinism
 

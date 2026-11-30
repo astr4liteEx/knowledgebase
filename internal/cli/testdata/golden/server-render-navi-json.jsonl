@@ -1,0 +1,2 @@
+{"kind":"kb-render","schema_version":1,"entry_id":"kb_01jd0000000000000000000004","format":"navi","content":"% git\n# Show the current branch\ngit branch --show-current\n"}
+{"kind":"kb-render","schema_version":1,"entry_id":"kb_01jd0000000000000000000005","format":"navi","content":"% git, web\n# show the log as a graph\ngit log --graph --oneline\n"}

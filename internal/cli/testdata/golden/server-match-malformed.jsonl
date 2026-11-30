@@ -1,0 +1,1 @@
+{"kind":"problem","path":"-","line":1,"rule":"input","level":"error","message":"not a JSON object: invalid character 'b' looking for beginning of object key string","command":"kb"}
