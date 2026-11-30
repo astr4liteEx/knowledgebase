@@ -17,11 +17,14 @@ import (
 )
 
 // EntryStatus is an entry's publication state. A missing status is treated as
-// published for staged entries; the store always writes one.
+// published for staged entries; the store always writes one. Pending is the
+// client's own overlay view of an entry an open change touches; it is never
+// stored by the server and never sent in a change (see .design/11).
 type EntryStatus string
 
 const (
 	StatusPublished EntryStatus = "published"
+	StatusPending   EntryStatus = "pending"
 	StatusDeleted   EntryStatus = "deleted"
 )
 
@@ -405,9 +408,9 @@ func ValidateEntry(e *Entry, w World) Problems {
 		p.AddAt(RuleSlug, e.ID, "", "entry slug %q must match %s", e.Slug, slugPattern)
 	}
 	switch e.Status {
-	case "", StatusPublished, StatusDeleted:
+	case "", StatusPublished, StatusPending, StatusDeleted:
 	default:
-		p.AddAt(RuleSchema, e.ID, "status", "entry status %q must be published or deleted", e.Status)
+		p.AddAt(RuleSchema, e.ID, "status", "entry status %q must be published, pending or deleted", e.Status)
 	}
 	live := e.Status != StatusDeleted
 	if strings.TrimSpace(e.Title) == "" {

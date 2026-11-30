@@ -16,6 +16,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/client"
 	"github.com/astr4liteEx/kb/internal/domain"
 	kbrender "github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/kb/internal/search"
 )
 
 // Problem rules kb's reads add to domain's.
@@ -49,9 +50,18 @@ type source struct {
 	// warned about once.
 	noCache bool
 	// types holds each type read, and typeMiss each one not found, so a
-	// command asks for a type once.
+	// command asks for a type once. keys is the same for key definitions.
 	types    map[string]*domain.Type
 	typeMiss map[string]*domain.Problem
+	keys     map[string]*domain.KeyDef
+	keyMiss  map[string]*domain.Problem
+	// overlay is the client's own open changes applied to this read, built
+	// once. publishedOnly leaves it out; pendingOnly keeps only what it
+	// touches. They are entry get's --published-only and --status pending.
+	overlay       *cache.Overlay
+	overlayLoaded bool
+	publishedOnly bool
+	pendingOnly   bool
 }
 
 // source opens the command's source, or reports why it cannot and returns
@@ -62,7 +72,8 @@ func (c *Context) source() (*source, int) {
 		return nil, c.Fail(err)
 	}
 	s := &source{c: c, cfg: cfg, offline: c.Offline, cachePath: cfg.Get("cache.path"),
-		types: map[string]*domain.Type{}, typeMiss: map[string]*domain.Problem{}}
+		types: map[string]*domain.Type{}, typeMiss: map[string]*domain.Problem{},
+		keys: map[string]*domain.KeyDef{}, keyMiss: map[string]*domain.Problem{}}
 	if s.offline {
 		s.url = cfg.Get("server.url")
 		return s, s.openOffline()
@@ -170,7 +181,14 @@ func (s *source) keep(write func(context.Context, *cache.Cache) error) {
 }
 
 func (s *source) keepEntries(entries []*domain.Entry) {
-	s.keep(func(ctx context.Context, c *cache.Cache) error { return c.PutEntries(ctx, s.url, entries) })
+	published := make([]*domain.Entry, 0, len(entries))
+	for _, e := range entries {
+		// An overlay view is not a published entry; never write it through.
+		if e != nil && e.Status != domain.StatusPending {
+			published = append(published, e)
+		}
+	}
+	s.keep(func(ctx context.Context, c *cache.Cache) error { return c.PutEntries(ctx, s.url, published) })
 }
 
 func (s *source) keepTypes(types []*domain.Type) {
@@ -208,36 +226,214 @@ func (s *source) missing(what, name string) *domain.Problem {
 	return s.problem(domain.RuleExists, "no %s %s", what, name)
 }
 
+// pending is the overlay of the client's own open changes, built once. It
+// reads the same cache the read does: offline the open cache, online the
+// one written through. A cache that cannot be opened or read means no
+// overlay, after the one warning writable already gave.
+func (s *source) pending() *cache.Overlay {
+	if s.publishedOnly {
+		return nil
+	}
+	if s.overlayLoaded {
+		return s.overlay
+	}
+	s.overlayLoaded = true
+	c := s.cache
+	if !s.offline {
+		c = s.writable()
+	}
+	if c == nil {
+		return nil
+	}
+	overlay, err := c.Overlay(s.c.Ctx)
+	if err != nil {
+		s.notCaching(err)
+		return nil
+	}
+	s.overlay = overlay
+	return overlay
+}
+
 // entry reads one entry by ID or slug. A problem means it was not found; an
-// error means the read could not be done.
+// error means the read could not be done. The client's own pending overlay
+// is applied, unless the read asked for published entries only.
 func (s *source) entry(ref string) (*domain.Entry, *domain.Problem, error) {
 	if s.offline {
 		e, err := s.cache.Entry(s.c.Ctx, ref)
 		switch {
-		case errors.Is(err, cache.ErrNotFound):
-			return nil, s.missing("entry", ref), nil
 		case errors.Is(err, cache.ErrDeleted):
 			return nil, s.problem(domain.RuleExists, "entry %s is deleted", ref), nil
+		case errors.Is(err, cache.ErrNotFound):
+			// A pending add lives only in the overlay.
+			if view, ok := s.pendingAdd(ref); ok {
+				return view, nil, nil
+			}
+			return nil, s.missing("entry", ref), nil
 		case err != nil:
 			return nil, nil, err
 		}
-		return e, nil, nil
+		return s.overlayEntry(e)
 	}
 	var resp api.EntryResponse
 	err := s.api.Get(s.c.Ctx, client.Path("entries", ref), nil, &resp)
 	if client.NotFound(err) {
+		if view, ok := s.pendingAdd(ref); ok {
+			return view, nil, nil
+		}
 		return nil, s.missing("entry", ref), nil
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	return &resp.Entry, nil, nil
+	return s.overlayEntry(&resp.Entry)
 }
 
-// entries lists the filter's selection. Online it pages through the
-// server: once per type when several are named, since the API filters one,
-// and with key filters the API cannot express applied to each page here.
+// pendingAdd finds an entry only the overlay has.
+func (s *source) pendingAdd(ref string) (*domain.Entry, bool) {
+	return s.pending().Add(ref)
+}
+
+// overlayEntry applies the overlay to one published entry. A pending remove
+// hides it, except from --status pending, and is a problem otherwise: the
+// entry is not published and the author should know why.
+func (s *source) overlayEntry(e *domain.Entry) (*domain.Entry, *domain.Problem, error) {
+	view, visible := s.pending().Apply(e)
+	if visible {
+		return view, nil, nil
+	}
+	change := s.pending().Change(e.ID)
+	if s.pendingOnly {
+		return view, nil, nil
+	}
+	return nil, s.problem(domain.RuleExists, "entry %s is removed by pending change %s; pass --status pending to see it", e.Slug, change), nil
+}
+
+// entries lists the filter's selection, with the client's own pending
+// overlay applied. --status pending reads only what the overlay touches;
+// --published-only leaves it out entirely.
 func (s *source) entries(f cache.Filter) ([]*domain.Entry, error) {
+	if s.pendingOnly {
+		return s.pendingEntries(f)
+	}
+	out, err := s.publishedEntries(f)
+	if err != nil {
+		return nil, err
+	}
+	return s.applyOverlay(out, f)
+}
+
+// pendingEntries reads the entries the client's open changes touch, one
+// each, and filters them as the same read would.
+func (s *source) pendingEntries(f cache.Filter) ([]*domain.Entry, error) {
+	o := s.pending()
+	if o == nil {
+		return nil, nil
+	}
+	var out []*domain.Entry
+	for _, id := range o.PendingIDs() {
+		e, p, err := s.entry(id)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil || e == nil || !f.Match(e) {
+			continue
+		}
+		if f.Query != "" && !queryMatches(e, f.Query) {
+			continue
+		}
+		out = append(out, e)
+	}
+	f.SortEntries(out)
+	if f.Limit > 0 && len(out) > f.Limit {
+		out = out[:f.Limit]
+	}
+	return out, nil
+}
+
+// applyOverlay turns the published selection into what the author sees: a
+// pending set replaces the content, a pending remove hides the entry, and a
+// pending add joins the list. The overlay is a view, so the published
+// revision is kept and the result is re-filtered and re-sorted.
+func (s *source) applyOverlay(entries []*domain.Entry, f cache.Filter) ([]*domain.Entry, error) {
+	o := s.pending()
+	if o == nil {
+		return entries, nil
+	}
+	out := make([]*domain.Entry, 0, len(entries)+len(o.Adds()))
+	seen := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		if seen[e.ID] {
+			continue
+		}
+		seen[e.ID] = true
+		view, visible := o.Apply(e)
+		if !visible || !f.Match(view) {
+			continue
+		}
+		if f.Query != "" && o.Has(e.ID) && !queryMatches(view, f.Query) {
+			continue
+		}
+		out = append(out, view)
+	}
+	// A pending change can make an entry match a filter its published copy
+	// did not, so the touched entries the selection left out are read and
+	// filtered too. The adds loop below has the adds.
+	isAdd := make(map[string]bool)
+	for _, add := range o.Adds() {
+		isAdd[add.ID] = true
+	}
+	for _, id := range o.PendingIDs() {
+		if seen[id] || isAdd[id] {
+			continue
+		}
+		seen[id] = true
+		view, p, err := s.entry(id)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil || view == nil || !f.Match(view) {
+			continue
+		}
+		if f.Query != "" && !queryMatches(view, f.Query) {
+			continue
+		}
+		out = append(out, view)
+	}
+	for _, add := range o.Adds() {
+		if seen[add.ID] || !f.Match(add) {
+			continue
+		}
+		if f.Query != "" && !queryMatches(add, f.Query) {
+			continue
+		}
+		seen[add.ID] = true
+		out = append(out, add)
+	}
+	f.SortEntries(out)
+	if f.Limit > 0 && len(out) > f.Limit {
+		out = out[:f.Limit]
+	}
+	return out, nil
+}
+
+// queryMatches is the overlay's stand-in for the search index: every term
+// the query words must appear in the entry's indexed text, ignoring ASCII
+// case. The server or the cache answers the published entries' queries.
+func queryMatches(e *domain.Entry, q string) bool {
+	body := strings.ToLower(search.Body(e))
+	for _, term := range strings.Fields(strings.ToLower(q)) {
+		if !strings.Contains(body, term) {
+			return false
+		}
+	}
+	return true
+}
+
+// publishedEntries lists the filter's selection without the overlay. Online
+// it pages through the server: once per type when several are named, since
+// the API filters one, and with key filters the API cannot express applied
+// to each page here.
+func (s *source) publishedEntries(f cache.Filter) ([]*domain.Entry, error) {
 	if s.offline {
 		return s.cache.Entries(s.c.Ctx, f)
 	}
@@ -362,6 +558,47 @@ func (s *source) typeDef(name string) (*domain.Type, *domain.Problem, error) {
 	}
 	s.types[name] = t
 	return t, nil, nil
+}
+
+// keyDef reads one key definition, once per command, as typeDef does.
+func (s *source) keyDef(name string) (*domain.KeyDef, *domain.Problem, error) {
+	if k, ok := s.keys[name]; ok {
+		return k, nil, nil
+	}
+	if p, ok := s.keyMiss[name]; ok {
+		missing := *p
+		return nil, &missing, nil
+	}
+	notFound := func() (*domain.KeyDef, *domain.Problem, error) {
+		p := s.missing("key definition", name)
+		s.keyMiss[name] = p
+		missing := *p
+		return nil, &missing, nil
+	}
+	var k *domain.KeyDef
+	if s.offline {
+		var err error
+		k, err = s.cache.Key(s.c.Ctx, name)
+		if errors.Is(err, cache.ErrNotFound) {
+			return notFound()
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+	} else {
+		var got domain.KeyDef
+		err := s.api.Get(s.c.Ctx, client.Path("keys", name), nil, &got)
+		if client.NotFound(err) {
+			return notFound()
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		k = &got
+		s.keepKeys([]*domain.KeyDef{k})
+	}
+	s.keys[name] = k
+	return k, nil, nil
 }
 
 // world is what templates resolve links in when kb renders the entries: the

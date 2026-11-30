@@ -128,10 +128,13 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 	for _, rec := range recs {
 		names = append(names, rec["name"].(string)+":"+rec["source"].(string))
 	}
-	want := "cache clear:builtin,cache verify:builtin,config get:builtin,config set:builtin,config unset:builtin," +
-		"entry get:builtin,entry history:builtin,help:builtin,key get:builtin,log:builtin," +
-		"server info:builtin,server login:builtin,server logout:builtin,status:builtin,sync:builtin," +
-		"table:builtin,type get:builtin,version:builtin,echo:extension,mute:extension,slow:extension,table:extension"
+	want := "cache clear:builtin,cache verify:builtin,change approve:builtin,change force:builtin," +
+		"change get:builtin,change recheck:builtin,change reject:builtin,change withdraw:builtin," +
+		"config get:builtin,config set:builtin,config unset:builtin,entry add:builtin,entry get:builtin," +
+		"entry history:builtin,entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin," +
+		"help:builtin,key get:builtin,log:builtin,server info:builtin,server login:builtin,server logout:builtin," +
+		"status:builtin,sync:builtin,table:builtin,type get:builtin,version:builtin," +
+		"echo:extension,mute:extension,slow:extension,table:extension"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("help records = %v", names)
 	}
@@ -209,14 +212,15 @@ func TestCompletion(t *testing.T) {
 			t.Fatalf("%v = %v, want %v", args, got, want)
 		}
 	}
-	check([]string{"cache", "config", "entry", "help", "key", "log", "server", "status", "sync", "table", "type", "version", "echo"}, ":4", "")
+	check([]string{"cache", "change", "config", "entry", "help", "key", "log", "server", "status", "sync", "table", "type", "version", "echo"}, ":4", "")
 	check([]string{"table"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
+	check([]string{"approve", "force", "get", "recheck", "reject", "withdraw"}, ":4", "change", "")
 	check([]string{"server.url", "server.token_file", "server.ca_file"}, ":4", "config", "get", "server.")
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")
 	check(nil, ":0", "config", "get", "--config", "")
-	check([]string{"cache", "config", "entry", "help", "key", "log", "server", "status", "sync", "table", "type", "version", "echo"}, ":4", "help", "")
+	check([]string{"cache", "change", "config", "entry", "help", "key", "log", "server", "status", "sync", "table", "type", "version", "echo"}, ":4", "help", "")
 	check([]string{"get", "set", "unset"}, ":4", "help", "config", "")
 	check(nil, ":4", "help", "config", "get", "")
 	check([]string{"alpha", "beta"}, ":4", "echo", "")

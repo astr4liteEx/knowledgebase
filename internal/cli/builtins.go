@@ -19,16 +19,21 @@ import (
 func commands() *registry {
 	r := &registry{nouns: []Noun{
 		{Name: "cache", Summary: "Check and empty the local cache"},
+		{Name: "change", Summary: "Read changes and decide on them"},
 		{Name: "config", Summary: "Read and change kb's settings"},
-		{Name: "entry", Summary: "Read entries and their history"},
+		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
 		{Name: "key", Summary: "Read key definitions"},
 		{Name: "server", Summary: "Log in to a kb-server and show it"},
 		{Name: "type", Summary: "Read type definitions"},
 	}}
 	for _, c := range []*Command{
 		cacheClearCommand(), cacheVerifyCommand(),
+		changeApproveCommand(), changeForceCommand(), changeGetCommand(),
+		changeRecheckCommand(), changeRejectCommand(), changeWithdrawCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
-		entryGetCommand(), entryHistoryCommand(),
+		entryAddCommand(), entryGetCommand(), entryHistoryCommand(),
+		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
+		entryUnsetCommand(),
 		helpCommand(), keyGetCommand(), logCommand(),
 		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
 		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), versionCommand(),

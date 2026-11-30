@@ -4,8 +4,9 @@ usage: kb <command> [flags] [args]
 
 commands:
   cache      Check and empty the local cache
+  change     Read changes and decide on them
   config     Read and change kb's settings
-  entry      Read entries and their history
+  entry      Read entries, propose changes and see their history
   help       List the commands, built in and on PATH, or show one command's help
   key        Read key definitions
   log        Print the changelog of applied changes, newest first

@@ -1,0 +1,2 @@
+kb: change reject: --reason is required
+usage: kb change reject <id>... --reason <text>

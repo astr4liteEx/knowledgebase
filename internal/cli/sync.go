@@ -79,6 +79,16 @@ func runSync(c *Context) int {
 		return c.Fail(fmt.Errorf("the cache is at cursor %d but %s is at %d: the server was restored or replaced; run kb sync --full",
 			cursor, serverURL, info.Cursor))
 	}
+	// Refresh the client's own changes before the entry batches: an applied
+	// one stops overlaying now, and the batch just below brings the entry it
+	// published; a change that applies during this sync stays pending until
+	// the next one (.design/11-client-cache-and-sync.md).
+	if store := c.pendingStore(serverURL); store != nil {
+		defer store.close()
+		if err := store.refresh(cl); err != nil {
+			c.Diag.Warnf("not updating your pending changes: %v", err)
+		}
+	}
 	var total cache.Counts
 	// A progress line on a terminal once a sync takes more than one batch.
 	progress := &progressLine{c: c, on: c.Env.StderrTTY}
@@ -257,7 +267,7 @@ func cacheClearCommand() *Command {
 		Usage:   "cache clear [--yes]",
 		Output:  "records",
 		Flags: []Flag{
-			{Name: "yes", Help: "Delete pending changes too, without asking"},
+			{Name: "yes", Help: "Delete the local changes too, without asking"},
 		},
 		Notes: "Removes the cached types, key definitions, entries and history, the sync cursor and the server the " +
 			"cache is bound to, and prints the kb-cache record of the empty cache. Pending changes are never lost " +
@@ -284,15 +294,15 @@ func runCacheClear(c *Context) int {
 		return c.Fail(offlineCacheError(err))
 	}
 	defer ch.Close()
-	pending, err := ch.PendingCount(c.Ctx)
+	pending, err := ch.LocalChangeCount(c.Ctx)
 	if err != nil {
 		return c.Fail(err)
 	}
 	if pending > 0 && !c.Flags.Bool("yes") {
-		question := fmt.Sprintf("the cache holds %d pending %s; delete %s with it?", pending, plural(pending, "change"), pronoun(pending))
+		question := fmt.Sprintf("the cache holds %d local %s (open or finished); delete %s with it?", pending, plural(pending, "change"), pronoun(pending))
 		ok, asked := c.confirm(question)
 		if !asked {
-			return c.Usage("the cache holds %d pending %s: pass --yes to delete %s too", pending, plural(pending, "change"), pronoun(pending))
+			return c.Usage("the cache holds %d local %s: pass --yes to delete %s too", pending, plural(pending, "change"), pronoun(pending))
 		}
 		if !ok {
 			c.Diag.Errorf("cache not cleared")
@@ -311,7 +321,7 @@ func runCacheClear(c *Context) int {
 		cleared.Entries, plural(cleared.Entries, "entry"), cleared.Types, plural(cleared.Types, "type"),
 		cleared.Keys, plural(cleared.Keys, "key definition"), cleared.Revisions, plural(cleared.Revisions, "revision"))
 	if cleared.PendingChanges > 0 {
-		msg += fmt.Sprintf("; deleted %d pending %s", cleared.PendingChanges, plural(cleared.PendingChanges, "change"))
+		msg += fmt.Sprintf("; deleted %d local %s", cleared.PendingChanges, plural(cleared.PendingChanges, "change"))
 	}
 	c.Diag.Notef("%s", msg)
 	_ = c.Out.Record(info)

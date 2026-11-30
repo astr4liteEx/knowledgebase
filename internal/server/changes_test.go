@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -196,5 +198,70 @@ func TestCheckAPICRUD(t *testing.T) {
 	rec = ts.call(t, "POST", "/api/v1/checks/required-tags/test", ts.admin, map[string]any{"entry_id": "kb_01arz3ndektsv4rrffq69g5fav"})
 	if rec.Code != 200 {
 		t.Fatalf("test check = %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRevisionSnapshotAPI(t *testing.T) {
+	ts := newTestServer(t)
+	ts.addEntry(t, "kb_01jd0000000000000000000020", "revisioned", "Revisioned", "12345")
+	ctx := context.Background()
+	before, err := ts.store.Entry(ctx, "revisioned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := *before
+	after.Content = map[string]any{
+		"severity": "high", "description": "The second description.", "remediation": "The remediation.",
+	}
+	update := &domain.Change{
+		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
+		ID: "chg_01jd0000000000000000000020", Author: domain.Author{ID: "tok_test", Name: "test"},
+		Message: "Second", Status: domain.ChangePending,
+		Ops: []domain.Op{{Op: domain.OpSet, EntryID: before.ID, BaseRev: before.Rev, Before: before, After: &after}},
+	}
+	if _, err := ts.store.Apply(ctx, update, store.ApplyOptions{Now: testClock}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := ts.call(t, "GET", "/api/v1/entries/revisioned/history", ts.client, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history = %d: %s", rec.Code, rec.Body.String())
+	}
+	var history api.HistoryResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &history); err != nil {
+		t.Fatal(err)
+	}
+	if len(history.Revisions) != 2 {
+		t.Fatalf("revisions = %v", history.Revisions)
+	}
+	first := history.Revisions[len(history.Revisions)-1].Rev
+
+	rec = ts.call(t, "GET", "/api/v1/entries/revisioned/history/"+url.PathEscape(first), ts.client, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("revision = %d: %s", rec.Code, rec.Body.String())
+	}
+	var revision domain.Entry
+	if err := json.Unmarshal(rec.Body.Bytes(), &revision); err != nil {
+		t.Fatal(err)
+	}
+	if revision.Rev != first || revision.Content["description"] != "Revisioned description." {
+		t.Fatalf("revision snapshot = %+v", revision)
+	}
+	// The current entry is the second revision, not this one.
+	current, err := ts.store.Entry(ctx, "revisioned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Rev == revision.Rev || current.Content["description"] != "The second description." {
+		t.Fatalf("current entry = %+v", current)
+	}
+
+	for _, path := range []string{
+		"/api/v1/entries/revisioned/history/sha256:nope",
+		"/api/v1/entries/no-such-entry/history/" + url.PathEscape(first),
+	} {
+		if rec := ts.call(t, "GET", path, ts.client, nil); rec.Code != http.StatusNotFound {
+			t.Fatalf("%s = %d", path, rec.Code)
+		}
 	}
 }

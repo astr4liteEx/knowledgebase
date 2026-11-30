@@ -30,8 +30,15 @@ func goldenRecords() []Record {
 	}
 	key.Rev = keyRev
 	entry := *fixtureEntry()
+	// The pending overlay's view of the same entry: same content and server
+	// rev, marked by the open change. The server never stores or accepts one
+	// (issue 07, .design/11).
+	pending := entry
+	pending.Status = StatusPending
+	pending.Extra = map[string]json.RawMessage{"pending_change": json.RawMessage(`"` + fixtureChangeID + `"`)}
 	return []Record{
 		entry,
+		pending,
 		*typ,
 		key,
 		*baseChange(setOp(fixtureEntry(), changedEntry())),

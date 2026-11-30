@@ -81,7 +81,8 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 		if p := domain.ValidateChange(change, world); p.HasErrors() {
 			revs := p.ByRule(domain.RuleRev)
 			if len(revs) > 0 && len(revs) == len(p.Errors()) {
-				return &StaleError{Target: "change " + change.ID}
+				return &StaleError{Target: "change " + change.ID,
+					Message: fmt.Sprintf("change %s is stale: %s", change.ID, revs[0].Message)}
 			}
 			return validationError(p)
 		}

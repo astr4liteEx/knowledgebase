@@ -70,7 +70,11 @@ kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
 - `--sort` is `type` (then slug; the default), `title` (ignoring ASCII case)
   or `updated` (newest first); `--limit N` stops after N.
 - Own pending entries are included and marked unless `--published-only`;
-  `--status pending` shows only them.
+  one warning names them, so a pipeline author knows. `--status pending`
+  shows only them and silences the warning. `--status pending` with
+  `--published-only` (or `--include-pending` with `--published-only`) is a
+  usage error. A pending remove is hidden from an ordinary read and shown by
+  `--status pending`.
 - `--emit` chooses a type emit; the default is the `defaults.emit` setting,
   itself `kb-entry`, the record. An entry whose type has no such emit is a
   `render` problem, and the others still come out.
@@ -83,24 +87,35 @@ kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
 #### `entry add`
 
 ```text
-kb entry add [<file>...] --type <t> [--title ...] [--slug ...] [--summary ...]
+kb entry add [<file>...] [--type <t>] [--title ...] [--slug ...] [--summary ...]
              [--tag ...] [--key name=value]... [--field name=value]...
              [--field-file name=path]... [--message ...] [--dry-run]
              [--force --reason <text>] [--wait]
 ```
 
 - With files or piped stdin, reads `kb-entry` records; all go in one change.
-- With no records, creates one entry from the flags; `--title` is required
-  with `--type`.
+  A record may omit its ID and slug: kb generates the ID and derives the slug
+  from the title. The server sets revisions and timestamps on apply.
+- With flags (or no records and no input), creates one entry from them;
+  `--type` and `--title` are required. Several `--field` values for one list
+  field make its list; a scalar field takes one. `--field-file` reads a
+  Markdown/text field from a file; `--field name=-` is not allowed (stdin is
+  reserved for records). Mixing files or piped records with the entry flags
+  is a usage error.
 - `--slug` defaults to a slug of the title; the server refuses a collision.
 - The client generates `kb_<ulid>` IDs and one `chg_<ulid>` for the change.
-- `--field-file` reads a Markdown/text field from a file; `--field name=-`
-  is not allowed (stdin is reserved for records).
-- `--dry-run` validates against the cached type and prints the new records and
-  diff; nothing is sent.
-- `--wait` waits for checks and prints the final change; exits 1 if blocked.
+- `--dry-run` validates against the cached type and prints the `kb-change` it
+  would send, with every op and base revision; on a terminal the detail view
+  shows the diff. Nothing is sent. Offline only a draft works.
+- `--message` is the change message; without it kb writes a summary such as
+  `Add <slug>` or `Update <slug>`.
+- `--wait` waits for checks and prints the final change. Ready and applied
+  exit 0; blocked, failed, rejected, withdrawn and stale exit 1, and a wait
+  that runs out exits 3.
 - `--force` requires the `force` scope and a mandatory `--reason`; it applies
-  immediately after structural validation.
+  immediately after structural validation. The scope is checked before
+  anything is submitted. Because it applies at once, it refuses `--wait` and
+  `--dry-run`; a dry run without `--force` still checks the structure.
 
 #### `entry set`
 
@@ -108,20 +123,29 @@ kb entry add [<file>...] --type <t> [--title ...] [--slug ...] [--summary ...]
 kb entry set [flags] <id> [<path> <value>...]
 ```
 
-- Flags go before the ID. Everything after the ID is a path/value pair or a
-  lone path, whose value comes from stdin (like rpt's `set`).
+- Flags go before the ID. Everything after the ID is one path and its value,
+  or a lone path whose value comes from stdin (like rpt's `set`). One path per
+  invocation; several values make a list for a list field.
 - Paths: `title`, `summary`, `tags`, `keys.<name>`, `content.<field>`,
-  `links.<relation>`. `slug`, `id`, `type` and `rev` are refused.
+  `links.<relation>`. `slug`, `id`, `type` and `rev` are refused with the
+  path grammar (exit 2). An unknown field, key, relation or tag is a problem
+  with its structural rule (exit 1).
 - `--link <relation>=<target>` adds a link; `--unlink <relation>=<target>`
   removes one; repeatable. `--links <relation>=<target,...>` replaces a
   relation's links. A target is an entry ID or slug; the client resolves a
-  slug to its ID before building the change.
+  slug to its ID before building the change, and a missing target is a `link`
+  problem.
 - Multiple values after a path make a list for list fields; for scalar fields
   it is a usage error.
 - `--if-rev <rev>` refuses if the entry moved. Without it, the revision read
   for the edit is the base.
-- `--dry-run` prints the resulting record and diff; `--message`, `--wait` and
-  `--force --reason <text>` are as for `add`.
+- The client's own pending edit is the view it edits, but the published
+  entry is the base: the submitted `set` carries the published `before` and
+  the view with the new value as `after`. A pending add cannot be edited by
+  `set` (withdraw it first), and a pending remove is refused.
+- `--dry-run` prints the change it would send, with the diff on a terminal;
+  `--message`, `--wait`, `--force --reason <text>` and the dry-run/offline
+  rules are as for `add`.
 - A stale base is a `rev` problem, exit 1; sync and retry.
 
 #### `entry unset`
@@ -129,13 +153,15 @@ kb entry set [flags] <id> [<path> <value>...]
 Removes optional fields, tags, keys or links:
 
 ```text
-kb entry unset [--if-rev <rev>] <id> <path>...
+kb entry unset [flags] <id> <path>...
 ```
 
 `content.<field>` clears an optional field; a required field refuses.
 `tags` clears all tags; to remove one tag, set the remaining list with
 `entry set <id> tags`. `keys.<name>` clears one key; `links.<relation>`
-clears every link under a relation; `--unlink` removes one target.
+clears every link under a relation; `--unlink` removes one target. An
+unregistered field, key or relation is a problem, not a silent no-op. The
+base revision, dry run, wait, message and force rules are `entry set`'s.
 
 Path grammar is deliberately small in v1. Bulk tag editing beyond a single
 entry is the admin UI or a script over records.
@@ -143,16 +169,18 @@ entry is the admin UI or a script over records.
 #### `entry remove`
 
 ```text
-kb entry remove [--yes] [--cleanup] [--force --reason <text>] <id>...
+kb entry remove [--yes] [--cleanup] [--dry-run] [--message <text>] [--force --reason <text>] [--wait] <id>...
 ```
 
 - Asks on a TTY; elsewhere `--yes` is required, or exit 2.
-- Refuses while other entries link to it, naming them; `--cleanup` reads the
-  incoming links (with each referrer's revision) and adds the link removals
-  to the same change.
+- Refuses while other entries link to it, naming them by slug; `--cleanup`
+  reads the incoming links (with each referrer's revision) and adds the link
+  removals to the same change, before the remove ops, so the change is atomic.
 - `--force` skips policy checks, not the link rule.
-- `--dry-run` prints the removal and cleanup diff, including the referrer
-  changes.
+- `--dry-run` skips the confirmation and prints the removal and cleanup diff,
+  including the referrer changes. Offline, a dry run reads the links from the
+  cache.
+- A pending add cannot be removed; withdraw its change first.
 
 #### `entry history`
 
@@ -164,8 +192,11 @@ online history reads kept, since `kb sync` does not fetch history.
 #### `entry revert`
 
 Admin only. Creates a change whose ops restore the entry to the given
-revision. It runs structural validation and policy checks; `--force` follows
-the force policy and requires `--reason`. A message is required.
+revision. The client reads the revision's snapshot from
+`GET /entries/{idOrSlug}/history/{rev}`, not only the revision list. It runs
+structural validation and policy checks; `--force` follows the force policy
+and requires `--reason`. A message is required. Reverting an entry that was
+removed re-adds it; reverting does not rewrite history.
 
 ### `kb match`
 
@@ -229,9 +260,19 @@ edit in the client: types and keys are admin configuration.
 | `kb change reject <id>... --reason` | Reject (review scope). |
 | `kb change force <id>... --reason` | Force (force scope). |
 
+`change get` with no IDs lists your own changes newest first; `--review` is
+the queue a reviewer works through (ready, blocked and failed), and `--all`
+is every author's changes; both need the scope and are refused without it.
+`--status <state>` narrows the list.
+
 `change get` prints a `kb-change` record; on a TTY with one change, a detail
-view with diff, status and check problems. `--diff` and `--checks` restrict
-the output; `--wait` polls until a terminal state. Changes are online only.
+view with diff, status and check problems. `--diff` and `--checks` show only
+that part of the detail. A change the server no longer has but the cache does
+is printed with status `unknown`, its local diff kept, and exit 1. `--wait`
+polls until the checks finish: ready and applied exit 0, blocked, failed,
+rejected, withdrawn and stale exit 1, and a wait that runs out exits 3. The
+decision commands print the resulting change and continue over several IDs,
+reporting each failure. Changes are online only.
 
 ### `kb log`
 
@@ -281,9 +322,9 @@ kb cache clear [--yes]
 `kb-cache` record with the cached counts; a damaged cache is a `cache`
 problem, exit 1. `clear` empties types/entries/history, resets the cursor and
 unbinds the server, and prints the empty cache's `kb-cache` record. When
-pending changes exist it asks on a terminal (declining is exit 1) and needs
-`--yes` elsewhere (exit 2 without it), says how many it deleted, and never
-deletes pending changes silently.
+local change records exist, open or finished, it asks on a terminal
+(declining is exit 1) and needs `--yes` elsewhere (exit 2 without it), says
+how many it deleted, and never deletes a change silently.
 
 ### `kb server`
 
@@ -423,10 +464,12 @@ network:
 | 128+n | An extension was killed by signal n. |
 
 `kb match` with missing entries is 0 plus a summary; `--require-all` makes
-it 1. `kb entry add --wait` is 0 only if the change applies; blocked is 1.
+it 1. `kb entry add --wait` is 0 when the checks pass (the change is `ready`
+and waits for a reviewer, or is already `applied`); blocked, failed, rejected,
+withdrawn and stale are 1.
 
-`kb change get` prints whatever it found and exits 0; scripts test the
-`status` member with jq.
+Without `--wait`, `kb change get` prints whatever it found and exits 0;
+scripts test the `status` member with jq.
 
 ## Extensions
 

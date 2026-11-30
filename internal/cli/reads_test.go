@@ -341,7 +341,7 @@ func TestCacheClearKeepsPendingChanges(t *testing.T) {
 	mustRun(t, te, ExitOK, "sync")
 	addPending(t, te.cachePath())
 	r := mustRun(t, te, ExitUsage, "cache", "clear")
-	if !strings.Contains(r.stderr, "1 pending change: pass --yes") {
+	if !strings.Contains(r.stderr, "1 local change: pass --yes") {
 		t.Fatalf("clear with pending, no terminal = %q", r.stderr)
 	}
 	// On a terminal it asks; no keeps everything.
@@ -355,7 +355,7 @@ func TestCacheClearKeepsPendingChanges(t *testing.T) {
 	}
 	te.stdin = strings.NewReader("y\n")
 	r = mustRun(t, te, ExitOK, "cache", "clear")
-	if !strings.Contains(r.stderr, "cleared 5 entries, 4 types, 5 key definitions and 0 revisions; deleted 1 pending change") {
+	if !strings.Contains(r.stderr, "cleared 5 entries, 4 types, 5 key definitions and 0 revisions; deleted 1 local change") {
 		t.Fatalf("confirmed clear = %q", r.stderr)
 	}
 	rec := records(t, r.stdout)[0]
@@ -365,7 +365,7 @@ func TestCacheClearKeepsPendingChanges(t *testing.T) {
 	te.env.StdinTTY, te.env.StderrTTY = false, false
 	mustRun(t, te, ExitOK, "sync")
 	addPending(t, te.cachePath())
-	if r := mustRun(t, te, ExitOK, "cache", "clear", "--yes"); !strings.Contains(r.stderr, "deleted 1 pending change") {
+	if r := mustRun(t, te, ExitOK, "cache", "clear", "--yes"); !strings.Contains(r.stderr, "deleted 1 local change") {
 		t.Fatalf("clear --yes = %q", r.stderr)
 	}
 	// A full sync keeps pending changes.

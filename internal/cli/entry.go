@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -15,7 +17,8 @@ func entryGetCommand() *Command {
 		Name:    "entry get",
 		Summary: "Read entries by ID or slug, or select them with filters",
 		Usage: "entry get [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... " +
-			"[--query <text>] [--sort type|title|updated] [--limit <n>] [--emit <name>] [--table]",
+			"[--query <text>] [--status pending] [--include-pending|--published-only] [--sort type|title|updated] " +
+			"[--limit <n>] [--emit <name>] [--table]",
 		Output: "records",
 		Roles:  []string{"source"},
 		Args:   CompleteEntry,
@@ -25,6 +28,9 @@ func entryGetCommand() *Command {
 			{Name: "all-tags", Help: "Entries with every --tag, not any"},
 			{Name: "key", Value: "<name>=<value>", Help: "Entries with this exact key value; values of one key OR, keys AND", Repeat: true},
 			{Name: "query", Value: "<text>", Help: "Full-text search over titles, summaries, content, tags and keys"},
+			{Name: "status", Value: "<status>", Help: "Only entries in this state; pending is the client's own open changes", Complete: CompleteStatus},
+			{Name: "include-pending", Help: "Include the client's own pending entries, marked (the default)"},
+			{Name: "published-only", Help: "Leave the client's own pending entries out"},
 			{Name: "sort", Value: "<order>", Help: "type (then slug, the default), title, or updated (newest first)"},
 			{Name: "limit", Value: "<n>", Help: "At most this many entries"},
 			{Name: "emit", Value: "<name>", Help: "Print each entry through its type's emit; kb-entry is the record itself", Complete: CompleteEmit},
@@ -33,18 +39,30 @@ func entryGetCommand() *Command {
 		Notes: "Names an entry by ID or slug, or selects entries with filters; name entries or filter them, not both. " +
 			"With neither, every published entry. Each entry named but not found is a problem, and the others still " +
 			"come out. Online (the default) the server answers and the entries are written through to the cache; with " +
-			"--offline the cache answers, as the last kb sync left it. Prints kb-entry records, or with --emit the " +
-			"type's projection, such as finding. On a terminal one entry is shown in detail, with its Markdown, and " +
-			"several as a table. The default emit is the defaults.emit setting.",
+			"--offline the cache answers, as the last kb sync left it. The client's own open changes are applied on top " +
+			"and marked pending, with a warning naming them; --published-only leaves them out and --status pending " +
+			"shows only them. Prints kb-entry records, or with --emit the type's projection, such as finding. On a " +
+			"terminal one entry is shown in detail, with its Markdown, and several as a table. The default emit is the " +
+			"defaults.emit setting.",
 		Run: runEntryGet,
 	}
 }
 
 // selectionFlags are entry get's filters: given any, it selects rather
 // than names.
-var selectionFlags = []string{"type", "tag", "all-tags", "key", "query", "sort", "limit"}
+var selectionFlags = []string{"type", "tag", "all-tags", "key", "query", "status", "sort", "limit"}
 
 func runEntryGet(c *Context) int {
+	status := c.Flags.String("status")
+	if status != "" && status != string(domain.StatusPending) {
+		return c.Usage("--status is pending: the client knows only its own pending entries")
+	}
+	if c.Flags.Bool("include-pending") && c.Flags.Bool("published-only") {
+		return c.Usage("--include-pending and --published-only say opposite things")
+	}
+	if status != "" && c.Flags.Bool("published-only") {
+		return c.Usage("--status pending and --published-only say opposite things")
+	}
 	f, code := c.entryFilter()
 	if code != ExitOK {
 		return code
@@ -64,6 +82,8 @@ func runEntryGet(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
+	s.publishedOnly = c.Flags.Bool("published-only")
+	s.pendingOnly = status == string(domain.StatusPending)
 	var entries []*domain.Entry
 	failed := false
 	if len(c.Args) > 0 {
@@ -102,6 +122,9 @@ func runEntryGet(c *Context) int {
 	if !s.offline {
 		s.keepEntries(entries)
 	}
+	if !s.publishedOnly && !s.pendingOnly {
+		c.warnPending(entries)
+	}
 	emit := c.Flags.String("emit")
 	if emit == "" {
 		emit = s.cfg.Get("defaults.emit")
@@ -124,6 +147,64 @@ func runEntryGet(c *Context) int {
 		return ExitProblems
 	}
 	return ExitOK
+}
+
+// warnPending is the one line that tells a reader (or a pipeline author)
+// that some of what came out is the client's own pending view, naming each
+// entry and its change. --published-only and --status pending have already
+// said what they want, so they do not warn.
+func (c *Context) warnPending(entries []*domain.Entry) {
+	var parts []string
+	for _, e := range entries {
+		if e.Status != domain.StatusPending {
+			continue
+		}
+		part := e.Slug
+		if change := pendingChangeOf(e); change != "" {
+			part += " (" + change + ")"
+		}
+		parts = append(parts, part)
+	}
+	if len(parts) == 0 {
+		return
+	}
+	n := countOfPending(entries)
+	const show = 5
+	more := ""
+	if len(parts) > show {
+		more = fmt.Sprintf(", and %d more", len(parts)-show)
+		parts = parts[:show]
+	}
+	if n == 1 {
+		c.Diag.Warnf("1 entry has a pending change: %s%s", strings.Join(parts, ", "), more)
+		return
+	}
+	c.Diag.Warnf("%d entries have pending changes: %s%s", n, strings.Join(parts, ", "), more)
+}
+
+// countOfPending is how many of the entries are pending; warnPending only
+// runs when there is at least one.
+func countOfPending(entries []*domain.Entry) int {
+	n := 0
+	for _, e := range entries {
+		if e.Status == domain.StatusPending {
+			n++
+		}
+	}
+	return n
+}
+
+// pendingChangeOf reads the overlay's pending_change member.
+func pendingChangeOf(e *domain.Entry) string {
+	raw, ok := e.Extra["pending_change"]
+	if !ok {
+		return ""
+	}
+	var id string
+	if err := json.Unmarshal(raw, &id); err != nil {
+		return ""
+	}
+	return id
 }
 
 // entryFilter reads entry get's filters, or reports a usage error.

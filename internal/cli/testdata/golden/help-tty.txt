@@ -1,23 +1,34 @@
-╭───────────────┬─────────┬────────────────────────────────────────────────────╮
-│ NAME          │ SOURCE  │ SUMMARY                                            │
-├───────────────┼─────────┼────────────────────────────────────────────────────┤
-│ cache clear   │ builtin │ Empty the cache                                    │
-│ cache verify  │ builtin │ Check the cache's integrity and count what it hol… │
-│ config get    │ builtin │ Print the settings, each with the layer that set … │
-│ config set    │ builtin │ Set a value in the settings file                   │
-│ config unset  │ builtin │ Remove values from the settings file               │
-│ entry get     │ builtin │ Read entries by ID or slug, or select them with f… │
-│ entry history │ builtin │ List an entry's revisions, newest first            │
-│ help          │ builtin │ List the commands, built in and on PATH, or show … │
-│ key get       │ builtin │ Print key definitions                              │
-│ log           │ builtin │ Print the changelog of applied changes, newest fi… │
-│ server info   │ builtin │ Show the server, its versions and who you are log… │
-│ server login  │ builtin │ Log in to a kb-server and remember it              │
-│ server logout │ builtin │ Forget the token                                   │
-│ status        │ builtin │ Show the server's health, the cache and the pendi… │
-│ sync          │ builtin │ Bring the cache up to date with the server         │
-│ table         │ builtin │ Draw records as tables on a terminal, and pass th… │
-│ type get      │ builtin │ Print type definitions                             │
-│ version       │ builtin │ Print kb's version, its API version and its recor… │
-╰───────────────┴─────────┴────────────────────────────────────────────────────╯
-18 commands
+╭─────────────────┬─────────┬──────────────────────────────────────────────────╮
+│ NAME            │ SOURCE  │ SUMMARY                                          │
+├─────────────────┼─────────┼──────────────────────────────────────────────────┤
+│ cache clear     │ builtin │ Empty the cache                                  │
+│ cache verify    │ builtin │ Check the cache's integrity and count what it h… │
+│ change approve  │ builtin │ Approve a ready change and apply it              │
+│ change force    │ builtin │ Apply a change without passing policy checks     │
+│ change get      │ builtin │ Read your changes, the review queue, or one cha… │
+│ change recheck  │ builtin │ Run a change's checks again                      │
+│ change reject   │ builtin │ Reject a change with a reason                    │
+│ change withdraw │ builtin │ Stop an open change you authored                 │
+│ config get      │ builtin │ Print the settings, each with the layer that se… │
+│ config set      │ builtin │ Set a value in the settings file                 │
+│ config unset    │ builtin │ Remove values from the settings file             │
+│ entry add       │ builtin │ Propose new entries from records or flags        │
+│ entry get       │ builtin │ Read entries by ID or slug, or select them with… │
+│ entry history   │ builtin │ List an entry's revisions, newest first          │
+│ entry remove    │ builtin │ Propose removing entries                         │
+│ entry revert    │ builtin │ Propose restoring an entry to an earlier revisi… │
+│ entry set       │ builtin │ Propose changing one value of an entry           │
+│ entry unset     │ builtin │ Propose clearing fields, tags, keys or links on… │
+│ help            │ builtin │ List the commands, built in and on PATH, or sho… │
+│ key get         │ builtin │ Print key definitions                            │
+│ log             │ builtin │ Print the changelog of applied changes, newest … │
+│ server info     │ builtin │ Show the server, its versions and who you are l… │
+│ server login    │ builtin │ Log in to a kb-server and remember it            │
+│ server logout   │ builtin │ Forget the token                                 │
+│ status          │ builtin │ Show the server's health, the cache and the pen… │
+│ sync            │ builtin │ Bring the cache up to date with the server       │
+│ table           │ builtin │ Draw records as tables on a terminal, and pass … │
+│ type get        │ builtin │ Print type definitions                           │
+│ version         │ builtin │ Print kb's version, its API version and its rec… │
+╰─────────────────┴─────────┴──────────────────────────────────────────────────╯
+29 commands

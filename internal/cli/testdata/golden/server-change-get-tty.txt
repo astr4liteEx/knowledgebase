@@ -1,0 +1,12 @@
+Change chg_01jd0000000000000000000102
+blocked · laptop · 2026-11-28T12:04:00Z
+"Add untagged note"
+
+diff
+  +++ untagged-note
+  +title: "Untagged note"
+  +content.body: "A note without the tag."
+
+checks
+  required-tags failed    1 problem
+    entry has no required tag

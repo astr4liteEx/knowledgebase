@@ -128,6 +128,22 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, api.HistoryResponse{Revisions: revisions})
 }
 
+// handleRevision returns one revision's entry snapshot. A revert restores it,
+// and the client cannot build that op from the revision list alone.
+func (s *Server) handleRevision(w http.ResponseWriter, r *http.Request) {
+	entry, err := s.store.EntryAny(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.writeStoreError(w, r, err)
+		return
+	}
+	revision, err := s.store.EntryVersion(r.Context(), entry.ID, r.PathValue("rev"))
+	if err != nil {
+		s.writeStoreError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, revision)
+}
+
 func (s *Server) handleTypes(w http.ResponseWriter, r *http.Request) {
 	types, err := s.store.Types(r.Context())
 	if err != nil {

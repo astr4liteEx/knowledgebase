@@ -151,6 +151,26 @@ func EntryDetailLinked(st Style, rec map[string]any, rendered string, slugs map[
 // ChangeDetail is the terminal view of one kb-change record: its ID,
 // status, author and time, message, a field diff per op and its checks.
 func ChangeDetail(st Style, rec map[string]any) string {
+	return changeDetail(st, rec, true, true, "")
+}
+
+// ChangeDiffDetail is ChangeDetail with the diff only.
+func ChangeDiffDetail(st Style, rec map[string]any) string {
+	return changeDetail(st, rec, true, false, "")
+}
+
+// ChangeChecksDetail is ChangeDetail with the checks only.
+func ChangeChecksDetail(st Style, rec map[string]any) string {
+	return changeDetail(st, rec, false, true, "")
+}
+
+// ChangeDetailWithText is ChangeDetail with the server's unified diff in
+// place of the field-by-field one.
+func ChangeDetailWithText(st Style, rec map[string]any, text string) string {
+	return changeDetail(st, rec, true, true, text)
+}
+
+func changeDetail(st Style, rec map[string]any, diff, checks bool, textDiff string) string {
 	d := NewDetail(st)
 	d.Title("Change " + render(rec["id"]))
 	forced := ""
@@ -167,6 +187,35 @@ func ChangeDetail(st Style, rec map[string]any) string {
 	if note := render(rec["review_note"]); note != "" {
 		d.Field("review note", note)
 	}
+	if diff {
+		if textDiff != "" {
+			d.Blank()
+			d.Section("diff")
+			for _, line := range strings.Split(textDiff, "\n") {
+				if line == "" {
+					continue
+				}
+				switch line[0] {
+				case '+':
+					d.Line("  " + st.paint(sgrGreen, Clean(line)))
+				case '-':
+					d.Line("  " + st.paint(sgrRed, Clean(line)))
+				default:
+					d.Line("  " + Clean(line))
+				}
+			}
+		} else {
+			changeOps(d, st, rec)
+		}
+	}
+	if checks {
+		changeChecks(d, rec)
+	}
+	return d.String()
+}
+
+// changeOps is the field-by-field diff of each op.
+func changeOps(d *Detail, st Style, rec map[string]any) {
 	ops, _ := rec["ops"].([]any)
 	for _, raw := range ops {
 		op, ok := raw.(map[string]any)
@@ -191,25 +240,41 @@ func ChangeDetail(st Style, rec map[string]any) string {
 			}
 		}
 	}
-	if checks, ok := rec["checks"].([]any); ok && len(checks) > 0 {
-		d.Blank()
-		d.Section("checks")
-		for _, raw := range checks {
-			run, ok := raw.(map[string]any)
-			if !ok {
-				continue
+}
+
+// changeChecks lists each check run.
+func changeChecks(d *Detail, rec map[string]any) {
+	checks, ok := rec["checks"].([]any)
+	if !ok || len(checks) == 0 {
+		return
+	}
+	d.Blank()
+	d.Section("checks")
+	for _, raw := range checks {
+		run, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		note := ""
+		var messages []string
+		if problems, ok := run["problems"].([]any); ok && len(problems) > 0 {
+			note = fmt.Sprintf("%d %s", len(problems), plural(len(problems), "problem"))
+			for _, raw := range problems {
+				if problem, ok := raw.(map[string]any); ok {
+					if message := render(problem["message"]); message != "" {
+						messages = append(messages, message)
+					}
+				}
 			}
-			note := ""
-			if problems, ok := run["problems"].([]any); ok && len(problems) > 0 {
-				note = fmt.Sprintf("%d %s", len(problems), plural(len(problems), "problem"))
-			}
-			if errText := render(run["error"]); errText != "" {
-				note = errText
-			}
-			d.Check(render(run["name"]), render(run["status"]), note)
+		}
+		if errText := render(run["error"]); errText != "" {
+			note = errText
+		}
+		d.Check(render(run["name"]), render(run["status"]), note)
+		for _, message := range messages {
+			d.Line("    " + d.st.Dim(Clean(message)))
 		}
 	}
-	return d.String()
 }
 
 // StatusDetail is the terminal view of a kb-status record, as the prototype

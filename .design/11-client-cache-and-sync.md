@@ -139,36 +139,48 @@ above the cursor and arrives then.
 ## Pending overlay
 
 A submitted change is stored in `pending_changes` and `pending_ops` with its
-server status. The overlay applies the client's own open changes to reads:
+server status. The overlay applies the client's own **open** changes (pending,
+checking, ready, blocked, failed and approved) to reads. The ops are applied
+in the order the changes were last updated, so a later change's op wins for
+the same entry:
 
 - `add`: the entry is visible with `status: pending` and `pending_change`.
 - `set`: the pending content replaces the published content for display; the
-  published revision is kept in `data.published` for diagnostics.
+  published revision is kept as the entry's `rev` (the op's `before` snapshot
+  holds the published record).
 - `remove`: the entry is hidden (or shown struck through in the UI) while
-  pending; `entry get --status pending` shows it.
+  pending; `entry get --status pending` shows it, marked.
 
 Rules:
 
 - Only the requesting token's changes are local. The server never sends
   another author's pending entries.
-- `entry get` includes pending entries by default and marks them; `--published-only`
-  excludes them.
-- `kb match` includes them by default with the same marker; a warning names
-  the pending entries so a pipeline author knows. In online mode the server
-  lookup returns only published entries, so the client merges its local
-  pending overlay into the lookup result before emitting.
+- `entry get` includes pending entries by default and marks them; one
+  warning names each entry and its change. `--published-only` excludes them
+  and silences the warning; `--status pending` shows only them.
+- `kb match` includes them by default with the same marker and the same
+  warning. In online mode the server lookup returns only published entries,
+  so the client merges its local pending overlay into the lookup result
+  before emitting.
 - A pending overlay never changes a base revision; it is a view, not a commit.
-- When a change becomes `applied`, the next sync writes the published entry
-  and removes the overlay for that change.
-- When it becomes `rejected`, `withdrawn` or `stale`, the overlay is removed;
-  `kb change get` keeps the record and the reason.
+  An edit of a pending view sends the published entry as `before` and the
+  published `rev` as the base. A pending add is not editable in v1: withdraw
+  its change and add it again.
+- `kb change get` and `kb sync` refresh the local statuses from the server:
+  `applied` deletes the row (a sync that sees it does so before its entry
+  batches, so the published entry arrives in that run),
+  and `rejected`, `withdrawn` and `stale` keep their record and reason but
+  stop overlaying. A local open change the server no longer has is marked
+  `unknown`, its draft kept, with a warning.
+- `kb status` counts open changes; `kb cache clear` counts every local change
+  row, finished ones included, before it deletes any.
 - If a sync brings a published entry that the pending change was based on,
   the pending overlay remains but `kb change get` will show the stale/blocked
   result after the server revalidates. The client does not auto-rebase.
 
-`kb cache clear` refuses while pending changes exist unless `--yes`; even
-then, it reports how many it is deleting. Pending changes are not silently
-lost.
+`kb cache clear` refuses while any local change record exists (open or
+finished) unless `--yes`; even then, it reports how many it is deleting.
+Pending changes are not silently lost.
 
 ## Offline
 

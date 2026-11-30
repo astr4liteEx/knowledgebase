@@ -66,6 +66,7 @@ const (
 	CompleteTag      Complete = "tag"
 	CompleteEntry    Complete = "entry"
 	CompleteChange   Complete = "change"
+	CompleteStatus   Complete = "status"
 	CompleteFormat   Complete = "format"
 	CompleteEmit     Complete = "emit"
 )

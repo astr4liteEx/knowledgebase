@@ -274,6 +274,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 		}
 	}
 	files = append(files, serverGoldenFiles()...)
+	files = append(files, serverWriteGoldenFiles()...)
 	seen := map[string]bool{}
 	for _, file := range files {
 		content := readGolden(t, file)

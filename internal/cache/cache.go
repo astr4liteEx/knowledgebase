@@ -491,10 +491,12 @@ func (c *Cache) write(ctx context.Context, fn func(*sql.Tx) error) error {
 	return classify(c.path, tx.Commit())
 }
 
-// PendingCount is the number of the client's own open changes in the cache.
+// PendingCount is the number of the client's own open changes in the cache:
+// what `kb status` shows and what the overlay applies.
 func (c *Cache) PendingCount(ctx context.Context) (int, error) {
 	var n int
-	err := c.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pending_changes").Scan(&n)
+	err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pending_changes WHERE status IN
+		('pending','checking','ready','blocked','failed','approved')`).Scan(&n)
 	return n, classify(c.path, err)
 }
 
@@ -524,7 +526,7 @@ func (c *Cache) Info(ctx context.Context) (*domain.CacheInfo, error) {
 		{"SELECT COUNT(*) FROM entries WHERE status = 'published'", &info.Entries},
 		{"SELECT COUNT(*) FROM entries WHERE status = 'deleted'", &info.Deleted},
 		{"SELECT COUNT(*) FROM revisions", &info.Revisions},
-		{"SELECT COUNT(*) FROM pending_changes", &info.PendingChanges},
+		{"SELECT COUNT(*) FROM pending_changes WHERE status IN ('pending','checking','ready','blocked','failed','approved')", &info.PendingChanges},
 	}
 	for _, count := range counts {
 		if err := c.db.QueryRowContext(ctx, count.query).Scan(count.into); err != nil {
@@ -590,8 +592,9 @@ func (c *Cache) clearSynced(ctx context.Context, tx *sql.Tx) error {
 }
 
 // Clear empties the cache: types, keys, entries, history, the cursor and the
-// server binding. Pending changes are deleted only when pending is true;
-// otherwise a cache that holds any is left as it is and Clear says how many.
+// server binding. The client's change records are deleted only when pending
+// is true; otherwise a cache that holds any, open or finished, is left as it
+// is and Clear says how many.
 // The emptied pages are then vacuumed away, since the cache may have held
 // client-sensitive text.
 func (c *Cache) Clear(ctx context.Context, pending bool) (Cleared, error) {
@@ -651,7 +654,7 @@ func (c *Cache) Clear(ctx context.Context, pending bool) (Cleared, error) {
 type PendingError struct{ Count int }
 
 func (e *PendingError) Error() string {
-	return fmt.Sprintf("the cache holds %d pending %s", e.Count, plural(e.Count, "change", "changes"))
+	return fmt.Sprintf("the cache holds %d local %s", e.Count, plural(e.Count, "change", "changes"))
 }
 
 func plural(n int, one, many string) string {

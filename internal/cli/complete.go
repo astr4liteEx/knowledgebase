@@ -207,10 +207,23 @@ func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) (
 			out = append(out, candidate{k.path, k.help})
 		}
 		return out, directiveNoFiles
-	case CompleteType, CompleteTag, CompleteEntry, CompleteFormat, CompleteEmit:
+	case CompleteType, CompleteTag, CompleteEntry, CompleteChange, CompleteFormat, CompleteEmit:
 		return cacheCandidates(ctx, env, kind, cur), directiveNoFiles
+	case CompleteStatus:
+		var out []candidate
+		for _, status := range changeStatuses {
+			out = append(out, candidate{status, ""})
+		}
+		return out, directiveNoFiles
 	}
 	return nil, directiveNoFiles
+}
+
+// changeStatuses are the review states a change filter accepts, in the
+// order the pipeline moves through them.
+var changeStatuses = []string{
+	"pending", "checking", "ready", "blocked", "failed", "approved",
+	"rejected", "withdrawn", "stale", "applied", "unknown",
 }
 
 // completeWait bounds a completion's cache read: a tab must answer at once,
@@ -241,6 +254,8 @@ func cacheCandidates(ctx context.Context, env *Env, kind Complete, cur string) [
 	case CompleteEntry:
 		// IDs only once the word is one: slugs are what people type.
 		found, err = ch.EntryCandidates(ctx, strings.HasPrefix(cur, "kb_"))
+	case CompleteChange:
+		found, err = ch.ChangeCandidates(ctx)
 	case CompleteFormat:
 		found, err = ch.FormatCandidates(ctx)
 	case CompleteEmit:

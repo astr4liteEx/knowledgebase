@@ -170,6 +170,7 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/api/v1/entries", s.scope(store.ScopeRead, s.handleEntries)},
 		{"GET", "/api/v1/entries/{id}", s.scope(store.ScopeRead, s.handleEntry)},
 		{"GET", "/api/v1/entries/{id}/history", s.scope(store.ScopeRead, s.handleHistory)},
+		{"GET", "/api/v1/entries/{id}/history/{rev}", s.scope(store.ScopeRead, s.handleRevision)},
 
 		{"GET", "/api/v1/types", s.scope(store.ScopeRead, s.handleTypes)},
 		{"GET", "/api/v1/types/{name}", s.scope(store.ScopeRead, s.handleType)},

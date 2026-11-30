@@ -520,6 +520,14 @@ func noun(kind string) string {
 	return kind
 }
 
+// verbFor picks the singular or plural form of a verb.
+func verbFor(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
 func plural(n int, word string) string {
 	if n == 1 {
 		return word

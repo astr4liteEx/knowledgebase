@@ -1,0 +1,1 @@
+{"kind":"problem","path":"@server","rule":"link","level":"error","message":"1 entry is still referenced: gone ← referrer/related; pass --cleanup to remove the links in the same change","command":"kb"}

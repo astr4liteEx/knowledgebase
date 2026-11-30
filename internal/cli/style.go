@@ -101,7 +101,7 @@ var statusCodes = map[string]string{
 	"ready": sgrGreen, "passed": sgrGreen, "applied": sgrGreen, "published": sgrGreen, "passed-after-force": sgrGreen, "ok": sgrGreen,
 	"blocked": sgrYellow, "warned": sgrYellow, "warned-after-force": sgrYellow,
 	"failed": sgrRed, "rejected": sgrRed, "stale": sgrRed, "failed-after-force": sgrRed, "deleted": sgrRed, "forced": sgrRed, "unreachable": sgrRed,
-	"withdrawn": sgrGrey, "skipped": sgrGrey, "skipped-after-force": sgrGrey,
+	"withdrawn": sgrGrey, "skipped": sgrGrey, "skipped-after-force": sgrGrey, "unknown": sgrGrey,
 }
 
 // Status is a state word in its colour.

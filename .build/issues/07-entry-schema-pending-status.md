@@ -1,7 +1,7 @@
 # 07 — The kb-entry schema refuses the pending overlay's marks
 
 Type: design
-Status: todo
+Status: done
 Found in: 09
 
 `.design/11-client-cache-and-sync.md` (Pending overlay) and
@@ -19,3 +19,11 @@ leave `status` to the server. Change the schema, the domain golden and the
 design together.
 
 ## Comments
+
+- Resolved in step 11: `schema/kb-entry.schema.json` adds `pending` to the
+  status enum and describes `pending_change`; `internal/domain` has
+  `StatusPending`, and `ValidateChange` refuses a change that carries it, so
+  the server can never store an overlay mark. `schema/kb-change.schema.json`
+  also allows the client-only `unknown` status. The domain golden holds a
+  pending view, and `.design/03` and `11` say the server stores and accepts
+  published entries only.

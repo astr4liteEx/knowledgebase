@@ -37,6 +37,10 @@ const (
 	ChangeWithdrawn ChangeStatus = "withdrawn"
 	ChangeStale     ChangeStatus = "stale"
 	ChangeApplied   ChangeStatus = "applied"
+	// ChangeUnknown is a client-only mark for a local pending change the
+	// server no longer has (.design/11-client-cache-and-sync.md). The server
+	// never stores it.
+	ChangeUnknown ChangeStatus = "unknown"
 )
 
 // Valid reports whether s is a documented change status.
@@ -44,7 +48,21 @@ func (s ChangeStatus) Valid() bool {
 	switch s {
 	case ChangePending, ChangeChecking, ChangeReady, ChangeBlocked,
 		ChangeFailed, ChangeApproved, ChangeRejected, ChangeWithdrawn,
-		ChangeStale, ChangeApplied:
+		ChangeStale, ChangeApplied, ChangeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Open reports whether a change may still touch the client's pending
+// overlay: it is stored, queued, checking, waiting for a decision, or
+// approved and waiting to apply. Rejected, withdrawn, stale, applied and
+// unknown changes do not.
+func (s ChangeStatus) Open() bool {
+	switch s {
+	case ChangePending, ChangeChecking, ChangeReady, ChangeBlocked,
+		ChangeFailed, ChangeApproved:
 		return true
 	default:
 		return false
@@ -345,6 +363,11 @@ func ValidateChange(c *Change, w World) Problems {
 		}
 		if op.After != nil && op.After.Status == StatusDeleted && op.Op != OpRemove {
 			p.AddAt(RuleInput, "", "", "op %d uses status deleted; a remove op is the only way to delete an entry", i+1)
+		}
+		for _, snapshot := range []*Entry{op.Before, op.After} {
+			if snapshot != nil && snapshot.Status == StatusPending {
+				p.AddAt(RuleSchema, "", "status", "op %d submits status pending; a change carries published entries only", i+1)
+			}
 		}
 
 		previous := seen[op.EntryID]

@@ -57,8 +57,13 @@
     "created_at": { "type": "string", "format": "date-time" },
     "updated_at": { "type": "string", "format": "date-time" },
     "status": {
-      "enum": ["published", "deleted"],
-      "description": "A tombstone keeps the row with status deleted."
+      "enum": ["published", "pending", "deleted"],
+      "description": "A tombstone keeps the row with status deleted. Pending is the client's own overlay view of an entry an open change touches; the server never stores it and a change never carries it."
+    },
+    "pending_change": {
+      "type": "string",
+      "pattern": "^chg_[0-9a-hjkmnp-tv-z]{26}$",
+      "description": "Set only by kb's pending overlay: the open change that makes the entry pending. Never sent to the server."
     }
   },
   "$defs": {

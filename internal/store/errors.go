@@ -22,13 +22,18 @@ func (e *ValidationError) Error() string {
 func (e *ValidationError) Unwrap() error { return ErrInvalid }
 
 // StaleError reports a base revision that no longer matches the store.
+// Message, when set, is the precise reason, such as the op whose base moved.
 type StaleError struct {
-	Target string
-	Want   string
-	Have   string
+	Target  string
+	Want    string
+	Have    string
+	Message string
 }
 
 func (e *StaleError) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
 	return fmt.Sprintf("store: %s changed: base %q, current %q", e.Target, e.Want, e.Have)
 }
 

@@ -15,7 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/change"
+	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
+	kbrender "github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/kb/internal/seedstore"
 	"github.com/astr4liteEx/kb/internal/server"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/seed"
@@ -29,17 +33,21 @@ var serverClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 // definitions, an admin and a client token, and a fixed clock, so what it
 // answers is the same every run.
 type kbServer struct {
-	t      *testing.T
-	store  *store.Store
-	http   *httptest.Server
-	url    string
-	client string
-	admin  string
+	t          *testing.T
+	store      *store.Store
+	http       *httptest.Server
+	url        string
+	client     string
+	admin      string
+	clientMeta *store.Token
+	adminMeta  *store.Token
+	service    *change.Service
 
 	mu   sync.Mutex
 	now  time.Time
 	n    int
 	fail func(*http.Request) bool
+	drop func(*http.Request) bool
 }
 
 func newKBServer(t *testing.T) *kbServer {
@@ -71,10 +79,18 @@ func newKBServer(t *testing.T) *kbServer {
 			t.Fatal(err)
 		}
 	}
-	if k.admin, _, err = st.CreateToken(ctx, "admin", "admin", nil, store.Actor{}); err != nil {
+	if k.admin, k.adminMeta, err = st.CreateToken(ctx, "admin", "admin", nil, store.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	if k.client, _, err = st.CreateToken(ctx, "laptop", "client", nil, store.Actor{}); err != nil {
+	if k.client, k.clientMeta, err = st.CreateToken(ctx, "laptop", "client", nil, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	// The built-in checks and sets, and no global set, so a note's minimal
+	// check set finishes at once.
+	if err := seedstore.Ensure(ctx, st, actor); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(ctx, "checks.global_set", "none", store.Actor{}); err != nil {
 		t.Fatal(err)
 	}
 	cfg := server.DefaultConfig()
@@ -85,11 +101,31 @@ func newKBServer(t *testing.T) *kbServer {
 		t.Fatal(err)
 	}
 	srv.WithClock(k.clock)
+	runner := check.NewRunner(st, kbrender.New())
+	runner.Now = k.clock
+	service := change.NewService(st, runner).WithClock(k.clock)
+	srv.WithChanges(service)
+	k.service = service
+	workerCtx, stopWorkers := context.WithCancel(context.Background())
+	service.Start(workerCtx)
+	t.Cleanup(func() {
+		stopWorkers()
+		service.Wait()
+	})
 	handler := srv.Handler()
 	k.http = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		k.mu.Lock()
-		fail := k.fail
+		fail, drop := k.fail, k.drop
 		k.mu.Unlock()
+		if drop != nil && drop(r) {
+			// Drop the answer as a lost connection would: no status line.
+			if hijacker, ok := w.(http.Hijacker); ok {
+				if conn, _, err := hijacker.Hijack(); err == nil {
+					conn.Close()
+					return
+				}
+			}
+		}
 		if fail != nil && fail(r) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -114,6 +150,14 @@ func (k *kbServer) clock() time.Time {
 func (k *kbServer) failWith(f func(*http.Request) bool) {
 	k.mu.Lock()
 	k.fail = f
+	k.mu.Unlock()
+}
+
+// dropWith closes the connection without an answer for the requests f picks,
+// as a lost network would; nil heals it.
+func (k *kbServer) dropWith(f func(*http.Request) bool) {
+	k.mu.Lock()
+	k.drop = f
 	k.mu.Unlock()
 }
 
@@ -154,9 +198,10 @@ func (k *kbServer) update(id string, edit func(*domain.Entry)) {
 	if err != nil {
 		k.t.Fatal(err)
 	}
-	after := *before
-	edit(&after)
-	k.apply("Update "+before.Slug, domain.Op{Op: domain.OpSet, EntryID: id, BaseRev: before.Rev, Before: before, After: &after})
+	// A deep copy: edit may change a map, and before is the base snapshot.
+	after := entryCopy(before)
+	edit(after)
+	k.apply("Update "+before.Slug, domain.Op{Op: domain.OpSet, EntryID: id, BaseRev: before.Rev, Before: before, After: after})
 }
 
 func (k *kbServer) remove(id string) {
@@ -180,6 +225,15 @@ func finding(n int, slug, title, severity string, tags []string, keys map[string
 			"remediation": "How to remediate " + strings.ToLower(title) + ".",
 		},
 		Tags: tags, Keys: keys, Links: links,
+	}
+}
+
+func noteEntry(n int, slug, title, body string, links ...domain.Link) *domain.Entry {
+	return &domain.Entry{
+		Kind: domain.KindEntry, SchemaVersion: domain.SchemaVersion, ID: entryID(n), Type: "note",
+		Slug: slug, Title: title, Summary: title + ".",
+		Content: map[string]any{"body": body},
+		Tags:    []string{}, Keys: map[string][]string{}, Links: links,
 	}
 }
 
@@ -207,13 +261,60 @@ func fixtureEntries() []*domain.Entry {
 	}
 }
 
+// strictNoteType adds a type whose check set requires the must-have tag, for
+// a deterministically blocked change.
+func (k *kbServer) strictNoteType(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	actor := store.Actor{ID: "test", Name: "test"}
+	definition := check.Definition{
+		Name: "required-tags", Title: "Required tags", Kind: check.KindBuiltin,
+		Enabled: true, Required: true, Config: map[string]any{"tags": []any{"must-have"}},
+	}
+	if err := check.SaveDefinition(ctx, k.store, definition, actor); err != nil {
+		t.Fatal(err)
+	}
+	set := check.Set{Name: "strict-tags", Title: "Must have a tag", Stages: [][]string{{"required-tags"}}}
+	if err := check.SaveSet(ctx, k.store, set, actor); err != nil {
+		t.Fatal(err)
+	}
+	types, err := seed.Types()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var note *domain.Type
+	for _, typ := range types {
+		if typ.Name == "note" {
+			note = typ
+		}
+	}
+	if note == nil {
+		t.Fatal("no seeded note type")
+	}
+	strict := *note
+	strict.Name, strict.Title, strict.Description = "strict-note", "Strict note", "A note that must be tagged."
+	strict.Checks = domain.CheckBinding{Set: "strict-tags"}
+	strict.Rev, strict.UpdatedAt = "", ""
+	strict.Fields = append([]domain.Field(nil), note.Fields...)
+	if _, err := k.store.PutType(ctx, &strict, "", actor); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// noteID is a fixture note's entry ID.
+
 // clientEnv is a test world logged in to the fixture server as the client
 // token, with an empty cache.
-func (k *kbServer) clientEnv(t *testing.T) *testEnv {
+func (k *kbServer) clientEnv(t *testing.T) *testEnv { return k.tokenEnv(t, k.client) }
+
+// adminEnv is a test world logged in as the fixture's admin token.
+func (k *kbServer) adminEnv(t *testing.T) *testEnv { return k.tokenEnv(t, k.admin) }
+
+func (k *kbServer) tokenEnv(t *testing.T, token string) *testEnv {
 	t.Helper()
 	te := newTestEnv(t)
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "server:\n  url: "+k.url+"\n", 0o600)
-	te.writeFile(filepath.Join(te.configDir(), "token"), k.client+"\n", 0o600)
+	te.writeFile(filepath.Join(te.configDir(), "token"), token+"\n", 0o600)
 	return te
 }
 

@@ -37,7 +37,7 @@ One published unit of knowledge.
 | `links` | Outgoing links, each a relation and a target entry ID. |
 | `rev` | Opaque revision over the entry's canonical bytes. |
 | `created_at`, `updated_at` | UTC RFC 3339. |
-| `status` | `published` or `deleted` (a tombstone). |
+| `status` | `published`, `pending` (the client's own overlay only) or `deleted` (a tombstone). The server stores only published or deleted, and a change carries only published entries. |
 
 An entry in a change, a record or the API may also carry `x-*` members; the
 server preserves them. Content field names beginning `x-` are preserved
@@ -161,6 +161,8 @@ and is also summarised in the changelog.
 - `approved` / `rejected`: the review decision.
 - `applied`: committed; entries are published.
 - `withdrawn`: the author stopped it before a decision.
+- `unknown`: the client's local copy of a change the server no longer has.
+  The server never stores or returns it.
 
 A change may be `forced` from `pending`, `checking`, `ready`, `blocked` or
 `failed` (never `rejected`, `withdrawn` or `applied`). Forcing applies it
@@ -178,6 +180,12 @@ A deleted entry keeps its row as a tombstone for sync and history. It is not
 readable by normal queries. Links to it are removed in the same change that
 removes it, or earlier; a remove is refused while links point at it unless
 `--cleanup` is given.
+
+`pending` is not a stored state. It is how kb marks an entry its own open
+change touches, on top of the published cache (
+[11 — Client cache and sync](11-client-cache-and-sync.md)); the same entry in
+the same change is a published snapshot, and structural validation refuses a
+change that carries `pending`.
 
 ## Invariants
 

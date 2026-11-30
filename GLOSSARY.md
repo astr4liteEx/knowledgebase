@@ -98,6 +98,12 @@ _Avoid_: commit, pull request, patch, edit, draft
 A change submitted by a client token; the word for the client's side of a change.
 _Avoid_: request, submission
 
+**Unknown change**:
+A local copy of a change the server no longer has. Its diff and reason stay in
+the client's cache, it stops overlaying reads, and `kb change get` prints it
+with `status: unknown`.
+_Avoid_: lost change, orphan, missing change
+
 **Op**:
 One add, set or remove inside a change.
 _Avoid_: action, operation, mutation
