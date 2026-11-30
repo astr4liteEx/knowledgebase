@@ -71,6 +71,7 @@ const (
 	CompleteEntry    Complete = "entry"
 	CompleteChange   Complete = "change"
 	CompleteStatus   Complete = "status"
+	CompleteShell    Complete = "shell"
 	CompleteFormat   Complete = "format"
 	CompleteEmit     Complete = "emit"
 )

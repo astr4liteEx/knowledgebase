@@ -185,3 +185,34 @@ func TestConfigFileObeysSettingRanges(t *testing.T) {
 		}
 	}
 }
+
+func TestChecksDisabledFromEnv(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KB_CHECKS_DISABLED", "1")
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Checks.Disabled {
+		t.Fatal("checks disabled = false")
+	}
+	found := false
+	for _, item := range cfg.ProcessItems() {
+		if item.Key == "checks.disabled" {
+			found = true
+			if item.Value != "true" || item.Source != "env" {
+				t.Fatalf("checks.disabled item = %+v", item)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no checks.disabled process item: %+v", cfg.ProcessItems())
+	}
+	t.Setenv("KB_CHECKS_DISABLED", "maybe")
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "KB_CHECKS_DISABLED") {
+		t.Fatalf("bad bool = %v", err)
+	}
+}

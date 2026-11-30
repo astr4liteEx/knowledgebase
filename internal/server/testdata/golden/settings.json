@@ -204,6 +204,19 @@
       "source": "default",
       "title": "Post-backup command",
       "value": ""
+    },
+    {
+      "default": "false",
+      "description": "The slim image has no themis: changes pass structural validation and record one skipped check.",
+      "editable": false,
+      "group": "checks",
+      "key": "checks.disabled",
+      "kind": "bool",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "Policy checks disabled",
+      "value": "false"
     }
   ],
   "settings": {
@@ -215,6 +228,7 @@
     "backup.on_start": "false",
     "base_url": "",
     "checks.change_budget": "10m",
+    "checks.disabled": "false",
     "checks.global_set": "baseline",
     "checks.timeout": "120s",
     "checks.workers": "2",

@@ -68,6 +68,7 @@ func (s *Server) CheckSettings(ctx context.Context) check.Settings {
 func (s *Server) newRunner() *check.Runner {
 	runner := check.NewRunner(s.store, s.renderer)
 	runner.Defaults = s.CheckSettings
+	runner.Disabled = s.cfg.Checks.Disabled
 	return runner
 }
 

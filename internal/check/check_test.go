@@ -398,3 +398,22 @@ rm "$d/run.$$"
 		t.Fatalf("default timeout run = %#v after %s", run, time.Since(start))
 	}
 }
+
+func TestDisabledChecks(t *testing.T) {
+	st := runnerStore(t)
+	runner := check.NewRunner(st, nil)
+	runner.Disabled = true
+	change := testChange("chg_01jd00000000000000000000d1", testEntry("kb_01jd00000000000000000000d1", "note", nil))
+	outcome := runner.Run(context.Background(), change, nil)
+	if outcome.Status != domain.ChangeReady || len(outcome.Runs) != 1 {
+		t.Fatalf("disabled run = %+v", outcome)
+	}
+	run := outcome.Runs[0]
+	if run.Status != domain.CheckSkipped || run.Name != "checks" || !strings.Contains(run.Error, "disabled") {
+		t.Fatalf("disabled check = %+v", run)
+	}
+	post := runner.RunPostForce(context.Background(), change, nil)
+	if post.Status != domain.ChangeApplied || len(post.Runs) != 1 || post.Runs[0].Status != domain.CheckSkippedAfterForce {
+		t.Fatalf("disabled post-force = %+v", post)
+	}
+}

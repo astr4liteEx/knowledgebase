@@ -1,5 +1,6 @@
-# Runs every check on each push and pull request. All the steps live in
-# scripts/check.sh, so running that script locally is running CI.
+# Runs every check on each push and pull request. All the non-container steps
+# live in scripts/check.sh, so running that script locally is running CI. The
+# container jobs build both images and exercise the compose flow.
 name: ci
 on:
   push:
@@ -15,3 +16,43 @@ jobs:
         with:
           go-version-file: go.mod
       - run: scripts/check.sh
+
+  container-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: write a bootstrap token
+        run: |
+          umask 077
+          token=$(printf 'kb_%s_%s' "$(openssl rand -hex 4)" "$(openssl rand -hex 24)")
+          printf 'KB_ADMIN_TOKEN=%s\nKB_PORT=8080\n' "$token" >.env
+      - run: docker compose up -d --wait --wait-timeout 600
+      - run: scripts/container-smoke.sh
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v
+
+  container-slim:
+    runs-on: ubuntu-latest
+    env:
+      WITH_CHECKS: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: write a bootstrap token
+        run: |
+          umask 077
+          token=$(printf 'kb_%s_%s' "$(openssl rand -hex 4)" "$(openssl rand -hex 24)")
+          printf 'KB_ADMIN_TOKEN=%s\nKB_PORT=8080\n' "$token" >.env
+      - run: docker compose up -d --wait --wait-timeout 600
+      - run: scripts/container-smoke.sh --slim
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

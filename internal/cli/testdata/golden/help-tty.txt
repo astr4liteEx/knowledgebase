@@ -9,6 +9,7 @@
 │ change recheck  │ builtin │ Run a change's checks again                      │
 │ change reject   │ builtin │ Reject a change with a reason                    │
 │ change withdraw │ builtin │ Stop an open change you authored                 │
+│ completion      │ builtin │ Print a shell completion script for kb           │
 │ config get      │ builtin │ Print the settings, each with the layer that se… │
 │ config set      │ builtin │ Set a value in the settings file                 │
 │ config unset    │ builtin │ Remove values from the settings file             │
@@ -33,4 +34,4 @@
 │ type get        │ builtin │ Print type definitions                           │
 │ version         │ builtin │ Print kb's version, its API version and its rec… │
 ╰─────────────────┴─────────┴──────────────────────────────────────────────────╯
-31 commands
+32 commands

@@ -241,3 +241,19 @@ _Avoid_: PID file, mutex
 **Extension**:
 A `kb-<name>` executable on `PATH` that the client runs as `kb <name>`.
 _Avoid_: plugin (that is rpt's word), add-on
+
+**Slim image**:
+The container built with `WITH_CHECKS=0`. It has no themis or backends and starts with policy checks disabled.
+_Avoid_: minimal image, lite image
+
+**Checks-disabled deployment**:
+A server with `checks.disabled` set, through the file or `KB_CHECKS_DISABLED`. Structural validation still runs; each change records one skipped check and goes ready.
+_Avoid_: checks off (ambiguous between a deployment and one disabled check), unchecked mode
+
+**Release version**:
+The numeric version in `internal/version.Value`, archive names and image tags, such as `0.1.0`. The git tag adds a `v`.
+_Avoid_: build number, tag (the tag is `v0.1.0`)
+
+**Completion script**:
+The shell script printed by `kb completion bash|zsh|fish`, which calls `kb __complete` on each tab.
+_Avoid_: completion, plugin

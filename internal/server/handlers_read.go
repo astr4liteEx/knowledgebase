@@ -35,6 +35,9 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	} else {
 		capabilities = append(capabilities, "search-like")
 	}
+	if s.cfg.Checks.Disabled {
+		capabilities = append(capabilities, "checks-disabled")
+	}
 	writeJSON(w, http.StatusOK, domain.ServerInfo{
 		Kind: domain.KindServerInfo, SchemaVersion: domain.SchemaVersion,
 		Name: "kb", Version: version.Get(), API: 1, Cursor: cursor,

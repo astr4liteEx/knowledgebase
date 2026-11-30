@@ -2,7 +2,9 @@
 
 ### Status
 
-The repository is at the design and scaffold stage. Read, in this order:
+Steps 01–13 are implemented: the server, client, admin UI, containers,
+release scripts, CI and v0.1 docs. Step 14 is the hardening and conformance
+pass. Read, in this order:
 
 1. `.design/README.md` — the decision register and reading order.
 2. `.design/02-architecture.md` — components, flows and boundaries.

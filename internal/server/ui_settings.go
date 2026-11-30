@@ -57,6 +57,9 @@ func (s *Server) pageBanners(ctx context.Context, admin bool) []string {
 		if err := s.store.Health(ctx); errors.Is(err, store.ErrSchemaBehind) {
 			s.banners.all = append(s.banners.all, "A database migration is pending. Restart kb-server to migrate; it takes a pre-migration backup first.")
 		}
+		if s.cfg.Checks.Disabled {
+			s.banners.all = append(s.banners.all, "Policy checks are disabled in this deployment: changes pass structural validation and record one skipped check.")
+		}
 		if overview, err := s.backups.Overview(ctx); err == nil {
 			s.banners.admins = append(s.banners.admins, overview.Warnings...)
 		}

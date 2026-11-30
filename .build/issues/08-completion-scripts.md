@@ -1,7 +1,7 @@
 # 08 — Nothing hooks kb __complete up to a shell
 
 Type: task
-Status: todo
+Status: done
 Found in: 09
 
 Step 09 built `kb __complete` (cobra's protocol, as rpt and nessie answer
@@ -18,3 +18,12 @@ archive and copied by `install.sh`. Document the setup in the README either
 way.
 
 ## Comments
+
+## Resolution
+
+Step 13 added `kb completion bash|zsh|fish`. Each script calls `kb
+__complete` and is covered by a syntax check and the command table tests.
+The README shows `eval "$(kb completion bash)"`, the zsh `compinit` form and
+`kb completion fish | source`; `install.sh` installs the binary and
+`kb-stats`, and leaves shell profiles to the user.
+

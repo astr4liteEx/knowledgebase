@@ -215,6 +215,8 @@ func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) (
 			out = append(out, candidate{status, ""})
 		}
 		return out, directiveNoFiles
+	case CompleteShell:
+		return []candidate{{"bash", ""}, {"zsh", ""}, {"fish", ""}}, directiveNoFiles
 	}
 	return nil, directiveNoFiles
 }

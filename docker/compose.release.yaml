@@ -1,0 +1,35 @@
+# kb in one container, from a release archive. The image is pinned and pulled;
+# copy .env.example to .env and set KB_ADMIN_TOKEN first. The full image
+# bundles the pinned themis; the -slim tag starts with policy checks disabled.
+name: kb
+
+services:
+  kb:
+    image: ${KB_IMAGE:-ghcr.io/astr4liteex/kb:__VERSION__}
+    environment:
+      KB_BASE_URL: ${KB_BASE_URL:-http://localhost:8080}
+      KB_ADMIN_TOKEN: ${KB_ADMIN_TOKEN:?set KB_ADMIN_TOKEN in .env}
+      KB_LOG_FORMAT: json
+    volumes:
+      - kb-data:/data
+      - kb-backups:/backups
+      - ./config.yaml:/etc/kb/config.yaml:ro
+    ports:
+      - "127.0.0.1:${KB_PORT:-8080}:8080"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/kb-server", "healthcheck", "--url", "http://127.0.0.1:8080/readyz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  kb-data:
+  kb-backups:

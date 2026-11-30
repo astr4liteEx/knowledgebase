@@ -6,6 +6,7 @@
 {"kind":"command","name":"change recheck","source":"builtin","summary":"Run a change's checks again","usage":"kb change recheck <id>...","output":"records","roles":["sink"]}
 {"kind":"command","name":"change reject","source":"builtin","summary":"Reject a change with a reason","usage":"kb change reject <id>... --reason <text>","output":"records","roles":["sink"]}
 {"kind":"command","name":"change withdraw","source":"builtin","summary":"Stop an open change you authored","usage":"kb change withdraw <id>","output":"records","roles":["sink"]}
+{"kind":"command","name":"completion","source":"builtin","summary":"Print a shell completion script for kb","usage":"kb completion bash|zsh|fish","output":"<text>","roles":["source"]}
 {"kind":"command","name":"config get","source":"builtin","summary":"Print the settings, each with the layer that set it","usage":"kb config get [<path>]","output":"records","roles":["source"]}
 {"kind":"command","name":"config set","source":"builtin","summary":"Set a value in the settings file","usage":"kb config set <path> <value>...","output":"records"}
 {"kind":"command","name":"config unset","source":"builtin","summary":"Remove values from the settings file","usage":"kb config unset <path>...","output":"records"}

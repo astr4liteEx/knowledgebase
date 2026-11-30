@@ -30,6 +30,10 @@ type Runner struct {
 	// Defaults supplies the run-time settings (parallel checks, default
 	// timeout, change budget); nil uses DefaultSettings.
 	Defaults func(context.Context) Settings
+	// Disabled is a deployment with no policy checks (the slim container):
+	// every change gets one skipped run and goes ready, and a forced change
+	// gets skipped-after-force. Structural validation still runs.
+	Disabled bool
 
 	gate gate
 }
@@ -59,6 +63,9 @@ type stage struct {
 // status the change should take. Configuration failures are failed runs; a
 // structural failure is never a check outcome.
 func (r *Runner) Run(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) Outcome {
+	if r.Disabled {
+		return Outcome{Status: domain.ChangeReady, Runs: []domain.CheckRun{disabledRun(domain.CheckSkipped)}}
+	}
 	runs, definitions, strict, err := r.run(ctx, change, snapshot)
 	if err != nil {
 		return Outcome{Status: domain.ChangeFailed, Runs: []domain.CheckRun{r.configFailure(err)}}
@@ -69,6 +76,9 @@ func (r *Runner) Run(ctx context.Context, change *domain.Change, snapshot *domai
 // RunPostForce executes checks after a forced apply. The change stays applied;
 // the returned runs use the -after-force statuses.
 func (r *Runner) RunPostForce(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) Outcome {
+	if r.Disabled {
+		return Outcome{Status: domain.ChangeApplied, Runs: []domain.CheckRun{disabledRun(domain.CheckSkippedAfterForce)}}
+	}
 	runs, _, _, err := r.run(ctx, change, snapshot)
 	if err != nil {
 		run := r.configFailure(err)
@@ -79,6 +89,14 @@ func (r *Runner) RunPostForce(ctx context.Context, change *domain.Change, snapsh
 		runs[i].Status = afterForce(runs[i].Status)
 	}
 	return Outcome{Status: domain.ChangeApplied, Runs: runs}
+}
+
+// disabledRun is the one run a deployment with checks off records.
+func disabledRun(status domain.CheckStatus) domain.CheckRun {
+	return domain.CheckRun{
+		Name: "checks", Stage: 0, Status: status,
+		Error: "policy checks are disabled in this deployment",
+	}
 }
 
 // RunDefinition executes one check against a change, for the admin test action.

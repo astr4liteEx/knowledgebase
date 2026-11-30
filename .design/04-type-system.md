@@ -303,9 +303,10 @@ The admin UI presents a form editor:
 - an advanced YAML view of the whole definition, with schema validation and
   import/export.
 
-`kb-server type export` and `type import` provide the same YAML outside the
-UI. A type import is an admin configuration write: audited, revalidated, and
-refused if it would break entries.
+The same YAML is available outside the UI through `POST /api/v1/types` and
+`PUT /api/v1/types/{name}`, and in a whole-server export and import. A type
+import is an admin configuration write: audited, revalidated, and refused if
+it would break entries.
 
 ## Generated JSON Schema
 

@@ -19,15 +19,13 @@ data_dir: /data
 log:
   level: info        # debug, info, warn, error
   format: text       # text or json
-  requests: true
 limits:
   request_body: 32MiB
-  check_output: 4MiB
-  render_output: 4MiB
 checks:
   workers: 2
   timeout: 120s
   change_budget: 10m
+  disabled: false    # the slim image sets this through the environment
 backup:
   enabled: true
   dir: /backups
@@ -69,9 +67,11 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 | `KB_BASE_URL` | Public URL used in links and cookies. |
 | `KB_DATA_DIR` | Data directory. |
 | `KB_LOG_LEVEL`, `KB_LOG_FORMAT` | Logging. |
+| `KB_LIMITS_REQUEST_BODY` | Largest API request body, such as `32MiB`. |
+| `KB_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks. Structural validation still runs. |
 | `KB_ADMIN_TOKEN` | First-run admin token; used only when no token exists. Never logged. |
 | `KB_ADMIN_TOKEN_FILE` | First-run admin token read from a `0600` file; used only when no token exists. |
-| `KB_THEMIS_BACKENDS` | Backend directory for the bundled themis. |
+| `THEMIS_BACKENDS` | Backend directory for the bundled themis, passed to its checks through `env_from`. |
 
 A token is never read from argv. The admin token is hashed on first use and
 the environment value is not stored.
@@ -126,14 +126,20 @@ The image is a multi-stage build:
 - an optional checks stage downloads the pinned themis release, verifies its
   sha256 and runs `themis setup` into a fixed backend directory;
 - the runtime is `debian:bookworm-slim` with CA certificates and a non-root
-  `kb` user (UID/GID 10001), copying both binaries, the schema, seed files and
-  the admin assets;
-- `WITH_CHECKS=0` builds a slim image with no themis; the operator mounts a
-  compatible binary and backends and configures the check commands.
+  `kb` user (UID/GID 10001), copying both binaries, the schema and seed
+  files; the admin UI assets are embedded in the server binary;
+- `WITH_CHECKS=0` builds a slim image with no themis. Its entrypoint sets
+  `KB_CHECKS_DISABLED=1` when `/usr/local/bin/themis` is absent. The server
+  logs a warning, shows a UI banner, reports `checks.disabled` in settings and
+  adds the `checks-disabled` capability to `/api/v1/info`. Every change then
+  records one `skipped` check and goes ready; force records
+  `skipped-after-force`. Structural validation still runs. To turn checks
+  back on, mount a compatible binary and backends and set
+  `KB_CHECKS_DISABLED=0`.
 
-Pins live in `versions` at the repository root: the themis release, its
-sha256 per architecture, and the backend set. A version is never named
-elsewhere.
+Pins live in `versions` at the repository root: the themis release, its URL
+and sha256 per architecture. The backends are pinned by the themis release's
+own embedded versions file. A version is never named elsewhere.
 
 `compose.yaml` example:
 
@@ -191,7 +197,7 @@ On a tailnet, either publish to the tailnet IP or put `tailscale serve` / a
 reverse proxy in front:
 
 ```sh
-tailscale serve --bg https / http://127.0.0.1:8080
+tailscale serve --bg http://127.0.0.1:8080
 ```
 
 Caddy example:

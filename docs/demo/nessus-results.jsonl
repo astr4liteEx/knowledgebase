@@ -1,0 +1,5 @@
+{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test","ip":"192.0.2.10"},"port":443,"protocol":"tcp"}
+{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app2.example.test","ip":"192.0.2.11"},"port":443,"protocol":"tcp"}
+{"kind":"nessus-result","plugin_id":57608,"host":{"name":"dc.example.test","ip":"192.0.2.20"},"port":445,"protocol":"tcp"}
+{"kind":"nessus-result","plugin_id":104743,"host":{"fqdn":"web.example.test","ip":"192.0.2.30"},"port":443,"protocol":"tcp"}
+{"kind":"nessus-result","plugin_id":99999,"host":{"fqdn":"stale.example.test","ip":"192.0.2.99"},"port":443,"protocol":"tcp"}

@@ -14,6 +14,7 @@
 {"summary":"Run a change's checks again","usage":"kb change recheck <id>...","version":"0.0.0-dev","output":"records","roles":["sink"]}
 {"summary":"Reject a change with a reason","usage":"kb change reject <id>... --reason <text>","version":"0.0.0-dev","output":"records","roles":["sink"]}
 {"summary":"Stop an open change you authored","usage":"kb change withdraw <id>","version":"0.0.0-dev","output":"records","roles":["sink"]}
+{"summary":"Print a shell completion script for kb","usage":"kb completion bash|zsh|fish","version":"0.0.0-dev","output":"<text>","roles":["source"]}
 {"summary":"Print the settings, each with the layer that set it","usage":"kb config get [<path>]","version":"0.0.0-dev","output":"records","roles":["source"]}
 {"summary":"Set a value in the settings file","usage":"kb config set <path> <value>...","version":"0.0.0-dev","output":"records"}
 {"summary":"Remove values from the settings file","usage":"kb config unset <path>...","version":"0.0.0-dev","output":"records"}

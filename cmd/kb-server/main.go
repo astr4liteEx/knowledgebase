@@ -58,6 +58,8 @@ func runWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		return 0
 	case "init":
 		return runInit(args[1:], stdout, stderr)
+	case "seed":
+		return runSeed(args[1:], stdout, stderr)
 	case "serve":
 		return runServe(args[1:], stdout, stderr)
 	case "token":
@@ -85,7 +87,8 @@ func usage(w io.Writer) {
 
 usage:
   kb-server serve [--config file] [--listen addr] [--data dir] [--base-url url]
-  kb-server init [--config file] [--data dir] [--admin-name name]
+  kb-server init [--config file] [--data dir] [--admin-name name] [--demo]
+  kb-server seed [--config file] [--data dir] [--demo]
   kb-server token create --name name [--role admin|client|custom] [--scope scope]...
   kb-server token list [--config file] [--data dir]
   kb-server token revoke <id> [--config file] [--data dir]
@@ -100,10 +103,10 @@ usage:
   kb-server help | version | --describe
 
 The server stores only token hashes. A token is shown once, by init or
-token create. serve holds the data directory's lock, so init, restore and
-import refuse to run beside it; backup now, backup list, verify and export
-only read the database and are safe while it runs. A schema migration takes
-a pre-migration backup first. See .design/13-operations.md.
+token create. serve holds the data directory's lock, so init, seed, restore
+and import refuse to run beside it; backup now, backup list, verify and
+export only read the database and are safe while it runs. A schema
+migration takes a pre-migration backup first. See .design/13-operations.md.
 `, prog, version.Get())
 }
 
@@ -173,6 +176,7 @@ func preMigrationBackup(cfg server.Config, stderr io.Writer) func(context.Contex
 func runInit(args []string, stdout, stderr io.Writer) int {
 	fs, configPath, dataDir := commonFlags("init", stderr)
 	adminName := fs.String("admin-name", "admin", "admin token name")
+	demo := fs.Bool("demo", false, "also add the hand-written demo entries")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -192,6 +196,14 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	if err := seedstore.Ensure(ctx, st, store.Actor{ID: "init", Name: "seed"}); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
+	}
+	if *demo {
+		if added, changeID, err := seedDemo(ctx, st); err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+			return 3
+		} else if added > 0 {
+			fmt.Fprintf(stderr, "%s: added %d demo entries (change %s)\n", prog, added, changeID)
+		}
 	}
 	exists, err := st.AdminExists(ctx)
 	if err != nil {
@@ -279,7 +291,9 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	service := change.NewService(st, check.NewRunner(st, render.New()))
+	runner := check.NewRunner(st, render.New())
+	runner.Disabled = cfg.Checks.Disabled
+	service := change.NewService(st, runner)
 	srv, err := server.New(cfg, st, logger)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
@@ -291,6 +305,9 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 	backups := srv.Backups()
 	backups.Start(workerCtx)
 	logger.Info("listening", "address", cfg.Listen, "database", cfg.DBPath(), "version", version.Get())
+	if cfg.Checks.Disabled {
+		logger.Warn("policy checks are disabled in this deployment", "setting", "checks.disabled", "source", cfg.Source("checks.disabled"))
+	}
 	if snap, err := srv.Settings().Snapshot(ctx); err == nil {
 		logger.Info("backups", "enabled", snap.Bool(settings.BackupEnabled), "dir", snap.String(settings.BackupDir),
 			"every", snap.String(settings.BackupEvery), "keep", snap.Int(settings.BackupKeep), "after", backups.After() != "")

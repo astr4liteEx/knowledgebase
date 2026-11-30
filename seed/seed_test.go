@@ -80,3 +80,28 @@ func equalStrings(a, b []string) bool {
 	}
 	return true
 }
+
+func TestDemoEntries(t *testing.T) {
+	entries, err := Demo()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 7 {
+		t.Fatalf("got %d demo entries, want 7", len(entries))
+	}
+	bySlug := map[string]*domain.Entry{}
+	for _, entry := range entries {
+		bySlug[entry.Slug] = entry
+	}
+	for _, slug := range []string{"git-branch-show", "reflected-xss", "smb-signing-disabled", "tls-weak-protocols", "executive-summary", "deploy-notes"} {
+		if bySlug[slug] == nil {
+			t.Fatalf("demo lacks %s", slug)
+		}
+	}
+	if got := bySlug["reflected-xss"].Keys["nessus.plugin_id"]; len(got) != 1 || got[0] != "11219" {
+		t.Fatalf("reflected-xss keys = %v", got)
+	}
+	if bySlug["executive-summary"].Type != "report-page" {
+		t.Fatalf("page type = %s", bySlug["executive-summary"].Type)
+	}
+}

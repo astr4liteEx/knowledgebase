@@ -9,6 +9,7 @@ definitions:
       command: themis
       args: [secrets, --input, markdown]
       format: markdown
+      env_from: [THEMIS_BACKENDS]
   - name: spell
     title: Spelling
     kind: command
@@ -19,6 +20,7 @@ definitions:
       command: themis
       args: [spell, --input, markdown]
       format: markdown
+      env_from: [THEMIS_BACKENDS]
   - name: style
     title: House style
     kind: command
@@ -29,6 +31,7 @@ definitions:
       command: themis
       args: [style, --input, markdown]
       format: markdown
+      env_from: [THEMIS_BACKENDS]
   - name: lint
     title: Prose lint
     kind: command
@@ -39,6 +42,7 @@ definitions:
       command: themis
       args: [lint, --input, markdown]
       format: markdown
+      env_from: [THEMIS_BACKENDS]
   - name: required-tags
     title: Required tags
     kind: builtin

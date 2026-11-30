@@ -1,0 +1,287 @@
+# Authoring types
+
+A type tells `kb` what a kind of entry means: its fields, lookup keys,
+relations, renderers, record projections and checks. Adding a type adds a
+kind of knowledge; it does not add code.
+
+The full model is in [`.design/04-type-system.md`](../.design/04-type-system.md).
+This guide is the working recipe.
+
+## Where types live
+
+An admin creates and edits a type in **Admin → Types**. The form covers
+fields, keys, relations, renderers, emits and the check binding; the YAML tab
+shows the whole definition and validates it before saving. The same
+definition can be sent to `POST /api/v1/types` or added to an export and
+loaded with `kb-server import`. A type change is an audited admin
+configuration write, not an entry change; it is revalidated against every
+live entry before it is accepted.
+
+Start from a seeded type and edit it, or write a new one. The name is a
+lower-case slug (`2`–`64` characters) and cannot be renamed in v1.
+
+## A complete example
+
+```yaml
+name: http-header
+title: HTTP security header
+group: Web
+description: A header worth setting, the value to use and why.
+schema_version: 1
+
+fields:
+  - name: header
+    label: Header
+    type: enum
+    values:
+      - content-security-policy
+      - strict-transport-security
+      - x-content-type-options
+      - x-frame-options
+    required: true
+  - name: value
+    label: Value
+    type: string
+    required: true
+  - name: why
+    label: Why
+    type: markdown
+    required: true
+  - name: references
+    label: References
+    type: list
+    of: string
+    max: 20
+
+keys:
+  - name: cve
+    required: false
+
+relations:
+  - name: related
+    label: Related entries
+    target_types: []
+    multiple: true
+
+render:
+  markdown:
+    scope: entry
+    template: |
+      # {{ .entry.title }}
+
+      `{{ .entry.content.header }}: {{ .entry.content.value }}`
+
+      {{ .entry.content.why }}
+  text:
+    scope: entry
+    template: |
+      {{ .entry.title }}
+      {{ .entry.content.header }}: {{ .entry.content.value }}
+
+      {{ .entry.content.why }}
+
+checks:
+  inherit: true
+  set: full
+```
+
+## Fields
+
+Fields are ordered; that order drives the default renderer, the admin form
+and the search body.
+
+| Kind | Holds | Notes |
+| --- | --- | --- |
+| `string` | one line | `pattern` is an RE2 expression matched against the whole value |
+| `text` | several lines of plain text | commands and code keep their line breaks |
+| `markdown` | several lines of Markdown | rendered for readers and checked as Markdown |
+| `number` | a JSON number | `min` and `max` are inclusive |
+| `bool` | `true` or `false` | |
+| `enum` | one value from `values` | `values` is required and non-empty |
+| `list` | an array of strings | v1 has `of: string` and `max` only |
+
+Options:
+
+| Option | Meaning |
+| --- | --- |
+| `name` | Lower-case `[a-z][a-z0-9_]*`, unique within the type |
+| `label` | Display name; defaults to a title-cased name |
+| `description` | Help text in the form |
+| `required` | The value must be present and non-empty |
+| `default` | Pre-filled in the admin form; it does not backfill old entries |
+| `min`, `max` | Bounds for `number` |
+| `min_length`, `max_length` | Character counts for `string`, `text` and `markdown` |
+| `values` | Allowed values for `enum` |
+| `pattern` | RE2 expression for `string` |
+| `max` | Maximum length for `list` |
+| `format` | UI hint: `url`, `cwe`, `cve`, `command`, `code`, `host` |
+
+Unknown options are errors. Unknown content members are errors too, except
+names beginning `x-`, which are preserved as arbitrary JSON. A field may not
+reuse an entry's top-level name such as `title`, `slug`, `content`, `keys`,
+`links` or `rev`.
+
+## Keys
+
+Keys come from the global registry, so matching is the same for every type:
+
+```yaml
+keys:
+  - {name: nessus.plugin_id, required: false}
+  - {name: cve}
+```
+
+A type cannot declare a key inline. Use `kb key get <name>` to see the
+registry, and the admin Keys page to add a global key. A required key must be
+present on every published entry. Key collisions across entries are warnings,
+not errors: several findings can address one plugin.
+
+## Relations
+
+A relation is declared by the source type; the target type needs no
+declaration.
+
+- `target_types: []` accepts any type; a list restricts the targets.
+- `multiple: false` allows one link; the default is `true`.
+- `required: true` means a published entry needs at least one link under the
+  relation.
+- Relation names are unique within the type and cannot change while links
+  use them.
+
+The seeded `related` relation is enough for most types. Add a specific name
+such as `supersedes` only when the meaning earns it.
+
+## Renderers
+
+A renderer turns entries into text for people and other tools. `scope:
+entry` renders one entry at a time; `scope: selection` gets all selected
+entries in `.entries` and writes one document.
+
+```yaml
+render:
+  default: markdown
+  markdown:
+    scope: entry
+    template: |
+      # {{ .entry.title }}
+
+      {{ .entry.content.body }}
+  navi:
+    scope: entry
+    template: |
+      % {{ join .entry.tags ", " }}
+      # {{ .entry.title }}
+      {{ .entry.content.command }}
+```
+
+Template data:
+
+| Name | Scope | Holds |
+| --- | --- | --- |
+| `.entry` | entry | the entry record: `title`, `summary`, `slug`, `tags`, `keys`, `content`, `links` |
+| `.type` | entry | the type definition |
+| `.entries` | selection | the selected entries in output order |
+| `.inputs` | emit | the scanner records or values that matched |
+| `.format` | both | the renderer's name |
+
+Functions are deliberately small and free of side effects: `toJSON`,
+`join`, `quote`, `default`, `indent`, `upper`, `lower`, `trim`, `replace`,
+`slug`, `heading` and `code`. Go's `range`, `with`, `if`, `eq` and `printf`
+work as usual. There are no environment, file, network, process, reflection
+or random functions. A missing map key is empty, not an error.
+
+If a type has no `markdown` template, `kb` generates one from the title,
+summary and fields in order. If it has no `text` template, it generates the
+plain-text form. A new type is useful before anyone writes a template.
+
+`kb render --type <type> --format <name>` uses a renderer. `kb render
+--type <type> --json` emits records instead of the document.
+
+## Emits
+
+An emit projects the KB into another tool's record. The template owns the
+whole record; `kb` adds nothing.
+
+```yaml
+emit:
+  - name: finding
+    kind: finding
+    description: An rpt finding record.
+    template: |
+      {
+        "kind": "finding",
+        "title": {{ toJSON .entry.title }},
+        "severity": {{ toJSON .entry.content.severity }},
+        "sections": {
+          "description": {{ toJSON .entry.content.description }},
+          "remediation": {{ toJSON .entry.content.remediation }}
+        },
+        "targets": [
+          {{- $first := true }}
+          {{- range $in := .inputs }}
+            {{- with $in.host }}
+              {{- if not $first }},{{ end }}
+              {{- $first = false }}
+              {"host": {{ toJSON (default .fqdn .ip) }}{{ with $in.port }},"port": {{ . }}{{ end }}}
+            {{- end }}
+          {{- end }}
+        ]
+      }
+```
+
+- The output must be exactly one JSON object, no larger than 4 MiB.
+- Its `kind` must equal the declaration's `kind`.
+- The template receives `.inputs`, the records or values that matched. It may
+  be empty; guard for that.
+- `kb entry get --emit <name>` and `kb match --emit <name>` choose an emit.
+  They default to `kb-entry`, never to the first emit.
+- A failed template produces an error-level `problem` and exits 1; no partial
+  record is written.
+
+## Checks
+
+```yaml
+checks:
+  inherit: true
+  set: full
+```
+
+`inherit: true` runs the global set before the type's set. `inherit: false`
+runs only the type's set. A missing set blocks approval with a configuration
+problem. Structural validation always runs, whatever the binding says. See
+[`checks.md`](checks.md).
+
+## Lifecycle
+
+1. **Create.** The definition must parse, its keys and check set must exist,
+   and its templates must parse. No entries exist yet.
+2. **Edit.** Every live entry of the type is revalidated against the new
+   fields, relations, renderers and emits. If any entry would break, the edit
+   is refused with the affected entries named.
+3. **Revise.** A successful change bumps the type revision and writes an
+   audit record with before and after definitions.
+4. **Delete.** Refused while live entries use the type. Deleted entries keep
+   the type name in history.
+
+Renames are not supported in v1. Create the new type or field, migrate
+entries through changes, then retire the old one.
+
+## Generated JSON Schema
+
+`GET /api/v1/types/<name>/schema` returns JSON Schema 2020-12 for the type's
+`content` and the full `kb-entry` record. It is generated from the field
+model for API consumers and editor tooling. It cannot express renderers,
+emits, checks or link semantics, so the type definition remains the source of
+truth.
+
+## Checklist
+
+- [ ] The name is free, lower-case and meaningful.
+- [ ] Every field has a kind and the options that kind accepts.
+- [ ] Required fields are the ones every entry must carry.
+- [ ] Keys are in the global registry and normalise as expected.
+- [ ] The default Markdown renderer reads well before a custom one is written.
+- [ ] Every emit produces one object with the declared `kind`.
+- [ ] A check set exists, or the binding is deliberately empty.
+- [ ] An invented entry passes validation and renders before the type is
+      used for real content.

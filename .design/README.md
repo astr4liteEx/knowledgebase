@@ -25,7 +25,8 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
 | Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
-| Deployment | One server process/container on a tailnet, token auth, static client binaries. |
+| Deployment | One server process/container on a tailnet, token auth, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
+| Release | Tags are `v0.1.0`; the version in binaries, archives and images is `0.1.0`. [ADR 0012](../docs/adr/0012-release-version-has-no-v-prefix.md) |
 
 ## Reading order
 
@@ -75,18 +76,19 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The build plan starts at step 01; steps 01 through 12 are complete: the
+The build plan starts at step 01; steps 01 through 13 are complete: the
 scaffold, the shared domain model and JSON Schemas, the rendering and emit
 engine with seeded types, the SQLite server store, the read, change and check
 API with authentication, the review pipeline with the check runner, the
 server-rendered admin UI, backups, restore, export, import and application
 settings, the client foundation (`kb`'s command table, settings, API client,
-records, terminal tables and extensions), the client's reads (the SQLite
-cache, `kb sync`, read-through, `--offline`, `kb entry get|history`,
-`type get`, `key get`, `log`, `status`, `cache verify|clear` and
-`server login|info|logout`), the client's proposals (`entry
-add|set|unset|remove|revert`, the `change` commands, local validation and
-diff, and the pending overlay), and its pipeline commands: `kb match`,
-`kb render`, the navi and Arsenal documents, the Nessus-to-rpt pipeline and
-the starter `kb-stats` extension. Packaging, release and hardening come
-next.
+records, terminal tables, completion scripts and extensions), the client's
+reads (the SQLite cache, `kb sync`, read-through, `--offline`,
+`kb entry get|history`, `type get`, `key get`, `log`, `status`,
+`cache verify|clear` and `server login|info|logout`), the client's proposals
+(`entry add|set|unset|remove|revert`, the `change` commands, local validation
+and diff, and the pending overlay), its pipeline commands (`kb match`,
+`kb render`, the navi and Arsenal documents and the Nessus-to-rpt pipeline),
+and packaging: the pinned themis, full and slim containers, compose, install
+and release scripts, CI, the demo seed, guides and tapes. Step 14, hardening
+and the v0.1 conformance pass, remains.

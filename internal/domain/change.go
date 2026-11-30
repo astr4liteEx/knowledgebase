@@ -644,6 +644,7 @@ func (o *overlayWorld) EntryBySlug(slug string) (*Entry, bool) {
 	if o == nil {
 		return nil, false
 	}
+	var match *Entry
 	ids := make([]string, 0, len(o.entries))
 	for id, entry := range o.entries {
 		if entry != nil && entry.Slug == slug {
@@ -652,12 +653,19 @@ func (o *overlayWorld) EntryBySlug(slug string) (*Entry, bool) {
 	}
 	if len(ids) > 0 {
 		sort.Strings(ids)
-		return o.entries[ids[0]], true
+		match = o.entries[ids[0]]
 	}
-	if o.base == nil {
-		return nil, false
+	// A changed entry must not hide the published owner of its slug: without
+	// this, a change that adds a duplicate slug validates against itself and
+	// reaches the unique constraint at apply time.
+	if o.base != nil {
+		if base, ok := o.base.EntryBySlug(slug); ok {
+			if match == nil || match.ID != base.ID {
+				return base, true
+			}
+		}
 	}
-	return o.base.EntryBySlug(slug)
+	return match, match != nil
 }
 
 func (o *overlayWorld) IncomingLinks(targetID string) []LinkRef {

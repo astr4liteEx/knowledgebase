@@ -130,6 +130,13 @@ func TestChangeValidationRules(t *testing.T) {
 			rule: RuleInput,
 		},
 		{
+			name: "add with a published slug",
+			mutate: func(c *Change, _ *MapWorld) {
+				c.Ops[0].After.Slug = fixtureEntry().Slug
+			},
+			rule: RuleSlug,
+		},
+		{
 			name: "add of an existing entry",
 			mutate: func(c *Change, _ *MapWorld) {
 				e := cloneEntry(fixtureEntry())
@@ -235,7 +242,7 @@ func TestChangeValidationRules(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			c := baseChange(setOp(fixtureEntry(), changedEntry()))
-			if test.name == "add with a before snapshot" || test.name == "add of an existing entry" {
+			if test.name == "add with a before snapshot" || test.name == "add of an existing entry" || test.name == "add with a published slug" {
 				c = baseChange(addOp(newEntry()))
 			}
 			if test.name == "remove with an after snapshot" || test.name == "remove of a missing entry" {

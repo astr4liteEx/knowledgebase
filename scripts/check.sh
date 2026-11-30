@@ -6,8 +6,9 @@
 # Step 02 added the domain schema and golden tests, staticcheck and
 # govulncheck; steps 04-12 the store, API, check, UI, operations, client
 # foundation, cache, sync, reads, writes, match and render tests, and the
-# starter extension. Later steps add container and release smoke tests (13)
-# and the conformance pass (14).
+# starter extension. Step 13 adds the versions pins, completion scripts, a
+# real client/server end-to-end run and the release archive smoke test;
+# container smoke tests run in CI. Step 14 adds the conformance pass.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +28,33 @@ go mod tidy -diff
 
 echo "== tools go mod tidy"
 (cd tools && go mod tidy -diff)
+
+echo "== versions pins"
+themis_version=$(awk '$1 == "themis" {print $2}' versions)
+[ -n "$themis_version" ] || { echo "versions: no themis version" >&2; exit 1; }
+case $themis_version in
+v[0-9]*) ;;
+*) echo "versions: themis version $themis_version is not v*" >&2; exit 1 ;;
+esac
+for arch in amd64 arm64; do
+	line=$(awk -v a="linux/$arch" '$1 == "themis_asset" && $2 == a' versions)
+	[ -n "$line" ] || { echo "versions: no themis asset for linux/$arch" >&2; exit 1; }
+	read -r _ platform url sha <<<"$line"
+	case $url in
+	https://*"/$themis_version/"*) ;;
+	*) echo "versions: $platform URL does not name $themis_version: $url" >&2; exit 1 ;;
+	esac
+	case $sha in
+	*[!0-9a-f]* | "") echo "versions: $platform sha256 is not lowercase hex: $sha" >&2; exit 1 ;;
+	esac
+	[ "${#sha}" = 64 ] || { echo "versions: $platform sha256 is not 64 digits" >&2; exit 1; }
+done
+for name in secrets spell style lint; do
+	if ! awk -v name="$name" '$1 == "-" && $2 == "name:" && $3 == name {found=1} found && /env_from: \[THEMIS_BACKENDS\]/ {ok=1} found && /^  - name:/ && $3 != name {exit} END {exit !ok}' seed/checks.yaml; then
+		echo "seed/checks.yaml: $name does not pass THEMIS_BACKENDS" >&2
+		exit 1
+	fi
+done
 
 echo "== go vet"
 go vet ./...
@@ -49,6 +77,18 @@ echo "== govulncheck"
 go -C tools build -o "$tmp/govulncheck" golang.org/x/vuln/cmd/govulncheck
 "$tmp/govulncheck" -mode=binary "$tmp/kb"
 "$tmp/govulncheck" -mode=binary "$tmp/kb-server"
+
+for shell in bash zsh fish; do
+	if ! "$tmp/kb" completion "$shell" | grep -q '__complete'; then
+		echo "kb completion $shell: no __complete call" >&2
+		exit 1
+	fi
+done
+"$tmp/kb" completion bash | bash -n
+if ! "$tmp/kb" help --json | grep -q '"name":"completion"'; then
+	echo "kb help does not list completion" >&2
+	exit 1
+fi
 
 got=$("$tmp/kb" version | head -n 1)
 want="kb 0.0.0-dev"
@@ -139,5 +179,20 @@ if [ "$got" != "$want" ]; then
 	echo "kb-server version: got '$got', want '$want'" >&2
 	exit 1
 fi
+
+echo "== client/server end-to-end"
+KB_BIN="$tmp/kb" KB_SERVER_BIN="$tmp/kb-server" scripts/e2e.sh
+
+echo "== release snapshot"
+scripts/release.sh --snapshot >/dev/null
+for arch in amd64 arm64; do
+	archive="dist/kb_snapshot_linux_${arch}.tar.gz"
+	[ -f "$archive" ] || { echo "release: $archive is missing" >&2; exit 1; }
+	tar -tzf "$archive" | grep -x "kb_snapshot_linux_${arch}/bin/kb" >/dev/null || {
+		echo "release: $archive lacks bin/kb" >&2
+		exit 1
+	}
+done
+(cd dist && sha256sum --check SHA256SUMS >/dev/null)
 
 echo "all checks passed"

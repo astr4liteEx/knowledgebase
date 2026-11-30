@@ -242,6 +242,27 @@ If a backend is missing, themis exits 3 and the run is `failed` with its
 stderr; it is not silently skipped. The admin UI says which backend and the
 install step.
 
+The seeded command checks pass `THEMIS_BACKENDS` through `config.env_from`,
+so the container's backend directory reaches themis after the checker
+environment is scrubbed.
+
+## A deployment without policy checks
+
+The slim container has no themis. Rather than let every change fail on a
+missing checker, the deployment turns policy checks off deliberately:
+`checks.disabled: true` in the configuration or `KB_CHECKS_DISABLED=1` in the
+environment. Structural validation is unchanged. Each change records one
+`checks` run with status `skipped` and the message `policy checks are
+disabled in this deployment`, then goes `ready`; a forced change records
+`skipped-after-force` and applies. The server logs a warning, the UI shows a
+banner, settings report the value and `/api/v1/info` adds the
+`checks-disabled` capability.
+
+This is not a fallback for a broken checker. With checks enabled, a missing
+binary is still a `failed` run. The entrypoint sets the variable only when
+the image has no `/usr/local/bin/themis`; mounting a binary or setting
+`KB_CHECKS_DISABLED=0` turns policy checks back on.
+
 ## Sandbox and limits
 
 - Direct `exec`, never a shell; args are a list.
@@ -278,6 +299,7 @@ test action stages a synthetic change from a selected entry.
 | Exit 3 / missing binary | `failed` (infra) | `failed` |
 | Timeout / signal | `failed` | `failed` |
 | Disabled check | `skipped` | not counted |
+| Deployment checks disabled | one `skipped` run named `checks` | `ready`; force records `skipped-after-force` and applies |
 | Force | `queued-after-force` | `applied`, problems attach later |
 
 A `failed` infrastructure run is not a content verdict; the admin sees the

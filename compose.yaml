@@ -1,0 +1,45 @@
+# kb in one container, from a source checkout. Copy .env.example to .env and
+# set KB_ADMIN_TOKEN first. The image tag is pinned; WITH_CHECKS=0 builds the
+# slim image. A release archive uses a compose file without the build section
+# and pulls the pinned image instead. Keep the published port on 127.0.0.1 and
+# put TLS or the tailnet in front.
+name: kb
+
+services:
+  kb:
+    image: ${KB_IMAGE:-ghcr.io/astr4liteex/kb:0.1.0}
+    build:
+      context: .
+      args:
+        VERSION: ${KB_VERSION:-0.1.0}
+        WITH_CHECKS: ${WITH_CHECKS:-1}
+    # Source checkouts always build. A release archive uses a compose file
+    # without a build section and pulls the pinned image instead.
+    pull_policy: build
+    environment:
+      KB_BASE_URL: ${KB_BASE_URL:-http://localhost:8080}
+      KB_ADMIN_TOKEN: ${KB_ADMIN_TOKEN:?set KB_ADMIN_TOKEN in .env}
+      KB_LOG_FORMAT: json
+    volumes:
+      - kb-data:/data
+      - kb-backups:/backups
+      - ./config.yaml:/etc/kb/config.yaml:ro
+    ports:
+      - "127.0.0.1:${KB_PORT:-8080}:8080"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/kb-server", "healthcheck", "--url", "http://127.0.0.1:8080/readyz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  kb-data:
+  kb-backups:

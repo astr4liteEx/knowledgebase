@@ -80,6 +80,9 @@ type ChecksConfig struct {
 	Workers      int    `yaml:"workers"`
 	Timeout      string `yaml:"timeout"`
 	ChangeBudget string `yaml:"change_budget"`
+	// Disabled is the slim deployment: no policy checks run. Changes go
+	// ready after structural validation with one skipped run.
+	Disabled bool `yaml:"disabled"`
 }
 
 // BackupConfig is the backup scheduler configuration.
@@ -180,6 +183,14 @@ func LoadConfig(path string) (Config, error) {
 	setIf("KB_DATA_DIR", "data_dir", &cfg.DataDir)
 	setIf("KB_LOG_LEVEL", "log.level", &cfg.Log.Level)
 	setIf("KB_LOG_FORMAT", "log.format", &cfg.Log.Format)
+	if value := os.Getenv("KB_CHECKS_DISABLED"); value != "" {
+		disabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return cfg, fmt.Errorf("KB_CHECKS_DISABLED: %w", err)
+		}
+		cfg.Checks.Disabled = disabled
+		cfg.SetSource("checks.disabled", settings.SourceEnv)
+	}
 	if value := os.Getenv("KB_LIMITS_REQUEST_BODY"); value != "" {
 		size, err := ParseSize(value)
 		if err != nil {
@@ -343,6 +354,9 @@ func (c Config) ProcessItems() []settings.Item {
 	after := item("backup.after", "Post-backup command", c.Backup.After, "", settings.KindCommand,
 		"Run with /bin/sh after each backup, with the backup path as $1. Configuration file only.")
 	after.Group = "backups"
+	checksDisabled := item("checks.disabled", "Policy checks disabled", strconv.FormatBool(c.Checks.Disabled),
+		"false", settings.KindBool, "The slim image has no themis: changes pass structural validation and record one skipped check.")
+	checksDisabled.Group = "checks"
 	return []settings.Item{
 		item("listen", "Listen address", c.Listen, defaults.Listen, settings.KindString, ""),
 		item("base_url", "Base URL", c.BaseURL, "", settings.KindString, "The public URL used for links and cookies."),
@@ -352,6 +366,7 @@ func (c Config) ProcessItems() []settings.Item {
 		item("limits.request_body", "Request body limit", strconv.FormatInt(int64(c.Limits.RequestBody), 10),
 			strconv.FormatInt(int64(defaults.Limits.RequestBody), 10), settings.KindSize, "The largest API request, including an import upload."),
 		after,
+		checksDisabled,
 	}
 }
 

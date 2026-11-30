@@ -387,3 +387,54 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(data)
 }
+
+func TestSeedDemo(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	code, _, stderr := call("init", "--data", dir, "--admin-name", "admin", "--demo")
+	if code != 0 {
+		t.Fatalf("init --demo = %d: %s", code, stderr)
+	}
+	if !strings.Contains(stderr, "added 7 demo entries") {
+		t.Fatalf("init --demo stderr = %q", stderr)
+	}
+	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	entry, err := st.Entry(ctx, "reflected-xss")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Type != "report-finding" || entry.Keys["nessus.plugin_id"][0] != "11219" {
+		t.Fatalf("demo entry = %+v", entry)
+	}
+	if _, err := st.Entry(ctx, "deploy-notes"); err != nil {
+		t.Fatalf("demo note: %v", err)
+	}
+
+	// Running it again leaves the entries alone.
+	code, stdout, stderr := call("seed", "--data", dir, "--demo")
+	if code != 0 || !strings.Contains(stdout, "already present") {
+		t.Fatalf("seed again = %d: %q / %q", code, stdout, stderr)
+	}
+	// A fresh data directory seeds the built-ins and the demo entries without
+	// an admin token.
+	dir2 := t.TempDir()
+	code, stdout, stderr = call("seed", "--data", dir2, "--demo")
+	if code != 0 || !strings.Contains(stdout, "added 7 demo entries") {
+		t.Fatalf("seed --demo = %d: %q / %q", code, stdout, stderr)
+	}
+	st2, err := store.Open(filepath.Join(dir2, "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st2.Close()
+	if _, err := st2.Type(ctx, "note"); err != nil {
+		t.Fatalf("built-in type: %v", err)
+	}
+	if entry, err := st2.Entry(ctx, "git-branch-show"); err != nil || entry.Type != "command" {
+		t.Fatalf("demo command = %+v, %v", entry, err)
+	}
+}

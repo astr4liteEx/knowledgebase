@@ -1,6 +1,6 @@
 # 13 — Packaging, CI, release and docs
 
-Status: in-progress
+Status: done
 Depends on: 07, 08, 11, 12
 Owner: agent
 
@@ -18,11 +18,11 @@ README and guides, seed data and a demo.
 
 ## Work
 
-- [ ] `versions` file:
+- [x] `versions` file:
   - kb version source note; themis release version, per-arch URL and sha256;
   - backend set/version references (themis's own pin file);
   - no version named anywhere else.
-- [ ] `Dockerfile`:
+- [x] `Dockerfile`:
   - Go build stage (CGO off, trimpath, ldflags version);
   - optional checks stage: download themis, verify sha256, `themis setup`
     into a fixed backend directory;
@@ -31,29 +31,29 @@ README and guides, seed data and a demo.
   - `WITH_CHECKS=1` full image; `WITH_CHECKS=0` slim image;
   - `HOME`/`THEMIS_BACKENDS` set so checks find backends;
   - healthcheck via `kb-server healthcheck`.
-- [ ] `compose.yaml` and `.env.example`:
+- [x] `compose.yaml` and `.env.example`:
   - image tag, data/backups volumes, config mount, read-only rootfs,
     tmpfs, cap drop, no-new-privileges, healthcheck, restart policy;
   - documented tailnet/TLS options.
-- [ ] `scripts/install.sh` (client/server binaries to `--prefix` or
+- [x] `scripts/install.sh` (client/server binaries to `--prefix` or
       `~/.local/bin`), `scripts/release.sh` (dirty/tag checks, reproducible
       archives with `bin/`, `schema/`, `seed/`, `compose.yaml`, `install.sh`,
       README, LICENSE, SHA256SUMS), `scripts/dev.sh` (local server+client
       against a temp data dir).
-- [ ] Version stamping and `--version` on both binaries; release refuses a
+- [x] Version stamping and `--version` on both binaries; release refuses a
       mismatch between tag and `internal/version.Value`/the version source.
-- [ ] CI:
+- [x] CI:
   - extend `scripts/check.sh` with staticcheck, govulncheck, schema/golden
     tests and the client/server end-to-end;
   - a container job: build full image, compose up, `/readyz`, login, read,
     proposal, check, approve, sync, backup/restore smoke;
   - a slim-image job that starts with checks disabled.
-- [ ] Seed and demo:
+- [x] Seed and demo:
   - `kb-server seed --demo` (or init flag) loads the seeded types/keys and
     hand-written sample entries;
   - `docs/demo/*.tape` and `setup.sh` for quick start, proposal, pipeline and
     render; re-record after output stabilises.
-- [ ] Documentation:
+- [x] Documentation:
   - full README per the house order: overview, install, quick start,
     commands, records, extensions, settings, exit codes, recipes,
     development;
@@ -61,23 +61,23 @@ README and guides, seed data and a demo.
     `docs/backup-restore.md`, `docs/api.md` (or OpenAPI), `docs/pipeline.md`;
   - update `GLOSSARY.md` with any new terms;
   - `.design` and `.build` links remain correct.
-- [ ] Release workflow on `v*` tags: build archives, checksums, images,
+- [x] Release workflow on `v*` tags: build archives, checksums, images,
       release notes from the annotated tag.
 
 ## Acceptance
 
-- [ ] `docker compose up -d` builds/starts the full image, becomes healthy,
+- [x] `docker compose up -d` builds/starts the full image, becomes healthy,
       and completes a login → read → propose → approve → sync flow.
-- [ ] The slim image starts with checks disabled and reports that clearly.
-- [ ] `scripts/release.sh` on a `v0.1.0` tag produces both Linux archives,
+- [x] The slim image starts with checks disabled and reports that clearly.
+- [x] `scripts/release.sh` on a `v0.1.0` tag produces both Linux archives,
       checksums, and images reproducibly; the binaries report `0.1.0`.
-- [ ] `scripts/check.sh` runs staticcheck/govulncheck and the end-to-end test;
+- [x] `scripts/check.sh` runs staticcheck/govulncheck and the end-to-end test;
       a missing audit tool fails.
-- [ ] README commands are copy-paste correct against a fresh compose server.
-- [ ] The demo tape shows the Nessus fixture pipeline and the admin review
+- [x] README commands are copy-paste correct against a fresh compose server.
+- [x] The demo tape shows the Nessus fixture pipeline and the admin review
       without real data.
-- [ ] Seed data contains no client content and uses documentation addresses.
-- [ ] `kb help` lists `kb-stats`; install puts it on `PATH`.
+- [x] Seed data contains no client content and uses documentation addresses.
+- [x] `kb help` lists `kb-stats`; install puts it on `PATH`.
 
 ## Notes
 
@@ -94,3 +94,50 @@ README and guides, seed data and a demo.
 - `.design/15-testing-and-release.md`
 - `.design/14-security.md`
 - `../../conventions/cli-tools.md` (repository and release)
+
+## Result
+
+Tests run on 2026-11-30:
+
+- `scripts/check.sh`: formatting, tidy, pins, vet, staticcheck, govulncheck,
+  race tests, the real client/server end-to-end run and the release snapshot
+  all passed.
+- `docker compose up -d` built the full image from a clean volume, `/readyz`
+  became green, and the README login → read → propose → approve → sync flow
+  passed. `scripts/container-smoke.sh` added a check with real themis,
+  approved it and completed a backup/restore drill.
+- `WITH_CHECKS=0 docker compose up -d` built the slim image; it logged the
+  warning, reported `checks.disabled` and `checks-disabled`, recorded one
+  skipped check, and passed the same smoke flow with `--slim`.
+- A local annotated `v0.1.0` tag on the step commit produced
+  `kb_0.1.0_linux_amd64.tar.gz` and `..._arm64.tar.gz` twice with identical
+  `dist/SHA256SUMS`. `kb version` and `kb-server version` reported `0.1.0`,
+  and the stamped `kb-stats` reported `0.1.0`. `scripts/release.sh --images`
+  built both image variants from the same tag; both report `0.1.0`, run as
+  `10001:10001` and carry the version label. The test tag was deleted after
+  the check; the release workflow creates the real one.
+- `scripts/install.sh --prefix <tmp>` put `kb`, `kb-server` and `kb-stats` on
+  the prefix's `bin`; `kb help` listed the extension and its version.
+- The demo tapes were recorded from `docs/demo/setup.sh` with invented data:
+  quick start, proposal, admin review/approval, the Nessus pipeline and navi
+  and Arsenal renders.
+
+Notes:
+
+- The numeric release version is the tag without its `v` (ADR 0012), so
+  archives and images use `0.1.0` and `kb version` matches the acceptance.
+- The slim image's disabled state is deliberate, not a missing-binary side
+  effect (ADR 0011). The full image's entrypoint finds
+  `/usr/local/bin/themis`; the slim one sets `KB_CHECKS_DISABLED=1`.
+- The source `compose.yaml` uses `pull_policy: build` so `docker compose up -d`
+  builds the checkout. Release archives get a generated compose without the
+  build section and pull the pinned image.
+- The demo's admin tape uses the CLI review queue because VHS records a
+  terminal; the admin UI calls the same service.
+- The compose smoke found that a duplicate slug could validate against the
+  change's own overlay and fail at the unique constraint. The overlay now
+  exposes the published owner of a slug, and the approval returns 409. This
+  was fixed with the step because the acceptance flow for a repeated smoke
+  run depends on it.
+- `.design/13` also had `log.requests`, which the server refuses alongside the
+  two fixed limits; all three left the example.

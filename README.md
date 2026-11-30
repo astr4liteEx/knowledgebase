@@ -6,121 +6,422 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 ![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white)
-![Status: implementation](https://img.shields.io/badge/status-implementation-orange)
+![Status: v0.1](https://img.shields.io/badge/status-v0.1-orange)
 
-[Design](.design/README.md) • [Build plan](.build/README.md) • [Glossary](GLOSSARY.md) • [Decisions](docs/adr/)
+[Overview](#overview) • [Install](#install) • [Quick start](#quick-start) • [Commands](#commands) • [Records](#records) • [Extensions](#extensions) • [Settings](#settings) • [Exit codes](#exit-codes) • [Recipes](#recipes) • [Development](#development)
 
 </div>
 
-> [!IMPORTANT]
-> This repository is in implementation, against the locked design in [`.design/`](.design/README.md) and the steps in [`.build/`](.build/README.md). `kb-server` serves the read, change and check API and the admin UI, takes scheduled and manual backups, restores, exports and imports. `kb` logs in, reads, syncs and caches, proposes changes, follows and reviews them, matches scanner records to entries and renders them. Packaging, release and hardening are still to come. Nothing is released yet.
+## Overview
 
-`kb` is a central store for knowledge that other tools reuse: report finding and page text, scanner-to-report correlations, and command cheatsheets for tools such as [navi](https://github.com/denisidoro/navi) and [Arsenal](https://github.com/Orange-Cyberdefense/arsenal). A server holds the data, its admin UI and its review pipeline. A CLI queries it, caches it and proposes changes, and emits records that chain with [rpt](https://github.com/astr4liteEx/rpt), [nessie](https://github.com/astr4liteEx/nessie) and [themis](https://github.com/astr4liteEx/themis).
+`kb` is a central store for knowledge that other tools reuse: report finding
+and page text, scanner-to-report correlations, and command cheatsheets for
+tools such as [navi](https://github.com/denisidoro/navi) and
+[Arsenal](https://github.com/Orange-Cyberdefense/arsenal). `kb-server` holds
+the data, its admin UI and its review pipeline. `kb` reads and caches it,
+proposes changes, reviews them, matches scanner records and renders
+documents.
 
-## What it will be
+This is v0.1: a single server process with one SQLite database, one admin UI,
+and static Linux client binaries.
 
-- **Typed entries, not fixed tables.** An entry's type declares its fields, lookup keys, links, output templates and record projections. A new kind of knowledge is a type definition, not a code change.
-- **Scanner-agnostic correlation.** Global keys such as `nessus.plugin_id` and `cve` map scanner output to entries. `kb match` groups a stream of scanner records and emits report findings, with hosts and ports carried into targets.
-- **Review before publication.** Every entry change is an atomic proposal with a diff, staged checks (schema, links, spelling, secrets and custom commands), approval and a full audit history. Force exists, but structural validity never bends.
-- **A CLI that behaves in pipelines.** JSON Lines when piped, tables on a terminal, rpt `problem` records on stdout, exit codes that distinguish usage from failure, `--describe` for every command, and `kb-<name>` extensions.
-- **Offline reads when asked.** A local SQLite cache, an explicit `kb sync`, and pending proposals that stay visible in your own store until they are approved, rejected or superseded.
+- **Typed entries, not fixed tables.** A type declares fields, keys, links,
+  render templates and record projections. A new kind of knowledge is a
+  type definition, not a code change.
+- **Scanner-agnostic correlation.** Global keys such as `nessus.plugin_id`
+  and `cve` map scanner records to entries. `kb match` groups a stream of
+  results and emits report findings with hosts and ports carried into targets.
+- **Review before publication.** Every entry change is an atomic proposal
+  with a diff, staged checks, approval and an audit history. Force exists,
+  but structural validity never bends.
+- **Pipelines first.** JSON Lines when piped, tables on a terminal, rpt
+  `problem` records on stdout, `--describe` on every command, and
+  `kb-<name>` extensions.
+- **Offline reads when asked.** A local SQLite cache, an explicit `kb sync`,
+  and pending proposals that stay visible until they are approved or rejected.
 
-## Repository map
+It is not a document editor, a scanner, a report renderer or a multi-tenant
+service. It stores reusable content and the decisions around it.
 
-```text
-cmd/kb/             the client
-cmd/kb-server/      the server
-internal/           domain, rendering, storage, checks, API, cache, CLI
-web/                embedded admin UI
-schema/             JSON Schemas for the records the tools exchange
-seed/               built-in types, keys and demo entries
-extensions/         starter kb-<name> extensions
-.design/            the locked design
-.build/             the implementation plan and status
-docs/adr/           hard-to-reverse decisions
+Guides: [type authoring](docs/type-authoring.md), [checks](docs/checks.md),
+[deployment](docs/deployment.md), [backup and restore](docs/backup-restore.md),
+[API](docs/api.md) and the [scanner pipeline](docs/pipeline.md).
+
+## Install
+
+**From a release.** Download the archive for Linux amd64 or arm64, check it
+against `SHA256SUMS`, and run the installer:
+
+```sh
+version=0.1.0
+arch=$(uname -m)
+case "$arch" in
+  x86_64) arch=amd64 ;;
+  aarch64 | arm64) arch=arm64 ;;
+  *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
+esac
+curl -fsSLO "https://github.com/astr4liteEx/kb/releases/download/v${version}/kb_${version}_linux_${arch}.tar.gz"
+tar -xzf "kb_${version}_linux_${arch}.tar.gz"
+cd "kb_${version}_linux_${arch}"
+sha256sum --check SHA256SUMS
+bash install.sh --prefix "$HOME/.local"
 ```
 
-## Client
+`install.sh` copies `kb`, `kb-server` and the starter `kb-stats` extension to
+`<prefix>/bin` (`~/.local/bin` by default). It prints a note when `jq` 1.7 or
+later is missing, because `kb-stats` needs it at run time.
 
-`kb` reads a `kb-server` online by default, writing what it reads through to
-a local SQLite cache, and reads that cache alone with `--offline`. Records go
-to stdout as JSON Lines when piped and as tables or detail views on a
-terminal.
+**From source** (Go 1.27):
+
+```sh
+git clone https://github.com/astr4liteEx/kb
+cd kb
+scripts/install.sh --prefix "$HOME/.local"
+```
+
+The source installer builds both binaries static with a `git describe`
+version and installs `kb-stats` beside them. To build without installing:
+
+```sh
+go build ./cmd/kb ./cmd/kb-server
+```
+
+**Shell completion.** `kb` prints a script that calls `kb __complete` on each
+tab. It completes commands, flags, types, keys, tags, entries, change IDs,
+formats, emits and file names from the local cache.
+
+```sh
+eval "$(kb completion bash)"          # in ~/.bashrc
+eval "$(kb completion zsh)"           # after compinit, in ~/.zshrc
+kb completion fish | source           # in ~/.config/fish/config.fish
+```
+
+## Quick start
+
+The server runs in one container. It needs a long random admin token; the
+server refuses to start without one. Generate a token with the shape
+`kb_<8 characters>_<secret>` and write it to `.env`, so it is never in a
+shell history or in argv:
+
+```sh
+cp .env.example .env
+token=$(printf 'kb_%s_%s' "$(openssl rand -hex 4)" "$(openssl rand -hex 24)")
+sed -i "s/^KB_ADMIN_TOKEN=.*/KB_ADMIN_TOKEN=$token/" .env
+unset token
+docker compose up -d
+docker compose ps
+```
+
+The first start creates the admin token from `KB_ADMIN_TOKEN`, seeds the
+built-in types, keys and checks, and takes a backup schedule from
+`config.yaml`. The image tag is pinned to `0.1.0`; this compose file builds
+it from the tree. The full image bundles the pinned `themis` and its
+backends. Use `WITH_CHECKS=0` in `.env` for the slim image, which starts with
+policy checks disabled and says so in the log, the admin UI and
+`GET /api/v1/info`. A release archive uses a compose file without the build
+section and pulls the same pinned image.
+
+Log the client in with the same token, without putting it in argv:
+
+```sh
+mkdir -p "$HOME/.config/kb"
+grep '^KB_ADMIN_TOKEN=' .env | cut -d= -f2- >"$HOME/.config/kb/admin.token"
+chmod 600 "$HOME/.config/kb/admin.token"
+kb server login --url http://localhost:8080 --token-file "$HOME/.config/kb/admin.token"
+kb sync
+kb status
+```
+
+Add a note, review it and sync the published entry:
+
+The examples use `jq` for the records. The quick start's propose step needs
+the full image (or a slim image with checks deliberately off):
+
+```sh
+change=$(kb entry add --type note --title "First note" \
+  --field body="A note from the quick start." --wait)
+id=$(jq -r .id <<<"$change")
+kb change approve "$id" --note "first note"
+kb sync
+kb entry get first-note
+```
+
+![Quick start](docs/demo/quick-start.gif)
+
+The admin UI is at <http://localhost:8080/admin/>; sign in with the same
+token. For a local server with demo data and no container, run
+`scripts/dev.sh`.
+
+## Commands
+
+### Client
+
+`kb` reads a `kb-server` online by default and writes what it reads through to
+a local SQLite cache. `--offline` reads the cache alone. Records go to stdout
+as JSON Lines when piped and as tables or detail views on a terminal.
 
 | Command | Does |
 | --- | --- |
-| `kb server login [--url <url>] [--token-file <file>]` | Checks the server and the token, then remembers both (the token in a `0600` file, never in argv or settings) |
+| `kb server login [--url <url>] [--token-file <file>]` | Checks the server and token, then remembers both; the token goes in a `0600` file, never in settings |
 | `kb server info` / `kb server logout` | Shows the server and who you are; forgets the token |
 | `kb sync [--full]` | Brings the cache up to date in resumable batches; `--full` rebuilds it |
-| `kb entry get [<id\|slug>...]` | Reads entries, or selects them with `--type`, `--tag`, `--key`, `--query`, `--sort` and `--limit`; `--emit finding` projects them; your own pending entries are included and marked (`--published-only` leaves them out) |
+| `kb entry get [<id\|slug>...]` | Reads entries, or selects them with `--type`, `--tag`, `--key`, `--query`, `--sort` and `--limit`; `--emit finding` projects them; your pending entries are included and marked |
 | `kb entry add`, `set`, `unset`, `remove`, `revert` | Proposes changes: new entries from records or flags, one value, cleared fields, removals with `--cleanup`, and a revert to a revision |
 | `kb change get` | Lists your changes, the review queue (`--review`) or every author's (`--all`); one change in detail with its diff and checks |
 | `kb change withdraw`, `recheck`, `approve`, `reject`, `force` | Stops, re-runs, approves, rejects or forces a change; force needs the scope and a reason |
-| `kb match --key <name> --type <t> [--emit finding]` | Turns scanner records or bare values into the entries their keys point at, with every matching input for an emit; your pending entries are included and marked |
-| `kb render [<id\|slug>...] [--format navi\|arsenal\|json] [--out <file>]` | Renders selected entries with a type's templates, concatenating entry documents or writing one selection document; `--json` gives records and `--out` writes atomically |
+| `kb match --key <name> --type <t> [--emit finding]` | Turns scanner records or bare values into the entries their keys point at, with every matching input for an emit |
+| `kb render [<id\|slug>...] [--format navi\|arsenal\|json] [--out <file>]` | Renders selected entries with a type's templates; entry scope concatenates documents, selection scope writes one document |
 | `kb entry history <id\|slug>` | Lists an entry's revisions |
-| `kb type get`, `kb key get` | Print type and key definitions |
+| `kb type get`, `kb key get` | Prints type and key definitions |
 | `kb log [--since 7d]` | Prints the changelog of applied changes |
-| `kb status` | Shows the server's health, the cache's cursor and age, and pending changes |
+| `kb status` | Shows the server's health, the cache cursor and age, and pending changes |
 | `kb cache verify` / `kb cache clear` | Checks and empties the cache; never drops pending changes quietly |
-| `kb stats` (extension) | Counts entries by type and tag from `kb entry get --json`; the starter `kb-<name>` extension |
+| `kb completion bash\|zsh\|fish` | Prints a shell completion script |
+| `kb config get`, `set`, `unset` | Reads and edits the client settings file, keeping comments and `x-*` keys |
+| `kb stats` (extension) | Counts entries by type and tag; the starter `kb-<name>` extension |
 
-```sh
-kb server login --url https://kb.example.test
-kb sync
-kb entry get --type report-finding --tag web
-kb entry get --offline --query "remediation" --json | jq -r .slug
+### Server
 
-kb entry set --wait reflected-xss content.remediation "Encode output in context."
-kb change get                       # ready, blocked or still checking
-kb change approve chg_... --note "clearer"
-kb sync                             # the overlay becomes the published entry
-
-kb render --type command --format navi > commands.cheat
-kb render --type command --format arsenal --out commands.yml
-cat results.jsonl | kb match --key nessus.plugin_id --type report-finding --emit finding
-```
-
-An unreachable server is exit 3 with a hint, never a silent fall back to the
-cache; `--offline` says how old the cache is. A cache belongs to one server
-URL: point `kb` at another and it refuses the cache until `kb cache clear`.
-A proposal is validated locally against the cached type and sent with a base
-revision and a client-generated change ID; an applied change arrives on the
-next `kb sync`, and a rejected one keeps its reason in `kb change get`. See
-[10 — CLI](.design/10-cli.md) and
-[11 — Client cache and sync](.design/11-client-cache-and-sync.md).
-
-## Server operations
-
-`kb-server` holds a lock on its data directory while it serves. The commands
-that only read the database are safe beside it; the ones that write it refuse
-to run until the server stops.
+`kb-server` holds a lock on its data directory while it serves. Commands that
+only read the database are safe beside it; commands that write it refuse to
+run until the server stops.
 
 | Command | Does | Beside a running server |
 | --- | --- | --- |
-| `kb-server backup now` | Takes a verified `VACUUM INTO` snapshot with a SHA-256 sidecar, prunes to `backup.keep` and runs `backup.after` | yes (read-only) |
-| `kb-server backup list` | Lists the backups in the backup directory | yes |
-| `kb-server backup verify [name\|path]...` | Checks each backup's sidecar hash and integrity | yes |
-| `kb-server verify` | Checks the live database's schema and integrity | yes (read-only) |
-| `kb-server export [--out file]` | Writes the JSON Lines export: header, types, keys, published entries | yes (read-only) |
+| `kb-server serve` | Serves the API and admin UI | — |
+| `kb-server init [--demo]` | Creates the first admin token and seeds built-ins; `--demo` adds hand-written examples | no |
+| `kb-server seed [--demo]` | Seeds built-ins and, with `--demo`, the sample entries | no |
+| `kb-server token create\|list\|revoke` | Manages tokens; a created token is shown once | no |
+| `kb-server backup now` | Takes a verified `VACUUM INTO` snapshot with a SHA-256 sidecar and prunes old backups | yes |
+| `kb-server backup list` / `backup verify` | Lists backups, or checks sidecars and integrity | yes |
+| `kb-server verify` | Checks the live database schema and integrity | yes |
+| `kb-server export [--out file]` | Writes the JSON Lines export: header, types, keys, published entries | yes |
 | `kb-server restore --from file --data dir` | Verifies a backup and puts it in place, keeping the old database | no |
-| `kb-server import [--dry-run] <file\|->` | Imports an export, all or nothing | no (use `POST /api/v1/import`) |
+| `kb-server import [--dry-run] <file\|->` | Imports an export, all or nothing | no |
+| `kb-server healthcheck --url url` | Checks `/readyz`, for containers and monitoring | yes |
 
-The admin UI's Settings page edits the backup schedule and check defaults,
-takes and downloads backups, and links the export and import pages. A backup
-is the database; an export is records for portability and review. See
-[13 — Operations](.design/13-operations.md).
+## Records
+
+Every record is one JSON object on one line with `kind` and `schema_version`.
+An entry looks like this:
+
+```json
+{"kind":"kb-entry","schema_version":1,"id":"kb_01jd0000000000000000000201","type":"report-finding","slug":"reflected-xss","title":"Reflected cross-site scripting","summary":"User input is reflected in the response without encoding.","content":{"severity":"high","description":"User-controlled input is reflected without encoding.","remediation":"Encode output for the context it lands in.","poc":"Send a parameter containing a script tag."},"tags":["web","xss"],"keys":{"nessus.plugin_id":["11219"],"cve":["CVE-2024-0001"]},"links":[],"rev":"sha256:…","created_at":"2026-11-30T12:00:00Z","updated_at":"2026-11-30T12:00:00Z","status":"published"}
+```
+
+- `id` is a client-generated `kb_<ULID>` and never changes.
+- `slug` is globally unique, immutable and used by links and commands.
+- `type` names a type definition; `content` holds that type's fields.
+- `keys` maps lookup keys to values; `kb match` uses them.
+- `links` records relations to other entries.
+- `rev` is the content hash a write must name as its base revision.
+- `x-*` members and unknown fields are preserved.
+
+`kb-change`, `kb-problem`, `kb-entry` and the other kinds are in
+[`schema/`](schema/) and [`.design/03-domain-model.md`](.design/03-domain-model.md).
+
+## Extensions
+
+`kb <name>` runs the first `kb-<name>` on `PATH` when no built-in matches.
+Built-ins win. Arguments pass unchanged; stdin, stdout, stderr and the exit
+code are the extension's. `KB_BIN` points at the running `kb`. Every extension
+answers `--describe` and `--help`; one that declares `"output":"records"` has
+its records drawn as kb tables on a terminal.
+
+`kb-stats` ships as the template. It reads `kb-entry` records, counts entries
+by type and tag, needs bash and jq 1.7, and refuses a terminal stdin:
+
+```sh
+kb entry get --json | kb stats
+kb entry get --type report-finding --json | kb stats --json
+kb stats entries.jsonl
+```
+
+`kb help` lists built-ins and every extension it finds, and the installer puts
+`kb-stats` on `PATH` beside `kb`.
+
+## Settings
+
+### Client
+
+The client settings file is `$XDG_CONFIG_HOME/kb/config.yaml` (usually
+`~/.config/kb/config.yaml`). `kb config set` writes it through the YAML tree,
+so comments and unknown `x-*` keys survive.
+
+```yaml
+server:
+  url: https://kb.example.ts.net
+  token_file: ~/.config/kb/token
+  ca_file: ""
+cache:
+  path: ~/.local/share/kb/cache.sqlite
+defaults:
+  emit: kb-entry
+  format: ""
+network:
+  timeout: 30s
+  retry_reads: false
+```
+
+| Environment variable | Meaning |
+| --- | --- |
+| `KB_URL` | Server URL, overridden by `--server` |
+| `KB_TOKEN` | Token value; wins over the token file |
+| `KB_TOKEN_FILE` | Token file, default `~/.config/kb/token` |
+| `KB_CONFIG` | Client settings file in place of the XDG file |
+| `KB_CACHE` | Cache database in place of the XDG path |
+| `KB_TIMEOUT` | Request timeout, such as `30s` |
+
+A token file readable by group or others is refused, with the `chmod 600`
+that fixes it. A token is never read from argv or printed.
+
+### Server
+
+`kb-server` reads `/etc/kb/config.yaml` unless `--config` or `KB_CONFIG` names
+another file. The file is optional; unknown keys are errors except `x-*`.
+
+```yaml
+listen: 127.0.0.1:8080
+base_url: https://kb.example.ts.net
+data_dir: /data
+log:
+  level: info
+  format: text
+limits:
+  request_body: 32MiB
+checks:
+  workers: 2
+  timeout: 120s
+  change_budget: 10m
+  disabled: false
+backup:
+  enabled: true
+  dir: /backups
+  every: 24h
+  keep: 14
+  on_start: false
+  after: ""
+```
+
+| Environment variable | Meaning |
+| --- | --- |
+| `KB_CONFIG` | Configuration file in place of `/etc/kb/config.yaml` |
+| `KB_LISTEN` | Listen address |
+| `KB_BASE_URL` | Public URL used for links and secure cookies |
+| `KB_DATA_DIR` | Data directory |
+| `KB_LOG_LEVEL`, `KB_LOG_FORMAT` | `debug`, `info`, `warn`, `error`; `text` or `json` |
+| `KB_LIMITS_REQUEST_BODY` | Largest API request, such as `32MiB` |
+| `KB_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks |
+| `KB_ADMIN_TOKEN` | First admin token, used only when no admin exists |
+| `KB_ADMIN_TOKEN_FILE` | File holding the first admin token |
+
+Application settings (backup schedule, check defaults) live in the database
+and are edited in the admin UI. Process settings (listen, data directory, log
+format, disabled checks) come from the file, the environment and flags and
+need a restart. The UI and `GET /api/v1/settings` name each value's source.
+See [`docs/deployment.md`](docs/deployment.md).
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success; warnings may have been reported |
+| 1 | Problems in the data or the request: unknown ID, stale revision, blocked change, missing entry |
+| 2 | Usage error only |
+| 3 | Couldn't do the work: server unreachable, cache unreadable, timeout, check infrastructure failure |
+| 126 | An extension couldn't start |
+| 128+n | An extension was killed by signal `n` |
+
+`kb match` with missing entries exits 0 and prints a summary; `--require-all`
+makes it 1. `kb entry add --wait` exits 0 when checks pass and the change is
+`ready` or already `applied`; blocked, failed, rejected, withdrawn and stale
+exit 1. Without `--wait`, `kb change get` prints what it found and exits 0;
+scripts test the `status` member with `jq`.
+
+## Recipes
+
+**Find every web finding and its scanner key.**
+
+```sh
+kb entry get --type report-finding --tag web --json |
+  jq -c '{slug, severity: .content.severity, nessus: .keys["nessus.plugin_id"]}'
+```
+
+**Turn Nessus results into rpt findings.**
+
+```sh
+cat results.jsonl |
+  kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe |
+  rpt finding add
+```
+
+The fixture in [`docs/demo/nessus-results.jsonl`](docs/demo/nessus-results.jsonl)
+uses documentation addresses only. `kb match` groups repeated plugin IDs into
+one finding and carries each host and port into `targets`.
+
+**Export cheat sheets.**
+
+```sh
+kb render --type command --format navi > commands.cheat
+kb render --type command --tag git --format arsenal --out git.yml
+```
+
+**Back up before an upgrade.**
+
+```sh
+kb-server backup now --dir /backups
+kb-server backup verify --dir /backups
+```
+
+**Check a change without waiting for a reviewer.**
+
+```sh
+kb entry set --wait reflected-xss content.remediation "Encode output in context."
+kb change get --checks
+```
 
 ## Development
 
-The toolchain is Go 1.27. From the repository root:
+The toolchain is Go 1.27, Docker and (for demo tapes) VHS. From the
+repository root:
 
 ```sh
 scripts/check.sh
 ```
 
-At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, backups, restore drills, the export golden and import round trips, settings, the client's cache, sync, read, write and review commands, `kb match` and `kb render` with the Nessus-to-rpt pipeline and their goldens, the starter `kb-stats` extension, a pseudo-terminal login, and a static build of both binaries with the client's conformance basics. Later steps add the container and release smoke tests and the conformance pass.
+`scripts/check.sh` is CI: formatting, module tidiness, vet, staticcheck,
+govulncheck, race tests, schema and golden tests, the store and API suites,
+the change and check pipelines, the admin UI pages and permissions, backups
+and restore drills, the export/import round trip, the client cache, sync,
+reads, writes and review commands, `kb match` and `kb render` with the
+Nessus-to-rpt pipeline, the starter extension, a local client/server
+end-to-end flow, and a static build of both binaries. A missing audit tool
+fails the run.
+
+Other entry points:
+
+```sh
+scripts/dev.sh                  # local server with demo data and a client home
+scripts/container-smoke.sh      # the compose login → propose → approve → backup flow
+scripts/release.sh --snapshot   # reproducible archives for the current tree
+scripts/release.sh              # archives for the v* tag on HEAD
+scripts/release.sh --images     # the same, plus local full and slim images
+```
+
+The container jobs in `.github/workflows/ci.yml` build both images, run the
+compose smoke test, and check that the slim image reports disabled checks.
+The release workflow builds the archives and the multi-arch full and slim
+images for a `v*` tag. Re-record the demos after output changes:
+
+```sh
+docs/demo/setup.sh
+vhs docs/demo/quick-start.tape
+```
 
 ## Status
 
-The next work is build step 13 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.
+Steps 01–13 of [`.build/README.md`](.build/README.md) are complete: v0.1 is
+packaged as a container, release archives and images, with CI, demo data,
+guides and tapes. Step 14 is the hardening and conformance pass. The design
+in [`.design/`](.design/README.md) is the source of truth for behaviour; the
+build plan is the source of truth for order and acceptance.

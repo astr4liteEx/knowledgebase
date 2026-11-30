@@ -3,8 +3,9 @@
 package version
 
 // Value is the version reported by kb and kb-server. A release build sets it
-// with -ldflags "-X github.com/astr4liteEx/kb/internal/version.Value=v0.1.0";
-// a development build leaves the default.
+// to the tag without its v with
+// -ldflags "-X github.com/astr4liteEx/kb/internal/version.Value=0.1.0"; a
+// development build leaves the default.
 var Value = "0.0.0-dev"
 
 // Get returns the build version.

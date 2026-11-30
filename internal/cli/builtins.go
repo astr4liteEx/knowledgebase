@@ -27,7 +27,7 @@ func commands() *registry {
 		{Name: "type", Summary: "Read type definitions"},
 	}}
 	for _, c := range []*Command{
-		cacheClearCommand(), cacheVerifyCommand(),
+		cacheClearCommand(), cacheVerifyCommand(), completionCommand(),
 		changeApproveCommand(), changeForceCommand(), changeGetCommand(),
 		changeRecheckCommand(), changeRejectCommand(), changeWithdrawCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),

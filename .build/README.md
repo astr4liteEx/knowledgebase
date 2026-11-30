@@ -21,7 +21,7 @@ and the work is committed.
 | 10 | [Client reads, sync and cache](10-client-reads-sync.md) | 05, 09 | **done** |
 | 11 | [Client writes and pending changes](11-client-writes.md) | 06, 10 | **done** |
 | 12 | [Match, render and pipeline integration](12-match-render.md) | 03, 10, 11 | **done** |
-| 13 | [Packaging, CI, release and docs](13-packaging-release.md) | 07, 08, 11, 12 | todo |
+| 13 | [Packaging, CI, release and docs](13-packaging-release.md) | 07, 08, 11, 12 | **done** |
 | 14 | [Hardening and v0.1](14-hardening.md) | all | todo |
 
 ## Working rules

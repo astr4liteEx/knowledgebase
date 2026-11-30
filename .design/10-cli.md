@@ -423,6 +423,10 @@ never set through `config set`; use `server login`, `--token-file` or
   and the pinned checker (themis) if bundled. `--json` prints rpt's
   `version` record with `format` set to the API version, plus `name`, `api`
   and `schema_versions` (each kind kb owns and its version).
+- `kb completion bash|zsh|fish` prints the shell script that calls
+  `kb __complete` on each tab. The installer does not install the script; the
+  README shows loading it from the user's shell profile. `--describe` and
+  help describe the command like any other.
 - `kb __complete` implements bash/zsh/fish completion. It completes nouns,
   actions, flags, type names, tags, entry slugs (IDs once the word starts
   with `kb_`), change IDs, formats and emits from the cache, read-only and

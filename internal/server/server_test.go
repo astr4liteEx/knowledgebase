@@ -574,3 +574,25 @@ func TestNoTokenInErrorsOrLogs(t *testing.T) {
 		t.Fatal("error body echoed the token")
 	}
 }
+
+func TestInfoReportsDisabledChecks(t *testing.T) {
+	ts := newTestServer(t)
+	ts.server.cfg.Checks.Disabled = true
+	resp := ts.call(t, "GET", "/api/v1/info", "", nil)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("info = %d: %s", resp.Code, resp.Body.String())
+	}
+	var info domain.ServerInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, capability := range info.Capabilities {
+		if capability == "checks-disabled" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("info capabilities = %v", info.Capabilities)
+	}
+}

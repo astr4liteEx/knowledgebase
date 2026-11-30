@@ -133,16 +133,19 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 ## CI
 
 `.github/workflows/ci.yml` installs Go from `go.mod`, runs
-`scripts/check.sh`, and a second job builds the container and runs the compose
-smoke test. No job needs a real scan or a network service. themis is either
-installed from the pinned release in the image or faked in unit tests; the
-container job uses the real bundled themis.
+`scripts/check.sh`, and has full and slim container jobs. Each builds its
+image, starts compose, waits for `/readyz` and runs the same client flow;
+the slim job also checks the disabled-checks report. No job needs a real scan
+or a network service. themis is either installed from the pinned release in
+the image or faked in unit tests; the full container job uses the real
+bundled themis.
 
 ## Release
 
 - One version source: `internal/version.Value`, stamped by
-  `scripts/release.sh` from the `v*` tag with
-  `-ldflags "-X github.com/astr4liteEx/kb/internal/version.Value=$tag"`.
+  `scripts/release.sh` from the `v*` tag without its `v` with
+  `-ldflags "-X github.com/astr4liteEx/kb/internal/version.Value=<version>"`.
+  A `v0.1.0` tag makes both binaries report `0.1.0`.
 - `release.sh` refuses a dirty tree, a non-`v*` tag, or a tag mismatch.
 - Archives: `kb_<version>_linux_<arch>.tar.gz` for `amd64` and `arm64`,
   containing `bin/kb`, `bin/kb-server`, `schema/`, `seed/`, `compose.yaml`,
@@ -150,8 +153,12 @@ container job uses the real bundled themis.
 - Build static with `CGO_ENABLED=0 -trimpath`; reproducible tar flags.
 - Container images `ghcr.io/astr4liteex/kb:<version>` and
   `:<version>-slim`, multi-arch, with the themis pins baked in the full image.
+  The release workflow builds and pushes both. `scripts/release.sh` builds the
+  archives and, with `--images`, the same two images locally for a check.
 - A GitHub release publishes the archives, checksums and notes from the
   annotated tag.
+- The CI container jobs run the full image through compose and the smoke
+  flow, and start the slim image to check that it reports disabled checks.
 
 ## Demos
 
@@ -161,9 +168,10 @@ Record VHS tapes from `docs/demo/*.tape`:
 - proposal: `kb entry set`, `kb change get`, approval, sync;
 - pipeline: nessie fixture → `kb match` → rpt;
 - render: navi and Arsenal exports;
-- admin: a short browser capture of the review page.
+- admin: the review queue, its checks and an approval. The recorded tape uses
+  the CLI; the admin UI calls the same service.
 
-Every tape has a `setup.sh` that builds invented data and a `common.tape` for
+A shared `setup.sh` builds the invented data and a `common.tape` holds the
 shared settings. Re-record when output changes.
 
 ## Conformance and acceptance for v0.1

@@ -1,0 +1,82 @@
+# A v* tag builds the reproducible archives and the full and slim multi-arch
+# images, then publishes a GitHub release. The release notes are the annotated
+# tag's body. Images are pinned by the version without the v; latest is never
+# pushed.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  packages: write
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: scripts/release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archives
+          path: dist/
+          if-no-files-found: error
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: image and version
+        id: vars
+        run: |
+          image=$(printf 'ghcr.io/%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          version=${GITHUB_REF_NAME#v}
+          printf 'image=%s\nversion=%s\n' "$image" "$version" >>"$GITHUB_OUTPUT"
+      - name: full image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ steps.vars.outputs.version }}
+            WITH_CHECKS=1
+          tags: ${{ steps.vars.outputs.image }}:${{ steps.vars.outputs.version }}
+      - name: slim image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ steps.vars.outputs.version }}
+            WITH_CHECKS=0
+          tags: ${{ steps.vars.outputs.image }}:${{ steps.vars.outputs.version }}-slim
+
+  publish:
+    needs: [archives, images]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: archives
+          path: dist
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --notes-from-tag \
+            --title "kb ${GITHUB_REF_NAME#v}"
