@@ -1,8 +1,8 @@
 # 12 — Match, render and pipeline integration
 
-Status: todo
+Status: in-progress
 Depends on: 03, 10, 11
-Owner: -
+Owner: agent
 
 ## Goal
 
