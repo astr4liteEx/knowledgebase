@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"sort"
+	"strconv"
 
 	"github.com/astr4liteEx/kb/internal/domain"
 )
@@ -53,6 +56,13 @@ type syncItem struct {
 // Sync returns rows changed after since, in sequence order. since=0 is a full
 // snapshot of types, keys and published entries. rowLimit defaults to 2000 and
 // is capped at 5000.
+//
+// One read transaction holds the batch, so a change committing meanwhile is
+// either wholly in it or wholly after its cursor; with separate reads a
+// change touching a type and an entry could be half seen, and the half
+// missed would never come. The last batch (More false) ends at the store's
+// cursor, not the newest row it returned: a full snapshot leaves out
+// tombstones, and the next delta would otherwise send them again.
 func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch, error) {
 	if since < 0 {
 		since = 0
@@ -66,7 +76,12 @@ func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch
 	full := since == 0
 	batch := &SyncBatch{Cursor: since, Types: []SyncType{}, Keys: []SyncKey{}, Entries: []SyncEntry{}, Deleted: []SyncDeleted{}}
 
-	typeRows, err := s.read.QueryContext(ctx, "SELECT name, updated_seq, data FROM types WHERE updated_seq > ?", since)
+	tx, err := s.read.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	typeRows, err := tx.QueryContext(ctx, "SELECT name, updated_seq, data FROM types WHERE updated_seq > ?", since)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +103,7 @@ func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch
 	}
 	typeRows.Close()
 
-	keyRows, err := s.read.QueryContext(ctx, "SELECT name, updated_seq, data FROM key_defs WHERE updated_seq > ?", since)
+	keyRows, err := tx.QueryContext(ctx, "SELECT name, updated_seq, data FROM key_defs WHERE updated_seq > ?", since)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +124,7 @@ func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch
 	}
 	keyRows.Close()
 
-	entryRows, err := s.read.QueryContext(ctx, "SELECT id, status, updated_seq, data FROM entries WHERE updated_seq > ?", since)
+	entryRows, err := tx.QueryContext(ctx, "SELECT id, status, updated_seq, data FROM entries WHERE updated_seq > ?", since)
 	if err != nil {
 		return nil, err
 	}
@@ -184,5 +199,25 @@ func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch
 		}
 	}
 	batch.More = more
+	if !more {
+		current, err := nextCursor(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		batch.Cursor = max(batch.Cursor, current)
+	}
 	return batch, nil
+}
+
+// nextCursor reads the store's sync cursor inside a transaction.
+func nextCursor(ctx context.Context, tx *sql.Tx) (int64, error) {
+	var value string
+	err := tx.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = 'cursor'").Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(value, 10, 64)
 }

@@ -1,6 +1,18 @@
+{"kind":"command","name":"cache clear","source":"builtin","summary":"Empty the cache","usage":"kb cache clear [--yes]","output":"records"}
+{"kind":"command","name":"cache verify","source":"builtin","summary":"Check the cache's integrity and count what it holds","usage":"kb cache verify","output":"records","roles":["source"]}
 {"kind":"command","name":"config get","source":"builtin","summary":"Print the settings, each with the layer that set it","usage":"kb config get [<path>]","output":"records","roles":["source"]}
 {"kind":"command","name":"config set","source":"builtin","summary":"Set a value in the settings file","usage":"kb config set <path> <value>...","output":"records"}
 {"kind":"command","name":"config unset","source":"builtin","summary":"Remove values from the settings file","usage":"kb config unset <path>...","output":"records"}
+{"kind":"command","name":"entry get","source":"builtin","summary":"Read entries by ID or slug, or select them with filters","usage":"kb entry get [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--sort type|title|updated] [--limit <n>] [--emit <name>] [--table]","output":"records","roles":["source"]}
+{"kind":"command","name":"entry history","source":"builtin","summary":"List an entry's revisions, newest first","usage":"kb entry history <id|slug> [--limit <n>]","output":"records","roles":["source"]}
 {"kind":"command","name":"help","source":"builtin","summary":"List the commands, built in and on PATH, or show one command's help","usage":"kb help [<command>]","output":"records","roles":["source"]}
+{"kind":"command","name":"key get","source":"builtin","summary":"Print key definitions","usage":"kb key get [<name>...]","output":"records","roles":["source"]}
+{"kind":"command","name":"log","source":"builtin","summary":"Print the changelog of applied changes, newest first","usage":"kb log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <type>] [--limit <n>]","output":"records","roles":["source"]}
+{"kind":"command","name":"server info","source":"builtin","summary":"Show the server, its versions and who you are logged in as","usage":"kb server info","output":"records","roles":["source"]}
+{"kind":"command","name":"server login","source":"builtin","summary":"Log in to a kb-server and remember it","usage":"kb server login [--url <url>] [--token-file <file>]","output":"records"}
+{"kind":"command","name":"server logout","source":"builtin","summary":"Forget the token","usage":"kb server logout [--yes]"}
+{"kind":"command","name":"status","source":"builtin","summary":"Show the server's health, the cache and the pending changes","usage":"kb status","output":"records","roles":["source"]}
+{"kind":"command","name":"sync","source":"builtin","summary":"Bring the cache up to date with the server","usage":"kb sync [--full] [--quiet]","output":"records","roles":["source"]}
 {"kind":"command","name":"table","source":"builtin","summary":"Draw records as tables on a terminal, and pass them on unchanged elsewhere","usage":"kb table [<file>...]","input":"records","output":"records","roles":["filter"]}
+{"kind":"command","name":"type get","source":"builtin","summary":"Print type definitions","usage":"kb type get [<name>...]","output":"records","roles":["source"]}
 {"kind":"command","name":"version","source":"builtin","summary":"Print kb's version, its API version and its record schema versions","usage":"kb version [--json]","output":"records","roles":["source"]}

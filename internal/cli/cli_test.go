@@ -281,7 +281,8 @@ func TestCommandTableIsComplete(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	want := "config get,config set,config unset,help,table,version"
+	want := "cache clear,cache verify,config get,config set,config unset,entry get,entry history,help,key get,log," +
+		"server info,server login,server logout,status,sync,table,type get,version"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("commands = %v", names)
 	}

@@ -13,65 +13,128 @@ The cache is derived data. The server is the source of truth.
 
 - Default: `$XDG_DATA_HOME/kb/cache.sqlite` (`~/.local/share/kb/cache.sqlite`).
 - `cache.path` overrides it; `KB_CACHE` overrides config.
-- File mode `0600`; the directory `0700` where possible.
-- Created on first use; migrations run on open; a schema mismatch triggers a
-  rebuild prompt or `kb sync --full`.
-- Bound to one server URL. A different `server.url` requires
-  `kb cache clear` (or a separate `cache.path`); the client never mixes two
-  servers' data.
+- File mode `0600` from creation (the empty file is made before SQLite opens
+  it); the directory `0700` where possible. An existing cache readable by
+  others is tightened to `0600`.
+- Created by the first write: `kb sync` or an online read. `kb status`,
+  `kb cache verify` and completion open it read-only and never create,
+  migrate or write it; an offline read with no cache exits 3 with a hint to
+  sync.
+- Migrations run on open and keep pending changes. A cache with a newer
+  schema than the build is refused (upgrade kb, or point `cache.path`
+  elsewhere); kb never guesses. A file SQLite cannot read, or whose check
+  fails, is corrupt: `kb sync --full` moves it, with its WAL, to
+  `<path>.corrupt-<time>` and builds a new one, so its pending changes can
+  still be recovered by hand.
+- Bound to one server URL: the first write records it. A different
+  `server.url` requires `kb cache clear` (or a separate `cache.path`); until
+  then sync and offline reads are refused (exit 3), and online reads still
+  answer from the server but are not written through, with a warning. The
+  client never mixes two servers' data.
 
 ## Schema
 
 ```sql
-meta(key TEXT PRIMARY KEY, value TEXT);          -- server_url, cursor, schema, last_sync
-types(name TEXT PRIMARY KEY, rev TEXT, updated_seq INTEGER, data TEXT);
+meta(key TEXT PRIMARY KEY, value TEXT);          -- server_url, cursor, last_sync, search
+types(name TEXT PRIMARY KEY, rev TEXT, updated_seq INTEGER, updated_at TEXT, data TEXT);
 keys(name TEXT PRIMARY KEY, rev TEXT, updated_seq INTEGER, data TEXT);
 entries(id TEXT PRIMARY KEY, type TEXT, slug TEXT, status TEXT, rev TEXT,
-        updated_seq INTEGER, deleted_seq INTEGER, data TEXT);
+        updated_seq INTEGER, deleted_seq INTEGER, title TEXT, summary TEXT,
+        search_body TEXT, updated_at TEXT, data TEXT);
 entry_tags(tag TEXT, entry_id TEXT, PRIMARY KEY(tag, entry_id));
 entry_keys(key_name TEXT, value TEXT, entry_id TEXT, PRIMARY KEY(key_name, value, entry_id));
 entry_links(from_id TEXT, relation TEXT, to_id TEXT, PRIMARY KEY(from_id, relation, to_id));
+revisions(entry_id TEXT, sequence INTEGER, rev TEXT, data TEXT,
+          PRIMARY KEY(entry_id, sequence, rev));        -- kept from online history reads
 entries_fts(entry_id UNINDEXED, title, summary, body, tags, keys); -- FTS5 if available
 pending_changes(id TEXT PRIMARY KEY, status TEXT, updated_at TEXT, data TEXT);
 pending_ops(change_id TEXT, ordinal INTEGER, op TEXT, entry_id TEXT, data TEXT,
             PRIMARY KEY(change_id, ordinal));
 ```
 
-`data` is the canonical JSON record. Indexes cover `entries(type, slug)`,
-`entry_keys(key_name, value)`, `entry_tags(tag)` and `entries(slug)`.
-If FTS5 is unavailable, `--query` falls back to `LIKE` over title, summary and
-the search body.
+`data` is the canonical JSON record. The cache's schema version is SQLite's
+`user_version`. Indexes cover `entries(type, slug)`, `entries(slug)`,
+`entry_keys(key_name, value)`, `entry_tags(tag)` and the link targets. Each
+search row shares its entry row's `rowid`, so replacing it is a keyed write,
+not a scan of the index. `updated_seq` is the server's sync sequence for the
+row, or 0 for a row an online read wrote that no sync has seen. A deleted
+entry stays as a tombstone (`status` deleted, `deleted_seq` set, no tag, key,
+link or search rows), so a read that began before the deletion cannot bring
+it back.
+
+The text the cache indexes and the FTS5 query a search becomes are kb-server's
+own (`internal/search`), and a list orders as the server's does, so an
+offline `--query` or `--sort` finds and orders what the same read finds
+online. If FTS5 is unavailable, `--query` falls back to `LIKE` over title,
+summary and the search body; `kb status` warns when the server or the cache
+searches that way.
 
 ## Sync
 
 `kb sync` pulls types, key definitions and published entries changed after the
 cursor, plus tombstones:
 
-1. Read `cursor` from `meta` (0 if absent) and call `/api/v1/sync?since=...`.
-2. In one transaction, upsert types and keys, upsert or delete entries,
-   rebuild their tag/key/link/FTS rows, and store the new cursor.
-3. Repeat while `more` is true, with a batch limit and a progress line on a
-   TTY. A failure leaves the last committed cursor; the next run resumes.
-4. Print a `kb-sync` record with counts and the final cursor (unless
-   `--quiet`).
+1. Check the binding, then call `/api/v1/info`: an API or record schema the
+   client does not know is refused, and a cache cursor ahead of the server's
+   (a server restored or replaced) is refused with a hint to `kb sync
+   --full`.
+2. Read `cursor` from `meta` (0 if absent) and call
+   `/api/v1/sync?since=...&limit=2000`.
+3. In one transaction, upsert types and keys, upsert or delete entries,
+   rebuild their tag/key/link/FTS rows, and store the new cursor. A record of
+   a kind or schema version the client does not know fails the batch.
+4. Repeat while `more` is true, with a progress line on a TTY's stderr once a
+   sync takes more than one batch. A failure leaves the last committed
+   cursor; the next run resumes.
+5. Record the time as `last_sync` and print a `kb-sync` record with counts
+   and the final cursor (unless `--quiet`).
 
-`--full` clears synced tables (not pending changes), sets the cursor to 0 and
-refetches. It is the recovery path for a corrupt or foreign cache.
+The server reads each batch in one read transaction, so a change committing
+meanwhile is wholly in the batch or wholly after its cursor, and the last
+batch ends at the server's cursor: a full snapshot leaves tombstones out, and
+the next delta does not send them again. A sync with no server change is a
+no-op; a change or a tombstone arrives exactly once.
+
+`--full` clears synced tables (not pending changes) and refetches from cursor
+0; the clearing commits with the first batch, so an interrupted `--full`
+leaves the old cache as it was. It is the recovery path for a corrupt cache
+or one out of step with its server. A cache bound to another server needs
+`kb cache clear` first.
 
 The client never syncs check configuration, settings, tokens, audit records or
-another author's pending changes.
+another author's pending changes. Tags carry no metadata of their own in v1:
+they are strings derived from the synced entries (descriptions and aliases
+are v1.1).
 
 ## Read-through
 
 Online reads write through to the cache best-effort:
 
-- `entry get`, `lookup`, `types`, `keys`, `log` results update the relevant
-  rows and their indexes.
-- A cache write failure is a warning on stderr, not a failed command, unless
-  the command is `--offline`.
+- `entry get` (and the entries a rendered entry links to), `entry history`,
+  `type get`, `key get` and, from step 12, `lookup` results update the
+  relevant rows and their indexes. `log` has nothing the cache keeps.
+- A cache write failure is a warning on stderr, not a failed command; the
+  command warns once and stops writing through. A locked cache is waited for
+  at most a second.
 - Read-through does not advance the sync cursor; only `sync` does. The cache
-  may contain entries newer than the cursor; that is fine. `sync` merges by
-  `updated_seq`/rev.
+  may contain entries newer than the cursor; that is fine.
+- History is kept from online `kb entry history` reads only; `kb sync` does
+  not fetch it.
+
+When a sync or a read writes what the cache already holds, the newer copy
+stays:
+
+- the same rev is the same content: keep it, and learn its sequence;
+- when both sequences are known, the higher wins;
+- otherwise the later `updated_at` wins, and on a tie a synced copy beats a
+  read; key definitions carry no time, so a read never replaces a synced one
+  that differs;
+- a read never brings back an entry the cache holds a tombstone for; only a
+  sync of a later sequence does (a revert).
+
+A read cannot tell its own age, so these rules keep any mistake in the
+direction the next sync repairs: the change a read missed has a sequence
+above the cursor and arrives then.
 
 ## Pending overlay
 
@@ -113,12 +176,19 @@ lost.
 
 | Command | Offline behaviour |
 | --- | --- |
-| `entry get`, `match`, `render`, `type get`, `key get` | Read the cache; missing type/key is a `not-synced` problem with a hint to run `kb sync`. |
+| `entry get`, `match`, `render`, `type get`, `key get` | Read the cache; a missing entry, type or key is a `not-synced` problem with a hint to run `kb sync`; a tombstoned entry is an `exists` problem. |
+| `entry history` | Reads the revisions online history reads kept; none kept is a `not-synced` problem. |
 | `log` | Unsupported in v1; prints a hint and exits 3. |
-| `status` | Shows cache state and marks the server unreachable. |
-| `sync` | Refused (it needs the network). |
+| `status` | Shows cache state and marks the server not asked. |
+| `sync`, `server login`, `server info` | Refused (they need the network); exit 3. |
 | `entry add/set/unset/remove`, `change ...` | Refused: checks and approval need the server. Drafts can be prepared with `--dry-run` only. |
-| `cache verify/clear` | Works offline. |
+| `cache verify/clear`, `server logout` | Work offline. |
+
+An offline read says how old the cache is on one stderr line, as the
+prototype shows: `kb: cache is 2h old; run kb sync for the latest entries`.
+The line is a note, not a warning, so `--strict` pipelines keep working on a
+recent cache. A cache that no sync has finished, which holds only what online
+reads kept, is a warning instead.
 
 If the server is unreachable without `--offline`, the client exits 3 with a
 one-line reason and a hint to use `--offline` or check the server. It does not
@@ -138,19 +208,25 @@ silently fall back; stale data must be a deliberate choice.
 
 ## Cache integrity and privacy
 
-- `kb cache verify` runs `PRAGMA integrity_check`, reports counts and the
-  cursor. A corrupt cache is rebuilt with `sync --full`.
+- `kb cache verify` runs `PRAGMA integrity_check` without changing the cache
+  and prints a `kb-cache` record: path, bound server, schema, cursor, last
+  sync, search mode and the counts of types, keys, entries, tombstones,
+  revisions and pending changes. A damaged cache is a `cache` problem, exit 1;
+  `sync --full` rebuilds it.
 - The cache is not encrypted. It holds entries and pending text, which may be
   client-sensitive. The file is `0600` and lives in the user's data directory;
   do not sync a machine you do not trust.
 - Tokens are never stored in the cache; they live in the config/token file.
-- `cache clear` removes content, type definitions, cursor and (with `--yes`)
-  pending changes; it leaves the schema.
+- `cache clear` removes content, type definitions, history, the cursor and the
+  server binding and (confirmed on a terminal, or with `--yes`) pending
+  changes; it leaves the schema, vacuums the freed pages, and prints the
+  empty cache's `kb-cache` record.
 
 ## Performance
 
 - Incremental sync in batches of 2,000; a full sync of 20,000 entries should
-  finish in a few seconds on a local SSD.
+  finish in a few seconds on a local SSD (step 10 measured 2.6 s into an
+  empty cache).
 - Lookup by key is indexed; `kb match` with 10,000 values is one or a few
   SQL statements.
 - Read-through uses short transactions; a locked cache warns and proceeds.
@@ -164,9 +240,12 @@ silently fall back; stale data must be a deliberate choice.
 | --- | --- |
 | Cache locked | Online reads warn and continue; offline fails with exit 3. |
 | Cache path unwritable | Online works without caching; offline fails with a clear message. |
-| Cache schema older | Migrate or ask for `sync --full`; never guess. |
+| Cache schema older | Migrate on open, keeping pending changes. |
+| Cache schema newer | Refuse; upgrade kb or use another `cache.path`. |
+| Cache file corrupt | Refuse with a hint; `sync --full` moves it aside and rebuilds. |
 | Server schema newer | Refuse to sync; upgrade the client. |
 | Sync interrupted | Cursor stays at the last committed batch; rerun resumes. |
+| Cache cursor ahead of the server | Refuse to sync; the server was restored or replaced: `sync --full`. |
 | Server URL changed | Refuse until `cache clear` or a new `cache.path`. |
 | Pending change missing on server | Mark it `unknown`; keep the local diff for the author, with a note. |
 

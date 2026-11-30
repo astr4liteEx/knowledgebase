@@ -3,9 +3,17 @@ kb 0.0.0-dev: query, sync and propose changes to a knowledge base
 usage: kb <command> [flags] [args]
 
 commands:
+  cache      Check and empty the local cache
   config     Read and change kb's settings
+  entry      Read entries and their history
   help       List the commands, built in and on PATH, or show one command's help
+  key        Read key definitions
+  log        Print the changelog of applied changes, newest first
+  server     Log in to a kb-server and show it
+  status     Show the server's health, the cache and the pending changes
+  sync       Bring the cache up to date with the server
   table      Draw records as tables on a terminal, and pass them on unchanged elsewhere
+  type       Read type definitions
   version    Print kb's version, its API version and its record schema versions
 
 global flags:

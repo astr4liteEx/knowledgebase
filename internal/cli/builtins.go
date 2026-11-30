@@ -18,11 +18,20 @@ import (
 // than package variables because help refers back to the table.
 func commands() *registry {
 	r := &registry{nouns: []Noun{
+		{Name: "cache", Summary: "Check and empty the local cache"},
 		{Name: "config", Summary: "Read and change kb's settings"},
+		{Name: "entry", Summary: "Read entries and their history"},
+		{Name: "key", Summary: "Read key definitions"},
+		{Name: "server", Summary: "Log in to a kb-server and show it"},
+		{Name: "type", Summary: "Read type definitions"},
 	}}
 	for _, c := range []*Command{
+		cacheClearCommand(), cacheVerifyCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
-		helpCommand(), tableCommand(), versionCommand(),
+		entryGetCommand(), entryHistoryCommand(),
+		helpCommand(), keyGetCommand(), logCommand(),
+		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
+		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), versionCommand(),
 	} {
 		r.add(c)
 	}

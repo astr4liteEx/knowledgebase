@@ -1,0 +1,2 @@
+kb: cache is less than a minute old; run kb sync for the latest entries
+kb: @home/.local/share/kb/cache.sqlite: entry no-such-entry is not in the cache; run kb sync, or read it online

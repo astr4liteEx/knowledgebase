@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/astr4liteEx/kb/internal/api"
 )
@@ -37,6 +38,16 @@ func querySince(r *http.Request) (int64, error) {
 		return 0, fmt.Errorf("since must be a non-negative sequence number")
 	}
 	return n, nil
+}
+
+// queryTime reads an RFC 3339 time and gives it in the changelog's form: UTC,
+// whole seconds, with Z.
+func queryTime(raw string) (string, error) {
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return "", err
+	}
+	return t.UTC().Format(time.RFC3339), nil
 }
 
 func queryIntDefault(r *http.Request, name string, fallback, max int) (int, error) {

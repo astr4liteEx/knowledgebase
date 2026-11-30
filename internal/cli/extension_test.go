@@ -128,7 +128,10 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 	for _, rec := range recs {
 		names = append(names, rec["name"].(string)+":"+rec["source"].(string))
 	}
-	want := "config get:builtin,config set:builtin,config unset:builtin,help:builtin,table:builtin,version:builtin,echo:extension,mute:extension,slow:extension,table:extension"
+	want := "cache clear:builtin,cache verify:builtin,config get:builtin,config set:builtin,config unset:builtin," +
+		"entry get:builtin,entry history:builtin,help:builtin,key get:builtin,log:builtin," +
+		"server info:builtin,server login:builtin,server logout:builtin,status:builtin,sync:builtin," +
+		"table:builtin,type get:builtin,version:builtin,echo:extension,mute:extension,slow:extension,table:extension"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("help records = %v", names)
 	}
@@ -206,14 +209,14 @@ func TestCompletion(t *testing.T) {
 			t.Fatalf("%v = %v, want %v", args, got, want)
 		}
 	}
-	check([]string{"config", "help", "table", "version", "echo"}, ":4", "")
+	check([]string{"cache", "config", "entry", "help", "key", "log", "server", "status", "sync", "table", "type", "version", "echo"}, ":4", "")
 	check([]string{"table"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
 	check([]string{"server.url", "server.token_file", "server.ca_file"}, ":4", "config", "get", "server.")
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")
 	check(nil, ":0", "config", "get", "--config", "")
-	check([]string{"config", "help", "table", "version", "echo"}, ":4", "help", "")
+	check([]string{"cache", "config", "entry", "help", "key", "log", "server", "status", "sync", "table", "type", "version", "echo"}, ":4", "help", "")
 	check([]string{"get", "set", "unset"}, ":4", "help", "config", "")
 	check(nil, ":4", "help", "config", "get", "")
 	check([]string{"alpha", "beta"}, ":4", "echo", "")

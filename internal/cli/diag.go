@@ -101,6 +101,13 @@ func (d *Diag) Warnf(format string, args ...any) {
 	fmt.Fprintln(d.w, "kb: warning: "+Clean(fmt.Sprintf(format, args...)))
 }
 
+// Notef is a line for the person at the terminal that is neither a warning
+// nor an error, such as how old an offline read's cache is: `kb: <message>`.
+// It does not count for --strict.
+func (d *Diag) Notef(format string, args ...any) {
+	fmt.Fprintln(d.w, "kb: "+Clean(fmt.Sprintf(format, args...)))
+}
+
 // Errors and Warnings are the counts so far.
 func (d *Diag) Errors() int   { return d.errors }
 func (d *Diag) Warnings() int { return d.warnings }

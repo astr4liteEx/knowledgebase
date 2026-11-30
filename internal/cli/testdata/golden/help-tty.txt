@@ -1,11 +1,23 @@
-╭──────────────┬─────────┬─────────────────────────────────────────────────────╮
-│ NAME         │ SOURCE  │ SUMMARY                                             │
-├──────────────┼─────────┼─────────────────────────────────────────────────────┤
-│ config get   │ builtin │ Print the settings, each with the layer that set it │
-│ config set   │ builtin │ Set a value in the settings file                    │
-│ config unset │ builtin │ Remove values from the settings file                │
-│ help         │ builtin │ List the commands, built in and on PATH, or show o… │
-│ table        │ builtin │ Draw records as tables on a terminal, and pass the… │
-│ version      │ builtin │ Print kb's version, its API version and its record… │
-╰──────────────┴─────────┴─────────────────────────────────────────────────────╯
-6 commands
+╭───────────────┬─────────┬────────────────────────────────────────────────────╮
+│ NAME          │ SOURCE  │ SUMMARY                                            │
+├───────────────┼─────────┼────────────────────────────────────────────────────┤
+│ cache clear   │ builtin │ Empty the cache                                    │
+│ cache verify  │ builtin │ Check the cache's integrity and count what it hol… │
+│ config get    │ builtin │ Print the settings, each with the layer that set … │
+│ config set    │ builtin │ Set a value in the settings file                   │
+│ config unset  │ builtin │ Remove values from the settings file               │
+│ entry get     │ builtin │ Read entries by ID or slug, or select them with f… │
+│ entry history │ builtin │ List an entry's revisions, newest first            │
+│ help          │ builtin │ List the commands, built in and on PATH, or show … │
+│ key get       │ builtin │ Print key definitions                              │
+│ log           │ builtin │ Print the changelog of applied changes, newest fi… │
+│ server info   │ builtin │ Show the server, its versions and who you are log… │
+│ server login  │ builtin │ Log in to a kb-server and remember it              │
+│ server logout │ builtin │ Forget the token                                   │
+│ status        │ builtin │ Show the server's health, the cache and the pendi… │
+│ sync          │ builtin │ Bring the cache up to date with the server         │
+│ table         │ builtin │ Draw records as tables on a terminal, and pass th… │
+│ type get      │ builtin │ Print type definitions                             │
+│ version       │ builtin │ Print kb's version, its API version and its recor… │
+╰───────────────┴─────────┴────────────────────────────────────────────────────╯
+18 commands

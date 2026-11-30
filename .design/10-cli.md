@@ -56,16 +56,29 @@ kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
 ```
 
 - No IDs and no filters: every published entry, paginated internally.
-- IDs and slugs may be mixed. An unknown ID is a problem, exit 1.
-- `--tag` is repeatable and ORs; `--all-tags` ANDs the listed tags.
-- `--key` filters exact values; repeatable.
+- IDs and slugs may be mixed, and come out in the order named, each once. An
+  unknown ID is a problem (`exists` online, `not-synced` offline), exit 1;
+  the others still come out. Naming entries and selecting them with filters
+  in one command is a usage error.
+- `--type` is repeatable and ORs. `--tag` is repeatable and ORs; `--all-tags`
+  ANDs the listed tags. Tags are normalised as the server stores them.
+- `--key name=value` filters exact values; repeatable. Values of one key OR
+  together and different keys AND, as facets do.
 - `--query` is full-text search; it uses the server or the cache in
-  `--offline` mode.
+  `--offline` mode, with the server's index text and query, so both find the
+  same entries.
+- `--sort` is `type` (then slug; the default), `title` (ignoring ASCII case)
+  or `updated` (newest first); `--limit N` stops after N.
 - Own pending entries are included and marked unless `--published-only`;
   `--status pending` shows only them.
-- `--emit` chooses a type emit; the default is the `kb-entry` record.
+- `--emit` chooses a type emit; the default is the `defaults.emit` setting,
+  itself `kb-entry`, the record. An entry whose type has no such emit is a
+  `render` problem, and the others still come out.
 - On a TTY with one entry, a detail view (rendered Markdown, tags, keys,
-  links); with several, a table. `--table` forces the table; `--json` records.
+  links by slug); with several, a table. `--table` forces the table; `--json`
+  records.
+- Problems about a read name where kb looked as their path: the server's URL,
+  or with `--offline` the cache file.
 
 #### `entry add`
 
@@ -143,8 +156,10 @@ kb entry remove [--yes] [--cleanup] [--force --reason <text>] <id>...
 
 #### `entry history`
 
-Prints `kb-revision` records: revision, change ID, author, time, summary.
-`--limit` and `--offline` apply.
+Prints `kb-revision` records, newest first: revision, change ID, author,
+time, summary. The entry may be named by ID or slug. `--limit` (50 by
+default, at most 500) and `--offline` apply; offline, kb shows the revisions
+online history reads kept, since `kb sync` does not fetch history.
 
 #### `entry revert`
 
@@ -221,18 +236,24 @@ the output; `--wait` polls until a terminal state. Changes are online only.
 ### `kb log`
 
 ```text
-kb log [--since <seq|time>] [--until <time>] [--entry <id>] [--type <t>]
+kb log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <t>]
        [--limit N]
 ```
 
-Prints `kb-log` records, newest first. `--since` accepts a sequence number or
-a duration (`24h`, `7d`). Online only in v1.
+Prints `kb-log` records, newest first. `--since` accepts a sequence number, a
+date (`2026-11-28`, midnight UTC), an RFC 3339 time, or a duration ago (`30m`,
+`24h`, `7d`, `2w`); `--until` takes the same times. Both bounds are inclusive,
+and every filter narrows the server's query. `--limit` is 100 by default and
+at most 1,000. Online only in v1: `--offline` exits 3.
 
 ### `kb status`
 
 Prints one `kb-status` record (or a key/value view on a TTY): server URL and
 health, API/schema versions, cache path/cursor/age, pending change count and
-last sync. Works offline, with the server section marked unreachable.
+last sync. It reads the cache without creating or changing it. Works offline,
+with the server section marked not asked. A server that does not answer is
+shown too (`reachable` false, `error` the reason) and makes the exit code 3,
+as does no server configured.
 
 ### `kb sync`
 
@@ -241,10 +262,13 @@ kb sync [--full] [--quiet]
 ```
 
 - Incremental from the cache cursor; `--full` clears types/entries and
-  refetches (pending changes are preserved).
+  refetches (pending changes are preserved), and moves a corrupt cache aside
+  to rebuild it.
 - Prints a `kb-sync` record with counts and the new cursor; `--quiet` prints
   nothing on success.
 - Safe to interrupt; the next run resumes from the stored cursor.
+- Refused with `--offline`, and for a cache bound to another server until
+  `kb cache clear`. See [11 — Client cache and sync](11-client-cache-and-sync.md).
 
 ### `kb cache`
 
@@ -253,22 +277,38 @@ kb cache verify
 kb cache clear [--yes]
 ```
 
-Verifies SQLite integrity and reports the cached counts. `clear` empties
-types/entries and resets the cursor; it refuses if pending changes exist
-unless `--yes`, and never deletes pending changes silently.
+`verify` checks SQLite integrity without changing the cache and prints a
+`kb-cache` record with the cached counts; a damaged cache is a `cache`
+problem, exit 1. `clear` empties types/entries/history, resets the cursor and
+unbinds the server, and prints the empty cache's `kb-cache` record. When
+pending changes exist it asks on a terminal (declining is exit 1) and needs
+`--yes` elsewhere (exit 2 without it), says how many it deleted, and never
+deletes pending changes silently.
 
 ### `kb server`
 
 ```text
-kb server login --url <url> [--token-file <path>]
+kb server login [--url <url>] [--token-file <path>]
 kb server info
-kb server logout
+kb server logout [--yes]
 ```
 
-`login` prompts for a token without echo (or reads `--token-file`), checks
-`/info`, writes the URL to the config and the token to a `0600` file.
-`info` prints server name, version, API/schema versions, counts and current
-auth. `logout` removes the token reference after confirmation.
+`login` prompts for a token on the terminal with echo off before the prompt
+shows (or reads `--token-file`, which must be `0600`; with neither and no
+terminal it is a usage error). It checks `/info` and the token (`/me`) before
+it writes anything; then it writes the URL to the settings file and the
+token to the token file (`server.token_file`, `~/.config/kb/token` by
+default) with mode `0600`, or with `--token-file` records that file's path as
+`server.token_file` instead of copying the secret. `--url` defaults to the
+configured server. It prints the `kb-server-info` record with `server_url`
+and `auth`.
+`info` prints server name, version, API/schema versions, the URL used, and,
+with a token, the current auth (name, role, scopes) and the counts of
+entries, types and key definitions it can read.
+`logout` asks on a terminal and needs `--yes` elsewhere; it deletes kb's own
+token file and removes `server.token_file` from the settings file, and says
+what still holds a token (a file of the user's own, `KB_TOKEN`). The URL and
+the cache stay.
 
 ### `kb config`
 
@@ -309,8 +349,10 @@ never set through `config set`; use `server login`, `--token-file` or
   `version` record with `format` set to the API version, plus `name`, `api`
   and `schema_versions` (each kind kb owns and its version).
 - `kb __complete` implements bash/zsh/fish completion. It completes nouns,
-  actions, flags, type names, tags, entry slugs/IDs, change IDs and formats
-  from the cache or server, with a short timeout. An extension completes its
+  actions, flags, type names, tags, entry slugs (IDs once the word starts
+  with `kb_`), change IDs, formats and emits from the cache, read-only and
+  within 300 ms: it never creates the cache or asks the server, and a
+  missing or locked cache completes nothing. An extension completes its
   own words through rpt's protocol: stdin from `/dev/null` and the
   `--describe` time limit; a failed, late or malformed answer completes file
   names.
@@ -349,9 +391,10 @@ network:
 ## Output
 
 - stdout carries records only; JSON Lines when piped or `--json`.
-- On a TTY, `entry get`, `change get`, `type get`, `key get`, `log`, `status`
-  and `sync` draw tables or details. `render` writes the document (that is its
-  purpose). `table` draws any records.
+- On a TTY, `entry get`, `change get`, `type get`, `key get`, `log`, `status`,
+  `sync`, `server info`/`login` and `cache verify`/`clear` draw tables or
+  details. `render` writes the document (that is its purpose). `table` draws
+  any records.
 - Records are one complete line, LF, deterministic; unknown members are
   preserved when passing records through.
 - stderr messages: `kb: <path>:<line>:<column>: [warning: ]<message>`, with

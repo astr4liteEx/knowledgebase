@@ -34,6 +34,10 @@ type Env struct {
 	Now  func() time.Time
 	// DescribeTimeout is how long an extension gets to answer --describe.
 	DescribeTimeout time.Duration
+	// ReadSecret shows prompt and reads one line from the terminal on stdin
+	// without echoing it, for kb server login's token prompt. nil means
+	// there is no way to.
+	ReadSecret func(prompt string) (string, error)
 }
 
 // describeTimeout is the chainable-tools limit for --describe.
@@ -51,6 +55,7 @@ func Main(args []string) int {
 		Width:  term.Width(os.Stdout, os.Getenv),
 		Getenv: os.Getenv, Environ: os.Environ, Self: selfPath(), Now: time.Now,
 		DescribeTimeout: describeTimeout,
+		ReadSecret:      func(prompt string) (string, error) { return term.ReadPassword(os.Stdin, os.Stderr, prompt) },
 	}
 	return Run(context.Background(), env, args)
 }

@@ -65,6 +65,17 @@ func goldenRecords() []Record {
 			Kind: KindServerInfo, SchemaVersion: SchemaVersion,
 			Name: "kb", Version: "0.0.0-dev", API: 1, Cursor: 42,
 			Capabilities: []string{"lookup", "sync"},
+			ServerURL:    "https://kb.example.test",
+			Auth:         &ServerAuth{Name: "laptop", Role: "client", Scopes: []string{"read", "propose"}},
+			Counts:       &ServerCounts{Entries: 120, Types: 3, Keys: 5},
+		},
+		CacheInfo{
+			Kind: KindCache, SchemaVersion: SchemaVersion,
+			Path:      "/home/user/.local/share/kb/cache.sqlite",
+			ServerURL: "https://kb.example.test", Schema: 1, Cursor: 42,
+			LastSync: fixtureTime, Search: "fts5",
+			Types: 3, Keys: 5, Entries: 120, Deleted: 2, Revisions: 4,
+			PendingChanges: 1, Integrity: "ok",
 		},
 		Render{
 			Kind: KindRender, SchemaVersion: SchemaVersion,

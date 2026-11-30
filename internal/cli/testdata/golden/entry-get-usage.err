@@ -1,0 +1,2 @@
+kb: entry get: name entries or select them with --type, not both
+usage: kb entry get [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--sort type|title|updated] [--limit <n>] [--emit <name>] [--table]

@@ -416,6 +416,40 @@ func TestSyncFullDeltaAndTombstone(t *testing.T) {
 	}
 }
 
+// TestSyncEndsAtTheStoreCursor: a full snapshot leaves tombstones out, yet
+// its last batch ends at the store's cursor, so the next delta does not send
+// the removal again.
+func TestSyncEndsAtTheStoreCursor(t *testing.T) {
+	s := seedStore(t)
+	ctx := context.Background()
+	if _, err := s.Apply(ctx, testChange(testChangeID, addOp(testEntry(testEntryID, "first-entry", "First"))), ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := s.Entry(ctx, testEntryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(ctx, testChange("chg_01arz3ndektsv4rrffq69g5faw", removeOp(stored)), ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.Cursor(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := s.Sync(ctx, 0, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full.More || full.Cursor != current || len(full.Deleted) != 0 || len(full.Entries) != 0 {
+		t.Fatalf("full snapshot: cursor %d (store %d), more %v, %d entries, %d tombstones",
+			full.Cursor, current, full.More, len(full.Entries), len(full.Deleted))
+	}
+	delta, err := s.Sync(ctx, full.Cursor, 1000)
+	if err != nil || delta.Cursor != current || len(delta.Deleted)+len(delta.Entries)+len(delta.Types)+len(delta.Keys) != 0 {
+		t.Fatalf("delta after the snapshot = %+v %v", delta, err)
+	}
+}
+
 func TestChangelog(t *testing.T) {
 	s := seedStore(t)
 	ctx := context.Background()
@@ -425,21 +459,53 @@ func TestChangelog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.Changelog(ctx, 0, 10)
+	rows, err := s.Changelog(ctx, ChangelogFilter{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(rows) != 2 {
 		t.Fatalf("changelog rows = %d", len(rows))
 	}
-	rows, err = s.Changelog(ctx, res.Sequence, 10)
+	rows, err = s.Changelog(ctx, ChangelogFilter{SinceSeq: res.Sequence, Limit: 10})
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("changelog since seq = %#v, %v", rows, err)
 	}
-	rows, err = s.Changelog(ctx, res.Sequence+1, 10)
+	rows, err = s.Changelog(ctx, ChangelogFilter{SinceSeq: res.Sequence + 1, Limit: 10})
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("changelog after seq = %#v, %v", rows, err)
 	}
+	// The time bounds are inclusive; entry matches an ID or a slug.
+	when := rows0Time(t, s)
+	for _, tc := range []struct {
+		name   string
+		filter ChangelogFilter
+		want   int
+	}{
+		{"since the time", ChangelogFilter{SinceTime: when}, 2},
+		{"until the time", ChangelogFilter{UntilTime: when}, 2},
+		{"after the time", ChangelogFilter{SinceTime: "2999-01-01T00:00:00Z"}, 0},
+		{"before the time", ChangelogFilter{UntilTime: "2000-01-01T00:00:00Z"}, 0},
+		{"entry by id", ChangelogFilter{Entry: testEntryID}, 1},
+		{"entry by slug", ChangelogFilter{Entry: "second-entry"}, 1},
+		{"type", ChangelogFilter{Type: a.Type}, 2},
+		{"other type", ChangelogFilter{Type: "no-such-type"}, 0},
+		{"limit", ChangelogFilter{Limit: 1}, 1},
+	} {
+		rows, err := s.Changelog(ctx, tc.filter)
+		if err != nil || len(rows) != tc.want {
+			t.Errorf("%s: %d rows (%v), want %d", tc.name, len(rows), err, tc.want)
+		}
+	}
+}
+
+// rows0Time is the time of the newest changelog row.
+func rows0Time(t *testing.T, s *Store) string {
+	t.Helper()
+	rows, err := s.Changelog(context.Background(), ChangelogFilter{Limit: 1})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("newest row = %v %v", rows, err)
+	}
+	return rows[0].Time
 }
 
 func TestSettingsAndAudit(t *testing.T) {

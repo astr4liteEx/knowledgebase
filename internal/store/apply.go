@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/search"
 )
 
 // ApplyOptions controls one apply. A zero Now uses the store clock.
@@ -341,7 +341,7 @@ func writeEntry(ctx context.Context, conn *sql.Conn, s *Store, entry *domain.Ent
 			created_at = excluded.created_at,
 			updated_at = excluded.updated_at`,
 		entry.ID, entry.Type, entry.Slug, entry.Status, entry.Rev, seq, deletedSeq, string(data),
-		entry.Title, entry.Summary, searchBody(entry), entry.CreatedAt, entry.UpdatedAt)
+		entry.Title, entry.Summary, search.Body(entry), entry.CreatedAt, entry.UpdatedAt)
 	if err != nil {
 		return err
 	}
@@ -373,14 +373,10 @@ func writeEntry(ctx context.Context, conn *sql.Conn, s *Store, entry *domain.Ent
 			}
 		}
 		if s.fts {
-			var keys []string
-			for _, kv := range entry.KeyValues() {
-				keys = append(keys, kv.Value)
-			}
 			if _, err := conn.ExecContext(ctx,
 				"INSERT INTO entries_fts (entry_id, title, summary, body, tags, keys) VALUES (?, ?, ?, ?, ?, ?)",
-				entry.ID, entry.Title, entry.Summary, searchBody(entry),
-				strings.Join(entry.Tags, " "), strings.Join(keys, " ")); err != nil {
+				entry.ID, entry.Title, entry.Summary, search.Body(entry),
+				search.Tags(entry), search.Keys(entry)); err != nil {
 				return err
 			}
 		}

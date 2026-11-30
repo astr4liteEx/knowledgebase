@@ -90,8 +90,9 @@ There are two related but distinct shapes:
 2. **Records** — JSON Lines the CLI emits on stdout: `kb-entry`, `kb-type`,
    `kb-key`, `kb-change`, `kb-revision`, `kb-log`, `kb-status`, `kb-sync`,
    `kb-server-info`, `kb-config` (one client setting, from `kb config`),
-   plus rpt's `problem`, `command` and `version` and, through emits, kinds
-   owned by other tools such as `finding`.
+   `kb-cache` (the client cache, from `kb cache verify` and `clear`), plus
+   rpt's `problem`, `command` and `version` and, through emits, kinds owned
+   by other tools such as `finding`.
 
 The client translates API responses into records. An emit template can
 produce any record kind its type declares. This keeps the API free to change

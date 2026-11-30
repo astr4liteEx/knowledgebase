@@ -161,8 +161,16 @@ _Avoid_: audit log, history (entry history is `kb entry history`)
 ## Client and operations
 
 **Cache**:
-The client's local SQLite copy of types, keys and published entries, plus its pending changes. It is always present; sync and read-through fill it.
+The client's local SQLite copy of one server's types, keys and published entries, plus its pending changes. It is always present; sync and read-through fill it, and the first write binds it to the server's URL. `kb cache verify` prints it as a `kb-cache` record.
 _Avoid_: mirror, replica, offline database
+
+**Read-through**:
+An online read writing what the server answered into the cache, best-effort, so the same read works later with `--offline`. It never moves the sync cursor.
+_Avoid_: write-back, caching (alone), prefetch
+
+**Tombstone**:
+What stays of a deleted entry: its ID, slug and deletion sequence, kept by the server for sync and history and by the cache so a stale read cannot bring the entry back.
+_Avoid_: deleted row, soft delete
 
 **Sync cursor**:
 The opaque position in the server's change sequence up to which the cache is current.

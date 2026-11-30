@@ -110,7 +110,7 @@ func (s *Server) handleUIDashboard(w http.ResponseWriter, r *http.Request) {
 			data.Review = append(data.Review, s.changeView(c))
 		}
 	}
-	log, err := s.store.Changelog(ctx, 0, 5)
+	log, err := s.store.Changelog(ctx, store.ChangelogFilter{Limit: 5})
 	if err == nil {
 		data.Recent = log
 	}

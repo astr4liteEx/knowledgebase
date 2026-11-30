@@ -1,0 +1,10 @@
+╭────────────┬────────────┬─────────────┬─────────────┬───────────┬────────────╮
+│ TYPE       │ SLUG       │ TITLE       │ TAGS        │ STATUS    │ UPDATED    │
+├────────────┼────────────┼─────────────┼─────────────┼───────────┼────────────┤
+│ command    │ git-branc… │ Show the c… │ git         │ published │ 2026-11-28 │
+│ command    │ git-log-g… │ show the l… │ git, web    │ published │ 2026-11-28 │
+│ report-fi… │ reflected… │ Reflected … │ web, xss    │ published │ 2026-11-28 │
+│ report-fi… │ smb-signi… │ SMB signin… │ smb, windo… │ published │ 2026-11-28 │
+│ report-fi… │ tls-weak-… │ Weak TLS p… │ tls, web    │ published │ 2026-11-28 │
+╰────────────┴────────────┴─────────────┴─────────────┴───────────┴────────────╯
+5 entries

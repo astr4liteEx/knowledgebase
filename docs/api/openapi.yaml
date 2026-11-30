@@ -74,9 +74,9 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/entries/{id}/history:
     get:
-      summary: Entry revision history
+      summary: Entry revision history, newest first
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, description: An entry ID or slug, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, maximum: 500 } }
       responses:
         "200":
@@ -187,9 +187,12 @@ paths:
         "200": { description: Tag counts }
   /api/v1/log:
     get:
-      summary: Changelog
+      summary: Changelog, newest first
       parameters:
-        - { name: since, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: since, in: query, description: "A sequence number, or an RFC 3339 time; inclusive", schema: { type: string } }
+        - { name: until, in: query, description: "An RFC 3339 time; inclusive", schema: { type: string, format: date-time } }
+        - { name: entry, in: query, description: An entry ID or slug, schema: { type: string } }
+        - { name: type, in: query, description: A type name, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, maximum: 1000 } }
       responses:
         "200": { description: Changelog records }
@@ -200,7 +203,7 @@ paths:
         - { name: since, in: query, schema: { type: integer, minimum: 0 } }
         - { name: limit, in: query, schema: { type: integer, maximum: 5000 } }
       responses:
-        "200": { description: A sync batch with updated_seq members }
+        "200": { description: "A sync batch with updated_seq members; the last one (more false) ends at the server's cursor" }
   /api/v1/lookup:
     post:
       summary: Batch key lookup

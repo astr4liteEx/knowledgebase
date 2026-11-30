@@ -1,7 +1,9 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/domain"
@@ -104,8 +106,9 @@ func (s *Server) handleEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if _, err := s.store.EntryAny(r.Context(), id); err != nil {
+	// The path names the entry by ID or slug; revisions are kept by ID.
+	entry, err := s.store.EntryAny(r.Context(), r.PathValue("id"))
+	if err != nil {
 		s.writeStoreError(w, r, err)
 		return
 	}
@@ -114,7 +117,7 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		s.inputError(w, r, err)
 		return
 	}
-	revisions, err := s.store.History(r.Context(), id, limit)
+	revisions, err := s.store.History(r.Context(), entry.ID, limit)
 	if err != nil {
 		s.writeStoreError(w, r, err)
 		return
@@ -191,18 +194,37 @@ func (s *Server) handleTags(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, api.TagsResponse{Tags: out})
 }
 
+// handleLog is the changelog, newest first. since is a sequence number or an
+// RFC 3339 time; until is a time; entry is an entry ID or slug; type is a
+// type name. Every filter narrows the rows; the times are inclusive.
 func (s *Server) handleLog(w http.ResponseWriter, r *http.Request) {
-	since, err := querySince(r)
-	if err != nil {
-		s.inputError(w, r, err)
-		return
+	query := r.URL.Query()
+	filter := store.ChangelogFilter{Entry: query.Get("entry"), Type: query.Get("type")}
+	if raw := query.Get("since"); raw != "" {
+		if seq, err := strconv.ParseInt(raw, 10, 64); err == nil && seq >= 0 {
+			filter.SinceSeq = seq
+		} else if t, err := queryTime(raw); err == nil {
+			filter.SinceTime = t
+		} else {
+			s.inputError(w, r, fmt.Errorf("since must be a sequence number or an RFC 3339 time"))
+			return
+		}
+	}
+	if raw := query.Get("until"); raw != "" {
+		t, err := queryTime(raw)
+		if err != nil {
+			s.inputError(w, r, fmt.Errorf("until must be an RFC 3339 time"))
+			return
+		}
+		filter.UntilTime = t
 	}
 	limit, err := queryIntDefault(r, "limit", 100, 1000)
 	if err != nil {
 		s.inputError(w, r, err)
 		return
 	}
-	entries, err := s.store.Changelog(r.Context(), since, limit)
+	filter.Limit = limit
+	entries, err := s.store.Changelog(r.Context(), filter)
 	if err != nil {
 		s.writeStoreError(w, r, err)
 		return

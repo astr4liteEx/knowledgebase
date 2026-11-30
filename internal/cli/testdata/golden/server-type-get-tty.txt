@@ -1,0 +1,9 @@
+╭────────────────┬──────────────┬──────────┬────────┬───────────────┬──────────╮
+│ NAME           │ TITLE        │ GROUP    │ FIELDS │ KEYS          │ CHECKS   │
+├────────────────┼──────────────┼──────────┼────────┼───────────────┼──────────┤
+│ command        │ Command      │ Commands │      4 │               │ commands │
+│ note           │ Note         │ Notes    │      1 │               │ minimal  │
+│ report-finding │ Report find… │ Reports  │      6 │ nessus.plugi… │ full     │
+│ report-page    │ Report page  │ Reports  │      1 │               │ full     │
+╰────────────────┴──────────────┴──────────┴────────┴───────────────┴──────────╯
+4 types

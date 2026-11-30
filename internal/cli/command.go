@@ -54,8 +54,9 @@ type Flag struct {
 // Complete is a kind of completion candidate.
 type Complete string
 
-// Completion kinds. Data kinds (types, entries, changes) are filled from the
-// cache once it exists (step 10); until then they offer nothing.
+// Completion kinds. Data kinds (types, tags, entries, formats, emits) come
+// from the cache, read-only and with a short timeout; changes come in step
+// 11.
 const (
 	CompleteNone     Complete = ""
 	CompleteFiles    Complete = "files"
@@ -66,6 +67,7 @@ const (
 	CompleteEntry    Complete = "entry"
 	CompleteChange   Complete = "change"
 	CompleteFormat   Complete = "format"
+	CompleteEmit     Complete = "emit"
 )
 
 // Noun groups the actions of one kind of thing.

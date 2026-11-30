@@ -4,9 +4,9 @@
 #
 # The scaffold proved the module, the two entry points and the test setup.
 # Step 02 added the domain schema and golden tests, staticcheck and
-# govulncheck; steps 04-09 the store, API, check, UI, operations and client
-# foundation tests. Later steps add container and release smoke tests (13)
-# and the conformance pass (14).
+# govulncheck; steps 04-10 the store, API, check, UI, operations, client
+# foundation and client cache, sync and read tests. Later steps add container
+# and release smoke tests (13) and the conformance pass (14).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,17 +43,11 @@ CGO_ENABLED=0 go build -trimpath -o "$tmp/kb-server" ./cmd/kb-server
 
 echo "== govulncheck"
 # Binary mode audits the code that ships and avoids the source loader's
-# language-version ceiling. Both binaries are checked.
+# language-version ceiling. Both binaries are checked; between them they link
+# every package, the store, render and cache ones included.
 go -C tools build -o "$tmp/govulncheck" golang.org/x/vuln/cmd/govulncheck
 "$tmp/govulncheck" -mode=binary "$tmp/kb"
 "$tmp/govulncheck" -mode=binary "$tmp/kb-server"
-# The binaries are still stubs, so also audit the packages that are not linked
-# into them yet. Remove these two scans once the server and client import the
-# render and store packages directly.
-CGO_ENABLED=0 go test -c -o "$tmp/render.test" ./internal/render
-CGO_ENABLED=0 go test -c -o "$tmp/store.test" ./internal/store
-"$tmp/govulncheck" -mode=binary "$tmp/render.test"
-"$tmp/govulncheck" -mode=binary "$tmp/store.test"
 
 got=$("$tmp/kb" version | head -n 1)
 want="kb 0.0.0-dev"
@@ -81,6 +75,27 @@ awk 'BEGIN { for (i = 0; i < 200000; i++) print "{\"kind\":\"kb-key\",\"name\":\
 if ! "$tmp/kb" table <"$tmp/many.jsonl" 2>"$tmp/head.err" | head -n 1 >/dev/null || [ -s "$tmp/head.err" ]; then
 	echo "kb table | head -1 did not exit quietly:" >&2
 	cat "$tmp/head.err" >&2
+	exit 1
+fi
+
+# The client's offline basics, in an empty home and with no network: status
+# answers from no cache without making one, and sync refuses --offline.
+home="$tmp/home"
+mkdir -p "$home"
+kbenv=(env -i HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" PATH=/usr/bin:/bin)
+got=$("${kbenv[@]}" "$tmp/kb" --offline status)
+case "$got" in
+'{"kind":"kb-status",'*'"reachable":false,'*) ;;
+*) echo "kb --offline status: got '$got'" >&2; exit 1 ;;
+esac
+if [ -e "$home/.local/share/kb/cache.sqlite" ]; then
+	echo "kb --offline status made a cache" >&2
+	exit 1
+fi
+status=0
+"${kbenv[@]}" "$tmp/kb" --offline sync >/dev/null 2>&1 || status=$?
+if [ "$status" != 3 ]; then
+	echo "kb --offline sync: exit $status, want 3" >&2
 	exit 1
 fi
 

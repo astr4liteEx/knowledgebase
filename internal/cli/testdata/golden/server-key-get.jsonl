@@ -1,0 +1,2 @@
+{"kind":"kb-key","schema_version":1,"name":"cve","title":"CVE","description":"A CVE identifier.","input":"cve","normalize":"upper","pattern":"^CVE-[0-9]{4}-[0-9]{4,}$","rev":"sha256:25945e2d18aa8df12ee58664c0aca6a90ee99c3bc169add7f6bcc9044ed42471"}
+{"kind":"kb-key","schema_version":1,"name":"nessus.plugin_id","title":"Nessus plugin ID","description":"The pluginID of a Nessus ReportItem.","input":"plugin_id","normalize":"trim","pattern":"^[0-9]+$","rev":"sha256:248f69741e7b8e3d7153e63c483cf8283103fd83ec1576c78d5743f2f93b0f3e"}

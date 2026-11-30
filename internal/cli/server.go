@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/astr4liteEx/kb/internal/client"
 	"github.com/astr4liteEx/kb/internal/domain"
@@ -50,7 +51,14 @@ func (c *Context) Report(err error) int {
 		if apiErr.RequestID != "" {
 			msg += " (request " + apiErr.RequestID + ")"
 		}
-		c.Problem(domain.Problem{Path: "-", Rule: apiErr.Code, Level: domain.LevelError, Message: msg})
+		if apiErr.Status == http.StatusUnauthorized && c.Cmd.Name != "server login" {
+			msg += "; log in again with kb server login, or check KB_TOKEN"
+		}
+		path := apiErr.URL
+		if path == "" {
+			path = "-"
+		}
+		c.Problem(domain.Problem{Path: path, Rule: apiErr.Code, Level: domain.LevelError, Message: msg})
 		return ExitProblems
 	}
 	for _, p := range apiErr.Problems {

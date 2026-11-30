@@ -1,0 +1,3 @@
+server   https://kb.example.test · not asked (--offline)
+cache    /var/cache/kb/cache.sqlite · cursor 0 · never synced
+pending  0 changes

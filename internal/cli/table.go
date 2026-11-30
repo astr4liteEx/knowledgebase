@@ -117,6 +117,7 @@ var kindTables = []kindTable{
 		numCol("SCHEMA", "schema_version"), numCol("CURSOR", "cursor"), {header: "CAPABILITIES", value: joined("capabilities"), cut: 1},
 	}},
 	{kind: "kb-status", vertical: true},
+	{kind: "kb-cache", vertical: true},
 	{kind: "kb-config", cols: []column{
 		col("KEY", "key"), cutCol("VALUE", "value"), col("SOURCE", "source"),
 	}},

@@ -17,6 +17,12 @@ rebuilds. `--offline` reads only the cache. Pending changes and their overlay
 always live locally. The cache is bound to the server URL and reset if the
 URL changes.
 
+Amended 2026-11-30 (build step 10): the reset is the user's, not automatic.
+A cache bound to another URL is refused by sync and offline reads until
+`kb cache clear`, which asks before it deletes pending changes, so they are
+never lost by changing a setting. Online reads still answer, without writing
+through.
+
 ## Alternatives
 
 - **Opt-in cache.** No local data unless enabled, but `--offline` and pending

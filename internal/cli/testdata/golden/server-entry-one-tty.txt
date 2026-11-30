@@ -1,0 +1,25 @@
+SMB signing not required
+report-finding · smb-signing-disabled · published
+tags: smb, windows
+keys: nessus.plugin_id 57608
+links: related → reflected-xss
+
+# SMB signing not required
+
+SMB signing not required, in short.
+
+## Severity
+
+medium
+
+## Description
+
+How smb signing not required shows itself.
+
+## Remediation
+
+How to remediate smb signing not required.
+
+## Related
+
+- Reflected cross-site scripting (reflected-xss)

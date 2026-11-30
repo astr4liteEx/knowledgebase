@@ -1,0 +1,8 @@
+╭────────────────────────────────┬──────────┬─────────┬──────────────────────╮
+│ TITLE                          │ SEVERITY │ TARGETS │ SLUG                 │
+├────────────────────────────────┼──────────┼─────────┼──────────────────────┤
+│ Reflected cross-site scripting │ high     │         │ reflected-xss        │
+│ SMB signing not required       │ medium   │         │ smb-signing-disabled │
+│ Weak TLS protocol versions     │ medium   │         │ tls-weak-protocols   │
+╰────────────────────────────────┴──────────┴─────────┴──────────────────────╯
+3 findings

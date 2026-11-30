@@ -117,6 +117,9 @@ func Path(segments ...string) string {
 
 // Error is a non-2xx answer from the server.
 type Error struct {
+	// URL is the server's base URL, for messages; never a request URL,
+	// which could carry a query.
+	URL        string
 	Status     int
 	Code       string
 	Message    string
@@ -150,6 +153,13 @@ func (e *Error) ExitCode() int {
 		return 1
 	}
 	return 3
+}
+
+// NotFound reports whether err is the server's 404: no such entry, type or
+// key definition.
+func NotFound(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Status == http.StatusNotFound
 }
 
 // NetError is a request that got no answer: the server is unreachable, the
@@ -256,7 +266,9 @@ func (c *Client) once(ctx context.Context, method, path string, query url.Values
 	defer resp.Body.Close()
 	limited := io.LimitReader(resp.Body, maxResponse+1)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return decodeError(resp, limited)
+		e := decodeError(resp, limited)
+		e.URL = c.base.String()
+		return e
 	}
 	if out == nil || resp.StatusCode == http.StatusNoContent {
 		_, _ = io.Copy(io.Discard, limited)
@@ -285,7 +297,7 @@ func cleanURLError(err error) error {
 	return err
 }
 
-func decodeError(resp *http.Response, body io.Reader) error {
+func decodeError(resp *http.Response, body io.Reader) *Error {
 	e := &Error{Status: resp.StatusCode, RequestID: resp.Header.Get("X-Request-ID")}
 	if s := resp.Header.Get("Retry-After"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n >= 0 {

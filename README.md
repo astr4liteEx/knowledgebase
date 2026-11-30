@@ -13,7 +13,7 @@
 </div>
 
 > [!IMPORTANT]
-> This repository is at the design and scaffold stage. The design is locked in [`.design/`](.design/README.md), the implementation is broken into steps in [`.build/`](.build/README.md), and `kb-server` now serves the read, change and check API and the admin UI, takes scheduled and manual backups, restores, exports and imports, while `kb` remains a usage-only stub. Nothing is released yet.
+> This repository is at the design and scaffold stage. The design is locked in [`.design/`](.design/README.md), the implementation is broken into steps in [`.build/`](.build/README.md), and `kb-server` now serves the read, change and check API and the admin UI, takes scheduled and manual backups, restores, exports and imports. `kb` logs in, reads, syncs and caches; it does not propose changes yet. Nothing is released yet.
 
 `kb` is a central store for knowledge that other tools reuse: report finding and page text, scanner-to-report correlations, and command cheatsheets for tools such as [navi](https://github.com/denisidoro/navi) and [Arsenal](https://github.com/Orange-Cyberdefense/arsenal). A server holds the data, its admin UI and its review pipeline. A CLI queries it, caches it and proposes changes, and emits records that chain with [rpt](https://github.com/astr4liteEx/rpt), [nessie](https://github.com/astr4liteEx/nessie) and [themis](https://github.com/astr4liteEx/themis).
 
@@ -39,6 +39,38 @@ extensions/         starter kb-<name> extensions
 .build/             the implementation plan and status
 docs/adr/           hard-to-reverse decisions
 ```
+
+## Client
+
+`kb` reads a `kb-server` online by default, writing what it reads through to
+a local SQLite cache, and reads that cache alone with `--offline`. Records go
+to stdout as JSON Lines when piped and as tables or detail views on a
+terminal.
+
+| Command | Does |
+| --- | --- |
+| `kb server login [--url <url>] [--token-file <file>]` | Checks the server and the token, then remembers both (the token in a `0600` file, never in argv or settings) |
+| `kb server info` / `kb server logout` | Shows the server and who you are; forgets the token |
+| `kb sync [--full]` | Brings the cache up to date in resumable batches; `--full` rebuilds it |
+| `kb entry get [<id\|slug>...]` | Reads entries, or selects them with `--type`, `--tag`, `--key`, `--query`, `--sort` and `--limit`; `--emit finding` projects them |
+| `kb entry history <id\|slug>` | Lists an entry's revisions |
+| `kb type get`, `kb key get` | Print type and key definitions |
+| `kb log [--since 7d]` | Prints the changelog of applied changes |
+| `kb status` | Shows the server's health, the cache's cursor and age, and pending changes |
+| `kb cache verify` / `kb cache clear` | Checks and empties the cache; never drops pending changes quietly |
+
+```sh
+kb server login --url https://kb.example.test
+kb sync
+kb entry get --type report-finding --tag web
+kb entry get --offline --query "remediation" --json | jq -r .slug
+```
+
+An unreachable server is exit 3 with a hint, never a silent fall back to the
+cache; `--offline` says how old the cache is. A cache belongs to one server
+URL: point `kb` at another and it refuses the cache until `kb cache clear`.
+See [10 — CLI](.design/10-cli.md) and
+[11 — Client cache and sync](.design/11-client-cache-and-sync.md).
 
 ## Server operations
 
@@ -69,8 +101,8 @@ The toolchain is Go 1.27. From the repository root:
 scripts/check.sh
 ```
 
-At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, backups, restore drills, the export golden and import round trips, settings, and a static build of both binaries. Later steps add client and integration tests and the container smoke test.
+At this stage the script checks formatting, module and tools tidiness, vet, staticcheck, govulncheck, race tests, the domain schema and golden tests, the render goldens and seeded types, the SQLite store tests, the HTTP API and OpenAPI route tests, the change pipeline, the check runner, the admin UI pages, permissions, CSRF and page goldens, backups, restore drills, the export golden and import round trips, settings, the client's cache, sync and read commands against a real server with their goldens, a pseudo-terminal login, and a static build of both binaries with the client's conformance basics. Later steps add the proposal, match and render tests and the container smoke test.
 
 ## Status
 
-The next work is build step 09 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.
+The next work is build step 11 in [`.build/README.md`](.build/README.md). The design is the source of truth for behaviour; the build plan is the source of truth for order and acceptance.

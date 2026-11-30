@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/search"
 )
 
 // EntryFilter selects entries for a list. Tags OR together; AllTags AND; a
@@ -109,9 +110,9 @@ func (s *Store) ListEntries(ctx context.Context, filter EntryFilter) (*EntryPage
 	if strings.TrimSpace(filter.Query) != "" {
 		if s.fts {
 			where = append(where, "e.id IN (SELECT entry_id FROM entries_fts WHERE entries_fts MATCH ?)")
-			args = append(args, ftsQuery(filter.Query))
+			args = append(args, search.FTSQuery(filter.Query))
 		} else {
-			term := "%" + filter.Query + "%"
+			term := search.LikePattern(filter.Query)
 			where = append(where, "(e.title LIKE ? OR e.summary LIKE ? OR e.search_body LIKE ?)")
 			args = append(args, term, term, term)
 		}
@@ -329,9 +330,23 @@ func (s *Store) History(ctx context.Context, entryID string, limit int) ([]domai
 	return out, rows.Err()
 }
 
+// ChangelogFilter selects changelog rows; its zero value selects the newest
+// 100. Times are UTC RFC 3339 with Z, as the changelog stores them, and both
+// bounds are inclusive. Entry matches an entry ID or slug.
+type ChangelogFilter struct {
+	SinceSeq  int64
+	SinceTime string
+	UntilTime string
+	Entry     string
+	Type      string
+	// Limit defaults to 100 and is capped at 1000.
+	Limit int
+}
+
 // Changelog returns applied change rows, newest first. It is the store side of
 // `kb log`.
-func (s *Store) Changelog(ctx context.Context, sinceSeq int64, limit int) ([]domain.LogEntry, error) {
+func (s *Store) Changelog(ctx context.Context, filter ChangelogFilter) ([]domain.LogEntry, error) {
+	limit := filter.Limit
 	if limit <= 0 {
 		limit = 100
 	}
@@ -341,10 +356,30 @@ func (s *Store) Changelog(ctx context.Context, sinceSeq int64, limit int) ([]dom
 	query := `SELECT sequence, time, author_id, author_name, action, change_id,
 	                 entry_id, slug, title, type, message, forced
 	          FROM changelog`
+	var where []string
 	var args []any
-	if sinceSeq > 0 {
-		query += " WHERE sequence >= ?"
-		args = append(args, sinceSeq)
+	if filter.SinceSeq > 0 {
+		where = append(where, "sequence >= ?")
+		args = append(args, filter.SinceSeq)
+	}
+	if filter.SinceTime != "" {
+		where = append(where, "time >= ?")
+		args = append(args, filter.SinceTime)
+	}
+	if filter.UntilTime != "" {
+		where = append(where, "time <= ?")
+		args = append(args, filter.UntilTime)
+	}
+	if filter.Entry != "" {
+		where = append(where, "(entry_id = ? OR slug = ?)")
+		args = append(args, filter.Entry, filter.Entry)
+	}
+	if filter.Type != "" {
+		where = append(where, "type = ?")
+		args = append(args, filter.Type)
+	}
+	if len(where) > 0 {
+		query += " WHERE " + strings.Join(where, " AND ")
 	}
 	query += " ORDER BY sequence DESC, id DESC LIMIT ?"
 	args = append(args, limit)
@@ -379,77 +414,6 @@ func placeholders(n int) string {
 		parts[i] = "?"
 	}
 	return strings.Join(parts, ",")
-}
-
-// ftsQuery turns a free-text query into a safe conjunction of quoted terms.
-func ftsQuery(q string) string {
-	terms := strings.Fields(q)
-	if len(terms) == 0 {
-		return `""`
-	}
-	parts := make([]string, 0, len(terms))
-	for _, term := range terms {
-		term = strings.ReplaceAll(term, `"`, `""`)
-		parts = append(parts, `"`+term+`"`)
-	}
-	return strings.Join(parts, " AND ")
-}
-
-// searchBody flattens content, tags and keys into the fallback text index.
-func searchBody(e *domain.Entry) string {
-	var parts []string
-	parts = append(parts, e.Title, e.Summary)
-	parts = append(parts, e.Tags...)
-	for _, kv := range e.KeyValues() {
-		parts = append(parts, kv.Name, kv.Value)
-	}
-	var keys []string
-	for key := range e.Content {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		parts = append(parts, key)
-		parts = append(parts, flattenValue(e.Content[key])...)
-	}
-	return strings.Join(parts, " ")
-}
-
-func flattenValue(value any) []string {
-	switch v := value.(type) {
-	case nil:
-		return nil
-	case string:
-		return []string{v}
-	case bool:
-		return []string{fmt.Sprint(v)}
-	case json.Number:
-		return []string{v.String()}
-	case float64, float32, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		return []string{fmt.Sprint(v)}
-	case []string:
-		return v
-	case []any:
-		var out []string
-		for _, item := range v {
-			out = append(out, flattenValue(item)...)
-		}
-		return out
-	case map[string]any:
-		keys := make([]string, 0, len(v))
-		for key := range v {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		var out []string
-		for _, key := range keys {
-			out = append(out, key)
-			out = append(out, flattenValue(v[key])...)
-		}
-		return out
-	default:
-		return []string{fmt.Sprint(v)}
-	}
 }
 
 // KeyUsage counts published entries carrying one registry key.

@@ -64,6 +64,11 @@ func goldenRuns() []goldenRun {
 		{name: "config-get", args: []string{"config", "get"}},
 		{name: "config-get-tty", args: []string{"config", "get"}, tty: true},
 		{name: "config-set-refused", args: []string{"config", "set", "server.url", "ftp://kb.example.test"}, code: ExitProblems},
+		{name: "status-offline", args: []string{"--offline", "status"}},
+		{name: "status-offline-tty", args: []string{"--offline", "status"}, tty: true},
+		{name: "entry-get-no-cache", args: []string{"--offline", "entry", "get"}, code: ExitFailed},
+		{name: "entry-get-usage", args: []string{"entry", "get", "reflected-xss", "--type", "command"}, code: ExitUsage},
+		{name: "sync-offline", args: []string{"--offline", "sync"}, code: ExitFailed},
 	}
 }
 
@@ -268,6 +273,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 			passThrough[out] = run.stdin != ""
 		}
 	}
+	files = append(files, serverGoldenFiles()...)
 	seen := map[string]bool{}
 	for _, file := range files {
 		content := readGolden(t, file)
@@ -308,7 +314,10 @@ func TestGoldenRecordsValidate(t *testing.T) {
 			}
 		}
 	}
-	for _, kind := range []string{"problem", "version", "command", "kb-config"} {
+	for _, kind := range []string{
+		"problem", "version", "command", "kb-config", "kb-entry", "kb-type", "kb-key", "kb-revision",
+		"kb-log", "kb-status", "kb-sync", "kb-server-info", "kb-cache",
+	} {
 		if !seen[kind] {
 			t.Errorf("no golden holds a %s record", kind)
 		}

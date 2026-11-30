@@ -103,7 +103,7 @@ record).
 | --- | --- | --- | --- |
 | GET | `/api/v1/entries` | read | List/filter entries. |
 | GET | `/api/v1/entries/{idOrSlug}` | read | One entry; `?incoming=1` adds referrers for cleanup. |
-| GET | `/api/v1/entries/{id}/history` | read | Revisions. |
+| GET | `/api/v1/entries/{idOrSlug}/history` | read | Revisions, newest first; `limit` 50 by default, at most 500. |
 | GET | `/api/v1/types` | read | All types. |
 | GET | `/api/v1/types/{name}` | read | One type. |
 | GET | `/api/v1/types/{name}/schema` | read | Generated JSON Schema. |
@@ -123,6 +123,12 @@ is a filter over its local overlay. The response:
 ```json
 {"entries": [<kb-entry>...], "next": "opaque-or-null", "total": 1234}
 ```
+
+`GET /log` query parameters, each narrowing the rows: `since` (a sequence
+number, rows at or after it, or an RFC 3339 time), `until` (an RFC 3339
+time), `entry` (an entry ID or slug), `type`, and `limit` (default 100, max
+1,000). Times are compared in UTC and both bounds are inclusive. Rows come
+newest first: `{"entries": [<kb-log>...]}`.
 
 With `incoming=1`, an entry response also carries:
 
@@ -179,7 +185,11 @@ POST /api/v1/lookup
 - Deleted entries appear as tombstones with at least their ID and sequence;
   the client removes them.
 - The server caps the batch; `more` says to call again with the returned
-  cursor.
+  cursor. A sequence's rows are never split across batches.
+- Each batch is read in one transaction, so a change committing meanwhile is
+  wholly in it or wholly after its cursor. The last batch (`more` false) ends
+  at the server's cursor, as `/info` reports it: a full snapshot leaves
+  tombstones out, and a cursor short of them would bring them again.
 - Check configuration, audit records, tokens and pending changes are not
   synced. A client's own pending changes are already local.
 - A client whose cursor is older than the retained history (not currently

@@ -93,7 +93,9 @@ func (l *LogEntry) UnmarshalJSON(data []byte) error {
 }
 
 // ServerInfo is the unauthenticated /info record: identity, versions, cursor
-// and capabilities.
+// and capabilities. kb server info and kb server login fill in the members
+// the server cannot know about the caller: the URL kb used, the token it
+// authenticated as and what that token can read.
 type ServerInfo struct {
 	Kind          string   `json:"kind"`
 	SchemaVersion int      `json:"schema_version"`
@@ -102,13 +104,33 @@ type ServerInfo struct {
 	API           int      `json:"api"`
 	Cursor        int64    `json:"cursor"`
 	Capabilities  []string `json:"capabilities,omitempty"`
+	// ServerURL, Auth and Counts are set by the client, never by /info.
+	ServerURL string        `json:"server_url,omitempty"`
+	Auth      *ServerAuth   `json:"auth,omitempty"`
+	Counts    *ServerCounts `json:"counts,omitempty"`
 
 	Extra map[string]json.RawMessage `json:"-"`
 }
 
+// ServerAuth is the token a client authenticated as: its name, role and
+// scopes, from /api/v1/me. It never holds the token.
+type ServerAuth struct {
+	Name   string   `json:"name"`
+	Role   string   `json:"role"`
+	Scopes []string `json:"scopes"`
+}
+
+// ServerCounts are the published entries, types and key definitions a token
+// can read.
+type ServerCounts struct {
+	Entries int `json:"entries"`
+	Types   int `json:"types"`
+	Keys    int `json:"keys"`
+}
+
 var serverInfoKeys = []string{
 	"kind", "schema_version", "name", "version", "api", "cursor",
-	"capabilities",
+	"capabilities", "server_url", "auth", "counts",
 }
 
 func (s ServerInfo) MarshalJSON() ([]byte, error) {
@@ -212,6 +234,63 @@ func (s *Sync) UnmarshalJSON(data []byte) error {
 	}
 	a.Extra = extra
 	*s = Sync(a)
+	return nil
+}
+
+// CacheInfo is the record kb cache verify and kb cache clear print: where the
+// cache is, the server it is bound to, its sync cursor, what it holds and,
+// from verify, SQLite's integrity verdict. See
+// .design/11-client-cache-and-sync.md.
+type CacheInfo struct {
+	Kind          string `json:"kind"`
+	SchemaVersion int    `json:"schema_version"`
+	Path          string `json:"path"`
+	// ServerURL is the server the cache is bound to; empty until the first
+	// sync or read writes to it.
+	ServerURL string `json:"server_url,omitempty"`
+	// Schema is the cache's own schema version (SQLite's user_version).
+	Schema   int    `json:"schema"`
+	Cursor   int64  `json:"cursor"`
+	LastSync string `json:"last_sync,omitempty"`
+	// Search is fts5, or like when SQLite has no FTS5.
+	Search    string `json:"search"`
+	Types     int    `json:"types"`
+	Keys      int    `json:"keys"`
+	Entries   int    `json:"entries"`
+	Deleted   int    `json:"deleted"`
+	Revisions int    `json:"revisions"`
+	// PendingChanges are the client's own open changes kept in the cache.
+	PendingChanges int `json:"pending_changes"`
+	// Integrity is "ok", or what PRAGMA integrity_check found; set only by
+	// kb cache verify.
+	Integrity string `json:"integrity,omitempty"`
+
+	Extra map[string]json.RawMessage `json:"-"`
+}
+
+var cacheInfoKeys = []string{
+	"kind", "schema_version", "path", "server_url", "schema", "cursor",
+	"last_sync", "search", "types", "keys", "entries", "deleted", "revisions",
+	"pending_changes", "integrity",
+}
+
+func (c CacheInfo) MarshalJSON() ([]byte, error) {
+	type alias CacheInfo
+	return marshalRecord(alias(c), c.Extra)
+}
+
+func (c *CacheInfo) UnmarshalJSON(data []byte) error {
+	type alias CacheInfo
+	var a alias
+	if err := json.Unmarshal(data, &a); err != nil {
+		return err
+	}
+	extra, err := extraFrom(data, cacheInfoKeys)
+	if err != nil {
+		return err
+	}
+	a.Extra = extra
+	*c = CacheInfo(a)
 	return nil
 }
 

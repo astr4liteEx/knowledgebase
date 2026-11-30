@@ -451,7 +451,7 @@ type changelogData struct {
 }
 
 func (s *Server) handleUIChangelog(w http.ResponseWriter, r *http.Request) {
-	entries, err := s.store.Changelog(r.Context(), 0, 500)
+	entries, err := s.store.Changelog(r.Context(), store.ChangelogFilter{Limit: 500})
 	if err != nil {
 		s.renderUIError(w, r, http.StatusInternalServerError, "Changelog unavailable", err.Error())
 		return

@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
+
+	"github.com/astr4liteEx/kb/internal/cache"
 )
 
 // cobra's completion directives, as rpt and nessie use them.
@@ -68,7 +71,7 @@ func complete(ctx context.Context, env *Env, reg *registry, words []string, desc
 			break
 		}
 		if f, ok := flagNeedingValue(nil, prev); ok {
-			cands, directive = valueCandidates(reg, f.Complete)
+			cands, directive = valueCandidates(ctx, env, f.Complete, cur)
 			break
 		}
 		for _, t := range reg.topLevel() {
@@ -89,7 +92,7 @@ func complete(ctx context.Context, env *Env, reg *registry, words []string, desc
 			break
 		}
 		if f, ok := flagNeedingValue(cmd, prev); ok {
-			cands, directive = valueCandidates(reg, f.Complete)
+			cands, directive = valueCandidates(ctx, env, f.Complete, cur)
 			break
 		}
 		if strings.HasPrefix(cur, "-") {
@@ -100,7 +103,7 @@ func complete(ctx context.Context, env *Env, reg *registry, words []string, desc
 			cands = commandCandidates(env, reg, positionals(words[after:]))
 			break
 		}
-		cands, directive = valueCandidates(reg, cmd.Args)
+		cands, directive = valueCandidates(ctx, env, cmd.Args, cur)
 	}
 	var b strings.Builder
 	for _, c := range cands {
@@ -194,7 +197,7 @@ func commandCandidates(env *Env, reg *registry, given []string) []candidate {
 }
 
 // valueCandidates offers the candidates of one kind and the directive.
-func valueCandidates(reg *registry, kind Complete) ([]candidate, int) {
+func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) ([]candidate, int) {
 	switch kind {
 	case CompleteFiles:
 		return nil, directiveDefault
@@ -204,6 +207,51 @@ func valueCandidates(reg *registry, kind Complete) ([]candidate, int) {
 			out = append(out, candidate{k.path, k.help})
 		}
 		return out, directiveNoFiles
+	case CompleteType, CompleteTag, CompleteEntry, CompleteFormat, CompleteEmit:
+		return cacheCandidates(ctx, env, kind, cur), directiveNoFiles
 	}
 	return nil, directiveNoFiles
+}
+
+// completeWait bounds a completion's cache read: a tab must answer at once,
+// so a locked, slow or missing cache completes nothing rather than waiting.
+const completeWait = 300 * time.Millisecond
+
+// cacheCandidates reads completion candidates from the cache, read-only:
+// completion never creates, migrates or writes the cache, and never asks
+// the server.
+func cacheCandidates(ctx context.Context, env *Env, kind Complete, cur string) []candidate {
+	cfg, err := LoadConfig(env.getenv, "", nil)
+	if err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, completeWait)
+	defer cancel()
+	ch, err := cache.OpenReadOnly(cfg.Get("cache.path"), completeWait)
+	if err != nil {
+		return nil
+	}
+	defer ch.Close()
+	var found []cache.Candidate
+	switch kind {
+	case CompleteType:
+		found, err = ch.TypeCandidates(ctx)
+	case CompleteTag:
+		found, err = ch.TagCandidates(ctx)
+	case CompleteEntry:
+		// IDs only once the word is one: slugs are what people type.
+		found, err = ch.EntryCandidates(ctx, strings.HasPrefix(cur, "kb_"))
+	case CompleteFormat:
+		found, err = ch.FormatCandidates(ctx)
+	case CompleteEmit:
+		found, err = ch.EmitCandidates(ctx)
+	}
+	if err != nil {
+		return nil
+	}
+	out := make([]candidate, 0, len(found))
+	for _, f := range found {
+		out = append(out, candidate{f.Name, Clean(f.Help)})
+	}
+	return out
 }

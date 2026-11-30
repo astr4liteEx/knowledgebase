@@ -3,7 +3,9 @@ package cli
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Detail builds a detail view: what a terminal shows for one entry or one
@@ -100,6 +102,12 @@ func (d *Detail) String() string { return d.b.String() }
 // slug and status, tags, keys and links, then the rendered document (from
 // the type's markdown renderer) or, without one, the summary.
 func EntryDetail(st Style, rec map[string]any, rendered string) string {
+	return EntryDetailLinked(st, rec, rendered, nil)
+}
+
+// EntryDetailLinked is EntryDetail with each link target shown by the slug
+// slugs gives for its ID, where it gives one.
+func EntryDetailLinked(st Style, rec map[string]any, rendered string, slugs map[string]string) string {
 	d := NewDetail(st)
 	d.Title(render(rec["title"]))
 	status := render(rec["status"])
@@ -119,7 +127,11 @@ func EntryDetail(st Style, rec map[string]any, rendered string) string {
 		var parts []string
 		for _, l := range links {
 			if obj, ok := l.(map[string]any); ok {
-				parts = append(parts, render(obj["relation"])+" → "+render(obj["target"]))
+				target := render(obj["target"])
+				if slug := slugs[target]; slug != "" {
+					target = slug
+				}
+				parts = append(parts, render(obj["relation"])+" → "+target)
 			}
 		}
 		d.Field("links", strings.Join(parts, ", "))
@@ -196,6 +208,67 @@ func ChangeDetail(st Style, rec map[string]any) string {
 			}
 			d.Check(render(run["name"]), render(run["status"]), note)
 		}
+	}
+	return d.String()
+}
+
+// StatusDetail is the terminal view of a kb-status record, as the prototype
+// draws it: one line each for the server, the cache and the pending
+// changes. Paths under the home directory show as ~/...
+func StatusDetail(st Style, rec map[string]any, now time.Time, getenv func(string) string) string {
+	d := NewDetail(st)
+	dot := st.Dim(" · ")
+	line := func(label string, parts ...string) {
+		var kept []string
+		for _, p := range parts {
+			if p != "" {
+				kept = append(kept, p)
+			}
+		}
+		d.Line(st.Bold(pad(label, 8)) + " " + strings.Join(kept, dot))
+	}
+	server := Clean(render(rec["server_url"]))
+	if server == "" {
+		server = st.Dim("none configured")
+	}
+	switch reachable, _ := rec["reachable"].(bool); {
+	case reachable:
+		line("server", server, st.Status("ok"), Clean(render(rec["server_version"])),
+			"api "+Clean(render(rec["api"])), "schema "+Clean(render(rec["server_schema_version"])))
+	case strings.HasPrefix(render(rec["error"]), "not asked"):
+		line("server", server, st.Dim("not asked (--offline)"))
+	default:
+		line("server", server, st.Status("unreachable"))
+	}
+	synced := st.Dim("never synced")
+	if last, err := time.Parse(time.RFC3339, render(rec["last_sync"])); err == nil {
+		synced = "synced " + age(now.Sub(last)) + " ago"
+	}
+	line("cache", Clean(displayPath(render(rec["cache_path"]), getenv)), "cursor "+Clean(render(rec["cursor"])), synced)
+	n, _ := strconv.Atoi(render(rec["pending_changes"]))
+	line("pending", fmt.Sprintf("%d %s", n, plural(n, "change")))
+	return d.String()
+}
+
+// ServerInfoDetail is the terminal view of a kb-server-info record from kb
+// server info or kb server login: the server, its versions, who kb is
+// logged in as and what that token can read.
+func ServerInfoDetail(st Style, rec map[string]any) string {
+	d := NewDetail(st)
+	title := Clean(render(rec["name"])) + " " + Clean(render(rec["version"]))
+	if u := render(rec["server_url"]); u != "" {
+		title += " at " + Clean(u)
+	}
+	d.Title(title)
+	d.Meta("api "+Clean(render(rec["api"])), "schema "+Clean(render(rec["schema_version"])), "cursor "+Clean(render(rec["cursor"])))
+	d.Field("capabilities", render(rec["capabilities"]))
+	if auth, ok := rec["auth"].(map[string]any); ok {
+		d.Field("logged in as", fmt.Sprintf("%s (%s: %s)", render(auth["name"]), render(auth["role"]), render(auth["scopes"])))
+	} else {
+		d.Field("logged in as", "nobody")
+	}
+	if counts, ok := rec["counts"].(map[string]any); ok {
+		d.Meta(Clean(render(counts["entries"]))+" entries", Clean(render(counts["types"]))+" types", Clean(render(counts["keys"]))+" keys")
 	}
 	return d.String()
 }

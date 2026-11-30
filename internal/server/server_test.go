@@ -384,6 +384,51 @@ func TestReadEndpoints(t *testing.T) {
 	}
 }
 
+// TestHistoryBySlugAndLogFilters: history answers for a slug as for the ID,
+// and the changelog narrows by time, entry and type.
+func TestHistoryBySlugAndLogFilters(t *testing.T) {
+	ts := newTestServer(t)
+	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5fav", "reflected-xss", "Reflected XSS", "12345")
+	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5faw", "stored-xss", "Stored XSS", "12346")
+	byID := ts.call(t, "GET", "/api/v1/entries/kb_01arz3ndektsv4rrffq69g5fav/history", ts.client, nil)
+	bySlug := ts.call(t, "GET", "/api/v1/entries/reflected-xss/history", ts.client, nil)
+	if byID.Code != 200 || bySlug.Body.String() != byID.Body.String() || !strings.Contains(bySlug.Body.String(), `"rev"`) {
+		t.Fatalf("history by slug = %d %s, by ID %s", bySlug.Code, bySlug.Body, byID.Body)
+	}
+	count := func(query string) int {
+		t.Helper()
+		rec := ts.call(t, "GET", "/api/v1/log?"+query, ts.client, nil)
+		if rec.Code != 200 {
+			t.Fatalf("log?%s = %d %s", query, rec.Code, rec.Body)
+		}
+		return len(decode[struct {
+			Entries []domain.LogEntry `json:"entries"`
+		}](t, rec).Entries)
+	}
+	when := testClock.Format(time.RFC3339)
+	for query, want := range map[string]int{
+		"":                                     2,
+		"since=" + url.QueryEscape(when):       2,
+		"since=2999-01-01T00:00:00Z":           0,
+		"until=" + url.QueryEscape(when):       2,
+		"until=2000-01-01T00:00:00%2B01:00":    0,
+		"entry=stored-xss":                     1,
+		"entry=kb_01arz3ndektsv4rrffq69g5fav":  1,
+		"type=report-finding":                  2,
+		"type=command":                         0,
+		"type=report-finding&entry=stored-xss": 1,
+	} {
+		if got := count(query); got != want {
+			t.Errorf("log?%s = %d rows, want %d", query, got, want)
+		}
+	}
+	for _, bad := range []string{"since=yesterday", "until=12", "since=-1"} {
+		if rec := ts.call(t, "GET", "/api/v1/log?"+bad, ts.client, nil); rec.Code != http.StatusBadRequest {
+			t.Errorf("log?%s = %d, want 400", bad, rec.Code)
+		}
+	}
+}
+
 func TestLookup(t *testing.T) {
 	ts := newTestServer(t)
 	ts.addEntry(t, "kb_01arz3ndektsv4rrffq69g5fav", "reflected-xss", "Reflected XSS", "12345")
