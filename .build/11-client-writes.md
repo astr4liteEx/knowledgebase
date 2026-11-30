@@ -1,8 +1,8 @@
 # 11 — Client writes and pending changes
 
-Status: todo
+Status: in-progress
 Depends on: 06, 10
-Owner: -
+Owner: agent
 
 ## Goal
 
