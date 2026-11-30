@@ -1,8 +1,8 @@
 # 10 — Client reads, sync and cache
 
-Status: todo
+Status: in-progress
 Depends on: 05, 09
-Owner: -
+Owner: agent
 
 ## Goal
 
