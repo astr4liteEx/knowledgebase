@@ -12,6 +12,10 @@ import (
 	"github.com/astr4liteEx/kb/internal/domain"
 )
 
+// Version is the API version, the v1 in /api/v1. A breaking change needs a
+// new path and a new version.
+const Version = 1
+
 // Error codes used in the envelope. They are public API contract.
 const (
 	CodeInput       = "input"

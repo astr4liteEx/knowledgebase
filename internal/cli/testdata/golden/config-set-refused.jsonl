@@ -1,0 +1,1 @@
+{"kind":"problem","path":"@home/.config/kb/config.yaml","rule":"input","level":"error","message":"server.url: \"ftp://kb.example.test\" is not an http or https URL such as https://kb.example.test","command":"kb"}

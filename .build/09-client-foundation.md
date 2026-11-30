@@ -1,6 +1,6 @@
 # 09 — Client foundation
 
-Status: in-progress
+Status: done
 Depends on: 05
 Owner: agent
 
@@ -13,7 +13,7 @@ completion. Read/write commands come in steps 10–12.
 
 ## Work
 
-- [ ] `internal/cli`:
+- [x] `internal/cli`:
   - command table: name, summary, usage, flags, input/output, roles, run;
   - generated help, `--describe` and the `help` listing from the table;
   - GNU flags (`--flag value`, `--flag=value`), `--`, `-h`;
@@ -21,53 +21,94 @@ completion. Read/write commands come in steps 10–12.
   - `--json`, `--strict`, `--offline`, `--config`, `--server`,
     `--token-file` globals;
   - `shell` completion (`__complete`) skeleton.
-- [ ] Config:
+- [x] Config:
   - `$XDG_CONFIG_HOME/kb/config.yaml`; defaults/file/env/flags precedence;
   - unknown keys are errors; `x-*` allowed;
   - token from file or `KB_TOKEN`, never argv; file mode check;
   - path expansion, server URL validation, timeouts;
   - `kb config get/set/unset` with dotted paths; rewrite through `yaml.Node`
     so comments and `x-*` keys survive.
-- [ ] `internal/client`:
+- [x] `internal/client`:
   - HTTP client with bearer auth, user agent, timeouts, request IDs;
   - error envelope decoding to `domain.Problem`/CLI messages;
   - no retries on writes; one retry on idempotent reads only if configured.
-- [ ] Records and diagnostics:
+- [x] Records and diagnostics:
   - JSON Lines reader (16 MiB lines, CRLF, blank lines, malformed line);
   - writer with deterministic order, LF, EPIPE quiet;
   - `problem` records and stderr lines; compiler-style terminal view;
   - JSONL on pipe/`--json`, tables on TTY.
-- [ ] Terminal:
+- [x] Terminal:
   - 16-colour palette, `NO_COLOR`/`TERM=dumb`, 80-column wrap, width;
   - table renderer: borders, headers, alignment, truncation, severity colour;
   - detail view primitives for entries and changes (used later).
-- [ ] `kb table`, `kb help`, `kb version`, `kb --describe`.
-- [ ] Extension dispatch: `kb-<name>` lookup, builtins win, arg passthrough,
+- [x] `kb table`, `kb help`, `kb version`, `kb --describe`.
+- [x] Extension dispatch: `kb-<name>` lookup, builtins win, arg passthrough,
       `KB_BIN`, `--describe`/`--help`, table wrapping for `output:records`.
-- [ ] Tests: in-process `run`, config precedence, malformed input, EPIPE,
+- [x] Tests: in-process `run`, config precedence, malformed input, EPIPE,
       table vs JSON, describe timeout, unknown extension, version.
-- [ ] Conformance portion of `.design/10-cli.md` for the implemented commands.
+- [x] Conformance portion of `.design/10-cli.md` for the implemented commands.
 
 ## Acceptance
 
-- [ ] `kb help`, `kb version`, `kb table`, `kb --describe` work; bare names
+- [x] `kb help`, `kb version`, `kb table`, `kb --describe` work; bare names
       exit 2.
-- [ ] Piped output is JSON Lines; a TTY shows tables (manual/pty test).
-- [ ] A malformed line reports its line number and exits 1; other records
+- [x] Piped output is JSON Lines; a TTY shows tables (manual/pty test).
+- [x] A malformed line reports its line number and exits 1; other records
       still come out.
-- [ ] `kb ... | head -1` exits quietly.
-- [ ] Config precedence and unknown-key errors match the design.
-- [ ] A fake `kb-echo` extension is dispatched and its exit code passes
+- [x] `kb ... | head -1` exits quietly.
+- [x] Config precedence and unknown-key errors match the design.
+- [x] A fake `kb-echo` extension is dispatched and its exit code passes
       through; `KB_BIN` is set.
-- [ ] No token appears in output, errors or test goldens.
-- [ ] `scripts/check.sh` green.
+- [x] No token appears in output, errors or test goldens.
+- [x] `scripts/check.sh` green.
 
 ## Notes
 
-- Keep `main` thin; `run(ctx, args, stdin, stdout, stderr) int` is testable.
-- The command table is the single source for help/describe/completion; do not
-  hand-write a second usage string.
-- Tables use the terminal's own 16 colours, not a fixed palette.
+- Packages: `internal/cli` (command table, flags, settings, output,
+  diagnostics, tables, detail views, extensions, completion),
+  `internal/client` (the `/api/v1` client), `internal/jsonl` (the record
+  reader and writer, now also used by `internal/transfer`) and
+  `internal/term` (terminal and width detection through the terminal
+  driver, so `/dev/null` is not a terminal). `cmd/kb` only calls
+  `cli.Main`; `cli.Run(ctx, env, args)` is the testable entry point, with an
+  `Env` holding the streams, their TTY flags, the width and the environment.
+- Conformance of the implemented commands (`help`, `version`, `table`,
+  `config get|set|unset`): every `--describe` is one line, under 2 s, with no
+  side effects (golden `describe.jsonl`); `--help` on stdout and bare usage
+  on stderr exit 0 and 2; records when piped, tables only on a terminal
+  (`cmd/kb/pty_linux_test.go` draws on a real pseudo-terminal); unknown
+  commands exit 2 and unknown data 1; a terminal stdin exits 2; `| head -1`
+  is quiet (a test and `check.sh`); malformed lines are reported with their
+  numbers; two runs give the same bytes; no token in output or goldens; no
+  `KB_*` variable is needed.
+- New record kind `kb-config` (`kb config` output): schema, domain golden,
+  `.design/10-cli.md`, `.design/02-architecture.md` and the glossary's
+  **Client setting**. CLI goldens live in `internal/cli/testdata/golden`;
+  `TestGoldenRecordsValidate` checks the records kb prints against
+  `schema/` and against rpt's `problem` and `version` schemas, copied into
+  `internal/cli/testdata/rpt` as `internal/render` copies `finding`.
+- `kb help` lists extensions with `source: extension`, outside rpt's
+  `command` enum, as nessie decided on 2026-11-23 (nessie issue 07); rpt's
+  `command` schema is therefore not copied, and command records are checked
+  for the members it requires.
+- House-style alignments found while finishing: terminal problems print as
+  rpt and themis print them (`error[rule] message`, a blue `-->`, a blank
+  line, bold totals); `Clean` writes control characters, bidirectional
+  controls and invalid UTF-8 as visible escapes, as rpt's does; a forwarded
+  problem keeps its `command`; a settings problem names the settings file,
+  as rpt's name `rpt.yaml`; extension `--help` and completion answers have
+  the `--describe` time limit and stdin from `/dev/null`, and a bad
+  completion answer falls back to file names, as rpt's plugin protocol says;
+  tables shrink prose columns, then the widest, to fit the terminal; a
+  settings file linked in from a dotfiles folder stays a link.
+- A 400 answer with code `usage` maps to exit 2, as `.design/09-api.md`
+  says; the server sends none yet.
+- Issue 06 (a triggered backup was busy before it was running, which made
+  `TestBackupAPIBusy` and so `check.sh` flaky) was fixed here because this
+  step's acceptance needs `check.sh` green. Found and left open: issue 07
+  (the `kb-entry` schema refuses the pending overlay's `status: pending`,
+  for steps 10–11) and issue 08 (no shell script calls `kb __complete`,
+  for step 13).
 
 ## References
 

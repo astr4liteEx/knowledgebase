@@ -111,7 +111,7 @@ func (m *Manager) Run(ctx context.Context, trigger string, actor store.Actor) (s
 		return store.BackupRun{}, ErrBusy
 	}
 	defer m.lock.Unlock()
-	return m.run(ctx, trigger, actor), nil
+	return m.run(ctx, trigger, actor, m.begin(trigger)), nil
 }
 
 // Trigger starts a backup in the background, for the admin UI and the API.
@@ -120,13 +120,23 @@ func (m *Manager) Trigger(trigger string, actor store.Actor) error {
 	if !m.lock.TryLock() {
 		return ErrBusy
 	}
+	start := m.begin(trigger)
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		defer m.lock.Unlock()
-		m.run(m.baseContext(), trigger, actor)
+		m.run(m.baseContext(), trigger, actor, start)
 	}()
 	return nil
+}
+
+// begin marks a backup as running as soon as its lock is taken, before
+// Trigger returns, so Running never says nothing runs while a second
+// backup is refused as busy.
+func (m *Manager) begin(trigger string) time.Time {
+	start := m.now()
+	m.setRunning(&Running{Trigger: trigger, Since: start})
+	return start
 }
 
 // Running returns the backup in progress, or nil.
@@ -146,9 +156,8 @@ func (m *Manager) setRunning(r *Running) {
 	m.mu.Unlock()
 }
 
-func (m *Manager) run(ctx context.Context, trigger string, actor store.Actor) store.BackupRun {
-	start := m.now()
-	m.setRunning(&Running{Trigger: trigger, Since: start})
+// run takes the backup begun at start; the caller holds the lock.
+func (m *Manager) run(ctx context.Context, trigger string, actor store.Actor, start time.Time) store.BackupRun {
 	defer m.setRunning(nil)
 	if actor.ID == "" {
 		actor = store.Actor{ID: "backup", Name: "backup " + trigger}

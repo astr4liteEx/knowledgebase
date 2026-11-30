@@ -1,0 +1,14 @@
+╭─────────────────────┬────────────────────────────┬─────────╮
+│ KEY                 │ VALUE                      │ SOURCE  │
+├─────────────────────┼────────────────────────────┼─────────┤
+│ server.url          │ https://kb.example.test    │ file    │
+│ server.token_file   │ /run/secrets/kb-token      │ env     │
+│ server.ca_file      │                            │ default │
+│ cache.path          │ /var/cache/kb/cache.sqlite │ env     │
+│ defaults.emit       │ kb-entry                   │ default │
+│ defaults.format     │                            │ default │
+│ network.timeout     │ 10s                        │ file    │
+│ network.retry_reads │ false                      │ default │
+│ x-team              │ {"channel":"kb-review"}    │ file    │
+╰─────────────────────┴────────────────────────────┴─────────╯
+9 settings

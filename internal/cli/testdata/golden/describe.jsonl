@@ -1,0 +1,8 @@
+{"summary":"Query, sync and propose changes to a knowledge base","usage":"kb <command> [flags] [args]","version":"0.0.0-dev"}
+{"summary":"Read and change kb's settings","usage":"kb config <action> | kb config get [<path>] | kb config set <path> <value>... | kb config unset <path>...","version":"0.0.0-dev"}
+{"summary":"Print the settings, each with the layer that set it","usage":"kb config get [<path>]","version":"0.0.0-dev","output":"records","roles":["source"]}
+{"summary":"Set a value in the settings file","usage":"kb config set <path> <value>...","version":"0.0.0-dev","output":"records"}
+{"summary":"Remove values from the settings file","usage":"kb config unset <path>...","version":"0.0.0-dev","output":"records"}
+{"summary":"List the commands, built in and on PATH, or show one command's help","usage":"kb help [<command>]","version":"0.0.0-dev","output":"records","roles":["source"]}
+{"summary":"Draw records as tables on a terminal, and pass them on unchanged elsewhere","usage":"kb table [<file>...]","version":"0.0.0-dev","input":"records","output":"records","roles":["filter"]}
+{"summary":"Print kb's version, its API version and its record schema versions","usage":"kb version [--json]","version":"0.0.0-dev","output":"records","roles":["source"]}

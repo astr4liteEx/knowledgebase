@@ -216,6 +216,10 @@ _Avoid_: preference, option, config (alone)
 A setting from the configuration file, the environment or a flag, such as the listen address. It is read at start and read-only in the admin UI.
 _Avoid_: config (alone), environment (that is one layer)
 
+**Client setting**:
+A setting of kb, the client, such as the server URL or the cache path: a built-in default, a value from the settings file (`$XDG_CONFIG_HOME/kb/config.yaml`) or `--config`, a `KB_*` variable or a flag, the later winning. `kb config` prints and edits them as `kb-config` records. A token is never one.
+_Avoid_: config (alone), preference, option, process setting (that is kb-server's)
+
 **Data directory lock**:
 The lock `kb-server serve` holds on `kb.lock` in its data directory. It keeps a second server and the offline writers (`init`, `restore`, `import`) away, and serialises migrations.
 _Avoid_: PID file, mutex

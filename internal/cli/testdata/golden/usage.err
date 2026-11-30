@@ -1,0 +1,23 @@
+kb 0.0.0-dev: query, sync and propose changes to a knowledge base
+
+usage: kb <command> [flags] [args]
+
+commands:
+  config     Read and change kb's settings
+  help       List the commands, built in and on PATH, or show one command's help
+  table      Draw records as tables on a terminal, and pass them on unchanged elsewhere
+  version    Print kb's version, its API version and its record schema versions
+
+global flags:
+  --config <file>          Settings file laid over the user's
+  --server <url>           Server URL, over the configured one
+  --token-file <file>      Token file, over the configured one
+  --offline                Read from the cache only; never contact the server
+  --json                   JSON Lines on stdout even on a terminal
+  --strict                 Warnings make the exit code 1
+  -h, --help               Usage on stdout
+  --describe               One JSON line describing the command
+
+kb help lists the extensions on PATH too, and kb <command> --help gives a
+command's flags. Records go to stdout as JSON Lines when it is a pipe, and as
+tables on a terminal. Run chains with set -o pipefail.

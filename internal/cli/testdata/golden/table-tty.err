@@ -1,0 +1,7 @@
+error[input] line is not a JSON object
+  --> -:4
+
+warning[upstream] a value had no entry
+  --> scan.jsonl:7
+
+1 error, 1 warning

@@ -85,6 +85,11 @@ func goldenRecords() []Record {
 			API:        1, Cursor: 42,
 			Counts: ExportCounts{Types: 1, Keys: 1, Entries: 1},
 		},
+		ConfigValue{
+			Kind: KindConfig, SchemaVersion: SchemaVersion,
+			Key: "server.url", Value: "https://kb.example.test", Source: "file",
+			From: "/home/user/.config/kb/config.yaml",
+		},
 	}
 }
 

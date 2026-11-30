@@ -20,6 +20,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/server"
 	"github.com/astr4liteEx/kb/internal/settings"
 	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/kb/internal/term"
 	"github.com/astr4liteEx/kb/internal/transfer"
 	"github.com/astr4liteEx/kb/internal/version"
 )
@@ -435,7 +436,7 @@ func runImport(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		defer f.Close()
 		input = f
-	} else if isTerminal(stdin) {
+	} else if term.IsTerminal(stdin) {
 		return fail(stderr, exitUsage, "no input: name an export file, or pipe one in")
 	}
 	st, lock, err := openOwned(cfg, stderr)
@@ -497,13 +498,4 @@ func printProblems(problems domain.Problems, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %s: %s%s\n", prog, where, level, prob.Message)
 	}
 	return code
-}
-
-func isTerminal(r io.Reader) bool {
-	f, ok := r.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }

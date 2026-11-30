@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-config.schema.json",
+  "title": "kb client setting record",
+  "description": "One kb client setting, printed by kb config get: the key, the effective value and the layer that set it. from names the settings file, environment variable or flag. Tokens are never settings. See .design/10-cli.md.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-config" },
+    "schema_version": { "const": 1 },
+    "key": { "type": "string", "minLength": 1 },
+    "value": { "type": "string" },
+    "source": { "enum": ["default", "file", "env", "flag"] },
+    "from": { "type": "string" }
+  },
+  "required": ["kind", "schema_version", "key", "value", "source"],
+  "additionalProperties": true
+}

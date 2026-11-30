@@ -1,0 +1,1 @@
+kb: @home/.config/kb/config.yaml: server.url: "ftp://kb.example.test" is not an http or https URL such as https://kb.example.test

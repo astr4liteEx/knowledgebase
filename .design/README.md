@@ -75,10 +75,11 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The build plan starts at step 01; steps 01 through 08 are complete: the
+The build plan starts at step 01; steps 01 through 09 are complete: the
 scaffold, the shared domain model and JSON Schemas, the rendering and emit
 engine with seeded types, the SQLite server store, the read, change and check
 API with authentication, the review pipeline with the check runner, the
-server-rendered admin UI, and backups, restore, export, import and
-application settings. `kb` is still a stub; no client command is implemented
-yet.
+server-rendered admin UI, backups, restore, export, import and application
+settings, and the client foundation: `kb`'s command table, settings, API
+client, records, terminal tables and extensions, with `help`, `version`,
+`table` and `config`. The commands that read, sync and propose come next.

@@ -283,17 +283,37 @@ Precedence: defaults, file, environment, flags. Paths use dots. Tokens are
 never set through `config set`; use `server login`, `--token-file` or
 `KB_TOKEN`.
 
+- `get` prints one `kb-config` record per client setting: `key`, the
+  effective `value`, its `source` (`default`, `file`, `env` or `flag`) and
+  `from` (the file and line, the variable or the flag). A section such as
+  `server` gives its settings; `x-*` keys the files set are listed too.
+- `set` and `unset` edit the `--config` file when one is given, otherwise
+  the user's file, through the YAML node tree, so comments, key order and
+  `x-*` keys survive. A file linked in from elsewhere is written where it
+  lives. A known setting takes one value, checked as any layer is; an
+  `x-*` key takes any value, and several make a list. Each prints the
+  setting's `kb-config` record as it now is.
+- A refused path or value is a problem naming the settings file, exit 1.
+
 ### `kb table`, `help`, `version`, completion
 
 - `kb table` draws the records on stdin as tables on a terminal, passes them
   unchanged otherwise.
 - `kb help [command]` lists built-ins, then extensions on `PATH`, from their
-  `--describe`; `--json` emits `command` records.
+  `--describe`; `--json` emits `command` records. Each built-in action is
+  its own record (`config get`); an extension's `source` is `extension`, as
+  nessie's is. A noun's `--describe` usage lists its actions' usages joined
+  by ` | `, as rpt's do.
 - `kb version [--json]` prints the version, API and record schema versions,
-  and the pinned checker (themis) if bundled.
+  and the pinned checker (themis) if bundled. `--json` prints rpt's
+  `version` record with `format` set to the API version, plus `name`, `api`
+  and `schema_versions` (each kind kb owns and its version).
 - `kb __complete` implements bash/zsh/fish completion. It completes nouns,
   actions, flags, type names, tags, entry slugs/IDs, change IDs and formats
-  from the cache or server, with a short timeout.
+  from the cache or server, with a short timeout. An extension completes its
+  own words through rpt's protocol: stdin from `/dev/null` and the
+  `--describe` time limit; a failed, late or malformed answer completes file
+  names.
 
 ## Settings
 
@@ -309,11 +329,18 @@ defaults:
   format: ""
 network:
   timeout: 30s
+  retry_reads: false
 ```
 
 - `$XDG_CONFIG_HOME/kb/config.yaml`; data in `$XDG_DATA_HOME/kb/`.
 - Environment: `KB_URL`, `KB_TOKEN`, `KB_TOKEN_FILE`, `KB_CONFIG`,
-  `KB_CACHE`, `KB_TIMEOUT`.
+  `KB_CACHE`, `KB_TIMEOUT`. `KB_CONFIG` names the user's file in place of
+  the XDG one; `--config` is laid over it.
+- `network.timeout` bounds one request (1s to 1h). `network.retry_reads`
+  retries a failed read once, after a 502, 503, 504 or no answer; writes are
+  never retried.
+- A token file readable by group or others is refused with the `chmod 600`
+  that fixes it.
 - A token is never read from argv or printed. Errors show `kb_abc…(31 chars)`
   at most.
 - Unknown config keys are an error with the file and key, except `x-*`.
@@ -328,7 +355,13 @@ network:
 - Records are one complete line, LF, deterministic; unknown members are
   preserved when passing records through.
 - stderr messages: `kb: <path>:<line>:<column>: [warning: ]<message>`, with
-  compiler-style problem views on a terminal where useful.
+  compiler-style problem views on a terminal (`error[rule] message`, then
+  `--> path:line:column`, then totals), as rpt and themis draw them.
+- Text from data is cleaned before it reaches a terminal: control
+  characters, bidirectional controls and invalid UTF-8 show as visible
+  escapes (`\x1b`, `\u202e`, `\xff`), as rpt shows them.
+- Tables fit the terminal's width: prose columns are cut with `…` first,
+  then the widest columns.
 - Problems are rpt `problem` records after good records, and one stderr line
   each. A writer or sink stops on an upstream error-level problem; filters
   pass it through.

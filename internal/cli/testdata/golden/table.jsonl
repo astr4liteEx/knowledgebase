@@ -1,0 +1,7 @@
+{"kind":"kb-entry","schema_version":1,"id":"kb_01jd0000000000000000000001","type":"report-finding","slug":"reflected-xss","title":"Reflected cross-site scripting","content":{"severity":"high"},"tags":["web","xss"],"keys":{"cve":["CVE-2024-0001"]},"links":[],"updated_at":"2026-11-28T12:00:00Z","status":"published"}
+{"kind":"kb-entry","schema_version":1,"id":"kb_01jd0000000000000000000002","type":"command","slug":"git-branch-show","title":"Show the current branch","content":{"command":"git branch --show-current"},"tags":["git"],"keys":{},"links":[],"updated_at":"2026-11-27T08:30:00Z","status":"pending","pending_change":"chg_01jd0000000000000000000009","x-team":{"keep":true}}
+{"kind":"kb-key","schema_version":1,"name":"nessus.plugin_id","title":"Nessus plugin ID","input":"plugin_id","normalize":"trim","pattern":"^[0-9]+$"}
+{"kind":"nessus-item","plugin_id":"11219"}
+{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["lookup","sync"]}
+{"kind":"problem","path":"scan.jsonl","line":7,"rule":"upstream","level":"warning","message":"a value had no entry","command":"other"}
+{"kind":"problem","path":"-","line":4,"rule":"input","level":"error","message":"line is not a JSON object","command":"kb"}

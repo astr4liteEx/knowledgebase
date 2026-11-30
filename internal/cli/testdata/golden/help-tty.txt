@@ -1,0 +1,11 @@
+╭──────────────┬─────────┬─────────────────────────────────────────────────────╮
+│ NAME         │ SOURCE  │ SUMMARY                                             │
+├──────────────┼─────────┼─────────────────────────────────────────────────────┤
+│ config get   │ builtin │ Print the settings, each with the layer that set it │
+│ config set   │ builtin │ Set a value in the settings file                    │
+│ config unset │ builtin │ Remove values from the settings file                │
+│ help         │ builtin │ List the commands, built in and on PATH, or show o… │
+│ table        │ builtin │ Draw records as tables on a terminal, and pass the… │
+│ version      │ builtin │ Print kb's version, its API version and its record… │
+╰──────────────┴─────────┴─────────────────────────────────────────────────────╯
+6 commands

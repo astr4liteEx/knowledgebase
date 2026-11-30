@@ -4,8 +4,9 @@
 #
 # The scaffold proved the module, the two entry points and the test setup.
 # Step 02 added the domain schema and golden tests, staticcheck and
-# govulncheck. Later steps add store/API/check tests (04-06), container and
-# release smoke tests (13), and the conformance pass (14).
+# govulncheck; steps 04-09 the store, API, check, UI, operations and client
+# foundation tests. Later steps add container and release smoke tests (13)
+# and the conformance pass (14).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -54,10 +55,32 @@ CGO_ENABLED=0 go test -c -o "$tmp/store.test" ./internal/store
 "$tmp/govulncheck" -mode=binary "$tmp/render.test"
 "$tmp/govulncheck" -mode=binary "$tmp/store.test"
 
-got=$("$tmp/kb" version)
+got=$("$tmp/kb" version | head -n 1)
 want="kb 0.0.0-dev"
 if [ "$got" != "$want" ]; then
 	echo "kb version: got '$got', want '$want'" >&2
+	exit 1
+fi
+
+# The client binary's conformance basics: one --describe line, records
+# passed through off a terminal, a usage error for a bare kb, and a quiet
+# end (exit 0, nothing on stderr) when the reader goes.
+"$tmp/kb" --describe | grep -q '^{"summary":' || { echo "kb --describe: no summary line" >&2; exit 1; }
+got=$(printf '{"kind":"kb-key","name":"cve"}\n' | "$tmp/kb" table)
+if [ "$got" != '{"kind":"kb-key","name":"cve"}' ]; then
+	echo "kb table: got '$got'" >&2
+	exit 1
+fi
+status=0
+"$tmp/kb" >/dev/null 2>&1 || status=$?
+if [ "$status" != 2 ]; then
+	echo "bare kb: exit $status, want 2" >&2
+	exit 1
+fi
+awk 'BEGIN { for (i = 0; i < 200000; i++) print "{\"kind\":\"kb-key\",\"name\":\"cve\"}" }' >"$tmp/many.jsonl"
+if ! "$tmp/kb" table <"$tmp/many.jsonl" 2>"$tmp/head.err" | head -n 1 >/dev/null || [ -s "$tmp/head.err" ]; then
+	echo "kb table | head -1 did not exit quietly:" >&2
+	cat "$tmp/head.err" >&2
 	exit 1
 fi
 

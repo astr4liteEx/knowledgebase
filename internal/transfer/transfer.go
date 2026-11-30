@@ -18,11 +18,12 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/jsonl"
 	"github.com/astr4liteEx/kb/internal/store"
 )
 
 // MaxLine is the longest record line an export may carry.
-const MaxLine = 16 * 1024 * 1024
+const MaxLine = jsonl.MaxLine
 
 // API is the API version an export header names.
 const API = 1
@@ -85,60 +86,42 @@ func Read(r io.Reader, path string) (*store.ImportBundle, *domain.ExportHeader, 
 		prob.Path, prob.Line = path, line
 		problems = append(problems, prob)
 	}
-	reader := bufio.NewReaderSize(r, 64*1024)
-	lineNo := 0
+	reader := jsonl.NewReader(r)
 	for {
-		raw, tooLong, err := readLine(reader)
-		if len(raw) == 0 && !tooLong && errors.Is(err, io.EOF) {
+		line, err := reader.Next()
+		if errors.Is(err, io.EOF) {
 			break
 		}
-		if err != nil && !errors.Is(err, io.EOF) {
+		var malformed *jsonl.LineError
+		if errors.As(err, &malformed) {
+			rule := domain.RuleInput
+			if errors.Is(malformed.Err, jsonl.ErrTooLong) {
+				rule = domain.RuleLimit
+			}
+			add(malformed.Line, rule, "%v", malformed.Err)
+			continue
+		}
+		if err != nil {
 			return nil, nil, problems, fmt.Errorf("read %s: %w", path, err)
 		}
-		lineNo++
-		atEOF := errors.Is(err, io.EOF)
-		if tooLong {
-			add(lineNo, domain.RuleLimit, "line is longer than %d bytes", MaxLine)
-			if atEOF {
-				break
-			}
+		if header != nil {
+			readRecord(line.Raw, line.Kind, line.Number, bundle, add)
 			continue
 		}
-		raw = bytes.TrimRight(raw, "\r\n")
-		if len(bytes.TrimSpace(raw)) == 0 {
-			if atEOF {
-				break
-			}
-			continue
+		var h domain.ExportHeader
+		if err := json.Unmarshal(line.Raw, &h); err != nil {
+			add(line.Number, domain.RuleSchema, "export header: %v", err)
+			return bundle, nil, problems, nil
 		}
-		var probe struct {
-			Kind          string `json:"kind"`
-			SchemaVersion int    `json:"schema_version"`
+		for _, prob := range h.Validate() {
+			prob.Path, prob.Line = path, line.Number
+			problems = append(problems, prob)
 		}
-		if err := json.Unmarshal(raw, &probe); err != nil || raw[0] != '{' {
-			add(lineNo, domain.RuleInput, "line is not a JSON object")
-		} else if header == nil {
-			var h domain.ExportHeader
-			if err := json.Unmarshal(raw, &h); err != nil {
-				add(lineNo, domain.RuleSchema, "export header: %v", err)
-				return bundle, nil, problems, nil
-			}
-			hp := h.Validate()
-			for _, prob := range hp {
-				prob.Path, prob.Line = path, lineNo
-				problems = append(problems, prob)
-			}
-			if h.Kind != domain.KindExport {
-				// Not an export at all: one problem says so.
-				return bundle, nil, problems, nil
-			}
-			header = &h
-		} else {
-			readRecord(raw, probe.Kind, probe.SchemaVersion, lineNo, bundle, add)
+		if h.Kind != domain.KindExport {
+			// Not an export at all: one problem says so.
+			return bundle, nil, problems, nil
 		}
-		if atEOF {
-			break
-		}
+		header = &h
 	}
 	if header == nil {
 		if len(problems) == 0 {
@@ -162,7 +145,12 @@ func Read(r io.Reader, path string) (*store.ImportBundle, *domain.ExportHeader, 
 	return bundle, header, problems, nil
 }
 
-func readRecord(raw []byte, kind string, version, line int, bundle *store.ImportBundle, add func(int, string, string, ...any)) {
+func readRecord(raw []byte, kind string, line int, bundle *store.ImportBundle, add func(int, string, string, ...any)) {
+	var probe struct {
+		SchemaVersion int `json:"schema_version"`
+	}
+	_ = json.Unmarshal(raw, &probe)
+	version := probe.SchemaVersion
 	switch kind {
 	case domain.KindType, domain.KindKey, domain.KindEntry:
 		if err := domain.CheckSchemaVersion(kind, version); err != nil {
@@ -214,27 +202,5 @@ func readRecord(raw []byte, kind string, version, line int, bundle *store.Import
 		if _, seen := bundle.Lines[entry.ID]; !seen {
 			bundle.Lines[entry.ID] = line
 		}
-	}
-}
-
-// readLine returns one line without its limit: a line longer than MaxLine is
-// consumed and reported as too long.
-func readLine(r *bufio.Reader) ([]byte, bool, error) {
-	var line []byte
-	tooLong := false
-	for {
-		chunk, err := r.ReadSlice('\n')
-		if !tooLong {
-			if len(line)+len(chunk) > MaxLine+2 {
-				tooLong = true
-				line = nil
-			} else {
-				line = append(line, chunk...)
-			}
-		}
-		if errors.Is(err, bufio.ErrBufferFull) {
-			continue
-		}
-		return line, tooLong, err
 	}
 }

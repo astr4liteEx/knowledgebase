@@ -1,0 +1,6 @@
+{"kind":"command","name":"config get","source":"builtin","summary":"Print the settings, each with the layer that set it","usage":"kb config get [<path>]","output":"records","roles":["source"]}
+{"kind":"command","name":"config set","source":"builtin","summary":"Set a value in the settings file","usage":"kb config set <path> <value>...","output":"records"}
+{"kind":"command","name":"config unset","source":"builtin","summary":"Remove values from the settings file","usage":"kb config unset <path>...","output":"records"}
+{"kind":"command","name":"help","source":"builtin","summary":"List the commands, built in and on PATH, or show one command's help","usage":"kb help [<command>]","output":"records","roles":["source"]}
+{"kind":"command","name":"table","source":"builtin","summary":"Draw records as tables on a terminal, and pass them on unchanged elsewhere","usage":"kb table [<file>...]","input":"records","output":"records","roles":["filter"]}
+{"kind":"command","name":"version","source":"builtin","summary":"Print kb's version, its API version and its record schema versions","usage":"kb version [--json]","output":"records","roles":["source"]}

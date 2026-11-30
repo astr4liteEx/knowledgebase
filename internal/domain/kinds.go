@@ -17,6 +17,7 @@ const (
 	KindRender     = "kb-render"
 	KindCheckInput = "kb-check-input"
 	KindExport     = "kb-export"
+	KindConfig     = "kb-config"
 
 	// KindProblem is rpt's record kind; rpt owns its schema. kb reads and
 	// emits it but never publishes a second definition.
@@ -40,6 +41,7 @@ var schemaVersions = map[string]int{
 	KindRender:     SchemaVersion,
 	KindCheckInput: SchemaVersion,
 	KindExport:     SchemaVersion,
+	KindConfig:     SchemaVersion,
 }
 
 // CurrentSchemaVersion returns the schema version this package reads and
@@ -48,6 +50,16 @@ var schemaVersions = map[string]int{
 func CurrentSchemaVersion(kind string) (int, bool) {
 	v, ok := schemaVersions[kind]
 	return v, ok
+}
+
+// SchemaVersions returns every kind this package owns with its schema
+// version, for kb version.
+func SchemaVersions() map[string]int {
+	out := make(map[string]int, len(schemaVersions))
+	for kind, v := range schemaVersions {
+		out[kind] = v
+	}
+	return out
 }
 
 // Compatible reports whether this package understands a record of kind at
