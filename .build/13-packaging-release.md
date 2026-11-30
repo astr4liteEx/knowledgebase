@@ -1,8 +1,8 @@
 # 13 — Packaging, CI, release and docs
 
-Status: todo
+Status: in-progress
 Depends on: 07, 08, 11, 12
-Owner: -
+Owner: agent
 
 ## Goal
 
