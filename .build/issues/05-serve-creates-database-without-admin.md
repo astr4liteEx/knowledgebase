@@ -1,7 +1,7 @@
 # 05 — serve creates and seeds a database before refusing for no admin token
 
 Type: bug
-Status: todo
+Status: done
 Found in: 08
 
 `kb-server serve` on an empty data directory without `KB_ADMIN_TOKEN` opens
@@ -11,5 +11,15 @@ Found in: 08
 `kb.sqlite.before-restore-*`. Check for an admin (or for a missing database
 and a missing token) before creating anything, and extend
 `TestServeRequiresAdmin` to assert the data directory stays empty.
+
+## Resolution
+
+Step 14 checks and validates a bootstrap token before creating a missing data
+directory or database, then rechecks for a missing database under the writer
+lock. The checked token is reused if a token file changes in between.
+`serve` also ensures an admin before seeding. A pre-existing recovery admin
+remains independent of the bootstrap environment or file. Tests cover empty,
+malformed and unreadable token inputs without filesystem side effects,
+starting with a token file, an existing admin and lock release on failure.
 
 ## Comments

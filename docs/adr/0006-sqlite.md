@@ -78,3 +78,8 @@ implicit rowids when making a backup. Migration records a rebuild marker;
 the server rebuilds the optional FTS index transactionally from published
 entries before using it. A failed or unavailable rebuild leaves the marker
 in place and read-only opens use the LIKE fallback until it succeeds.
+
+Before creating a missing database or taking its data-directory lock, `serve`
+checks that a usable bootstrap token is available. A missing, unreadable or
+malformed token leaves the data directory untouched. An existing recovery
+admin does not depend on the bootstrap environment or file.

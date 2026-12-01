@@ -75,8 +75,8 @@ tag v0.1.0 with documentation that matches behaviour.
 
 ## Notes
 
-- 2026-12-01: `scripts/check.sh` passed before and after the issue 04 and
-  10 fixes, including race tests, both binary vulnerability scans, the
+- 2026-12-01: `scripts/check.sh` passed before and after the issue 04, 05
+  and 10 fixes, including race tests, both binary vulnerability scans, the
   end-to-end flow and release snapshot. These are not final gate runs.
 - Full and slim Compose images built and passed `scripts/container-smoke.sh`
   at commit `27edc23`, including proposal, approval, sync and backup/restore
@@ -90,6 +90,8 @@ tag v0.1.0 with documentation that matches behaviour.
   authenticated alternatives and dashboard limits.
 - Issue 04: token creation and revocation now take the data directory lock;
   token listing is read-only. See the issue and ADR 0006 for the decision.
+- Issue 05: a fresh server now refuses a missing, unreadable or malformed
+  bootstrap token before creating its data directory, lock or database.
 - Issue 10: stable search IDs remove the FTS write scan; a 500-op apply to a
   20,000-entry store measured 5.762 s before and 0.729 s after (one sample
   each). The issue records the host, command and migration/restore tests.

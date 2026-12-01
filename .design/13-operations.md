@@ -101,9 +101,11 @@ KB_ADMIN_TOKEN=... kb-server serve
 ```
 
 `init` creates the data directory, database, migrations and one admin token,
-then exits. `serve` on an empty database without `KB_ADMIN_TOKEN` exits 3 with
-instructions. It never prints a generated token to logs; the operator chooses
-it or captures it from `init`'s stdout.
+then exits. On a missing database, `serve` without a valid bootstrap token
+exits 3 with instructions before creating a data directory, lock or database.
+An existing recovery admin does not require the bootstrap environment or file.
+The server never prints a generated token to logs; the operator chooses it or
+captures it from `init`'s stdout.
 
 ## Data directory
 

@@ -166,9 +166,20 @@ func openTokenWriter(cfg server.Config) (*store.Store, *datalock.Lock, error) {
 // migrates it after a verified pre-migration backup. The lock is also the
 // migration lock. The caller closes the store, then releases the lock.
 func openOwned(cfg server.Config, stderr io.Writer) (*store.Store, *datalock.Lock, error) {
+	return openOwnedAfterLock(cfg, stderr, nil)
+}
+
+// openOwnedAfterLock runs preflight under the lock, before opening the DB.
+func openOwnedAfterLock(cfg server.Config, stderr io.Writer, preflight func() error) (*store.Store, *datalock.Lock, error) {
 	lock, err := datalock.Acquire(cfg.DataDir)
 	if err != nil {
 		return nil, nil, err
+	}
+	if preflight != nil {
+		if err := preflight(); err != nil {
+			lock.Release()
+			return nil, nil, err
+		}
 	}
 	st, err := store.OpenWith(cfg.DBPath(), store.OpenOptions{BeforeMigrate: preMigrationBackup(cfg, stderr)})
 	if err != nil {
@@ -289,7 +300,31 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	st, lock, err := openOwned(cfg, stderr)
+	// Do not create a data directory, lock or database when a fresh server
+	// cannot provision its recovery admin. Keep the checked value so a token
+	// file changing between this check and provisioning cannot defeat it.
+	var bootstrap *string
+	preflight := func() error {
+		if _, err := os.Stat(cfg.DBPath()); errors.Is(err, os.ErrNotExist) {
+			if bootstrap == nil {
+				plain, err := bootstrapToken()
+				if err != nil {
+					return err
+				}
+				bootstrap = &plain
+			}
+		} else if err != nil {
+			return err
+		}
+		return nil
+	}
+	if err := preflight(); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+		return 3
+	}
+	// Check again after taking the lock in case an offline operation removed
+	// the database between the first check and our acquisition of the lock.
+	st, lock, err := openOwnedAfterLock(cfg, stderr, preflight)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
@@ -305,12 +340,12 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintf(stderr, "%s: database integrity check failed: %s; restore the last good backup with %s restore --from <backup> --data %s\n", prog, reason, prog, cfg.DataDir)
 		return 3
 	}
-	if err := seedstore.Ensure(context.Background(), st, store.Actor{ID: "serve", Name: "seed"}); err != nil {
+	logger := cfg.NewLogger(stderr)
+	if err := ensureAdmin(st, logger, bootstrap); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	logger := cfg.NewLogger(stderr)
-	if err := ensureAdmin(st, logger); err != nil {
+	if err := seedstore.Ensure(context.Background(), st, store.Actor{ID: "serve", Name: "seed"}); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
@@ -346,7 +381,29 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 	return 0
 }
 
-func ensureAdmin(st *store.Store, logger *slog.Logger) error {
+// bootstrapToken reads and validates an operator-supplied recovery token. It
+// never puts the credential in an error or log.
+func bootstrapToken() (string, error) {
+	plain := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN"))
+	if file := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN_FILE")); plain == "" && file != "" {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return "", fmt.Errorf("read KB_ADMIN_TOKEN_FILE: %w", err)
+		}
+		plain = strings.TrimSpace(string(data))
+	}
+	if plain == "" {
+		return "", fmt.Errorf("no admin token: run %s init or set KB_ADMIN_TOKEN", prog)
+	}
+	if err := store.ValidateTokenValue(plain); err != nil {
+		return "", fmt.Errorf("create first admin token: %w", err)
+	}
+	return plain, nil
+}
+
+// ensureAdmin keeps an existing recovery admin independent of bootstrap
+// configuration. preflight is the already-validated value for a new DB.
+func ensureAdmin(st *store.Store, logger *slog.Logger, preflight *string) error {
 	ctx := context.Background()
 	exists, err := st.AdminExists(ctx)
 	if err != nil {
@@ -355,16 +412,11 @@ func ensureAdmin(st *store.Store, logger *slog.Logger) error {
 	if exists {
 		return nil
 	}
-	plain := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN"))
-	if file := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN_FILE")); plain == "" && file != "" {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			return fmt.Errorf("read KB_ADMIN_TOKEN_FILE: %w", err)
-		}
-		plain = strings.TrimSpace(string(data))
-	}
-	if plain == "" {
-		return fmt.Errorf("no admin token: run %s init or set KB_ADMIN_TOKEN", prog)
+	var plain string
+	if preflight != nil {
+		plain = *preflight
+	} else if plain, err = bootstrapToken(); err != nil {
+		return err
 	}
 	_, _, err = st.CreateTokenWithValue(ctx, "bootstrap", "admin", nil, plain, store.Actor{ID: "bootstrap", Name: "bootstrap"})
 	if err != nil {

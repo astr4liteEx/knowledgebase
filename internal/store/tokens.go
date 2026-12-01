@@ -152,11 +152,10 @@ func (s *Store) createToken(ctx context.Context, name, role string, scopes []str
 		}
 		plain = "kb_" + prefix + "_" + secret
 	} else {
-		var ok bool
-		prefix, ok = tokenPrefix(plain)
-		if !ok {
-			return "", nil, fmt.Errorf("%w: token must look like kb_<prefix>_<secret>", ErrInvalid)
+		if err := ValidateTokenValue(plain); err != nil {
+			return "", nil, err
 		}
+		prefix, _ = tokenPrefix(plain)
 	}
 	hash := hashString(plain)
 	now := s.nowString()
@@ -454,6 +453,15 @@ func normalizeScopes(role string, scopes []string) ([]string, error) {
 		return nil, fmt.Errorf("%w: custom token needs scopes", ErrInvalid)
 	}
 	return out, nil
+}
+
+// ValidateTokenValue checks the format of an operator-supplied token without
+// including the value in an error. It does not claim to measure its entropy.
+func ValidateTokenValue(plain string) error {
+	if _, ok := tokenPrefix(plain); !ok {
+		return fmt.Errorf("%w: token must look like kb_<prefix>_<secret>", ErrInvalid)
+	}
+	return nil
 }
 
 func tokenPrefix(plain string) (string, bool) {

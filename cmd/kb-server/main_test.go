@@ -274,14 +274,79 @@ func TestHealthcheck(t *testing.T) {
 }
 
 func TestServeRequiresAdmin(t *testing.T) {
-	dir := t.TempDir()
 	cfg := emptyConfig(t)
+	emptyFile := filepath.Join(t.TempDir(), "empty-token")
+	if err := os.WriteFile(emptyFile, []byte(" \n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, value, file, want string
+	}{
+		{"missing", "", "", "no admin token"},
+		{"whitespace", " \n", "", "no admin token"},
+		{"malformed", "not-a-token", "", "token must look like"},
+		{"empty token file", "", emptyFile, "no admin token"},
+		{"unreadable token file", "", filepath.Join(t.TempDir(), "missing"), "read KB_ADMIN_TOKEN_FILE"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("KB_ADMIN_TOKEN", tc.value)
+			t.Setenv("KB_ADMIN_TOKEN_FILE", tc.file)
+			code, _, stderr := call("serve", "--config", cfg, "--data", dir, "--listen", "127.0.0.1:0")
+			if code != 3 || !strings.Contains(stderr, tc.want) {
+				t.Fatalf("serve without admin = %d: %s", code, stderr)
+			}
+			if value := strings.TrimSpace(tc.value); value != "" && strings.Contains(stderr, value) {
+				t.Fatal("bootstrap error exposed the token value")
+			}
+			files, err := os.ReadDir(dir)
+			if err != nil || len(files) != 0 {
+				t.Fatalf("refused serve changed the data directory: %v, %v", files, err)
+			}
+		})
+	}
+}
+
+func TestServeWithoutAdminDoesNotCreateDataDirectory(t *testing.T) {
 	t.Setenv("KB_ADMIN_TOKEN", "")
 	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
-	code, _, stderr := call("serve", "--config", cfg, "--data", dir, "--listen", "127.0.0.1:0")
-	if code != 3 || !strings.Contains(stderr, "no admin token") {
+	dir := filepath.Join(t.TempDir(), "not-created")
+	if code, _, stderr := call("serve", "--config", emptyConfig(t), "--data", dir); code != 3 || !strings.Contains(stderr, "no admin token") {
 		t.Fatalf("serve without admin = %d: %s", code, stderr)
 	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("serve created the data directory: %v", err)
+	}
+}
+
+func TestServeExistingAdminDoesNotRequireBootstrapFile(t *testing.T) {
+	t.Setenv("KB_ADMIN_TOKEN", "")
+	t.Setenv("KB_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
+	cfg, dir := emptyConfig(t), t.TempDir()
+	if code, _, stderr := call("init", "--config", cfg, "--data", dir); code != 0 {
+		t.Fatalf("init = %d: %s", code, stderr)
+	}
+	stop := startServe(t, cfg, dir)
+	stop()
+}
+
+func TestOpenOwnedReleasesLockAfterPreflightFailure(t *testing.T) {
+	cfg, err := loadConfig(emptyConfig(t), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, lock, err := openOwnedAfterLock(cfg, io.Discard, func() error { return io.ErrUnexpectedEOF })
+	if err != io.ErrUnexpectedEOF || st != nil || lock != nil {
+		t.Fatalf("preflight failure = store %v, lock %v, error %v", st != nil, lock != nil, err)
+	}
+	if _, err := os.Stat(cfg.DBPath()); !os.IsNotExist(err) {
+		t.Fatalf("preflight failure created a database: %v", err)
+	}
+	lock, err = datalock.Acquire(cfg.DataDir)
+	if err != nil {
+		t.Fatalf("preflight failure left the directory locked: %v", err)
+	}
+	lock.Release()
 }
 
 func TestEnsureAdminFromEnv(t *testing.T) {
@@ -293,7 +358,7 @@ func TestEnsureAdminFromEnv(t *testing.T) {
 	plain := "kb_abcdefgh_secret"
 	t.Setenv("KB_ADMIN_TOKEN", plain)
 	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
-	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil)), nil); err != nil {
 		t.Fatal(err)
 	}
 	if exists, err := st.AdminExists(context.Background()); err != nil || !exists {
@@ -318,7 +383,45 @@ func TestEnsureAdminFromFile(t *testing.T) {
 	}
 	t.Setenv("KB_ADMIN_TOKEN", "")
 	t.Setenv("KB_ADMIN_TOKEN_FILE", path)
-	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AuthenticateToken(context.Background(), plain); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestServeBootstrapsFromFile(t *testing.T) {
+	plain := "kb_ijklmnop_secret"
+	path := filepath.Join(t.TempDir(), "bootstrap-token")
+	if err := os.WriteFile(path, []byte(plain+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KB_ADMIN_TOKEN", "")
+	t.Setenv("KB_ADMIN_TOKEN_FILE", path)
+	cfg, dir := emptyConfig(t), filepath.Join(t.TempDir(), "data")
+	stop := startServe(t, cfg, dir)
+	stop()
+	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if token, err := st.AuthenticateToken(context.Background(), plain); err != nil || token.Role != "admin" {
+		t.Fatalf("bootstrap token failed authentication: %v", err)
+	}
+}
+
+func TestEnsureAdminUsesPreflightToken(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	plain := "kb_abcd1234_secret"
+	t.Setenv("KB_ADMIN_TOKEN", "")
+	t.Setenv("KB_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "removed-token-file"))
+	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil)), &plain); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.AuthenticateToken(context.Background(), plain); err != nil {
