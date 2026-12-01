@@ -1,8 +1,8 @@
 # 17 — AI-assisted entry drafting
 
-Status: todo
+Status: in-progress
 Depends on: 15
-Owner: -
+Owner: OpenCode
 
 ## Goal
 
