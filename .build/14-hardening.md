@@ -1,8 +1,8 @@
 # 14 — Hardening and v0.1
 
-Status: todo
+Status: in-progress
 Depends on: 15, 16, 17, 18
-Owner: -
+Owner: agent
 
 ## Goal
 
