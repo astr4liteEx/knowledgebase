@@ -53,7 +53,7 @@
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "entries_table"}}
-<div id="entries-table">
+<div id="entries-table" data-live="sync change" data-live-fragment data-live-notice="The results have changed.">
 {{if .Entries}}
 <div class="table-wrap"><table>
   <thead><tr><th>Entry</th><th>Type</th><th>Tags</th><th>Keys</th><th>Updated</th></tr></thead>

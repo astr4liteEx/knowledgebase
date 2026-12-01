@@ -1,4 +1,5 @@
 {{define "change"}}{{template "head" .}}{{with .Data}}
+<div id="live-change" data-live="change sync" data-live-change="{{.Change.ID}}" data-live-notice="This change has been updated.">
 <div class="page-head">
   <div class="page-head-text">
     <p class="eyebrow"><a href="/admin/review">Review</a> · change <span class="ident">{{.Change.ID}}</span></p>
@@ -118,10 +119,11 @@
     {{end}}
   </div>
 </div>
+</div>
 {{end}}{{template "foot" .}}{{end}}
 
 {{define "checks_panel"}}
-<div id="checks-panel"{{if .Checking}} hx-get="/admin/changes/{{.ChangeID}}/checks" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+<div id="checks-panel"{{if .Checking}} hx-get="/admin/changes/{{.ChangeID}}/checks" hx-trigger="every 2s" hx-swap="outerHTML" data-live-poll{{end}}>
   <div class="checks-summary"><span role="status" aria-live="polite">{{.Summary}}</span><span class="spacer"></span>{{if .Checking}}<span class="small">polling… <a href="">refresh</a></span>{{end}}</div>
   {{if .Checks}}
   <ul class="checks">

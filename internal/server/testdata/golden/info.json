@@ -1,6 +1,7 @@
 {
   "api": 1,
   "capabilities": [
+    "live",
     "lookup",
     "sync",
     "fts5"

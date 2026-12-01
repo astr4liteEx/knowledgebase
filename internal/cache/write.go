@@ -58,12 +58,18 @@ type Counts struct {
 	Types, Keys, Entries, Deleted int
 }
 
-// ApplyBatch writes one sync batch in one transaction and moves the cursor
-// to the batch's, so an interrupted sync resumes from the last batch that
-// committed. reset empties the synced tables first, in the same
-// transaction, for kb sync --full: until the first batch commits, the old
-// cache stays as it was. Pending changes are never touched.
-func (c *Cache) ApplyBatch(ctx context.Context, serverURL string, batch *api.SyncResponse, reset bool) (Counts, error) {
+// ApplyBatch writes one sync batch, which was fetched with since, in one
+// transaction and moves the cursor to the batch's, so an interrupted sync
+// resumes from the last batch that committed. reset empties the synced
+// tables first, in the same transaction, for kb sync --full: until the first
+// batch commits, the old cache stays as it was, and then the cursor is the
+// batch's. Pending changes are never touched.
+//
+// Several kb processes may sync one cache at once, such as two kb sync
+// --watch. Rows are already kept by sequence; the cursor only moves forward,
+// and only when since is at or below the stored cursor, so it never claims
+// rows the cache missed: everything at or below it is always in the cache.
+func (c *Cache) ApplyBatch(ctx context.Context, serverURL string, since int64, batch *api.SyncResponse, reset bool) (Counts, error) {
 	var counts Counts
 	err := c.write(ctx, func(tx *sql.Tx) error {
 		if err := c.bind(ctx, tx, serverURL); err != nil {
@@ -120,6 +126,18 @@ func (c *Cache) ApplyBatch(ctx context.Context, serverURL string, batch *api.Syn
 				return err
 			}
 			counts.Deleted++
+		}
+		if !reset {
+			value, err := c.meta(ctx, tx, metaCursor)
+			if err != nil {
+				return err
+			}
+			stored, _ := strconv.ParseInt(value, 10, 64)
+			if since > stored || batch.Cursor <= stored {
+				// Another sync moved the cursor meanwhile: it already covers
+				// this batch, or this batch does not continue from it.
+				return nil
+			}
 		}
 		return c.setMeta(ctx, tx, metaCursor, strconv.FormatInt(batch.Cursor, 10))
 	})

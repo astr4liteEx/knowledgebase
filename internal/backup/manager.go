@@ -56,6 +56,11 @@ type Manager struct {
 	// Timer returns a channel that fires after d. It is the scheduler's
 	// only timer, so tests can drive the schedule; nil is time.After.
 	Timer func(d time.Duration) <-chan time.Time
+	// OnChange, when set, runs after a backup starts and after it finishes,
+	// once its result and post-backup command are recorded, so open status
+	// views can read the status again. It must be quick. Set it before
+	// Start.
+	OnChange func()
 
 	lock    sync.Mutex
 	mu      sync.Mutex
@@ -154,6 +159,9 @@ func (m *Manager) setRunning(r *Running) {
 	m.mu.Lock()
 	m.running = r
 	m.mu.Unlock()
+	if m.OnChange != nil {
+		m.OnChange()
+	}
 }
 
 // run takes the backup begun at start; the caller holds the lock.

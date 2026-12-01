@@ -35,7 +35,7 @@ type testServer struct {
 	backupDir string
 }
 
-func newTestServer(t *testing.T) *testServer {
+func newTestServer(t testing.TB) *testServer {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
 	if err != nil {
@@ -78,7 +78,7 @@ func newTestServer(t *testing.T) *testServer {
 	return &testServer{server: srv, store: st, admin: admin, client: client, dataDir: cfg.DataDir, backupDir: cfg.Backup.Dir}
 }
 
-func mustKeys(t *testing.T) []*domain.KeyDef {
+func mustKeys(t testing.TB) []*domain.KeyDef {
 	t.Helper()
 	keys, err := seed.Keys()
 	if err != nil {
@@ -87,7 +87,7 @@ func mustKeys(t *testing.T) []*domain.KeyDef {
 	return keys
 }
 
-func mustTypes(t *testing.T) []*domain.Type {
+func mustTypes(t testing.TB) []*domain.Type {
 	t.Helper()
 	types, err := seed.Types()
 	if err != nil {

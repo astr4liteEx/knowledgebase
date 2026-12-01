@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -47,6 +48,64 @@ type Store struct {
 	// applyHook is a test seam: it runs before each op in Apply and can inject
 	// a failure to prove the transaction rolls back.
 	applyHook func(opIndex int) error
+
+	// onCommit receives what each committed write changed; tx collects it
+	// while the write runs, under writeMu.
+	onCommit atomic.Pointer[func(Commit)]
+	tx       *Commit
+}
+
+// Commit describes what one committed write changed that an open view may
+// show, so the server can send live invalidations. It names records; it
+// never carries them.
+type Commit struct {
+	// Cursor is the sync cursor the write advanced to, or 0.
+	Cursor int64
+	// Changes are the changes the write stored, with their authors.
+	Changes []ChangeRef
+	// Access reports that a credential's access may have narrowed: a token
+	// was revoked, an account's access changed or a session ended.
+	Access bool
+}
+
+// ChangeRef names a stored change and its author's principal.
+type ChangeRef struct {
+	ID     string
+	Author string
+}
+
+func (c *Commit) empty() bool { return c.Cursor == 0 && len(c.Changes) == 0 && !c.Access }
+
+// OnCommit sets fn to receive what each committed write changed. It runs
+// after COMMIT succeeds, never for a write that rolled back; it must be quick
+// and must not write.
+func (s *Store) OnCommit(fn func(Commit)) {
+	if fn == nil {
+		s.onCommit.Store(nil)
+		return
+	}
+	s.onCommit.Store(&fn)
+}
+
+// noteChange records a stored change in the running write's commit.
+func (s *Store) noteChange(id, author string) {
+	if s.tx != nil {
+		s.tx.Changes = append(s.tx.Changes, ChangeRef{ID: id, Author: author})
+	}
+}
+
+// noteAccess records that the running write may narrow a credential's access.
+func (s *Store) noteAccess() {
+	if s.tx != nil {
+		s.tx.Access = true
+	}
+}
+
+// accessEnded reports a committed access change made outside withWrite.
+func (s *Store) accessEnded() {
+	if fn := s.onCommit.Load(); fn != nil {
+		(*fn)(Commit{Access: true})
+	}
 }
 
 func dataSourceName(path string) string {
@@ -147,7 +206,8 @@ type dbtx interface {
 }
 
 // withWrite runs fn in one BEGIN IMMEDIATE transaction on the single writer
-// connection. Any error rolls the whole transaction back.
+// connection. Any error rolls the whole transaction back. Once COMMIT
+// succeeds, the OnCommit function receives what the write changed.
 func (s *Store) withWrite(ctx context.Context, fn func(*sql.Conn) error) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -166,15 +226,41 @@ func (s *Store) withWrite(ctx context.Context, fn func(*sql.Conn) error) error {
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
+	notify := s.onCommit.Load()
+	var before int64
+	if notify != nil {
+		before = txCursor(ctx, conn)
+		s.tx = &Commit{}
+		defer func() { s.tx = nil }()
+	}
 	if err := fn(conn); err != nil {
 		_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
 		return err
+	}
+	if notify != nil {
+		if after := txCursor(ctx, conn); after > before {
+			s.tx.Cursor = after
+		}
 	}
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
 		_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
 		return err
 	}
+	if notify != nil && !s.tx.empty() {
+		(*notify)(*s.tx)
+	}
 	return nil
+}
+
+// txCursor reads the sync cursor inside a write. A failed read reports 0, so
+// a write it cannot describe sends no invalidation rather than failing.
+func txCursor(ctx context.Context, conn *sql.Conn) int64 {
+	var value string
+	if err := conn.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = 'cursor'").Scan(&value); err != nil {
+		return 0
+	}
+	n, _ := strconv.ParseInt(value, 10, 64)
+	return n
 }
 
 func nextSeq(ctx context.Context, db dbtx) (int64, error) {

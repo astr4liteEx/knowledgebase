@@ -110,6 +110,7 @@ record).
 | GET | `/admin/auth/github/start`, `/admin/auth/github/callback` | none | Start and complete GitHub sign-in when configured. |
 | GET | `/admin/account/pending` | pending session | Approval or denial status. |
 | POST | `/admin/logout` | session | Clears the session. |
+| GET | `/admin/live` | session | The admin UI's live stream; 401 rather than a redirect without a session. |
 
 ### Read
 
@@ -127,6 +128,7 @@ record).
 | GET | `/api/v1/tags` | read | Tag counts. |
 | GET | `/api/v1/log` | read | Changelog. |
 | GET | `/api/v1/sync` | read | Delta or full snapshot. |
+| GET | `/api/v1/live` | read, propose, review or admin | Live invalidations as Server-Sent Events; see [Live updates](#live-updates). |
 | POST | `/api/v1/lookup` | read | Batch key lookup for `kb match`. |
 
 `GET /entries` query parameters: `type`, `tag` (repeatable; OR), `all_tags`
@@ -209,6 +211,46 @@ POST /api/v1/lookup
   synced. A client's own pending changes are already local.
 - A client whose cursor is older than the retained history (not currently
   pruned) is told to full-sync.
+
+### Live updates
+
+`GET /api/v1/live` streams live invalidations as Server-Sent Events
+(`text/event-stream`) for a bearer token with `read`, `propose`, `review`
+or `admin`; the admin UI uses the same format at `GET /admin/live` with its
+session cookie (ADR 0015). An invalidation says what to read again through
+the endpoints above; it never carries a record, and the sync cursor stays
+the source of truth.
+
+| Event | Data | Sent to | Meaning |
+| --- | --- | --- | --- |
+| `ready` | `{}` | everyone | The stream is open and caught up. |
+| `reset` | `{}` | everyone | What changed since the stream's position is unknown: read everything again. |
+| `sync` | `{"cursor":n}` | `read` | Published entries, types or keys changed up to cursor `n`. |
+| `change` | `{"id":"chg_..."}` or `{}` | `review`/`admin`, or the change's author | That change, or with `{}` every change, changed. |
+| `backup` | `{}` | `admin` | A backup started or finished. |
+| `auth` | `{}` | the stream's owner | Its credential lost access; the stream ends. |
+
+- Invalidations are published only after the write's transaction commits;
+  a write that rolls back sends nothing. Each stream's pending
+  invalidations are coalesced: one `sync` with the highest cursor, change
+  IDs up to 64 (then one `change` `{}`), and a stream writes at most every
+  250 ms.
+- Every event carries an `id`, an opaque position. A reconnect sends the
+  last one as `Last-Event-ID` (or `?since=` when a client cannot set it)
+  and first receives what it missed that it may see, or a `reset` when the
+  position belongs to another server process or is older than the last
+  1,024 invalidations. A connection without a position starts with a
+  `reset`. There is no durable replay and no exactly-once delivery.
+- The stream rechecks its credential before every delivery and with a
+  heartbeat comment every 20 seconds, and at once after a revocation,
+  logout or account change: lost access ends it with `auth`; narrowed
+  scopes give a `reset` and filter what follows.
+- Limits are read-only defaults in v1: 256 open streams and 16 per
+  principal (429 `rate` with `Retry-After`). A reader that does not take a
+  write within 10 seconds is dropped. The stream asks clients to reconnect
+  after 3 seconds; `kb sync --watch` backs off up to a minute. A server
+  shutting down ends its streams first and refuses new ones (503).
+- `/api/v1/info` lists the `live` capability.
 
 ### Changes
 
@@ -337,6 +379,9 @@ problem requires it.
   an explicit allow-list.
 - Request body cap 32 MiB; response entries are paginated.
 - Keep-alive and HTTP/1.1; the server sets sensible read/write/idle timeouts.
+  A live stream lifts the read and write timeouts for itself and bounds
+  each write instead; proxies must not buffer it (see
+  [13 — Operations](13-operations.md)).
 
 ## Examples
 

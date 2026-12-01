@@ -229,8 +229,37 @@ network. Tokens are bearer credentials; anyone who reads one has its role.
 
 The server caps request bodies at `limits.request_body` (32 MiB by default),
 including imports. A proxy should allow at least that size and should not
-buffer responses indefinitely. Sync responses are streamed JSON Lines, not one
-large JSON document.
+buffer responses indefinitely. A sync batch is one JSON object, at most a few
+MiB.
+
+## Live updates
+
+Pages keep a Server-Sent Events stream open at `/admin/live`, and
+`kb sync --watch` keeps one at `/api/v1/live`. Each stream is one long-lived
+response; the server sends a heartbeat every 20 seconds, lifts its own
+timeouts for it, and closes it on shutdown so clients reconnect at once.
+
+Caddy and `tailscale serve` need no setting: they pass events through and
+leave an idle stream open. nginx needs buffering off and a read timeout above
+the heartbeat:
+
+```nginx
+location ~ ^/(admin|api/v1)/live$ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_buffering off;          # the server also sends X-Accel-Buffering: no
+    proxy_read_timeout 65s;       # longer than the 20 s heartbeat
+}
+```
+
+A proxy that buffers or times the stream out does not break the UI: a page
+that loses its stream falls back to polling and manual refresh and says so in
+the header, and `kb sync --watch` reconnects with a growing pause and says on
+stderr when live updates stop and resume. If a proxy limits concurrent
+connections per client, raise it above the number of open browser tabs and
+watchers: one browser shares one stream between its tabs, and a user has at
+most 16.
 
 ## Slim image with external checks
 

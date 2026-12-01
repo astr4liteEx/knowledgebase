@@ -297,14 +297,20 @@ func (s *Server) handleUIEntries(w http.ResponseWriter, r *http.Request) {
 	if offset < 0 {
 		offset = 0
 	}
+	// htmx search, and a live update reading the table again, want only the
+	// table: no page context, counts or banners, which a live refresh would
+	// otherwise compute on every change. A history restore asks for the
+	// whole page, so it gets the full document.
+	fragment := r.Header.Get("HX-Request") != "" && r.Header.Get("HX-History-Restore-Request") == ""
 	filter := store.EntryFilter{
-		Type:     r.URL.Query().Get("type"),
-		KeyName:  r.URL.Query().Get("key"),
-		KeyValue: r.URL.Query().Get("value"),
-		Query:    r.URL.Query().Get("q"),
-		Sort:     r.URL.Query().Get("sort"),
-		Limit:    limit,
-		Offset:   offset,
+		Type:      r.URL.Query().Get("type"),
+		KeyName:   r.URL.Query().Get("key"),
+		KeyValue:  r.URL.Query().Get("value"),
+		Query:     r.URL.Query().Get("q"),
+		Sort:      r.URL.Query().Get("sort"),
+		Limit:     limit,
+		Offset:    offset,
+		SkipCount: fragment,
 	}
 	tags := splitCSV(strings.Join(r.URL.Query()["tag"], ","))
 	if len(tags) > 0 {
@@ -345,18 +351,20 @@ func (s *Server) handleUIEntries(w http.ResponseWriter, r *http.Request) {
 		}
 		data.PrevQuery = queryURL(r, "offset", strconv.Itoa(prev))
 	}
-	if offset+len(data.Entries) < pageResult.Total {
+	hasNext := pageResult.More
+	if !fragment {
+		hasNext = offset+len(data.Entries) < pageResult.Total
+	}
+	if hasNext {
 		data.HasNext = true
 		data.NextQuery = queryURL(r, "offset", strconv.Itoa(offset+limit))
 	}
-	page := s.newUIPage(r, "Entries", "entries")
-	page.Data = data
-	// htmx search swaps only the table. A history restore asks for the
-	// whole page, so it gets the full document.
-	if r.Header.Get("HX-Request") != "" && r.Header.Get("HX-History-Restore-Request") == "" {
+	if fragment {
 		s.renderFragment(w, r, "entries_table", data)
 		return
 	}
+	page := s.newUIPage(r, "Entries", "entries")
+	page.Data = data
 	s.renderUI(w, r, http.StatusOK, "entries", page)
 }
 

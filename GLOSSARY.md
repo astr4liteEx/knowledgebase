@@ -182,6 +182,17 @@ _Avoid_: deleted row, soft delete
 The opaque position in the server's change sequence up to which the cache is current.
 _Avoid_: sequence number, watermark
 
+**Live invalidation**:
+A signal on a live stream that prompts a client to read authoritative state
+again after it may have changed. It carries no entry content and is not a
+source of truth.
+_Avoid_: sync event (sync uses its own cursor), change record
+
+**Live stream**:
+The bounded Server-Sent Events connection that carries live invalidations: one
+per browser, shared between its tabs, or one per `kb sync --watch`.
+_Avoid_: event log (it is not durable), subscription (a notification is not one)
+
 **Match**:
 `kb match`'s job: extract a key from a stream of records or values, group them, look up entries by that key and emit the chosen projection.
 _Avoid_: lookup (one exact query), correlate (the general idea)
@@ -273,10 +284,6 @@ _Avoid_: card, box, panel (in prose about the admin UI)
 ## Planned collaboration terms
 
 These terms describe proposed work, not features already implemented.
-
-**Live invalidation**:
-A signal that prompts a client to re-read authoritative state after it may have changed. It carries no entry content and is not a source of truth.
-_Avoid_: sync event (sync uses its own cursor), change record
 
 **AI-assisted proposal**:
 A change marked through kb's generation feature or a client's declaration of agent assistance. Generated content is untrusted and remains subject to structural validation and the deployment's configured policy checks.

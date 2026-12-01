@@ -48,6 +48,19 @@ type kbServer struct {
 	n    int
 	fail func(*http.Request) bool
 	drop func(*http.Request) bool
+	// streams is the context the open live streams run under; endStreams
+	// cancels it, as a server restart ends them.
+	streams    context.Context
+	endStreamF context.CancelFunc
+}
+
+// endStreams ends every open live stream from the server's side, as a
+// restart or a proxy's timeout would. New streams open as usual.
+func (k *kbServer) endStreams() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.endStreamF()
+	k.streams, k.endStreamF = context.WithCancel(context.Background())
 }
 
 func newKBServer(t *testing.T) *kbServer {
@@ -113,10 +126,18 @@ func newKBServer(t *testing.T) *kbServer {
 		service.Wait()
 	})
 	handler := srv.Handler()
+	k.streams, k.endStreamF = context.WithCancel(context.Background())
 	k.http = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		k.mu.Lock()
-		fail, drop := k.fail, k.drop
+		fail, drop, streams := k.fail, k.drop, k.streams
 		k.mu.Unlock()
+		if r.URL.Path == "/api/v1/live" {
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			stop := context.AfterFunc(streams, cancel)
+			defer stop()
+			r = r.WithContext(ctx)
+		}
 		if drop != nil && drop(r) {
 			// Drop the answer as a lost connection would: no status line.
 			if hijacker, ok := w.(http.Hijacker); ok {
@@ -134,7 +155,11 @@ func newKBServer(t *testing.T) *kbServer {
 		}
 		handler.ServeHTTP(w, r)
 	}))
-	t.Cleanup(k.http.Close)
+	t.Cleanup(func() {
+		// Open live streams would hold the listener's close up.
+		srv.Close()
+		k.http.Close()
+	})
 	k.store, k.url = st, k.http.URL
 	return k
 }

@@ -1,5 +1,6 @@
 {{define "dashboard"}}{{template "head" .}}{{with .Data}}
 <h1 class="sr-only">Dashboard</h1>
+<div id="live-dashboard" data-live="sync change backup" data-live-notice="The dashboard has changed.">
 {{if .Warnings}}<div class="page-alerts">{{range .Warnings}}<p class="alert alert-warning" role="status">{{.}}</p>{{end}}</div>{{end}}
 
 <div class="layout-dashboard">
@@ -118,5 +119,6 @@
     </section>
     {{end}}
   </div>
+</div>
 </div>
 {{end}}{{template "foot" .}}{{end}}

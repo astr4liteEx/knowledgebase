@@ -111,7 +111,11 @@ schema-published.
   write is committing.
 - The backup scheduler is one goroutine with a context; a manual backup takes
   the same lock. A manual backup from the UI or API runs in the background and
-  the page polls it.
+  the page follows its live stream, or polls it without one.
+- Committed writes report what they changed to an in-process live hub, which
+  fans coalesced invalidations out to the open admin UI and API streams. It is
+  not a queue: nothing is persisted, and a client that misses a hint reads
+  current state instead (ADR 0015).
 - The check runner bounds the checks running at once across every change by
   the `checks.workers` setting.
 - There is no message queue, cache server, cron daemon or sidecar.
@@ -141,6 +145,18 @@ schema-published.
 6. An admin approves or rejects it. Applying writes entry revisions and
    audit rows in one transaction.
 7. The client syncs the new entry revision and removes the overlay.
+
+### Live update
+
+1. A page takes the live hub's position, then reads what it shows.
+2. It opens its live stream from that position and receives whatever was
+   published meanwhile, then `ready`.
+3. A commit publishes a `sync`, `change` or `backup` invalidation after it
+   commits; the store reports it to the hub inside the writer.
+4. Each stream rechecks its credential, takes its coalesced invalidations and
+   writes them as events.
+5. The page reads the views the invalidation names again, with ordinary
+   authorised GETs; `kb sync --watch` runs its normal sync instead.
 
 ### Admin edit
 

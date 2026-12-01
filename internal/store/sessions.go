@@ -146,8 +146,7 @@ func (s *Store) CheckCSRF(ctx context.Context, sessionID, csrfRaw string) error 
 
 // DeleteSession removes one session by ID.
 func (s *Store) DeleteSession(ctx context.Context, sessionID string) error {
-	_, err := s.write.ExecContext(ctx, "DELETE FROM sessions WHERE id = ?", sessionID)
-	return err
+	return s.endSessions(ctx, "DELETE FROM sessions WHERE id = ?", sessionID)
 }
 
 // DeleteSessionByToken removes the session matching a raw cookie.
@@ -155,14 +154,25 @@ func (s *Store) DeleteSessionByToken(ctx context.Context, sessionRaw string) err
 	if sessionRaw == "" {
 		return nil
 	}
-	_, err := s.write.ExecContext(ctx, "DELETE FROM sessions WHERE session_hash = ?", hashString(sessionRaw))
-	return err
+	return s.endSessions(ctx, "DELETE FROM sessions WHERE session_hash = ?", hashString(sessionRaw))
 }
 
 // DeleteSessionsForToken removes every session of a token.
 func (s *Store) DeleteSessionsForToken(ctx context.Context, tokenID string) error {
-	_, err := s.write.ExecContext(ctx, "DELETE FROM sessions WHERE token_id = ?", tokenID)
-	return err
+	return s.endSessions(ctx, "DELETE FROM sessions WHERE token_id = ?", tokenID)
+}
+
+// endSessions runs one session delete and, when it removed any, reports the
+// access change so open streams recheck their credentials.
+func (s *Store) endSessions(ctx context.Context, query string, arg any) error {
+	result, err := s.write.ExecContext(ctx, query, arg)
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n > 0 {
+		s.accessEnded()
+	}
+	return nil
 }
 
 // SessionID is a small helper for callers that only need the stored ID.

@@ -84,6 +84,20 @@ func (o *Output) finish() error {
 		o.queued = nil
 		return nil
 	}
+	return o.draw()
+}
+
+// Flush draws the records buffered for a terminal so far. A command that
+// keeps running, such as kb sync --watch, calls it after each record so the
+// record shows when it happens; off a terminal records are written at once.
+func (o *Output) Flush() error {
+	if !o.tables || o.broken {
+		return nil
+	}
+	return o.draw()
+}
+
+func (o *Output) draw() error {
 	if o.buf.Len() == 0 {
 		return nil
 	}

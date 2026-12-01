@@ -20,6 +20,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/live"
 	"github.com/astr4liteEx/kb/internal/render"
 	"github.com/astr4liteEx/kb/internal/settings"
 	"github.com/astr4liteEx/kb/internal/store"
@@ -47,6 +48,8 @@ type Server struct {
 	imports      *importStage
 	banners      bannerCache
 	github       *githubOAuth
+	live         *live.Hub
+	liveTiming   liveTiming
 }
 
 // New builds a server. The configuration must already be validated.
@@ -71,6 +74,10 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 	s.backups = backup.NewManager(st, s.backupConfig, cfg.Backup.After, logger)
 	s.imports = newImportStage()
 	s.github = newGitHubOAuth()
+	s.live = live.NewHub(live.Limits{Streams: liveMaxStreams, PerPrincipal: liveMaxPerPrincipal})
+	s.liveTiming = defaultLiveTiming
+	st.OnCommit(s.committed)
+	s.backups.OnChange = func() { s.live.Publish(live.Invalidation{Kind: live.Backup}) }
 	ui, err := s.parseUITemplates()
 	if err != nil {
 		return nil, fmt.Errorf("server: parse admin templates: %w", err)
@@ -134,6 +141,9 @@ func (s *Server) Serve(ctx context.Context) error {
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	// Shutdown waits for open requests; ending the live streams first lets it
+	// finish instead of waiting out its deadline.
+	httpServer.RegisterOnShutdown(s.Close)
 	errCh := make(chan error, 1)
 	go func() {
 		errCh <- httpServer.ListenAndServe()
@@ -190,6 +200,7 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/api/v1/tags", s.scope(store.ScopeRead, s.handleTags)},
 		{"GET", "/api/v1/log", s.scope(store.ScopeRead, s.handleLog)},
 		{"GET", "/api/v1/sync", s.scope(store.ScopeRead, s.handleSync)},
+		{"GET", "/api/v1/live", s.scopeAny([]string{store.ScopeRead, store.ScopePropose, store.ScopeReview, store.ScopeAdmin}, s.handleLive)},
 		{"POST", "/api/v1/lookup", s.scope(store.ScopeRead, s.handleLookup)},
 
 		{"GET", "/api/v1/tokens", s.scope(store.ScopeAdmin, s.handleTokens)},
@@ -238,6 +249,7 @@ func (s *Server) routeDefs() []routeDef {
 		{"POST", "/admin/account/sessions/{id}/revoke", s.uiAction(scopeUIView, s.handleUIAccountSessionRevoke)},
 		{"POST", "/admin/logout", s.withSession(s.requireCSRF(s.handleLogout))},
 		{"GET", "/admin/static/", s.handleUIStatic},
+		{"GET", "/admin/live", s.handleUILive},
 
 		{"GET", "/admin", s.ui(scopeUIView, s.handleUIDashboard)},
 		{"GET", "/admin/", s.ui(scopeUIView, s.handleUIRoot)},
@@ -247,6 +259,7 @@ func (s *Server) routeDefs() []routeDef {
 		{"POST", "/admin/entries/preview", s.uiAction(scopeUIPropose, s.handleUIEntryPreview)},
 		{"POST", "/admin/entries/save", s.uiAction(scopeUIPropose, s.handleUIEntrySave)},
 		{"GET", "/admin/entries/{id}", s.ui(scopeUIView, s.handleUIEntry)},
+		{"GET", "/admin/entries/{id}/rev", s.ui(scopeUIView, s.handleUIEntryRev)},
 		{"GET", "/admin/entries/{id}/edit", s.ui(scopeUIPropose, s.handleUIEntryEdit)},
 		{"GET", "/admin/entries/{id}/remove", s.ui(scopeUIPropose, s.handleUIEntryRemove)},
 		{"POST", "/admin/entries/{id}/remove", s.uiAction(scopeUIPropose, s.handleUIEntryRemoveSubmit)},

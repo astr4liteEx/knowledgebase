@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -83,7 +84,7 @@ func syncFixture(t *testing.T, c *Cache) {
 	for i, e := range fixture() {
 		batch.Entries = append(batch.Entries, api.SyncEntry{Record: e, UpdatedSeq: int64(5 + i)})
 	}
-	counts, err := c.ApplyBatch(ctx, serverA, batch, false)
+	counts, err := c.ApplyBatch(ctx, serverA, 0, batch, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +188,7 @@ func TestBindingRefusesAnotherServer(t *testing.T) {
 	if err := c.PutEntries(ctx, serverB, fixture()[1:2]); !errors.As(err, &foreign) {
 		t.Fatalf("read-through for another server = %v", err)
 	}
-	if _, err := c.ApplyBatch(ctx, serverB, &api.SyncResponse{Cursor: 3}, true); !errors.As(err, &foreign) {
+	if _, err := c.ApplyBatch(ctx, serverB, 0, &api.SyncResponse{Cursor: 3}, true); !errors.As(err, &foreign) {
 		t.Fatalf("sync for another server = %v", err)
 	}
 	if _, err := c.Entry(ctx, id(2)); !errors.Is(err, ErrNotFound) {
@@ -214,7 +215,7 @@ func TestSyncBatchesTombstonesAndReset(t *testing.T) {
 	// A second batch: one change, one tombstone.
 	changed := *fixture()[1]
 	changed.Title, changed.Rev, changed.UpdatedAt = "SMB signing disabled", "sha256:changed", "2026-11-29T00:00:00Z"
-	counts, err := c.ApplyBatch(ctx, serverA, &api.SyncResponse{Cursor: 12,
+	counts, err := c.ApplyBatch(ctx, serverA, 0, &api.SyncResponse{Cursor: 12,
 		Entries: []api.SyncEntry{{Record: &changed, UpdatedSeq: 11}},
 		Deleted: []api.DeletedEntry{{ID: id(3), Seq: 12}}}, false)
 	if err != nil || counts != (Counts{Entries: 1, Deleted: 1}) {
@@ -238,7 +239,7 @@ func TestSyncBatchesTombstonesAndReset(t *testing.T) {
 	// and nothing of it lands.
 	bad := *fixture()[0]
 	bad.SchemaVersion = 2
-	if _, err := c.ApplyBatch(ctx, serverA, &api.SyncResponse{Cursor: 20, Entries: []api.SyncEntry{{Record: &bad, UpdatedSeq: 20}}}, false); err == nil {
+	if _, err := c.ApplyBatch(ctx, serverA, 0, &api.SyncResponse{Cursor: 20, Entries: []api.SyncEntry{{Record: &bad, UpdatedSeq: 20}}}, false); err == nil {
 		t.Fatal("schema_version 2 accepted")
 	}
 	if state, _ := c.State(ctx); state.Cursor != 12 {
@@ -246,7 +247,7 @@ func TestSyncBatchesTombstonesAndReset(t *testing.T) {
 	}
 	// A full sync empties the synced tables and keeps pending changes.
 	addPending(t, c, "chg_01jd0000000000000000000001")
-	counts, err = c.ApplyBatch(ctx, serverA, &api.SyncResponse{Cursor: 3, Types: []api.SyncType{typeRec("note", "Note", 3)}}, true)
+	counts, err = c.ApplyBatch(ctx, serverA, 0, &api.SyncResponse{Cursor: 3, Types: []api.SyncType{typeRec("note", "Note", 3)}}, true)
 	if err != nil || counts.Types != 1 {
 		t.Fatalf("reset = %+v %v", counts, err)
 	}
@@ -324,7 +325,7 @@ func TestReadThroughMerges(t *testing.T) {
 		t.Fatalf("read-through moved the cursor to %d", state.Cursor)
 	}
 	// A tombstone, then a read that started before it.
-	if _, err := c.ApplyBatch(ctx, serverA, &api.SyncResponse{Cursor: 15, Deleted: []api.DeletedEntry{{ID: id(4), Seq: 15}, {ID: id(8), Seq: 14}}}, false); err != nil {
+	if _, err := c.ApplyBatch(ctx, serverA, 0, &api.SyncResponse{Cursor: 15, Deleted: []api.DeletedEntry{{ID: id(4), Seq: 15}, {ID: id(8), Seq: 14}}}, false); err != nil {
 		t.Fatal(err)
 	}
 	revived := *fixture()[3]
@@ -339,7 +340,7 @@ func TestReadThroughMerges(t *testing.T) {
 		}
 	}
 	// A sync of a later sequence does revive it (a revert).
-	if _, err := c.ApplyBatch(ctx, serverA, &api.SyncResponse{Cursor: 16, Entries: []api.SyncEntry{{Record: &revived, UpdatedSeq: 16}}}, false); err != nil {
+	if _, err := c.ApplyBatch(ctx, serverA, 0, &api.SyncResponse{Cursor: 16, Entries: []api.SyncEntry{{Record: &revived, UpdatedSeq: 16}}}, false); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := c.Entry(ctx, id(4)); err != nil || got.Rev != "sha256:other" {
@@ -507,7 +508,7 @@ func TestHistoryWorldAndCandidates(t *testing.T) {
 	linked := *fixture()[2]
 	linked.Links = []domain.Link{{Relation: "related", Target: id(1)}, {Relation: "related", Target: id(9)}}
 	linked.Rev = "sha256:linked"
-	if _, err := c.ApplyBatch(ctx, serverA, &api.SyncResponse{Cursor: 11, Entries: []api.SyncEntry{{Record: &linked, UpdatedSeq: 11}}}, false); err != nil {
+	if _, err := c.ApplyBatch(ctx, serverA, 0, &api.SyncResponse{Cursor: 11, Entries: []api.SyncEntry{{Record: &linked, UpdatedSeq: 11}}}, false); err != nil {
 		t.Fatal(err)
 	}
 	w := c.World(ctx)
@@ -642,5 +643,80 @@ func TestLookupAndKeyCandidates(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("key candidates = %v", candidates)
+	}
+}
+
+// Two syncs may share a cache. Its cursor only moves forward, and only past
+// a batch that continues from it, so everything at or below the cursor is
+// always in the cache.
+func TestApplyBatchCursorOnlyMovesForward(t *testing.T) {
+	c := newCache(t)
+	cursor := func() int64 {
+		t.Helper()
+		state, err := c.State(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state.Cursor
+	}
+	apply := func(since, to int64, reset bool) {
+		t.Helper()
+		if _, err := c.ApplyBatch(ctx, serverA, since, &api.SyncResponse{Cursor: to}, reset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(0, 10, false)
+	if got := cursor(); got != 10 {
+		t.Fatalf("first batch cursor = %d", got)
+	}
+	// Another sync's older batch commits late: the cursor stays.
+	apply(5, 8, false)
+	if got := cursor(); got != 10 {
+		t.Fatalf("an older batch moved the cursor to %d", got)
+	}
+	// A batch from past the cursor would skip rows: the cursor stays.
+	apply(12, 20, false)
+	if got := cursor(); got != 10 {
+		t.Fatalf("a batch past a gap moved the cursor to %d", got)
+	}
+	apply(10, 15, false)
+	if got := cursor(); got != 15 {
+		t.Fatalf("a continuing batch = %d", got)
+	}
+	// A full sync's first batch empties the cache and starts the cursor again.
+	apply(0, 3, true)
+	if got := cursor(); got != 3 {
+		t.Fatalf("a reset batch = %d", got)
+	}
+}
+
+// Several kb processes may open a new cache at the same moment, as two kb
+// sync --watch started together do; it is migrated once and every open
+// works.
+func TestConcurrentOpensMigrateOnce(t *testing.T) {
+	// The race is in a new file's first moments, so try many new files.
+	const files, opens = 25, 8
+	for f := 0; f < files; f++ {
+		path := filepath.Join(t.TempDir(), "kb", "cache.sqlite")
+		errs := make(chan error, opens)
+		var wg sync.WaitGroup
+		for i := 0; i < opens; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				c, err := Open(path)
+				if err == nil {
+					err = c.Close()
+				}
+				errs <- err
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatalf("file %d: %v", f, err)
+			}
+		}
 	}
 }

@@ -36,6 +36,7 @@ func (s *Store) SaveChange(ctx context.Context, change *domain.Change) error {
 		if err := replaceChangeOps(ctx, conn, change); err != nil {
 			return err
 		}
+		s.noteChange(change.ID, change.Author.ID)
 		return replaceCheckRuns(ctx, conn, change)
 	})
 }
@@ -71,6 +72,7 @@ func (s *Store) CancelChangeIntent(ctx context.Context, id, member string, revie
 		if _, err := conn.ExecContext(ctx, "UPDATE changes SET data = ? WHERE id = ?", string(updated), id); err != nil {
 			return err
 		}
+		s.noteChange(id, change.Author.ID)
 		return appendAudit(ctx, conn, AuditEntry{
 			ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
 			Action: "change.deferred_approval_cancelled", Target: id,

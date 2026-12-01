@@ -223,6 +223,7 @@ func (s *Store) writeChangeTx(ctx context.Context, conn *sql.Conn, change *domai
 	if err := upsertChange(ctx, conn, &applied, string(appliedData)); err != nil {
 		return nil, nil, nil, err
 	}
+	s.noteChange(applied.ID, applied.Author.ID)
 	if err := replaceChangeOps(ctx, conn, &applied); err != nil {
 		return nil, nil, nil, err
 	}

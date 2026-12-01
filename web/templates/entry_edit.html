@@ -10,6 +10,7 @@
   </div>
 </div>
 
+{{if not .IsNew}}<div class="page-alerts"><p id="live-stale" class="alert alert-warning" role="alert" data-live="sync" data-live-entry="{{.Entry.ID}}" data-live-rev="{{.BaseRev}}" data-live-stale hidden><strong>This entry has changed since you opened it.</strong> Your text stays here, but submitting it will be refused as stale. Open the <a href="/admin/entries/{{.Entry.Slug}}" target="_blank" rel="noopener">current version</a> in a new tab to compare, then reload to edit it.</p></div>{{end}}
 {{if or .GeneralErrors .Problems}}<div class="page-alerts">
 {{if .GeneralErrors}}<div class="alert alert-error" role="alert">The entry has validation errors:<ul class="problems">{{range .GeneralErrors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
 {{if .Problems}}<p class="alert alert-warning">Structural validation reported {{len .Problems}} problem(s). Nothing is stored until the change is valid.</p>{{end}}

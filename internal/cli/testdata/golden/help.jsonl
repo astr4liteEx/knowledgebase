@@ -26,7 +26,7 @@
 {"kind":"command","name":"server login","source":"builtin","summary":"Log in to a kb-server and remember it","usage":"kb server login [--url <url>] [--token-file <file>]","output":"records"}
 {"kind":"command","name":"server logout","source":"builtin","summary":"Forget the token","usage":"kb server logout [--yes]"}
 {"kind":"command","name":"status","source":"builtin","summary":"Show the server's health, the cache and the pending changes","usage":"kb status","output":"records","roles":["source"]}
-{"kind":"command","name":"sync","source":"builtin","summary":"Bring the cache up to date with the server","usage":"kb sync [--full] [--quiet]","output":"records","roles":["source"]}
+{"kind":"command","name":"sync","source":"builtin","summary":"Bring the cache up to date with the server","usage":"kb sync [--full] [--quiet] [--watch]","output":"records","roles":["source"]}
 {"kind":"command","name":"table","source":"builtin","summary":"Draw records as tables on a terminal, and pass them on unchanged elsewhere","usage":"kb table [<file>...]","input":"records","output":"records","roles":["filter"]}
 {"kind":"command","name":"type get","source":"builtin","summary":"Print type definitions","usage":"kb type get [<name>...]","output":"records","roles":["source"]}
 {"kind":"command","name":"version","source":"builtin","summary":"Print kb's version, its API version and its record schema versions","usage":"kb version [--json]","output":"records","roles":["source"]}

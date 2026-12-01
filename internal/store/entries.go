@@ -27,12 +27,21 @@ type EntryFilter struct {
 	Limit          int
 	Offset         int
 	IncludeDeleted bool
+	// SkipCount leaves Total unset and sets More instead: for a fragment
+	// that needs only the page and whether another follows, not the cost of
+	// counting every match.
+	SkipCount bool
 }
 
 // EntryPage is one page and the total matching count.
 type EntryPage struct {
 	Entries []*domain.Entry
-	Total   int
+	// Total is how many entries match the filter. It is 0 when the filter
+	// asked to skip the count, which costs a scan of every match.
+	Total int
+	// More reports that another page follows. It is set only when the count
+	// was skipped, from one row read ahead of the page.
+	More bool
 }
 
 // LookupMatch is one key value and the published entries carrying it.
@@ -107,9 +116,14 @@ func (s *Store) ListEntries(ctx context.Context, filter EntryFilter) (*EntryPage
 		where = append(where, "EXISTS (SELECT 1 FROM entry_keys ek WHERE ek.entry_id = e.id AND ek.key_name = ? AND ek.value = ?)")
 		args = append(args, filter.KeyName, filter.KeyValue)
 	}
+	// A full-text search joins the index so the match drives the query: the
+	// index yields the matching IDs once, and entries are read from there,
+	// rather than the planner probing the index once per candidate row.
+	join := ""
 	if strings.TrimSpace(filter.Query) != "" {
 		if s.fts {
-			where = append(where, "e.id IN (SELECT entry_id FROM entries_fts WHERE entries_fts MATCH ?)")
+			join = " JOIN entries_fts ON entries_fts.entry_id = e.id"
+			where = append(where, "entries_fts MATCH ?")
 			args = append(args, search.FTSQuery(filter.Query))
 		} else {
 			term := search.LikePattern(filter.Query)
@@ -137,13 +151,20 @@ func (s *Store) ListEntries(ctx context.Context, filter EntryFilter) (*EntryPage
 		offset = 0
 	}
 
-	countQuery := "SELECT COUNT(*) FROM entries e WHERE " + whereSQL
 	var total int
-	if err := s.read.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
-		return nil, err
+	probe := limit
+	if filter.SkipCount {
+		// One row past the page tells an htmx fragment or a live refresh
+		// whether a next page exists without counting every match.
+		probe++
+	} else {
+		countQuery := "SELECT COUNT(*) FROM entries e" + join + " WHERE " + whereSQL
+		if err := s.read.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
+			return nil, err
+		}
 	}
-	query := "SELECT e.data FROM entries e WHERE " + whereSQL + " ORDER BY " + order + " LIMIT ? OFFSET ?"
-	queryArgs := append(append([]any(nil), args...), limit, offset)
+	query := "SELECT e.data FROM entries e" + join + " WHERE " + whereSQL + " ORDER BY " + order + " LIMIT ? OFFSET ?"
+	queryArgs := append(append([]any(nil), args...), probe, offset)
 	rows, err := s.read.QueryContext(ctx, query, queryArgs...)
 	if err != nil {
 		return nil, err
@@ -160,6 +181,10 @@ func (s *Store) ListEntries(ctx context.Context, filter EntryFilter) (*EntryPage
 			return nil, err
 		}
 		page.Entries = append(page.Entries, &entry)
+	}
+	if filter.SkipCount && len(page.Entries) > limit {
+		page.Entries = page.Entries[:limit]
+		page.More = true
 	}
 	return page, rows.Err()
 }

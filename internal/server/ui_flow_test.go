@@ -150,7 +150,7 @@ func TestUICSPHygiene(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, script := range []string{"static/app.js", "static/theme.js"} {
+	for _, script := range []string{"static/app.js", "static/theme.js", "static/live.js"} {
 		code, err := web.Files.ReadFile(script)
 		if err != nil {
 			t.Fatal(err)

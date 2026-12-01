@@ -1,4 +1,5 @@
 {{define "review"}}{{template "head" .}}{{with .Data}}
+<div id="live-review" data-live="change" data-live-notice="The review queue has changed.">
 <section class="widget" aria-labelledby="w-review">
   <div class="widget-header widget-header-wrap">
     <h1 id="w-review">Review</h1>
@@ -27,4 +28,5 @@
     {{end}}
   </div>
 </section>
+</div>
 {{end}}{{template "foot" .}}{{end}}

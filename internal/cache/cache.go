@@ -215,15 +215,25 @@ func open(path string, queryOnly bool) (*Cache, error) {
 	// state (the busy timeout, query_only) then holds for every query.
 	db.SetMaxOpenConns(1)
 	c := &Cache{path: path, db: db}
-	if err := c.migrate(); err != nil {
-		db.Close()
-		return nil, err
+	// While another kb creates the same cache, switching the new file to
+	// WAL, SQLite can answer busy at once rather than through its busy
+	// handler; that kb is done within moments, so try again for as long as
+	// a write would wait.
+	deadline := time.Now().Add(defaultWait)
+	for {
+		err = c.migrate()
+		if err == nil {
+			err = c.ensureFTS()
+		}
+		if err == nil {
+			return c, nil
+		}
+		if !errors.Is(err, ErrBusy) || time.Now().After(deadline) {
+			db.Close()
+			return nil, err
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	if err := c.ensureFTS(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return c, nil
 }
 
 // classify turns a SQLite error into one of the package's errors where one
@@ -296,7 +306,9 @@ func latestMigration() int {
 
 // migrate brings an older schema up to date, one migration per
 // transaction. Pending changes survive every migration; the rest is
-// derived and a later sync refills it.
+// derived and a later sync refills it. Each transaction takes the write
+// lock and reads the version again, so two kb processes opening a cache
+// at once migrate it once.
 func (c *Cache) migrate() error {
 	current, err := c.userVersion()
 	if err != nil {
@@ -320,6 +332,20 @@ func (c *Cache) migrate() error {
 		tx, err := c.db.Begin()
 		if err != nil {
 			return classify(c.path, err)
+		}
+		var now int
+		if err := tx.QueryRow("PRAGMA user_version").Scan(&now); err != nil {
+			tx.Rollback()
+			return classify(c.path, err)
+		}
+		if now > SchemaVersion {
+			tx.Rollback()
+			return schemaError(c.path, now)
+		}
+		if now >= file.version {
+			// Another kb migrated it while this one waited for the lock.
+			tx.Rollback()
+			continue
 		}
 		// Comments go first: one may hold a semicolon.
 		for _, statement := range strings.Split(stripComments(string(data)), ";") {

@@ -9,7 +9,7 @@
 {{if .Error}}<div class="page-alerts"><p class="alert alert-error" role="alert">{{.Error}}</p></div>{{end}}
 
 <div class="layout-halves">
-  <section class="widget" id="backups" aria-labelledby="w-backups">
+  <section class="widget" id="backups" aria-labelledby="w-backups" data-live="backup" data-live-notice="The backup status has changed.">
     <div class="widget-header">
       <h2 id="w-backups">Backups</h2>
       <span class="spacer"></span>
@@ -103,7 +103,7 @@
 </div>
 {{end}}
 
-{{define "backup_status"}}<div id="backup-status"{{if .Running}} hx-get="/admin/backups/status" hx-trigger="every 2s" hx-swap="outerHTML"{{end}} aria-live="polite">
+{{define "backup_status"}}<div id="backup-status"{{if .Running}} hx-get="/admin/backups/status" hx-trigger="every 2s" hx-swap="outerHTML" data-live-poll{{end}} aria-live="polite">
   {{if .Running}}<p class="alert alert-info small" role="status">A {{.Running.Trigger}} backup is running since {{.Running.Since.Format "15:04:05 UTC"}}. This page refreshes when it finishes.</p>{{end}}
   {{range .Warnings}}<p class="alert alert-warning small" role="status">{{.}}</p>{{end}}
   <dl class="kv">

@@ -13,12 +13,17 @@ import (
 	"github.com/astr4liteEx/kb/internal/store"
 )
 
-var uiCSRFPattern = regexp.MustCompile(`(name="_csrf" value="|"X-CSRF-Token": ")[^"]*"`)
+var (
+	uiCSRFPattern = regexp.MustCompile(`(name="_csrf" value="|"X-CSRF-Token": ")[^"]*"`)
+	uiLivePattern = regexp.MustCompile(`(<meta name="kb-live" content=")[^"]*"`)
+)
 
-// normalizeUIPage replaces the per-session CSRF token; everything else on a
-// page is deterministic under the test clock.
+// normalizeUIPage replaces the per-session CSRF token and the live position,
+// which names a per-process hub; everything else on a page is deterministic
+// under the test clock.
 func normalizeUIPage(body string) string {
-	return uiCSRFPattern.ReplaceAllString(body, `${1}test-csrf"`)
+	body = uiCSRFPattern.ReplaceAllString(body, `${1}test-csrf"`)
+	return uiLivePattern.ReplaceAllString(body, `${1}test-position"`)
 }
 
 type uiGoldenCase struct {

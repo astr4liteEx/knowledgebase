@@ -67,6 +67,26 @@ publish a secret. This document states the threat model and the controls.
   reset. A verified GitHub identity can request access but cannot approve
   itself merely by signing in.
 
+### Live streams
+
+- A live stream (ADR 0015) carries invalidations, never records, prompts,
+  audit data or credentials: a sync cursor, which `/api/v1/info` already
+  shows, and change IDs. A change ID goes only to principals who may read
+  that change: reviewers, admins and its author. Another person's
+  unpublished proposal is not even named to a viewer or contributor.
+- The UI stream takes only the session cookie on its same-origin `/admin`
+  path and answers 401 without one; the API stream takes only a bearer
+  token in its header, never in a query. Both are GETs that change nothing,
+  so CSRF does not apply.
+- Access is checked again before every delivery, with every heartbeat, and
+  at once after a revocation, logout or account change in this process. A
+  revoked token, an ended session or a disabled account ends the stream; a
+  narrowed role restricts it and resets the client, which reads again with
+  its new permissions. A revocation written by another process, such as
+  `kb-server token revoke`, stops delivery at the next recheck.
+- An invalidation is published only after its transaction commits, so a
+  rolled-back write cannot announce state that never existed.
+
 ## Transport
 
 - The server serves plain HTTP on loopback by default. Deploy on a tailnet or
@@ -158,6 +178,11 @@ Mitigations:
 - Pagination everywhere; no endpoint returns an unbounded table.
 - SQLite busy timeout and a single writer prevent write storms; the server
   sheds load with 503 when the DB is unavailable.
+- Live streams are bounded: 256 open, 16 per principal, each with a
+  bounded, coalesced queue (change IDs collapse past 64), at most one write
+  every 250 ms and a 10-second write deadline that drops a reader that
+  stopped reading. Opening an API stream counts against the token's
+  request rate limit; a stream ends when the server shuts down.
 
 ## Supply chain
 

@@ -412,6 +412,41 @@ func TestHookFailureKeepsBackupAndWarns(t *testing.T) {
 	}
 }
 
+// OnChange fires when a backup starts and again once its result and
+// post-backup command are recorded, so a view that reads the status then sees
+// the finished run.
+func TestOnChangeFollowsTheRunningBackup(t *testing.T) {
+	st := seededStore(t)
+	dir := t.TempDir()
+	cfg := Config{Enabled: false, Dir: dir, Every: 24 * time.Hour, Keep: 3}
+	m := NewManager(st, func(context.Context) (Config, error) { return cfg, nil }, "echo hooked", nil)
+	type seen struct {
+		running bool
+		hook    string
+	}
+	var calls []seen
+	m.OnChange = func() {
+		overview, err := m.Overview(context.Background())
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		call := seen{running: overview.Running != nil}
+		if overview.Last != nil {
+			call.hook = overview.Last.Hook
+		}
+		calls = append(calls, call)
+	}
+	if err := m.Trigger(TriggerManual, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	m.Wait()
+	want := []seen{{running: true}, {running: false, hook: store.HookOK}}
+	if len(calls) != 2 || calls[0] != want[0] || calls[1] != want[1] {
+		t.Fatalf("OnChange saw %+v, want %+v", calls, want)
+	}
+}
+
 func TestManualBackupIsExclusive(t *testing.T) {
 	st := seededStore(t)
 	dir := t.TempDir()

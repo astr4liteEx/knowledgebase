@@ -874,6 +874,14 @@ details.disclosure.force-dialog > summary { color: var(--color-negative); }
 .page-alerts > .alert { margin-top: 0; }
 .prose > .alert { margin-bottom: 1em; }
 
+/* ---- Live updates ------------------------------------------------------- */
+
+/* live.js shows the stream's state in the header with the status component,
+   and offers a refresh in a view that changed while someone was using it. */
+.live-status { font-size: var(--fs-h6); }
+.live-notice { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.live-notice > span { flex: 1; }
+
 .problems { margin: 4px 0 0; padding-left: 18px; color: var(--color-text-paragraph); }
 .problems li { margin: 3px 0; }
 .problems li::marker { color: var(--color-text-subdue); }

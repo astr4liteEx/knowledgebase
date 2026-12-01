@@ -39,7 +39,7 @@ func BenchmarkCache20k(b *testing.B) {
 	b.Run("full-sync", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			for j, batch := range batches {
-				if _, err := c.ApplyBatch(ctx, serverA, batch, j == 0); err != nil {
+				if _, err := c.ApplyBatch(ctx, serverA, 0, batch, j == 0); err != nil {
 					b.Fatal(err)
 				}
 			}

@@ -4,13 +4,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/url"
+	"os"
+	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/cache"
+	"github.com/astr4liteEx/kb/internal/client"
 	"github.com/astr4liteEx/kb/internal/domain"
 )
 
@@ -18,19 +24,29 @@ func syncCommand() *Command {
 	return &Command{
 		Name:    "sync",
 		Summary: "Bring the cache up to date with the server",
-		Usage:   "sync [--full] [--quiet]",
+		Usage:   "sync [--full] [--quiet] [--watch]",
 		Output:  "records",
 		Roles:   []string{"source"},
 		Flags: []Flag{
 			{Name: "full", Help: "Empty the synced data and fetch everything again; pending changes stay"},
 			{Name: "quiet", Help: "Print nothing when it works"},
+			{Name: "watch", Help: "Keep the cache up to date as the server publishes changes, until interrupted"},
 		},
 		Notes: "Fetches the types, key definitions and published entries that changed since the cache's cursor, and " +
 			"the entries deleted since, in batches of 2,000; each batch is one transaction, so an interrupted sync " +
 			"resumes where it stopped. Prints a kb-sync record with the counts and the new cursor. --full rebuilds " +
 			"the cache, and is the way back from a damaged one: a cache SQLite cannot read is moved aside, not " +
 			"deleted. A cache bound to another server is refused until kb cache clear. Sync needs the server, so " +
-			"--offline refuses it.",
+			"--offline refuses it.\n\n" +
+			"--watch syncs once, as kb sync does and with its errors, then follows the server's live stream and " +
+			"syncs again whenever the stream says published state changed and after every reconnect. The cursor, " +
+			"not the stream, decides what is fetched, so a missed invalidation only delays a sync. It prints a " +
+			"kb-sync record for the first sync and for each one that moves the cursor, one line at a time when " +
+			"piped. A dropped stream or a failed sync is retried with a growing pause, up to a minute, with a note " +
+			"on stderr; a lost token, a cache bound to another server or a server behind the cache ends it. " +
+			"Interrupting it, or closing the reader of its output, ends it with exit 0; the cache keeps every batch " +
+			"that committed. Several watchers may share a cache: its cursor never moves back. It needs a server " +
+			"that offers live updates.",
 		Run: runSync,
 	}
 }
@@ -38,6 +54,19 @@ func syncCommand() *Command {
 // syncBatch is how many rows kb asks for in one sync batch; tests lower it
 // to sync in several.
 var syncBatch = 2000
+
+// Watch pacing; tests shorten it.
+var (
+	// syncSettle gathers the invalidations of a burst into one sync.
+	syncSettle = 100 * time.Millisecond
+	// liveIdle ends a stream that sent nothing, heartbeats included, for
+	// this long; the server sends one at least every 20 seconds.
+	liveIdle = 75 * time.Second
+	// watchRetry is the first pause after a failure; it doubles up to
+	// watchRetryMax.
+	watchRetry    = time.Second
+	watchRetryMax = time.Minute
+)
 
 func runSync(c *Context) int {
 	if len(c.Args) > 0 {
@@ -55,29 +84,52 @@ func runSync(c *Context) int {
 	if err != nil {
 		return c.Fail(err)
 	}
-	serverURL := cl.BaseURL()
-	ch, err := c.openForSync(cfg.Get("cache.path"), full)
-	if err != nil {
+	s := &syncer{c: c, cl: cl, serverURL: cl.BaseURL()}
+	if s.ch, err = c.openForSync(cfg.Get("cache.path"), full); err != nil {
 		return c.Fail(err)
 	}
-	defer ch.Close()
-	if err := ch.CheckServer(c.Ctx, serverURL); err != nil {
+	defer s.ch.Close()
+	if err := s.ch.CheckServer(c.Ctx, s.serverURL); err != nil {
 		return c.Fail(err)
 	}
-	info, err := cl.Info(c.Ctx)
+	if c.Flags.Bool("watch") {
+		return s.watch(full)
+	}
+	record, err := s.once(full)
 	if err != nil {
 		return c.Report(err)
 	}
+	if !c.Flags.Bool("quiet") {
+		_ = c.Out.Record(record)
+	}
+	return ExitOK
+}
+
+// syncer syncs one cache with one server, once or watching.
+type syncer struct {
+	c         *Context
+	cl        *client.Client
+	ch        *cache.Cache
+	serverURL string
+}
+
+// once brings the cache up to date and returns the kb-sync record.
+func (s *syncer) once(full bool) (domain.Sync, error) {
+	c, cl, ch, serverURL := s.c, s.cl, s.ch, s.serverURL
+	info, err := cl.Info(c.Ctx)
+	if err != nil {
+		return domain.Sync{}, err
+	}
 	state, err := ch.State(c.Ctx)
 	if err != nil {
-		return c.Fail(err)
+		return domain.Sync{}, err
 	}
 	cursor := state.Cursor
 	if full {
 		cursor = 0
 	} else if cursor > info.Cursor {
-		return c.Fail(fmt.Errorf("the cache is at cursor %d but %s is at %d: the server was restored or replaced; run kb sync --full",
-			cursor, serverURL, info.Cursor))
+		return domain.Sync{}, fmt.Errorf("the cache is at cursor %d but %s is at %d: the server was restored or replaced; run kb sync --full",
+			cursor, serverURL, info.Cursor)
 	}
 	// Refresh the client's own changes before the entry batches: an applied
 	// one stops overlaying now, and the batch just below brings the entry it
@@ -97,17 +149,14 @@ func runSync(c *Context) int {
 		q := url.Values{"since": {strconv.FormatInt(cursor, 10)}, "limit": {strconv.Itoa(syncBatch)}}
 		var batch api.SyncResponse
 		if err := cl.Get(c.Ctx, "/sync", q, &batch); err != nil {
-			progress.end()
-			return c.Report(err)
+			return domain.Sync{}, err
 		}
 		if batch.Cursor < cursor || (batch.More && batch.Cursor == cursor) {
-			progress.end()
-			return c.Fail(fmt.Errorf("%s answered sync since %d with cursor %d: it made no progress", serverURL, cursor, batch.Cursor))
+			return domain.Sync{}, fmt.Errorf("%s answered sync since %d with cursor %d: it made no progress", serverURL, cursor, batch.Cursor)
 		}
-		counts, err := ch.ApplyBatch(c.Ctx, serverURL, &batch, reset)
+		counts, err := ch.ApplyBatch(c.Ctx, serverURL, cursor, &batch, reset)
 		if err != nil {
-			progress.end()
-			return c.Fail(err)
+			return domain.Sync{}, err
 		}
 		total.Types += counts.Types
 		total.Keys += counts.Keys
@@ -121,16 +170,245 @@ func runSync(c *Context) int {
 	}
 	progress.end()
 	if err := ch.FinishSync(c.Ctx, c.Env.Now()); err != nil {
-		return c.Fail(err)
+		return domain.Sync{}, err
 	}
-	if !c.Flags.Bool("quiet") {
-		_ = c.Out.Record(domain.Sync{
-			Kind: domain.KindSync, SchemaVersion: domain.SchemaVersion, Cursor: cursor, Full: full,
-			Types: total.Types, Keys: total.Keys, Entries: total.Entries, Deleted: total.Deleted,
-		})
-	}
-	return ExitOK
+	return domain.Sync{
+		Kind: domain.KindSync, SchemaVersion: domain.SchemaVersion, Cursor: cursor, Full: full,
+		Types: total.Types, Keys: total.Keys, Entries: total.Entries, Deleted: total.Deleted,
+	}, nil
 }
+
+// watch is kb sync --watch: one sync, then one more whenever the server's
+// live stream says published state changed and after every reconnect,
+// until interrupted.
+func (s *syncer) watch(full bool) int {
+	c := s.c
+	ctx, stop := signal.NotifyContext(c.Ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	c.Ctx = ctx
+	info, err := s.cl.Info(ctx)
+	if err != nil {
+		return s.ended(err)
+	}
+	if !slices.Contains(info.Capabilities, "live") {
+		return c.Fail(fmt.Errorf("%s (kb-server %s) does not offer live updates; upgrade it, or run kb sync on a timer",
+			s.serverURL, info.Version))
+	}
+	// The first sync fails as kb sync does: a wrong token, a cache bound to
+	// another server or a server behind the cache end the watch at once.
+	record, err := s.once(full)
+	if err != nil {
+		return s.ended(err)
+	}
+	w := &watcher{s: s, cursor: record.Cursor, pause: watchRetry}
+	if !w.emit(record) {
+		return ExitOK
+	}
+	for {
+		stream, err := s.cl.Live(ctx, "", liveIdle)
+		if err == nil {
+			code, done := w.follow(stream)
+			stream.Close()
+			if done {
+				return code
+			}
+			err = w.lost
+		}
+		if ctx.Err() != nil {
+			return ExitOK
+		}
+		if !transient(err) {
+			return s.ended(err)
+		}
+		if !w.retry(err) {
+			return ExitOK
+		}
+	}
+}
+
+// ended reports what ended a watch; an interrupt is a normal end.
+func (s *syncer) ended(err error) int {
+	if s.c.Ctx.Err() != nil {
+		return ExitOK
+	}
+	return s.c.Report(err)
+}
+
+// watcher is the state of one kb sync --watch.
+type watcher struct {
+	s      *syncer
+	cursor int64
+	pause  time.Duration
+	// down is set while the stream is lost, so the note is written once
+	// per outage and recovery is said when it ends. syncFailing does the
+	// same for a sync that keeps failing while the stream is fine.
+	down        bool
+	syncFailing bool
+	lost        error
+}
+
+// emit prints a kb-sync record, unless --quiet, and reports false once the
+// reader of the output has gone.
+func (w *watcher) emit(record domain.Sync) bool {
+	c := w.s.c
+	if !c.Flags.Bool("quiet") {
+		_ = c.Out.Record(record)
+		_ = c.Out.Flush()
+	}
+	return !c.Out.Broken()
+}
+
+// retry waits out a growing, jittered pause after the stream was lost,
+// saying so once, and reports false when interrupted meanwhile.
+func (w *watcher) retry(err error) bool {
+	if !w.down {
+		w.s.c.Diag.Notef("live updates interrupted: %v; retrying", err)
+		w.down = true
+	}
+	return w.wait(err)
+}
+
+// wait pauses before trying again, honouring a server's Retry-After.
+func (w *watcher) wait(err error) bool {
+	c := w.s.c
+	pause := w.pause
+	var apiErr *client.Error
+	if errors.As(err, &apiErr) && apiErr.RetryAfter > pause {
+		pause = apiErr.RetryAfter
+	}
+	pause = pause/2 + time.Duration(rand.Int64N(int64(pause/2)+1))
+	w.pause = min(w.pause*2, watchRetryMax)
+	timer := time.NewTimer(pause)
+	defer timer.Stop()
+	select {
+	case <-c.Ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+// follow reads one stream. It syncs, once a burst has settled, after the
+// stream starts and whenever it says published state changed. It returns
+// done with an exit code when the watch is over, or not done, with lost
+// set, when the stream should be opened again.
+func (w *watcher) follow(stream *client.LiveStream) (code int, done bool) {
+	c := w.s.c
+	// Events and then the stream's end come in order on one channel, so a
+	// final auth event is read before the end that follows it.
+	type item struct {
+		ev  client.LiveEvent
+		err error
+	}
+	items := make(chan item)
+	quit := make(chan struct{})
+	defer close(quit)
+	go func() {
+		for {
+			ev, err := stream.Next()
+			select {
+			case items <- item{ev, err}:
+			case <-quit:
+				return
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	var settle <-chan time.Time
+	for {
+		select {
+		case <-c.Ctx.Done():
+			return ExitOK, true
+		case it := <-items:
+			if it.err != nil {
+				if c.Ctx.Err() != nil {
+					return ExitOK, true
+				}
+				w.lost = it.err
+				if errors.Is(it.err, io.EOF) {
+					w.lost = errStreamClosed
+				}
+				return 0, false
+			}
+			ev := it.ev
+			switch ev.Name {
+			case "ready":
+				if w.down {
+					c.Diag.Notef("live updates resumed")
+					w.down = false
+				}
+				w.pause = watchRetry
+				fallthrough
+			case "reset", "sync":
+				if settle == nil {
+					settle = time.After(syncSettle)
+				}
+			case "auth":
+				c.Problem(domain.Problem{Path: w.s.serverURL, Rule: api.CodeAuth, Level: domain.LevelError,
+					Message: "the server ended the live stream: the token no longer has access; log in again with kb server login, or check KB_TOKEN"})
+				return ExitProblems, true
+			}
+		case <-settle:
+			settle = nil
+			record, err := w.s.once(false)
+			if err != nil {
+				if c.Ctx.Err() != nil {
+					return ExitOK, true
+				}
+				if !transient(err) {
+					return w.s.ended(err), true
+				}
+				// The stream is fine; try the sync again after a pause.
+				if !w.syncFailing {
+					c.Diag.Notef("sync did not finish: %v; retrying", err)
+					w.syncFailing = true
+				}
+				if !w.wait(err) {
+					return ExitOK, true
+				}
+				settle = time.After(0)
+				continue
+			}
+			if w.syncFailing {
+				c.Diag.Notef("sync finished again")
+				w.syncFailing = false
+			}
+			if w.down {
+				c.Diag.Notef("live updates resumed")
+				w.down = false
+			}
+			w.pause = watchRetry
+			if record.Cursor == w.cursor {
+				continue
+			}
+			w.cursor = record.Cursor
+			if !w.emit(record) {
+				return ExitOK, true
+			}
+		}
+	}
+}
+
+// transient reports whether a watch should retry after err: the server or
+// the network failed, the server is busy or restarting, the stream went
+// quiet or another kb holds the cache. Anything else, such as a lost token
+// or a cache bound to another server, ends the watch.
+func transient(err error) bool {
+	var netErr *client.NetError
+	if errors.As(err, &netErr) {
+		return true
+	}
+	var apiErr *client.Error
+	if errors.As(err, &apiErr) {
+		return apiErr.ExitCode() == ExitFailed
+	}
+	return errors.Is(err, cache.ErrBusy) || errors.Is(err, client.ErrLiveSilent) ||
+		errors.Is(err, io.EOF) || errors.Is(err, errStreamClosed)
+}
+
+var errStreamClosed = errors.New("the server closed the live stream")
 
 // progressLine is one line on a terminal's stderr, redrawn in place and
 // wiped when the work ends, so the output that follows starts clean.

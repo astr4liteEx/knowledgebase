@@ -95,6 +95,19 @@ batch ends at the server's cursor: a full snapshot leaves tombstones out, and
 the next delta does not send them again. A sync with no server change is a
 no-op; a change or a tombstone arrives exactly once.
 
+`kb sync --watch` repeats this sync: once at start, then after every
+reconnect of the server's live stream and whenever the stream sends a
+`sync` invalidation, gathering a burst into one run. The stream only says
+when to sync; the stored cursor says what. A missed, coalesced or
+duplicated invalidation therefore costs at most a delay or a no-op sync,
+never a gap.
+
+Several kb processes may sync one cache at once, such as two watchers.
+SQLite serialises their batches; rows are kept by sequence (below); and a
+batch moves the cursor only forward and only when the batch began at or
+below it, so the cursor never claims a row the cache lacks. Two kb opening
+a new cache together migrate it once.
+
 `--full` clears synced tables (not pending changes) and refetches from cursor
 0; the clearing commits with the first batch, so an interrupted `--full`
 leaves the old cache as it was. It is the recovery path for a corrupt cache
@@ -257,6 +270,8 @@ silently fall back; stale data must be a deliberate choice.
 | Cache file corrupt | Refuse with a hint; `sync --full` moves it aside and rebuilds. |
 | Server schema newer | Refuse to sync; upgrade the client. |
 | Sync interrupted | Cursor stays at the last committed batch; rerun resumes. |
+| Live stream lost while watching | Reconnect with backoff, then sync from the cursor. |
+| Two syncs or watchers on one cache | Both proceed; batches serialise and the cursor only moves forward. |
 | Cache cursor ahead of the server | Refuse to sync; the server was restored or replaced: `sync --full`. |
 | Server URL changed | Refuse until `cache clear` or a new `cache.path`. |
 | Pending change missing on server | Mark it `unknown`; keep the local diff for the author, with a note. |
@@ -267,6 +282,7 @@ silently fall back; stale data must be a deliberate choice.
 kb entry get  ──► GET /entries or cache ──► write-through ──► records
 kb match      ──► POST /lookup or cache ──► emit ──► records
 kb sync       ──► GET /sync?since=cursor ──► transaction ──► cursor
+kb sync --watch ─► GET /live (invalidations) ──► kb sync on each ──► cursor
 kb entry set  ──► GET entry ──► local edit ──► POST /changes ──► pending
 kb change get ──► GET /changes/{id} ──► update pending status
 ```

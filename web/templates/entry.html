@@ -1,4 +1,5 @@
 {{define "entry"}}{{template "head" .}}{{with .Data}}
+<div id="live-entry" data-live="sync" data-live-entry="{{.Entry.ID}}" data-live-rev="{{.Entry.Rev}}" data-live-notice="This entry has changed.">
 <div class="page-head">
   <div class="page-head-text">
     <p class="eyebrow"><a href="/admin/entries?type={{.Entry.Type}}">{{.Type.Title}}</a> · <span class="ident">{{.Entry.Slug}}</span></p>
@@ -96,6 +97,7 @@
       {{else}}<div class="empty"><p>No changes touch this entry yet.</p></div>{{end}}
     </div>
   </section>
+</div>
 </div>
 
 <details class="disclosure">

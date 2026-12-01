@@ -214,6 +214,30 @@ paths:
         - { name: limit, in: query, schema: { type: integer, maximum: 5000 } }
       responses:
         "200": { description: "A sync batch with updated_seq members; the last one (more false) ends at the server's cursor" }
+  /api/v1/live:
+    get:
+      summary: Live invalidations as Server-Sent Events
+      description: >
+        A long-lived stream of live invalidations: hints to read state again
+        through the other endpoints, never records. Needs read, propose,
+        review or admin; each event is filtered by the token's current
+        scopes, which are rechecked before every delivery. Events are ready,
+        reset, sync ({"cursor":n}), change ({"id":...} or {} for every
+        change), backup and auth (the token lost access; the stream ends).
+        Comment lines are heartbeats. A reconnect sends the last event id
+        as Last-Event-ID, or since=, to replay what it missed; a position
+        the server no longer knows gets a reset.
+      parameters:
+        - { name: since, in: query, schema: { type: string } }
+        - { name: Last-Event-ID, in: header, schema: { type: string } }
+      responses:
+        "200":
+          description: An event stream that starts with any replay or a reset, then ready
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "429": { description: "Too many open live streams; Retry-After says when to try again" }
+        "503": { description: The server is shutting down }
   /api/v1/lookup:
     post:
       summary: Batch key lookup

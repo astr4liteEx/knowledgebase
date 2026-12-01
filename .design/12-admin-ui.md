@@ -8,7 +8,9 @@ ADR 0013 and [Visual design](#visual-design).
 ## Principles
 
 - **Server-rendered and complete without JavaScript.** Every action is a form
-  or link; htmx only makes search, previews and check polling feel immediate.
+  or link; htmx only makes search, previews and check polling feel immediate,
+  and `static/live.js` reads open views again when the knowledge base changes
+  ([Live updates](#live-updates)).
 - **Show the data and the decision.** A reviewer sees the diff, the checks and
   the force risks on one page.
 - **One visual language.** Glance's dashboard look (ADR 0013): JetBrains
@@ -122,8 +124,8 @@ Change detail:
   links and keys separately. A rendered Markdown preview toggle.
 - Structural result.
 - Checks: each run with status, duration, problems, truncated logs, and a
-  runner link. While checking, htmx polls every 2 seconds until a terminal
-  state.
+  runner link. While checking, the page follows its live stream; htmx polls
+  every 2 seconds only while it has none, until a terminal state.
 - Decision bar: Approve (note), Reject (reason required). Blocked changes
   cannot be approved; the force action is separate.
 - Force dialog: explains that policy checks will not gate, that secrets may
@@ -217,8 +219,9 @@ visible and revocable; each query is bounded.
 - Import: upload an export for a dry run, read the report (what would be
   created, what is unchanged, every problem with its line), then confirm. The
   upload waits in memory for 30 minutes and only its uploader can confirm it.
-- A running backup shows on the settings page, which polls every 2 seconds
-  and reloads when it finishes. Without JavaScript, reload by hand.
+- A running backup shows on the settings page, which follows its live
+  stream, or polls every 2 seconds without one, and shows the result when it
+  finishes. Without JavaScript, reload by hand.
 - Backup warnings (a failed backup, a failed hook, a last success older than
   two intervals) are banners on every page for admins; the dashboard shows
   the last backup's age and a "Back up now" action.
@@ -233,8 +236,38 @@ visible and revocable; each query is bounded.
 - Destructive actions need a confirmation page or dialog with the exact
   object named; force needs its own dialog and reason.
 - Long operations (checks, backup, import) show progress and can be left; the
-  page polls or offers a refresh.
+  page follows its live stream, polls without one, or offers a refresh.
 - Empty states explain how to create the first type/entry/check.
+
+### Live updates
+
+A signed-in page opens the admin UI's live stream
+([09 — API](09-api.md#live-updates), ADR 0015) from the position it took
+before it read anything, so a change that raced the page is replayed.
+Views that can change elsewhere are marked with `data-live`: the dashboard,
+the entries table with its current query, filters and page, the review
+queue, a change (its own invalidations, and published changes that move its
+structure result), an entry (only when its revision moved, checked with
+`GET /admin/entries/{id}/rev`) and the backups widget.
+
+- An invalidation makes the page read the view again with an ordinary GET,
+  as a reload would. Nothing changes if the view is the same. Otherwise it
+  is swapped in place, keeping the scroll position, when it is safe: no
+  focus or selection inside it, no edited field and no opened disclosure.
+  When it is not, a notice in the view says it changed and offers Refresh;
+  the notice never says how many changes, as invalidations are coalesced.
+- The entry editor never changes under its author. When the entry moves on
+  the server, a warning says so and links to the current version; the text
+  stays, and saving it is still refused as stale by the server.
+- A hidden tab reads its views when shown again. One tab per browser holds
+  the stream and passes what it hears to the others (where the browser has
+  Web Locks and BroadcastChannel), so many tabs do not use up a browser's
+  connections; a tab that takes over resumes from the last position.
+- The header shows the stream's state: live, connecting, offline (retrying
+  with a doubling pause up to a minute) or signed out (the session ended:
+  reload to sign in). While the stream is live, check and backup polls skip
+  their requests; when it is not, they poll as before. Without JavaScript,
+  pages are unchanged and reload by hand.
 
 ## Visual design
 
@@ -257,7 +290,8 @@ The look is Glance's (ADR 0013), written for kb; no Glance code is copied.
   paint. Without JavaScript the page is dark.
 - **Header**: one bordered bar: the `kb` mark behind a divider, the
   navigation as tabs with an accent underline on the current page, then the
-  entry search, the theme toggle, the user and log out. Below 1340 px the
+  entry search, the live updates status, the theme toggle, the user and log
+  out. Below 1340 px the
   tools move to a second row of the bar; the navigation scrolls sideways
   rather than wrapping.
 - **Widgets**: an upper-case title (with an optional count, link, tabs or
@@ -297,7 +331,8 @@ The look is Glance's (ADR 0013), written for kb; no Glance code is copied.
 - Semantic landmarks, headings in order, labels tied to inputs.
 - Keyboard operable: navigation, filters, diff toggles, dialogs.
 - Focus moved to the main heading after htmx navigation; live regions for
-  check status changes.
+  check status changes. A view refreshed by live updates is announced
+  politely, and its notice is a status, not an alert.
 - Contrast checked for both themes: body and meta text at least 5:1, the
   accent at least 5:1 on light widgets; the 35 % grey is for separators and
   placeholders only. No colour-only status.
@@ -311,4 +346,7 @@ The look is Glance's (ADR 0013), written for kb; no Glance code is copied.
 - Permission tests: client, reviewer and admin on each route.
 - CSRF and session tests.
 - Markdown XSS fixtures.
-- A manual checklist for htmx polling, previews, dialogs and keyboard use.
+- A manual checklist for htmx polling, previews, dialogs and keyboard use,
+  and for live updates across two browsers.
+- Stream tests on a real listener: what each viewer receives, rollback,
+  replay and reset, revocation, limits, timeouts and shutdown.

@@ -94,12 +94,14 @@ An unreachable server is not an HTTP error; the CLI reports it as exit 3.
 | GET | `/admin/auth/github/start`, `/admin/auth/github/callback` | none | GitHub sign-in when configured |
 | GET | `/admin/account/pending` | pending session | Approval or denial status |
 | POST | `/admin/logout` | session | Clears the session |
+| GET | `/admin/live` | session | Live invalidations for the admin UI; 401 rather than a redirect without a session |
 
-`/api/v1/info` capabilities include `lookup`, `sync`, `fts5` or `search-like`,
-and `checks-disabled` when the deployment has policy checks off. Example:
+`/api/v1/info` capabilities include `live`, `lookup`, `sync`, `fts5` or
+`search-like`, and `checks-disabled` when the deployment has policy checks
+off. Example:
 
 ```json
-{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["lookup","sync","fts5"]}
+{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["live","lookup","sync","fts5"]}
 ```
 
 ### Reads
@@ -178,6 +180,57 @@ removes them. The server caps a batch and sets `more` when another call is
 needed with the returned `cursor`. A sequence's rows are never split across
 batches. Check configuration, audit, tokens and pending changes are not
 synced.
+
+### Live updates
+
+```http
+GET /api/v1/live
+Accept: text/event-stream
+Last-Event-ID: 6f1c2a9b3d40-4812
+```
+
+A Server-Sent Events stream of invalidation hints for a token with `read`,
+`propose`, `review` or `admin`; the admin UI uses the same format at
+`/admin/live` with its session cookie. An event says what to read again; it
+never carries a record, and the sync cursor stays the source of truth.
+
+```text
+retry: 3000
+
+event: ready
+id: 6f1c2a9b3d40-4812
+data: {}
+
+event: sync
+id: 6f1c2a9b3d40-4813
+data: {"cursor":4813}
+
+event: change
+id: 6f1c2a9b3d40-4814
+data: {"id":"chg_01m8..."}
+```
+
+| Event | Data | Sent to |
+| --- | --- | --- |
+| `ready` | `{}` | everyone; the stream is open |
+| `reset` | `{}` | everyone; read every view again |
+| `sync` | `{"cursor":n}` | tokens that may read |
+| `change` | `{"id":"chg_..."}` or `{}` for every change | reviewers and admins, or the change's author |
+| `backup` | `{}` | admins |
+| `auth` | `{}` | a stream whose credential lost access; it then ends |
+
+Invalidations are sent only after their write commits and are coalesced per
+stream (one `sync` with the highest cursor, at most 64 change IDs before one
+`change` `{}`, at most one write every 250 ms). Comment lines are heartbeats
+every 20 seconds. The `id` is an opaque position: a reconnect sends it as
+`Last-Event-ID` (or `?since=` on the first request) and first receives what
+it missed that it may see, or a `reset` when that is unknown. There is no
+durable replay. A token's scopes are rechecked before every delivery; losing
+them gives a `reset`, losing access `auth` and the end of the stream. Limits:
+256 streams, 16 per principal (429 with `Retry-After`); a reader that does not
+take a write within 10 seconds is dropped. See
+[design 09](../.design/09-api.md#live-updates) and
+[ADR 0015](adr/0015-live-invalidations.md).
 
 ### Changes
 
@@ -285,8 +338,8 @@ The API returns the same shapes as the JSON Lines records:
 ## Caching and transport
 
 - `ETag`/`If-None-Match` are not used; sync is the cache protocol.
-- Responses are `application/json` except the export, backup download and the
-  admin UI.
+- Responses are `application/json` except the export, backup download, the
+  admin UI and the two live streams (`text/event-stream`).
 - The request body limit is 32 MiB by default and is checked before decoding.
 - Request logs include method, route pattern, status, duration, request ID and
   actor, never path parameters, query strings, tokens or bodies.

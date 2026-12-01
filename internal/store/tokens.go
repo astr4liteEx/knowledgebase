@@ -409,6 +409,7 @@ func (s *Store) RevokeToken(ctx context.Context, id string, actor Actor) error {
 		if _, err := conn.ExecContext(ctx, "DELETE FROM sessions WHERE token_id = ?", id); err != nil {
 			return err
 		}
+		s.noteAccess()
 		return appendAudit(ctx, conn, AuditEntry{
 			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "token.revoke", Target: id,

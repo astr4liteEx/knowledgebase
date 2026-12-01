@@ -216,6 +216,21 @@ server trusts no `X-Forwarded-*` headers unless a trusted proxy is configured;
 use `base_url`, not the request host, for generated links. TLS is terminated
 by the proxy or tailnet. The server serves plain HTTP on loopback.
 
+### Live streams
+
+`/admin/live` and `/api/v1/live` are long-lived Server-Sent Events responses
+([09 — API](09-api.md#live-updates)). The server lifts its own read and write
+timeouts for them and sends a heartbeat every 20 seconds. A proxy must pass
+each event on as it is written and keep an idle stream open longer than the
+heartbeat: `tailscale serve` and Caddy do so as configured above; nginx needs
+`proxy_buffering off` (the server also sends `X-Accel-Buffering: no`),
+`proxy_http_version 1.1` and a `proxy_read_timeout` above 20 seconds. A proxy
+that buffers or times streams out does not break the UI: pages fall back to
+polling and manual refresh, and `kb sync --watch` keeps reconnecting. Each
+stream is one connection; one browser shares one stream between its tabs.
+On shutdown the server ends its streams first, so clients reconnect to the
+next process and start with a reset.
+
 ## Backups
 
 A backup is a SQLite snapshot:
@@ -367,7 +382,8 @@ and `/api/v1/info`. A client refuses an unknown major rather than guessing.
 
 - Logs to stderr as text or JSON: startup, listen address, DB path, migration
   result, request line (method, path, status, duration, request ID, actor),
-  check runs, backups, errors. Never tokens or request bodies.
+  check runs, backups, errors. Never tokens or request bodies. A live
+  stream's request line is written when it ends, with how long it lasted.
 - `/readyz` for the container; an external tailnet monitor can poll it.
 - The dashboard and `/api/v1/info` show DB size, last backup, pending/blocked
   changes and failed checks.
@@ -381,7 +397,7 @@ and `/api/v1/info`. A client refuses an unknown major rather than guessing.
 | CPU | 1–2 cores; checks dominate bursts. |
 | Memory | 256–512 MiB for the server; check backends add their own. |
 | Disk | Database plus 2× backups; text data is small. |
-| File descriptors | One SQLite writer, a read pool and check subprocesses; defaults are fine. |
+| File descriptors | One SQLite writer, a read pool and check subprocesses, plus one connection per live stream (at most 256); defaults are fine. |
 
 The check worker defaults to 2 parallel checks to keep themis/Vale memory
 predictable. Raise it only after measuring.

@@ -46,11 +46,12 @@ type Options struct {
 
 // Client calls one kb-server.
 type Client struct {
-	base  *url.URL
-	token string
-	http  *http.Client
-	ua    string
-	retry bool
+	base    *url.URL
+	token   string
+	http    *http.Client
+	ua      string
+	retry   bool
+	timeout time.Duration
 }
 
 // maxResponse caps a response body; a full sync batch is the largest.
@@ -98,8 +99,9 @@ func New(opts Options) (*Client, error) {
 			// A redirect could carry the bearer token to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		ua:    fmt.Sprintf("kb/%s (%s; %s)", version.Get(), runtime.GOOS, runtime.GOARCH),
-		retry: opts.RetryReads,
+		ua:      fmt.Sprintf("kb/%s (%s; %s)", version.Get(), runtime.GOOS, runtime.GOARCH),
+		retry:   opts.RetryReads,
+		timeout: timeout,
 	}, nil
 }
 

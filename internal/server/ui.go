@@ -52,6 +52,9 @@ type uiPage struct {
 	Next           string
 	GitHubEnabled  bool
 	AccountSession bool
+
+	// Live is the page's live position; a page without one opens no stream.
+	Live string
 }
 
 func (s *Server) parseUITemplates() (*template.Template, error) {
@@ -92,6 +95,7 @@ func (s *Server) newUIPage(r *http.Request, title, active string) *uiPage {
 		CSRF:       csrfValue(r),
 		Notice:     strings.TrimSpace(r.URL.Query().Get("notice")),
 		Error:      strings.TrimSpace(r.URL.Query().Get("error")),
+		Live:       livePositionFrom(r.Context()),
 	}
 	if token != nil {
 		page.CanAdmin = token.HasScope(store.ScopeAdmin)
@@ -221,6 +225,12 @@ func uiAllowed(token *store.Token, scope string) bool {
 
 func (s *Server) withUISession(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// The page's live position is taken before anything is read, so a
+		// commit that races the page is replayed when its stream opens.
+		position := ""
+		if s.live != nil {
+			position = s.live.Position()
+		}
 		cookie, err := r.Cookie(sessionCookie)
 		if err != nil || cookie.Value == "" {
 			s.redirectToLogin(w, r)
@@ -240,6 +250,7 @@ func (s *Server) withUISession(next http.HandlerFunc) http.HandlerFunc {
 		}
 		ctx := context.WithValue(r.Context(), sessionKey{}, session)
 		ctx = context.WithValue(ctx, tokenKey{}, token)
+		ctx = context.WithValue(ctx, livePositionKey{}, position)
 		next(w, r.WithContext(ctx))
 	}
 }

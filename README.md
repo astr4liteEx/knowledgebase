@@ -164,7 +164,7 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | --- | --- |
 | `kb server login [--url <url>] [--token-file <file>]` | Checks the server and token, then remembers both; the token goes in a `0600` file, never in settings |
 | `kb server info` / `kb server logout` | Shows the server and who you are; forgets the token |
-| `kb sync [--full]` | Brings the cache up to date in resumable batches; `--full` rebuilds it |
+| `kb sync [--full] [--watch]` | Brings the cache up to date in resumable batches; `--full` rebuilds it; `--watch` keeps it current until interrupted |
 | `kb entry get [<id\|slug>...]` | Reads entries, or selects them with `--type`, `--tag`, `--key`, `--query`, `--sort` and `--limit`; `--emit finding` projects them; your pending entries are included and marked |
 | `kb entry add`, `set`, `unset`, `remove`, `revert` | Proposes changes: new entries from records or flags, one value, cleared fields, removals with `--cleanup`, and a revert to a revision |
 | `kb change get` | Lists your changes, the review queue (`--review`) or every author's (`--all`); one change in detail with its diff and checks |

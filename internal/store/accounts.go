@@ -240,6 +240,7 @@ func (s *Store) SetAccountAccess(ctx context.Context, id, state, role string, fo
 				return err
 			}
 		}
+		s.noteAccess()
 		if err := appendAudit(ctx, conn, AuditEntry{
 			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "account.access", Target: id,

@@ -14,7 +14,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/store"
 )
 
-func uiLogin(t *testing.T, ts *testServer, token string) (*http.Cookie, *http.Cookie) {
+func uiLogin(t testing.TB, ts *testServer, token string) (*http.Cookie, *http.Cookie) {
 	t.Helper()
 	form := url.Values{"_ui": {"1"}, "token": {token}, "next": {"/admin"}}
 	req := httptest.NewRequest("POST", "/admin/login", strings.NewReader(form.Encode()))
@@ -40,7 +40,7 @@ func uiLogin(t *testing.T, ts *testServer, token string) (*http.Cookie, *http.Co
 	return session, csrf
 }
 
-func uiCall(t *testing.T, ts *testServer, method, path string, session, csrf *http.Cookie, form url.Values, headers map[string]string) *httptest.ResponseRecorder {
+func uiCall(t testing.TB, ts *testServer, method, path string, session, csrf *http.Cookie, form url.Values, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 	var body *strings.Reader
 	if form != nil {

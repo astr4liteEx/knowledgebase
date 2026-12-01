@@ -138,8 +138,7 @@ func (s *Store) CheckAccountCSRF(ctx context.Context, sessionID, csrf string) er
 
 // DeleteAccountSession ends one account session.
 func (s *Store) DeleteAccountSession(ctx context.Context, id string) error {
-	_, err := s.write.ExecContext(ctx, "DELETE FROM account_sessions WHERE id = ?", id)
-	return err
+	return s.endSessions(ctx, "DELETE FROM account_sessions WHERE id = ?", id)
 }
 
 // AccountSessions lists a bounded page of one account's browser sessions.
@@ -181,6 +180,7 @@ func (s *Store) RevokeAccountSession(ctx context.Context, accountID, sessionID s
 		if n == 0 {
 			return fmt.Errorf("%w: account session", ErrNotFound)
 		}
+		s.noteAccess()
 		return appendAudit(ctx, conn, AuditEntry{
 			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "account.session_revoke", Target: sessionID,

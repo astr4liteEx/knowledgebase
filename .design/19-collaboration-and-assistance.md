@@ -1,11 +1,11 @@
 # 19 — Collaboration and assistance
 
-Status: **GitHub accounts implemented (step 15); later additions planned**.
-This document captures the owner's request and the design for
-implementation. GitHub accounts are implemented under ADR 0014; the
-remaining additions do not yet describe the server or CLI. The build order
-and acceptance criteria are in [`.build/`](../.build/README.md); ADRs
-0015–0018 remain proposed.
+Status: **GitHub accounts and live updates implemented (steps 15 and 16);
+later additions planned**. This document captures the owner's request and
+the design for implementation. GitHub accounts are implemented under ADR
+0014 and live updates under ADR 0015; the remaining additions do not yet
+describe the server or CLI. The build order and acceptance criteria are in
+[`.build/`](../.build/README.md); ADRs 0016–0018 remain proposed.
 
 ## Direction and release boundary
 
@@ -42,8 +42,9 @@ See [ADR 0014](../docs/adr/0014-github-accounts.md) and
   not email or login name, as the external identity key. Refresh the displayed
   login on subsequent sign-ins.
 - A first verified sign-in creates or finds a **pending** account. A pending
-  user sees only a pending/denied page and logout, not entries, the API or
-  live streams. An admin explicitly approves an account and chooses its role;
+  user sees only a pending/denied page and logout: not entries, the API,
+  live streams or backup status. An admin approves an account and chooses
+  its role;
   denial, disabling and role changes are auditable. Do not infer approval
   from a GitHub organisation, email, username or OAuth authorisation alone.
   Approval does not itself create a session for the applicant. If access
@@ -106,6 +107,16 @@ only a hint to refetch through an existing, authorised endpoint. Enqueue it
 only after the corresponding transaction commits; a rollback emits nothing.
 Backup or check progress that is not transactional must still be refetched
 from its authoritative status endpoint.
+
+Built as designed: `GET /admin/live` (session cookie) and `GET
+/api/v1/live` (bearer token) send `ready`, `reset`, `sync`, `change`,
+`backup` and `auth` events; the store reports a commit to the server only
+after `COMMIT`; each stream coalesces and bounds its pending invalidations,
+rechecks its credential before every delivery and every heartbeat, and
+replays recent invalidations from `Last-Event-ID` or resets. The admin UI
+refreshes a view only when it changed and nobody is using it, and
+`kb sync --watch` syncs by its cursor on each invalidation and after every
+reconnect. See [09 — API](09-api.md#live-updates).
 
 - An open entries list, including its active query and filters, refreshes
   after a published entry changes elsewhere. Coalesce bursts, preserve query,

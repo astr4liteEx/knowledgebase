@@ -333,7 +333,7 @@ as does no server configured.
 ### `kb sync`
 
 ```text
-kb sync [--full] [--quiet]
+kb sync [--full] [--quiet] [--watch]
 ```
 
 - Incremental from the cache cursor; `--full` clears types/entries and
@@ -344,6 +344,20 @@ kb sync [--full] [--quiet]
 - Safe to interrupt; the next run resumes from the stored cursor.
 - Refused with `--offline`, and for a cache bound to another server until
   `kb cache clear`. See [11 — Client cache and sync](11-client-cache-and-sync.md).
+- `--watch` keeps the cache current until interrupted. It syncs once, with
+  `kb sync`'s errors, then follows the server's live stream
+  ([09 — API](09-api.md#live-updates)) and syncs again after every
+  reconnect and whenever the stream says published state changed. The
+  cursor decides what is fetched, so a missed invalidation only delays a
+  sync. It prints a `kb-sync` record for the first sync and for each that
+  moves the cursor, one at a time (each drawn when it happens on a
+  terminal). A dropped stream, a failed sync or a busy cache is retried
+  with a jittered pause that doubles up to a minute, honouring
+  `Retry-After`; a note on stderr says when live updates stop and resume.
+  A lost token (`auth`, or a 401/403) ends it with exit 1; a server behind
+  the cache, a cache bound elsewhere, or a server without the `live`
+  capability, with exit 3. SIGINT, SIGTERM or a closed stdout reader end
+  it with exit 0; every committed batch stays.
 
 ### `kb cache`
 

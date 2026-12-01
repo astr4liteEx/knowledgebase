@@ -34,7 +34,7 @@
 {"summary":"Log in to a kb-server and remember it","usage":"kb server login [--url <url>] [--token-file <file>]","version":"0.0.0-dev","output":"records"}
 {"summary":"Forget the token","usage":"kb server logout [--yes]","version":"0.0.0-dev"}
 {"summary":"Show the server's health, the cache and the pending changes","usage":"kb status","version":"0.0.0-dev","output":"records","roles":["source"]}
-{"summary":"Bring the cache up to date with the server","usage":"kb sync [--full] [--quiet]","version":"0.0.0-dev","output":"records","roles":["source"]}
+{"summary":"Bring the cache up to date with the server","usage":"kb sync [--full] [--quiet] [--watch]","version":"0.0.0-dev","output":"records","roles":["source"]}
 {"summary":"Draw records as tables on a terminal, and pass them on unchanged elsewhere","usage":"kb table [<file>...]","version":"0.0.0-dev","input":"records","output":"records","roles":["filter"]}
 {"summary":"Print type definitions","usage":"kb type get [<name>...]","version":"0.0.0-dev","output":"records","roles":["source"]}
 {"summary":"Print kb's version, its API version and its record schema versions","usage":"kb version [--json]","version":"0.0.0-dev","output":"records","roles":["source"]}

@@ -2,8 +2,8 @@
 # e2e.sh runs a real kb-server and the real kb client against a temporary data
 # directory and client home: init, serve, login, sync, propose, check (with
 # policy checks deliberately disabled), approve, sync, read online and
-# offline, and completion. It is called by scripts/check.sh and can be run
-# alone. It never prints the token.
+# offline, a watched sync, and completion. It is called by scripts/check.sh
+# and can be run alone. It never prints the token.
 #
 #   scripts/e2e.sh
 #   KB_BIN=/path/to/kb KB_SERVER_BIN=/path/to/kb-server scripts/e2e.sh
@@ -12,7 +12,12 @@ cd "$(dirname "$0")/.."
 
 tmp=$(mktemp -d)
 server_pid=
+watch_pid=
 cleanup() {
+	if [ -n "$watch_pid" ]; then
+		kill "$watch_pid" 2>/dev/null || true
+		wait "$watch_pid" 2>/dev/null || true
+	fi
 	if [ -n "$server_pid" ]; then
 		kill "$server_pid" 2>/dev/null || true
 		wait "$server_pid" 2>/dev/null || true
@@ -85,6 +90,37 @@ entry=$("${kbenv[@]}" "$kb" entry get e2e-note)
 }
 "${kbenv[@]}" "$kb" --offline entry get e2e-note >/dev/null
 
+# A watched sync picks up a change approved after it started, without another
+# kb sync, and a TERM ends it with exit 0 and valid kb-sync records.
+"${kbenv[@]}" "$kb" sync --watch >"$tmp/watch.jsonl" 2>"$tmp/watch.err" &
+watch_pid=$!
+change=$("${kbenv[@]}" "$kb" entry add --type note --title "E2E watched" \
+	--field body="A note the watcher syncs." --wait)
+"${kbenv[@]}" "$kb" change approve "$(jq -r .id <<<"$change")" --note "e2e watch" >/dev/null
+for _ in $(seq 1 100); do
+	"${kbenv[@]}" "$kb" --offline entry get e2e-watched >/dev/null 2>&1 && break
+	sleep 0.1
+done
+"${kbenv[@]}" "$kb" --offline entry get e2e-watched >/dev/null 2>&1 || {
+	echo "e2e: kb sync --watch did not sync the approved note:" >&2
+	cat "$tmp/watch.err" >&2
+	exit 1
+}
+kill -TERM "$watch_pid"
+status=0
+wait "$watch_pid" || status=$?
+watch_pid=
+[ "$status" = 0 ] || {
+	echo "e2e: kb sync --watch exited $status after TERM:" >&2
+	cat "$tmp/watch.err" >&2
+	exit 1
+}
+jq -e -s 'length >= 2 and all(.[]; .kind == "kb-sync")' "$tmp/watch.jsonl" >/dev/null || {
+	echo "e2e: kb sync --watch printed:" >&2
+	cat "$tmp/watch.jsonl" >&2
+	exit 1
+}
+
 info=$(curl -fsS "$url/api/v1/info")
 [ "$(jq -r '.capabilities | index("checks-disabled")' <<<"$info")" != null ] || {
 	echo "e2e: /info does not report disabled checks" >&2
@@ -99,4 +135,4 @@ else
 	exit 1
 fi
 
-echo "e2e: login, sync, propose, approve, read online and offline passed"
+echo "e2e: login, sync, propose, approve, read online and offline, and a watched sync passed"

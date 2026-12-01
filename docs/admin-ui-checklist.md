@@ -61,19 +61,42 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
       a forced change can publish a secret.
 - [ ] Delete pages for types, keys and checks name the object, and their
       button is disabled while the object is in use.
-- [ ] A submitted change's checks panel updates every two seconds while
-      checking, then the page reloads once to show the decision bar.
+- [ ] A submitted change's checks panel updates as the checks finish, or
+      every two seconds without a live stream, then the page reloads once to
+      show the decision bar.
 - [ ] Editing an entry, then leaving the page, asks for confirmation; saving
       does not.
 - [ ] The entry editor preview and validation update shortly after typing.
+
+### Live updates
+
+- [ ] The header shows "live" once the page's stream opens. Stop the server:
+      it changes to "offline", the checks and backup panels poll again, and
+      the page says so; start the server and it returns to "live" by itself.
+- [ ] In two browsers, a new dashboard, a filtered entries search and the
+      review queue each update when an entry is added, edited and removed in
+      the other browser, keeping the query, filters and page.
+- [ ] An entry page updates when its entry changes; an open editor never
+      reloads under the author, but warns that the entry moved and keeps the
+      typed text. Submitting it is refused as stale.
+- [ ] Unsaved filter text, a text selection or an opened section is not
+      replaced; the page offers a Refresh notice instead, and the notice says
+      only that the view changed.
+- [ ] With two tabs of one browser open, both update, and the browser opens
+      one stream for them (not one each); a background tab updates when it is
+      shown again.
+- [ ] Log out in one tab: the other tab's stream ends and says the session
+      ended.
+- [ ] With JavaScript off, none of this appears and every page still works.
 
 ### Settings, backups, export and import
 
 - [ ] Settings: each editable field shows its source; a reset box appears only
       for database values; saving with nothing changed says so; an invalid
       value keeps the typed text, marks the field and saves nothing.
-- [ ] "Back up now" shows the running notice, the status updates every two
-      seconds, and the page reloads once with the new backup in the list.
+- [ ] "Back up now" shows the running notice, the status updates as the
+      backup runs (or every two seconds without a live stream), and the page
+      shows the finished backup.
 - [ ] A backup link downloads the file with its name; `sha256sum -c` in the
       backup directory agrees with the list.
 - [ ] A failed backup (point the directory at a file) shows a banner on every
