@@ -42,13 +42,18 @@ and static Linux client binaries.
 - **Optional drafting assistance.** An approved account can request an
   editable suggestion from an explicitly enabled provider; generation alone
   publishes nothing, and assisted changes require an account-session review.
+- **A local MCP server.** `kb mcp` lets an AI assistant search, read and
+  render entries with your token, read-only by default. With
+  `--enable-proposals` it can propose changes, which wait for a person's
+  review like any assisted change.
 
 It is not a document editor, a scanner, a report renderer or a multi-tenant
 service. It stores reusable content and the decisions around it.
 
 Guides: [type authoring](docs/type-authoring.md), [checks](docs/checks.md),
 [deployment](docs/deployment.md), [backup and restore](docs/backup-restore.md),
-[API](docs/api.md) and the [scanner pipeline](docs/pipeline.md).
+[API](docs/api.md), the [scanner pipeline](docs/pipeline.md), the
+[MCP server](docs/mcp.md) and the [dependencies](docs/dependencies.md).
 
 ## Install
 
@@ -181,6 +186,7 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `kb cache verify` / `kb cache clear` | Checks and empties the cache; never drops pending changes quietly |
 | `kb completion bash\|zsh\|fish` | Prints a shell completion script |
 | `kb config get`, `set`, `unset` | Reads and edits the client settings file, keeping comments and `x-*` keys |
+| `kb mcp [--enable-proposals]` | Serves read tools, and with `--enable-proposals` proposal tools, to a local MCP client on stdin and stdout; see [`docs/mcp.md`](docs/mcp.md) |
 | `kb stats` (extension) | Counts entries by type and tag; the starter `kb-<name>` extension |
 
 ### Server
@@ -400,9 +406,10 @@ govulncheck, race tests, schema and golden tests, the store and API suites,
 the change and check pipelines, the admin UI pages and permissions, backups
 and restore drills, the export/import round trip, the client cache, sync,
 reads, writes and review commands, `kb match` and `kb render` with the
-Nessus-to-rpt pipeline, the starter extension, a local client/server
-end-to-end flow, and a static build of both binaries. A missing audit tool
-fails the run.
+Nessus-to-rpt pipeline, `kb mcp` with an in-process MCP client, the starter
+extension, a local client/server end-to-end flow, a static build of both
+binaries, and the [dependency licence](docs/dependencies.md) inventory. A
+missing audit tool fails the run.
 
 Other entry points:
 
@@ -426,10 +433,10 @@ vhs docs/demo/quick-start.tape
 
 ## Status
 
-Steps 01–13 of [`.build/README.md`](.build/README.md) are complete: v0.1 is
-packaged as a container, release archives and images, with CI, demo data,
-guides and tapes. GitHub accounts, live updates, AI drafting and local MCP
-are planned before step 14's hardening and release pass; they are not
-implemented yet. The design in [`.design/`](.design/README.md) distinguishes
+Steps 01–13 and 15–18 of [`.build/README.md`](.build/README.md) are
+complete: v0.1 is packaged as a container, release archives and images, with
+CI, demo data, guides and tapes, and has GitHub accounts, live updates,
+optional AI drafting and a local MCP server. Step 14's hardening and release
+pass is next. The design in [`.design/`](.design/README.md) distinguishes
 current behaviour from planned additions; the build plan is the source of
 truth for order and acceptance.

@@ -1,7 +1,7 @@
 # 0016 — AI assists proposals; MCP uses existing authority
 
-Status: accepted for AI-assisted drafting, implemented in step 17; the local
-MCP portion remains proposed until step 18.
+Status: accepted. AI-assisted drafting is implemented in step 17 and the local
+MCP server in step 18; hosted MCP is step 24, under its own ADR.
 
 ## Context
 
@@ -56,8 +56,31 @@ See [design 19](../../.design/19-collaboration-and-assistance.md) and
 - Approval or rejection of a marked change requires a current approved
   account web session with review permission, checked again inside the
   decision transaction. API token decisions and force answer 403
-  `permission`, and apply-when-ready is unavailable for marked changes. Withdrawal does not publish. Imports remain
-  a separate exception.
+  `permission`, and apply-when-ready is unavailable for marked changes.
+  Withdrawal does not publish. Imports remain a separate exception.
+
+### Step 18 implementation choices
+
+- `kb mcp` uses the official MCP Go SDK, pinned at v1.9.0 and reviewed when
+  adopted: pure Go, Apache-2.0 and MIT, recorded with its dependencies in
+  [dependencies](../dependencies.md). It serves stdio only; its stdout
+  carries only MCP messages while it serves.
+- It is a `kb` command, not a separate program: it builds its API client from
+  the ordinary settings and token, and never reads or writes the client
+  cache, so each tool call is authorized by the server and a revoked token or
+  reduced role stops it at once.
+- Read-only by default, with seven read tools. `--enable-proposals` adds
+  proposals for a new entry, an update and a removal, and change status.
+  Proposals declare `agent_assisted`; proposal mode refuses to start without
+  the server's `agent-assistance-v1` capability and the `propose` scope,
+  checks the capability before each submission, and withdraws a change
+  returned without the mark. Updates and removals must name the revision
+  they were made from.
+- Arguments are checked against bounded input schemas before a tool runs;
+  results are bounded and returned as structured content with output
+  schemas, and a failure is a tool error carrying the API's error code and
+  problems. The server instructions tell the client's model to treat what it
+  reads as information, not instructions.
 
 ## Alternatives and consequences
 

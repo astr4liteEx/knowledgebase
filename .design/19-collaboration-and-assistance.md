@@ -1,11 +1,12 @@
 # 19 — Collaboration and assistance
 
-Status: **GitHub accounts, live updates and AI drafting implemented (steps
-15–17); later additions planned**. This document captures the owner's
-request and the design for implementation. GitHub accounts and live updates
-are implemented under ADRs 0014 and 0015, and AI drafting under the drafting
-portion of ADR 0016; its MCP portion and ADRs 0017–0018 remain proposed. The
-build order and acceptance criteria are in [`.build/`](../.build/README.md).
+Status: **GitHub accounts, live updates, AI drafting and local MCP
+implemented (steps 15–18); later additions planned**. This document captures
+the owner's request and the design for implementation. GitHub accounts and
+live updates are implemented under ADRs 0014 and 0015, and AI drafting and
+local MCP under ADR 0016; hosted MCP (step 24) and ADRs 0017–0018 remain
+proposed. The build order and acceptance criteria are in
+[`.build/`](../.build/README.md).
 
 ## Direction and release boundary
 
@@ -155,6 +156,8 @@ The server asks an explicitly configured provider to suggest fields, tags and
 links. The result fills an editable form, not the entry store. The person
 reviews the result and explicitly submits a normal change; structural
 validation, the deployment's policy checks and human review still apply.
+Show the actual checks-disabled state in slim deployments; do not imply that
+themis ran when it did not.
 
 Built as designed with one provider: OpenAI Chat Completions at a fixed
 endpoint, off until an operator sets `ai.enabled`, `ai.model` and the
@@ -168,8 +171,6 @@ the same mark. Token decisions and force on a marked change answer 403
 `permission`; an approved reviewer's account session decides it. See
 [09 — API](09-api.md#changes) and
 [deployment](../docs/deployment.md#optional-ai-assisted-drafting).
-Show the actual checks-disabled state in slim deployments; do not imply that
-themis ran when it did not.
 
 - Disabled until an admin configures a provider and explicitly enables it.
   Support one cloud provider and an optional locally hosted model endpoint
@@ -235,6 +236,21 @@ explicit exception to ordinary JSON Lines on stdout while serving; help and
 `--describe` remain side-effect free, and diagnostics go to stderr without
 credentials or content. An MCP client can use its own model; this does not
 require the web server to configure one.
+
+Built as designed with the official Go SDK, pinned at v1.9.0 (licence in
+[dependencies](../docs/dependencies.md)). `kb mcp` builds its API client from
+the ordinary settings and never touches the cache, so every call is checked
+by the server and `--offline` is refused. The read tools are
+`search_entries`, `get_entries`, `list_types`, `get_type`, `get_keys`,
+`lookup_key` and `render_entries`; `--enable-proposals` adds
+`propose_new_entry`, `propose_entry_update`, `propose_entry_removal` and
+`get_change`. Proposals are single changes with `agent_assisted: true`;
+updates and removals carry the `base_rev` the client read, and a mismatch
+submits nothing. Proposal mode needs `agent-assistance-v1` in `/info` and the
+`propose` scope to start, checks the capability before each submission, and
+withdraws a change returned without the mark. Every input schema is bounded:
+4 MiB a message, 256 KiB a result, four calls at once and two minutes a
+call. See [10 — CLI](10-cli.md#kb-mcp) and the [MCP guide](../docs/mcp.md).
 
 [Step 24](../.build/24-hosted-mcp.md) considers an opt-in hosted endpoint
 after accounts, the local server and release. Use the same restricted tool

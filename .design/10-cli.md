@@ -359,6 +359,46 @@ kb sync [--full] [--quiet] [--watch]
   capability, with exit 3. SIGINT, SIGTERM or a closed stdout reader end
   it with exit 0; every committed batch stays.
 
+### `kb mcp`
+
+```text
+kb mcp [--enable-proposals]
+```
+
+A Model Context Protocol server on stdin and stdout, which a local MCP
+client starts as its child
+([19](19-collaboration-and-assistance.md#local-and-hosted-mcp),
+[ADR 0016](../docs/adr/0016-ai-assistance-and-mcp.md); the user guide is
+[`docs/mcp.md`](../docs/mcp.md)).
+
+- It builds its API client from the settings, as other commands do, and every
+  tool call is an API request: the server checks the token's scopes on each,
+  and a revoked token or a reduced role applies to the next. It never reads
+  or writes the cache, so `--offline` is a usage error.
+- Read tools, always: `search_entries` (summaries, up to 100 a page, with a
+  cursor for one type), `get_entries` and `render_entries` (up to 20 entries),
+  `list_types`, `get_type`, `get_keys` and `lookup_key` (up to 100 values).
+- `--enable-proposals` adds `propose_new_entry`, `propose_entry_update`,
+  `propose_entry_removal` and `get_change`. A proposal is one change with
+  `agent_assisted: true`, under step 17's review restrictions. An update or
+  removal names the `base_rev` the client read; a different current revision
+  submits nothing. A removal of an entry others link to is refused. kb mcp
+  refuses to start without `agent-assistance-v1` in `/info` (exit 3) or the
+  `propose` scope (exit 1), checks the capability again before each
+  submission, and withdraws a change returned without the mark. No tool
+  approves, rejects, forces, withdraws, administers or executes anything.
+- Each tool has an input schema with bounds; the SDK refuses arguments
+  outside it, including unknown members. One message from the client is at
+  most 4 MiB, one result at most 256 KiB of JSON, four calls run at once and
+  each has two minutes.
+- While it serves, stdout carries only MCP messages. stderr has one start
+  line, a warning for a token that also has `review`, `force` or `admin`, and
+  the reason a session ended; never the token or entry content. A terminal
+  stdin is a usage error; `--describe` and `--help` start nothing.
+- Exit 0 when the client closes stdin or stdout, or on SIGINT or SIGTERM; 1
+  for a refused token, a missing `propose` scope, or a malformed or oversized
+  message; 2 for usage errors; 3 when no server answers.
+
 ### `kb cache`
 
 ```text
@@ -483,7 +523,9 @@ network:
 
 ## Output
 
-- stdout carries records only; JSON Lines when piped or `--json`.
+- stdout carries records only; JSON Lines when piped or `--json`. The one
+  exception is `kb mcp`, whose stdout carries MCP protocol messages while it
+  serves.
 - On a TTY, `entry get`, `change get`, `type get`, `key get`, `log`, `status`,
   `sync`, `server info`/`login` and `cache verify`/`clear` draw tables or
   details. `render` writes the document (that is its purpose). `match` is a

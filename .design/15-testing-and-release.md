@@ -33,7 +33,8 @@
 Everything CI runs, in order:
 
 1. `gofmt -l` (fail on any output).
-2. `go mod tidy -diff`.
+2. `go mod tidy -diff`, and `docs/dependencies.md` against the modules the
+   binaries link.
 3. `go vet ./...`.
 4. staticcheck (pinned in a `tools` module or installed by CI).
 5. `go test -race ./...`.
@@ -99,6 +100,13 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 - `render` formats, selection scope, output cap.
 - `sync`/offline/cache verify/clear; corrupted cache.
 - Completion candidates.
+- `kb mcp` with the SDK's in-process client against a test server: every
+  tool, schema refusals, result and message bounds, concurrency and
+  cancellation; read-only mode without write tools; proposals marked,
+  rev-checked and refused to token decisions; revoked and downgraded tokens;
+  a server without `agent-assistance-v1`; and through `kb`'s entry point on
+  in-process pipes, stdout that is only MCP messages and the exits on EOF,
+  signals, a closed stdout and bad input.
 
 ### Admin UI
 

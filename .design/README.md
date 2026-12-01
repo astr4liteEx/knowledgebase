@@ -6,8 +6,9 @@ criteria are in [`.build/`](../.build/README.md); the hard-to-reverse choices
 are also recorded as short ADRs in [`docs/adr/`](../docs/adr/).
 
 The original documents describe the implemented baseline, including GitHub
-accounts (step 15, ADR 0014), live updates (step 16, ADR 0015) and AI-assisted
-drafting (step 17, ADR 0016). The remaining additions in
+accounts (step 15, ADR 0014), live updates (step 16, ADR 0015), AI-assisted
+drafting (step 17, ADR 0016) and the local MCP server (step 18, ADR 0016).
+The remaining additions in
 [19 — Collaboration and assistance](19-collaboration-and-assistance.md)
 remain planned. The implementing steps must resolve their ADRs and update the
 affected baseline documents as they ship.
@@ -34,7 +35,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
 | Deployment | One server process/container on a tailnet, bearer-token API and optional GitHub account login, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
 | Release | Tags are `v0.1.0`; the version in binaries, archives and images is `0.1.0`. [ADR 0012](../docs/adr/0012-release-version-has-no-v-prefix.md) |
-| Collaboration | GitHub-approved accounts, live invalidations and AI-assisted drafting with account-session review are implemented; MCP and later additions remain planned. [Design](19-collaboration-and-assistance.md); ADRs 0014 and 0015 are accepted, ADR 0016 is accepted for drafting with its MCP portion proposed, and ADRs 0017–0018 are proposed. |
+| Collaboration | GitHub-approved accounts, live invalidations, AI-assisted drafting with account-session review, and a local stdio MCP server that is read-only by default are implemented; hosted MCP and later additions remain planned. [Design](19-collaboration-and-assistance.md); ADRs 0014–0016 are accepted, and ADRs 0017–0018 are proposed. |
 
 ## Reading order
 
@@ -105,5 +106,7 @@ complete: GitHub sign-in with admin-approved accounts and roles, personal
 tokens and optional four-eyes review. Step 16 adds live invalidations for the
 admin UI and `kb sync --watch`. Step 17 adds optional AI-assisted entry
 drafting with session-bound provenance and account-session review. Step 18
-follows. Step 14 remains the hardening and v0.1 conformance gate after them.
-Later work is listed in `.build/README.md`.
+adds `kb mcp`, a local stdio MCP server that is read-only by default and
+proposes agent-assisted changes only when asked to. Step 14 remains the
+hardening and v0.1 conformance gate after them. Later work is listed in
+`.build/README.md`.

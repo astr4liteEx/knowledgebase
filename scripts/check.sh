@@ -8,7 +8,8 @@
 # foundation, cache, sync, reads, writes, match and render tests, and the
 # starter extension. Step 13 adds the versions pins, completion scripts, a
 # real client/server end-to-end run and the release archive smoke test;
-# container smoke tests run in CI. Step 14 adds the conformance pass.
+# container smoke tests run in CI. Step 18 adds the dependency licence
+# inventory. Step 14 adds the conformance pass.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -28,6 +29,18 @@ go mod tidy -diff
 
 echo "== tools go mod tidy"
 (cd tools && go mod tidy -diff)
+
+echo "== dependency licences"
+# docs/dependencies.md lists every module linked into the binaries, at the
+# version linked, with its licence: nothing more and nothing less.
+go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/kb ./cmd/kb-server |
+	sort -u >"$tmp/linked"
+sed -n 's/^| `\([^`]*\)` | \([^ |]*\) |.*/\1 \2/p' docs/dependencies.md | sort -u >"$tmp/listed"
+if ! diff -u "$tmp/listed" "$tmp/linked" >"$tmp/licences.diff"; then
+	echo "docs/dependencies.md does not match the linked modules (- listed, + linked):" >&2
+	cat "$tmp/licences.diff" >&2
+	exit 1
+fi
 
 echo "== versions pins"
 themis_version=$(awk '$1 == "themis" {print $2}' versions)

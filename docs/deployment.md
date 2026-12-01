@@ -250,10 +250,11 @@ reviewer in an account web session; token decisions and force are refused
 with 403 `permission`, and apply-when-ready is unavailable. A reviewer who
 signs in with a token, including the bootstrap admin token, cannot decide
 them, so without GitHub sign-in nobody can; their authors can still withdraw
-them. Structural validation always runs and
-policy checks reflect the deployment, including a visible warning when they
-are disabled. An API client may set `agent_assisted: true` on a new change to
-add the same restrictions; manual paste or external assistance cannot be
+them. Structural validation always runs and policy checks reflect the
+deployment, including a visible warning when they are disabled. An API client
+may set `agent_assisted: true` on a new change to add the same restrictions;
+`kb mcp --enable-proposals` marks every proposal this way (see the
+[MCP guide](mcp.md)). Manual paste or external assistance cannot be
 detected. Admin import remains a separate audited exception.
 
 The server allows two concurrent requests and a per-account token bucket of

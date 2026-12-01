@@ -291,6 +291,14 @@ _Avoid_: AI-approved change, generated entry (generation alone publishes nothing
 A short-lived server-issued proof binding kb-generated assistance to its originating account session and new-entry editor. The server retains minimal provenance and requires the receipt when the associated change is submitted.
 _Avoid_: approval, API token
 
+**MCP server**:
+`kb mcp`: a local process an MCP client starts, which offers kb's tools over stdin and stdout using the configured server and token. It is read-only unless started with `--enable-proposals`, and then submits only AI-assisted proposals. It holds no data and no authority of its own.
+_Avoid_: MCP endpoint, hosted MCP (a network endpoint is later, separate work), agent (the client and its model are the agent)
+
+**Tool** (MCP tool):
+One named operation an MCP server offers a client, with an input schema and an output schema, such as `search_entries` or `propose_new_entry`.
+_Avoid_: command (a `kb` command line), check
+
 The following collaboration terms describe planned work:
 
 **Wanted entry**:

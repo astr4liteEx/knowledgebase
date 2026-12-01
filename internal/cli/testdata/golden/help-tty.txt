@@ -24,6 +24,7 @@
 │ key get         │ builtin │ Print key definitions                            │
 │ log             │ builtin │ Print the changelog of applied changes, newest … │
 │ match           │ builtin │ Turn scanner records or values into the entries… │
+│ mcp             │ builtin │ Serve the knowledge base to a local MCP client … │
 │ render          │ builtin │ Render selected entries as a document, or as re… │
 │ server info     │ builtin │ Show the server, its versions and who you are l… │
 │ server login    │ builtin │ Log in to a kb-server and remember it            │
@@ -34,4 +35,4 @@
 │ type get        │ builtin │ Print type definitions                           │
 │ version         │ builtin │ Print kb's version, its API version and its rec… │
 ╰─────────────────┴─────────┴──────────────────────────────────────────────────╯
-32 commands
+33 commands
