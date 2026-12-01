@@ -1,8 +1,8 @@
 # 18 — Local MCP integration
 
-Status: todo
+Status: in-progress
 Depends on: 15, 17
-Owner: -
+Owner: OpenCode
 
 ## Goal
 
