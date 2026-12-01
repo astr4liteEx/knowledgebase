@@ -79,9 +79,10 @@ tag v0.1.0 with documentation that matches behaviour.
   and 10 fixes, including race tests, both binary vulnerability scans, the
   end-to-end flow and release snapshot. These are not final gate runs.
 - Full and slim Compose images built and passed `scripts/container-smoke.sh`
-  at commit `27edc23`, including proposal, approval, sync and backup/restore
-  verification. The slim image reported disabled policy checks. These are not
-  the final tagged-commit jobs or the complete restore comparison drill.
+  at commits `27edc23` and `ae93e99`, including proposal, approval, sync and
+  backup/restore verification. The slim image reported disabled policy
+  checks. These are not the final tagged-commit jobs or the complete restore
+  comparison drill.
 - Issue 01: step 15 had already repaired request IDs in logs; new regression
   tests compare the logged ID to response headers and API errors and check
   that credentials, query strings and path parameters stay out of logs.
