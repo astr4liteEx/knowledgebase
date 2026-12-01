@@ -1,6 +1,6 @@
 # 0014 — GitHub identities with admin-approved accounts
 
-Status: accepted; implementation in progress.
+Status: accepted (2026-12-01)
 
 ## Context
 

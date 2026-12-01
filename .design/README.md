@@ -5,8 +5,8 @@ says what the system is and why. The implementation order and acceptance
 criteria are in [`.build/`](../.build/README.md); the hard-to-reverse choices
 are also recorded as short ADRs in [`docs/adr/`](../docs/adr/).
 
-The original documents describe the implemented baseline. GitHub accounts are
-in progress under step 15 and ADR 0014; the other additions in
+The original documents describe the implemented baseline, including GitHub
+accounts (step 15, ADR 0014). The other additions in
 [19 — Collaboration and assistance](19-collaboration-and-assistance.md)
 remain planned. The implementing steps must resolve their ADRs and update the
 affected baseline documents as they ship.
@@ -33,7 +33,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
 | Deployment | One server process/container on a tailnet, bearer-token API and optional GitHub account login, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
 | Release | Tags are `v0.1.0`; the version in binaries, archives and images is `0.1.0`. [ADR 0012](../docs/adr/0012-release-version-has-no-v-prefix.md) |
-| Collaboration | GitHub-approved accounts are in progress; live updates, AI-assisted proposals, MCP and later additions remain planned. [Design](19-collaboration-and-assistance.md); ADR 0014 is accepted, ADRs 0015–0018 are proposed. |
+| Collaboration | GitHub-approved accounts are implemented; live updates, AI-assisted proposals, MCP and later additions remain planned. [Design](19-collaboration-and-assistance.md); ADR 0014 is accepted, ADRs 0015–0018 are proposed. |
 
 ## Reading order
 
@@ -99,6 +99,8 @@ reads (the SQLite cache, `kb sync`, read-through, `--offline`,
 and diff, and the pending overlay), its pipeline commands (`kb match`,
 `kb render`, the navi and Arsenal documents and the Nessus-to-rpt pipeline),
 and packaging: the pinned themis, full and slim containers, compose, install
-and release scripts, CI, the demo seed, guides and tapes. Step 15 is in
-progress; steps 16–18 follow it. Step 14 remains the hardening and v0.1
-conformance gate after them. Later work is listed in `.build/README.md`.
+and release scripts, CI, the demo seed, guides and tapes. Step 15 is also
+complete: GitHub sign-in with admin-approved accounts and roles, personal
+tokens and optional four-eyes review. Steps 16–18 follow it. Step 14 remains
+the hardening and v0.1 conformance gate after them. Later work is listed in
+`.build/README.md`.

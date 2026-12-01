@@ -1,6 +1,6 @@
 # 15 — GitHub accounts and access
 
-Status: in-progress
+Status: done
 Depends on: 13
 Owner: agent
 
@@ -58,7 +58,7 @@ token-based deployments and automation working.
       restore drill preserve accounts, role grants and service-token access.
 - [x] Tests cover lost GitHub connectivity and a working bootstrap recovery
       login; no OAuth token, callback code or user content appears in logs.
-- [ ] `go test ./internal/store/... ./internal/server/... ./internal/cli/...`
+- [x] `go test ./internal/store/... ./internal/server/... ./internal/cli/...`
       and `scripts/check.sh` pass; full and slim container CI are green.
 
 ## Notes
@@ -76,8 +76,8 @@ token-based deployments and automation working.
   flows, migration and restore tests, and account/token permission tests.
   The check script was run in an isolated copy to preserve the existing
   `dist/` artifacts.
-- The step remains in progress until the remote full and slim CI jobs have
-  passed.
+- CI run 46633243212 on `a476d6b` passed the check, full container and slim
+  container jobs.
 
 ## References
 

@@ -2,9 +2,9 @@
 
 ### Status
 
-Steps 01–13 are implemented: the server, client, admin UI, containers,
-release scripts, CI and v0.1 docs. Step 15 is in progress; steps 15–18 precede
-step 14, the hardening and release gate, and steps 19–24 follow it. See
+Steps 01–13 and 15 are implemented: the server, client, admin UI, containers,
+release scripts, CI, v0.1 docs and GitHub accounts. Steps 16–18 precede step
+14, the hardening and release gate, and steps 19–24 follow it. See
 `.build/README.md` for dependencies. Read, in this order:
 
 1. `.design/README.md` — the decision register and reading order.

@@ -1,10 +1,11 @@
 # 19 — Collaboration and assistance
 
-Status: **step 15 in progress; later additions planned**. This document
-captures the owner's request and the design for implementation. GitHub
-accounts are being implemented under ADR 0014; the remaining additions do
-not yet describe the server or CLI. The build order and acceptance criteria
-are in [`.build/`](../.build/README.md); ADRs 0015–0018 remain proposed.
+Status: **GitHub accounts implemented (step 15); later additions planned**.
+This document captures the owner's request and the design for
+implementation. GitHub accounts are implemented under ADR 0014; the
+remaining additions do not yet describe the server or CLI. The build order
+and acceptance criteria are in [`.build/`](../.build/README.md); ADRs
+0015–0018 remain proposed.
 
 ## Direction and release boundary
 
