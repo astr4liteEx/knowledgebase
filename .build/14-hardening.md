@@ -1,7 +1,7 @@
 # 14 — Hardening and v0.1
 
 Status: todo
-Depends on: all previous
+Depends on: 15, 16, 17, 18
 Owner: -
 
 ## Goal
@@ -13,18 +13,25 @@ tag v0.1.0 with documentation that matches behaviour.
 
 - [ ] Threat review against `.design/14-security.md`:
   - token/session/CSRF/XSS/checker/template/force paths;
+  - GitHub OAuth, pending accounts, roles, personal/service token revocation,
+    live event authorisation and AI/MCP trust boundaries;
   - attempt each threat-table row; record the result;
-  - confirm no secret/token in logs, errors, goldens or the repository.
+  - confirm no secret/token, OAuth code, or real model prompt or response in
+    logs, errors, goldens or the repository.
 - [ ] Load and soak:
   - 20,000 entries; full/incremental sync; lookup 10k; 500-op change;
   - two clients proposing concurrently; stale handling;
   - 24h soak with checks/backups; no leak/growth beyond expectation.
+  - live event connections, reconnects, slow readers and watched syncs;
+    record results and any agreed deviation.
 - [ ] Failure drills:
   - kill the server during checks and during apply;
   - corrupt the cache; rebuild;
   - full disk (backup/check temp);
   - missing themis backend; recheck after install;
   - revoke a token mid-session; 401 and session invalidation.
+  - revoke/disable an account while its stream is open; test GitHub and model
+    provider outages without losing the bootstrap recovery path.
 - [ ] Backup/restore drill:
   - restore the latest backup into a fresh data dir;
   - compare counts, types, keys, sample entries, changelog tail;
@@ -36,8 +43,12 @@ tag v0.1.0 with documentation that matches behaviour.
 - [ ] Admin UI review (the Glance look of ADR 0013, issue 11):
   - keyboard-only pass, dark/light toggle, responsive review page, CSP, XSS
     fixtures;
-  - permission matrix for client/reviewer/admin;
+  - permission matrix for pending/viewer/contributor/reviewer/admin and
+    legacy tokens, including AI drafting and live-update access;
   - force dialog wording and post-apply problems.
+- [ ] Exercise the local MCP server with a fake client, and AI drafting with
+      a fake provider; check read-only defaults, proposal opt-in and scope
+      enforcement.
 - [ ] Dependency and release:
   - `govulncheck` clean or documented exceptions;
   - licence/attribution for htmx, JetBrains Mono and vendored schemas;
@@ -66,7 +77,9 @@ tag v0.1.0 with documentation that matches behaviour.
 
 - This step is allowed to change code, tests, docs and the design. It is not
   a bug-fix-only step; if the design was wrong, fix the design and its ADR.
-- Do not expand scope into the v1.1 roadmap. File those ideas and move on.
+- Steps 15–18 must be done before this gate; steps 19–24 are explicitly
+  post-release and are not blockers. File other ideas rather than silently
+  expanding this release.
 - The release notes must say that force can publish secrets and that checkers
   run with server privileges.
 

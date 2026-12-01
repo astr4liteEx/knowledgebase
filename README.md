@@ -422,6 +422,8 @@ vhs docs/demo/quick-start.tape
 
 Steps 01–13 of [`.build/README.md`](.build/README.md) are complete: v0.1 is
 packaged as a container, release archives and images, with CI, demo data,
-guides and tapes. Step 14 is the hardening and conformance pass. The design
-in [`.design/`](.design/README.md) is the source of truth for behaviour; the
-build plan is the source of truth for order and acceptance.
+guides and tapes. GitHub accounts, live updates, AI drafting and local MCP
+are planned before step 14's hardening and release pass; they are not
+implemented yet. The design in [`.design/`](.design/README.md) distinguishes
+current behaviour from planned additions; the build plan is the source of
+truth for order and acceptance.

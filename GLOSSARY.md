@@ -196,7 +196,7 @@ _Avoid_: role (a role bundles scopes), permission (the general idea)
 
 **Client**:
 A token with read and propose scopes, or the person or program using one.
-_Avoid_: user (v1 has no user accounts), consumer
+_Avoid_: consumer; in the current implementation there are no user accounts.
 
 **Admin**:
 A token with review, admin and force scopes, or the person using one.
@@ -261,3 +261,35 @@ _Avoid_: completion, plugin
 **Widget**:
 A titled panel of the admin UI: an upper-case title, with an optional count, link or tabs, above a bordered box, as on a Glance dashboard. Pages are columns of widgets.
 _Avoid_: card, box, panel (in prose about the admin UI)
+
+## Planned collaboration terms
+
+These terms describe proposed work, not features already implemented.
+
+**Account**:
+A person identified by a verified GitHub identity. Only an admin-approved, active account may use the knowledge base; its role controls access. Service tokens are not accounts.
+_Avoid_: token, tenant
+
+**Principal**:
+The account or service-token identity on whose authority an action is performed.
+_Avoid_: credential (a credential authenticates a principal)
+
+**Live invalidation**:
+A signal that prompts a client to re-read authoritative state after it may have changed. It carries no entry content and is not a source of truth.
+_Avoid_: sync event (sync uses its own cursor), change record
+
+**AI-assisted proposal**:
+A change marked through kb's generation feature or a client's declaration of agent assistance. Generated content is untrusted and remains subject to structural validation and the deployment's configured policy checks.
+_Avoid_: AI-approved change, generated entry (generation alone publishes nothing)
+
+**Wanted entry**:
+An explicitly submitted, minimal key definition and key value that had no matching published entry when reported, recorded for a team to consider creating.
+_Avoid_: scanner result, finding, missing entry (which may simply be a lookup result)
+
+**Saved view**:
+An account-owned set of entry filters and sort settings that can be reopened; it is not an entry or a published search result.
+_Avoid_: saved entry, shared view
+
+**Notification**:
+An account-specific notice of an event relevant to that account, stored separately from the audit log and live invalidations.
+_Avoid_: audit record, event stream

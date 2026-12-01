@@ -5,6 +5,12 @@ says what the system is and why. The implementation order and acceptance
 criteria are in [`.build/`](../.build/README.md); the hard-to-reverse choices
 are also recorded as short ADRs in [`docs/adr/`](../docs/adr/).
 
+The original documents describe the implemented baseline. The owner-requested
+additions in [19 — Collaboration and assistance](19-collaboration-and-assistance.md)
+are **planned, not implemented**. Proposed ADRs 0014–0018 record how they
+would revise the baseline; the implementing steps must resolve those ADRs
+and update the affected baseline documents as they ship.
+
 A change to this design needs a new or amended ADR. A change to the build
 order needs an edit to the relevant `.build` step, not a rewrite here.
 
@@ -27,6 +33,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
 | Deployment | One server process/container on a tailnet, token auth, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
 | Release | Tags are `v0.1.0`; the version in binaries, archives and images is `0.1.0`. [ADR 0012](../docs/adr/0012-release-version-has-no-v-prefix.md) |
+| Planned additions | GitHub-approved accounts, live updates, AI-assisted proposals and MCP; review, search and other additions follow. [Planned design](19-collaboration-and-assistance.md); ADRs 0014–0018 are proposed, not implemented. |
 
 ## Reading order
 
@@ -62,6 +69,8 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
     not do and what may follow.
 18. [18 — Open questions](18-open-questions.md): deliberate deferrals and
     defaults.
+19. [19 — Collaboration and assistance](19-collaboration-and-assistance.md):
+    planned additions, security boundaries, contracts and release order.
 
 The vocabulary is in [`GLOSSARY.md`](../GLOSSARY.md). If a design document
 and the glossary disagree, the glossary wins and the document is fixed.
@@ -90,5 +99,6 @@ reads (the SQLite cache, `kb sync`, read-through, `--offline`,
 and diff, and the pending overlay), its pipeline commands (`kb match`,
 `kb render`, the navi and Arsenal documents and the Nessus-to-rpt pipeline),
 and packaging: the pinned themis, full and slim containers, compose, install
-and release scripts, CI, the demo seed, guides and tapes. Step 14, hardening
-and the v0.1 conformance pass, remains.
+and release scripts, CI, the demo seed, guides and tapes. Planned steps 15–18
+come next; step 14 remains the hardening and v0.1 conformance gate after
+them. Later work is listed separately in `.build/README.md`.

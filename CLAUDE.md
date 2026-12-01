@@ -3,14 +3,17 @@
 ### Status
 
 Steps 01–13 are implemented: the server, client, admin UI, containers,
-release scripts, CI and v0.1 docs. Step 14 is the hardening and conformance
-pass. Read, in this order:
+release scripts, CI and v0.1 docs. Planned steps 15–18 precede step 14, the
+hardening and release gate; steps 19–24 follow it. See `.build/README.md`
+for dependencies. Read, in this order:
 
 1. `.design/README.md` — the decision register and reading order.
 2. `.design/02-architecture.md` — components, flows and boundaries.
 3. `.design/03-domain-model.md` and `.design/04-type-system.md` — the core model.
 4. `.design/07-review-pipeline.md` and `.design/08-checks.md` — how changes and checks work.
 5. `.build/README.md` — the implementation steps and which one is next.
+6. `.design/19-collaboration-and-assistance.md` — the planned additions,
+   their proposed ADRs, and their distinction from current behaviour.
 
 ### Issue tracker
 

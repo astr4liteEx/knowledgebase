@@ -1,5 +1,12 @@
 # 17 — Non-goals and roadmap
 
+This page describes the original baseline. The owner has since requested
+several additions, including GitHub-approved accounts and live updates before
+the first release. Their proposed design and actual delivery order are in
+[19 — Collaboration and assistance](19-collaboration-and-assistance.md) and
+[the build plan](../.build/README.md); until implemented, the baseline below
+continues to describe current behaviour.
+
 ## v1 non-goals
 
 | Not in v1 | Why |
