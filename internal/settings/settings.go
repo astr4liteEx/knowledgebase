@@ -69,6 +69,7 @@ const (
 	ChecksTimeout       = "checks.timeout"
 	ChecksChangeBudget  = "checks.change_budget"
 	ChecksGlobalSet     = "checks.global_set"
+	ReviewFourEyes      = "review.four_eyes"
 	SiteName            = "site_name"
 	defaultBackupDir    = "/backups"
 	defaultGlobalSet    = "baseline"
@@ -108,6 +109,8 @@ var defs = []Def{
 		Description: "The longest all checks of one change may take.", min: int64(10 * time.Second), max: int64(6 * time.Hour)},
 	{Key: ChecksGlobalSet, Group: "checks", Title: "Global check set", Kind: KindCheckSet, Default: defaultGlobalSet, Editable: true,
 		Description: "The check set every inheriting type runs first, or none."},
+	{Key: ReviewFourEyes, Group: "review", Title: "Require another reviewer", Kind: KindBool, Default: "false", Editable: true,
+		Description: "Prevent a principal from approving or forcing its own change. Admin imports remain a separate audited exception."},
 	{Key: SiteName, Group: "site", Title: "Site name", Kind: KindString, Default: defaultSiteName, Editable: false,
 		Description: "Fixed in v1."},
 }

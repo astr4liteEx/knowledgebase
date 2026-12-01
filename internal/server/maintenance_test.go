@@ -166,6 +166,84 @@ func TestBackupAPIAndDownload(t *testing.T) {
 	}
 }
 
+func TestPersonalTokenMaintenanceAuditAttribution(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	account, err := ts.store.RegisterGitHubAccount(ctx, 777, "example-admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ts.store.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleAdmin, false, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	plain, token, err := ts.store.CreatePersonalToken(ctx, account.ID, "maintenance",
+		[]string{store.ScopeAdmin}, store.Actor{ID: account.ID, Name: account.Name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A failing hook exercises its separate audit event, without failing the
+	// backup itself.
+	ts.server.backups = backup.NewManager(ts.store, ts.server.backupConfig, "exit 1", nil)
+	created := ts.call(t, "POST", "/api/v1/backups?wait=1", plain, nil)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("backup = %d", created.Code)
+	}
+	run := decode[api.BackupCreateResponse](t, created)
+	if run.Run == nil || run.Run.Hook != store.HookFailed {
+		t.Fatalf("backup did not record failed hook: %#v", run.Run)
+	}
+	if rec := ts.call(t, "GET", "/api/v1/backups/"+run.Run.Name, plain, nil); rec.Code != http.StatusOK {
+		t.Fatalf("backup download = %d", rec.Code)
+	}
+	if rec := ts.call(t, "GET", "/api/v1/export", plain, nil); rec.Code != http.StatusOK {
+		t.Fatalf("export = %d", rec.Code)
+	}
+
+	source := newTestServer(t)
+	source.addEntry(t, "kb_01arz3ndektsv4rrffq69g5fav", "imported-note", "Imported note", "12345")
+	input := exportBody(t, source)
+	req := httptest.NewRequest("POST", "/api/v1/import", bytes.NewReader(input))
+	req.Header.Set("Authorization", "Bearer "+plain)
+	req.Header.Set("Content-Type", "application/x-ndjson")
+	imported := httptest.NewRecorder()
+	ts.server.Handler().ServeHTTP(imported, req)
+	if imported.Code != http.StatusOK {
+		t.Fatalf("import = %d: %s", imported.Code, imported.Body.String())
+	}
+	report := decode[api.ImportResponse](t, imported)
+	if !report.Applied || len(report.Changes) != 1 {
+		t.Fatalf("import report = %#v", report)
+	}
+	change, err := ts.store.Change(ctx, report.Changes[0])
+	if err != nil || change.Author.ID != account.ID || change.Author.CredentialID != token.ID ||
+		change.Reviewer == nil || change.Reviewer.ID != account.ID || change.Reviewer.CredentialID != token.ID {
+		t.Fatalf("import change has incorrect attribution: %#v, %v", change, err)
+	}
+
+	audit := ts.call(t, "GET", "/api/v1/audit?limit=100", plain, nil)
+	if audit.Code != http.StatusOK {
+		t.Fatalf("audit = %d", audit.Code)
+	}
+	entries := decode[api.AuditResponse](t, audit).Entries
+	want := map[string]bool{
+		"backup.create": false, "backup.hook": false, "backup.download": false,
+		"export": false, "import.apply": false, "change.apply": false,
+	}
+	for _, entry := range entries {
+		if _, ok := want[entry.Action]; ok && entry.ActorID == account.ID && entry.CredentialID == token.ID {
+			want[entry.Action] = true
+		}
+	}
+	for action, found := range want {
+		if !found {
+			t.Errorf("%s audit lacks account and credential attribution", action)
+		}
+	}
+	if strings.Contains(audit.Body.String(), plain) {
+		t.Fatal("audit output exposed a personal token")
+	}
+}
+
 func TestBackupAPIBusy(t *testing.T) {
 	ts := newTestServer(t)
 	// A post-backup command that waits for a flag file holds the backup lock

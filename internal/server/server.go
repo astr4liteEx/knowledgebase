@@ -46,6 +46,7 @@ type Server struct {
 	backups      *backup.Manager
 	imports      *importStage
 	banners      bannerCache
+	github       *githubOAuth
 }
 
 // New builds a server. The configuration must already be validated.
@@ -69,6 +70,7 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 	s.changes = change.NewService(st, s.newRunner())
 	s.backups = backup.NewManager(st, s.backupConfig, cfg.Backup.After, logger)
 	s.imports = newImportStage()
+	s.github = newGitHubOAuth()
 	ui, err := s.parseUITemplates()
 	if err != nil {
 		return nil, fmt.Errorf("server: parse admin templates: %w", err)
@@ -227,6 +229,13 @@ func (s *Server) routeDefs() []routeDef {
 
 		{"GET", "/admin/login", s.handleLoginPage},
 		{"POST", "/admin/login", s.handleLogin},
+		{"GET", "/admin/auth/github/start", s.handleGitHubStart},
+		{"GET", "/admin/auth/github/callback", s.handleGitHubCallback},
+		{"GET", "/admin/account/pending", s.withSession(s.handleAccountPending)},
+		{"GET", "/admin/account", s.ui(scopeUIView, s.handleUIAccount)},
+		{"POST", "/admin/account/tokens", s.uiAction(scopeUIView, s.handleUIAccountTokenCreate)},
+		{"POST", "/admin/account/tokens/{id}/revoke", s.uiAction(scopeUIView, s.handleUIAccountTokenRevoke)},
+		{"POST", "/admin/account/sessions/{id}/revoke", s.uiAction(scopeUIView, s.handleUIAccountSessionRevoke)},
 		{"POST", "/admin/logout", s.withSession(s.requireCSRF(s.handleLogout))},
 		{"GET", "/admin/static/", s.handleUIStatic},
 
@@ -234,22 +243,22 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/admin/", s.ui(scopeUIView, s.handleUIRoot)},
 
 		{"GET", "/admin/entries", s.ui(scopeUIView, s.handleUIEntries)},
-		{"GET", "/admin/entries/new", s.ui(store.ScopeAdmin, s.handleUIEntryNew)},
-		{"POST", "/admin/entries/preview", s.uiAction(store.ScopeAdmin, s.handleUIEntryPreview)},
-		{"POST", "/admin/entries/save", s.uiAction(store.ScopeAdmin, s.handleUIEntrySave)},
+		{"GET", "/admin/entries/new", s.ui(scopeUIPropose, s.handleUIEntryNew)},
+		{"POST", "/admin/entries/preview", s.uiAction(scopeUIPropose, s.handleUIEntryPreview)},
+		{"POST", "/admin/entries/save", s.uiAction(scopeUIPropose, s.handleUIEntrySave)},
 		{"GET", "/admin/entries/{id}", s.ui(scopeUIView, s.handleUIEntry)},
-		{"GET", "/admin/entries/{id}/edit", s.ui(store.ScopeAdmin, s.handleUIEntryEdit)},
-		{"GET", "/admin/entries/{id}/remove", s.ui(store.ScopeAdmin, s.handleUIEntryRemove)},
-		{"POST", "/admin/entries/{id}/remove", s.uiAction(store.ScopeAdmin, s.handleUIEntryRemoveSubmit)},
+		{"GET", "/admin/entries/{id}/edit", s.ui(scopeUIPropose, s.handleUIEntryEdit)},
+		{"GET", "/admin/entries/{id}/remove", s.ui(scopeUIPropose, s.handleUIEntryRemove)},
+		{"POST", "/admin/entries/{id}/remove", s.uiAction(scopeUIPropose, s.handleUIEntryRemoveSubmit)},
 
-		{"GET", "/admin/review", s.ui(scopeUIView, s.handleUIReview)},
+		{"GET", "/admin/review", s.ui(scopeUIReview, s.handleUIReview)},
 		{"GET", "/admin/changes/{id}", s.ui(scopeUIView, s.handleUIChange)},
 		{"GET", "/admin/changes/{id}/checks", s.ui(scopeUIView, s.handleUIChangeChecks)},
 		{"POST", "/admin/changes/{id}/approve", s.uiAction(store.ScopeReview, s.handleUIApprove)},
 		{"POST", "/admin/changes/{id}/reject", s.uiAction(store.ScopeReview, s.handleUIReject)},
 		{"POST", "/admin/changes/{id}/recheck", s.uiAction(store.ScopeReview, s.handleUIRecheck)},
 		{"POST", "/admin/changes/{id}/force", s.uiAction(store.ScopeForce, s.handleUIForce)},
-		{"POST", "/admin/changes/{id}/withdraw", s.uiAction(scopeUIView, s.handleUIWithdraw)},
+		{"POST", "/admin/changes/{id}/withdraw", s.uiAction(scopeUIPropose, s.handleUIWithdraw)},
 
 		{"GET", "/admin/types", s.ui(store.ScopeAdmin, s.handleUITypes)},
 		{"GET", "/admin/types/new", s.ui(store.ScopeAdmin, s.handleUITypeNew)},
@@ -268,10 +277,10 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/admin/keys/{name}/delete", s.ui(store.ScopeAdmin, s.handleUIKeyDelete)},
 		{"POST", "/admin/keys/{name}/delete", s.uiAction(store.ScopeAdmin, s.handleUIKeyDeleteSubmit)},
 
-		{"GET", "/admin/checks", s.ui(scopeUIView, s.handleUIChecks)},
+		{"GET", "/admin/checks", s.ui(scopeUIReview, s.handleUIChecks)},
 		{"GET", "/admin/checks/new", s.ui(store.ScopeAdmin, s.handleUICheckNew)},
 		{"POST", "/admin/checks", s.uiAction(store.ScopeAdmin, s.handleUICheckSave)},
-		{"GET", "/admin/checks/{name}", s.ui(scopeUIView, s.handleUICheckEdit)},
+		{"GET", "/admin/checks/{name}", s.ui(scopeUIReview, s.handleUICheckEdit)},
 		{"POST", "/admin/checks/{name}", s.uiAction(store.ScopeAdmin, s.handleUICheckSave)},
 		{"POST", "/admin/checks/{name}/test", s.uiAction(store.ScopeAdmin, s.handleUICheckTest)},
 		{"GET", "/admin/checks/{name}/delete", s.ui(store.ScopeAdmin, s.handleUICheckDelete)},
@@ -286,6 +295,8 @@ func (s *Server) routeDefs() []routeDef {
 
 		{"GET", "/admin/changelog", s.ui(scopeUIView, s.handleUIChangelog)},
 		{"GET", "/admin/audit", s.ui(store.ScopeAdmin, s.handleUIAudit)},
+		{"GET", "/admin/accounts", s.ui(store.ScopeAdmin, s.handleUIAccounts)},
+		{"POST", "/admin/accounts/{id}/access", s.uiAction(store.ScopeAdmin, s.handleUIAccountAccess)},
 		{"GET", "/admin/tokens", s.ui(store.ScopeAdmin, s.handleUITokens)},
 		{"POST", "/admin/tokens", s.uiAction(store.ScopeAdmin, s.handleUITokenCreate)},
 		{"GET", "/admin/tokens/{id}/revoke", s.ui(store.ScopeAdmin, s.handleUITokenRevoke)},
@@ -306,7 +317,13 @@ func (s *Server) routeDefs() []routeDef {
 
 func (s *Server) routes(mux *http.ServeMux) {
 	for _, route := range s.routeDefs() {
-		mux.HandleFunc(route.method+" "+route.pattern, route.handler)
+		pattern, handler := route.pattern, route.handler
+		mux.HandleFunc(route.method+" "+pattern, func(w http.ResponseWriter, r *http.Request) {
+			if info := requestInfoFrom(r.Context()); info != nil {
+				info.route = pattern
+			}
+			handler(w, r)
+		})
 	}
 }
 
@@ -415,6 +432,9 @@ func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 func (s *Server) requestIDs(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := newRequestID()
+		if info := requestInfoFrom(r.Context()); info != nil {
+			info.requestID = id
+		}
 		w.Header().Set("X-Request-ID", id)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id)))
 	})
@@ -423,7 +443,9 @@ func (s *Server) requestIDs(next http.Handler) http.Handler {
 type requestIDKey struct{}
 
 type requestInfo struct {
-	tokenID string
+	tokenID   string
+	route     string
+	requestID string
 }
 
 type requestInfoKey struct{}
@@ -433,8 +455,32 @@ func requestInfoFrom(ctx context.Context) *requestInfo {
 	return info
 }
 
+// logRoute never includes path parameters, unmatched paths or query strings.
+// These can contain entry content or credentials supplied by a client.
+func logRoute(r *http.Request) string {
+	if info := requestInfoFrom(r.Context()); info != nil && info.route != "" {
+		return info.route
+	}
+	return "(unmatched)"
+}
+
+func logMethod(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodOptions:
+		return method
+	default:
+		return "OTHER"
+	}
+}
+
 func requestID(r *http.Request) string {
 	id, _ := r.Context().Value(requestIDKey{}).(string)
+	if id == "" {
+		if info := requestInfoFrom(r.Context()); info != nil {
+			return info.requestID
+		}
+	}
 	return id
 }
 
@@ -459,8 +505,8 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		}
 		actor := info.tokenID
 		s.log.Info("request",
-			"method", r.Method,
-			"path", r.URL.Path,
+			"method", logMethod(r.Method),
+			"path", logRoute(r),
 			"status", status,
 			"duration_ms", time.Since(start).Milliseconds(),
 			"request_id", requestID(r),
@@ -474,7 +520,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if value := recover(); value != nil {
-				s.log.Error("panic", "request_id", requestID(r), "method", r.Method, "path", r.URL.Path)
+				s.log.Error("panic", "request_id", requestID(r), "method", logMethod(r.Method), "path", logRoute(r))
 				if strings.HasPrefix(r.URL.Path, "/admin") && s.uiTemplates != nil {
 					s.renderUI(w, r, http.StatusInternalServerError, "error_public", &uiPage{
 						Title: "Server error", Status: http.StatusInternalServerError,

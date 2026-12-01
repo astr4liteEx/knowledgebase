@@ -1,10 +1,10 @@
 # 19 — Collaboration and assistance
 
-Status: **planned, not implemented**. This document captures the owner's
-request and a proposed design for implementation. It does not describe the
-behaviour of the existing server or CLI. The original design remains the
-baseline until each step ships. The build order and acceptance criteria are
-in [`.build/`](../.build/README.md); ADRs 0014–0018 are proposed decisions.
+Status: **step 15 in progress; later additions planned**. This document
+captures the owner's request and the design for implementation. GitHub
+accounts are being implemented under ADR 0014; the remaining additions do
+not yet describe the server or CLI. The build order and acceptance criteria
+are in [`.build/`](../.build/README.md); ADRs 0015–0018 remain proposed.
 
 ## Direction and release boundary
 
@@ -45,7 +45,9 @@ See [ADR 0014](../docs/adr/0014-github-accounts.md) and
   live streams. An admin explicitly approves an account and chooses its role;
   denial, disabling and role changes are auditable. Do not infer approval
   from a GitHub organisation, email, username or OAuth authorisation alone.
-  Approval does not itself create a session for the applicant.
+  Approval does not itself create a session for the applicant. If access
+  changes between verified identity registration and session creation, that
+  sign-in fails safely and the person must sign in again.
 - Use a configured, exact callback URL built from `base_url`, not untrusted
   request or forwarded headers. Require HTTPS except for explicit loopback
   development. Validate callback state, issuer-specific endpoints, redirect,

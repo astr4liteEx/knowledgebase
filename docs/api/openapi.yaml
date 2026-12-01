@@ -539,6 +539,41 @@ paths:
         "200": { description: Session and CSRF cookies are set }
         "401": { description: Invalid token }
         "429": { description: Login rate limit }
+  /admin/auth/github/start:
+    get:
+      summary: Start GitHub OAuth App sign-in
+      description: Initiates a session-bound, single-use PKCE S256 flow when GitHub login is configured.
+      security: []
+      parameters:
+        - { name: next, in: query, schema: { type: string }, description: Optional relative admin page after sign-in }
+      responses:
+        "302": { description: Redirect to GitHub with a flow-binding cookie }
+        "404": { description: GitHub sign-in is not configured }
+        "429": { description: Login rate limit }
+        "503": { description: Too many sign-ins in progress }
+  /admin/auth/github/callback:
+    get:
+      summary: Finish GitHub sign-in
+      description: The query contains short-lived OAuth parameters; proxies must not log it.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "303": { description: Session created; redirect to the pending page or admin UI }
+        "401": { description: Invalid state or provider failure }
+        "403": { description: The account cannot start a session }
+        "404": { description: GitHub sign-in is not configured }
+        "503": { description: Account registration is unavailable }
+  /admin/account/pending:
+    get:
+      summary: Pending or denied account status
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Restricted account status page }
+        "303": { description: Session is invalid or is not a pending session }
   /admin/logout:
     post:
       summary: Destroy the admin UI session
@@ -592,6 +627,8 @@ components:
         scopes:
           type: array
           items: { type: string }
+        account_id: { type: string, description: Account principal for a personal token }
+        account_name: { type: string, description: Current account display name for a personal token }
     EntriesPage:
       type: object
       properties:

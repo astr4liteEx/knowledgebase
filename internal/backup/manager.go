@@ -210,8 +210,8 @@ func (m *Manager) run(ctx context.Context, trigger string, actor store.Actor, st
 	} else {
 		m.log.Error("backup hook failed", "name", info.Name, "error", result.Error)
 		m.recordHook(ctx, run, &store.AuditEntry{
-			ActorID: actor.ID, ActorName: actor.Name, Action: "backup.hook",
-			Target: info.Name, Detail: auditDetail(run),
+			ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
+			Action: "backup.hook", Target: info.Name, Detail: auditDetail(run),
 		})
 	}
 	return run
@@ -253,7 +253,10 @@ func (m *Manager) record(ctx context.Context, run store.BackupRun, actor store.A
 	if run.Status != store.BackupOK {
 		action, target = "backup.fail", run.Dir
 	}
-	audit := &store.AuditEntry{ActorID: actor.ID, ActorName: actor.Name, Action: action, Target: target, Detail: auditDetail(run)}
+	audit := &store.AuditEntry{
+		ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
+		Action: action, Target: target, Detail: auditDetail(run),
+	}
 	if err := m.store.RecordBackup(context.WithoutCancel(ctx), run, audit); err != nil {
 		m.log.Error("record backup status", "error", err)
 	}

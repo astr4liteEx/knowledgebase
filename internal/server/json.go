@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -73,7 +74,10 @@ func (s *Server) writeStoreError(w http.ResponseWriter, r *http.Request, err err
 	case errors.Is(err, store.ErrAuth):
 		writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "authentication failed", nil)
 	default:
-		s.log.Error("request failed", "request_id", requestID(r), "method", r.Method, "path", r.URL.Path, "error", err)
+		// An error can contain untrusted data, including credentials. Keep its
+		// type for diagnosis without logging its message.
+		s.log.Error("request failed", "request_id", requestID(r), "method", logMethod(r.Method),
+			"path", logRoute(r), "error_type", fmt.Sprintf("%T", err))
 		writeError(w, r, http.StatusInternalServerError, api.CodeServer, "internal server error", nil)
 	}
 }

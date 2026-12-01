@@ -95,6 +95,13 @@ type BackupConfig struct {
 	After   string `yaml:"after"`
 }
 
+// GitHubConfig enables GitHub OAuth login. The client secret is read only
+// from the environment and is never part of the YAML or settings API.
+type GitHubConfig struct {
+	ClientID     string `yaml:"client_id"`
+	ClientSecret string `yaml:"-"`
+}
+
 // Config is the process configuration. Application settings editable in the
 // admin UI live in the database; these are process settings and need a
 // restart after a change. The backup and checks sections are the file layer
@@ -107,6 +114,7 @@ type Config struct {
 	Limits  LimitsConfig `yaml:"limits"`
 	Checks  ChecksConfig `yaml:"checks"`
 	Backup  BackupConfig `yaml:"backup"`
+	GitHub  GitHubConfig `yaml:"github"`
 
 	// Sources records which layer set each dotted key; a missing key is the
 	// built-in default.
@@ -183,6 +191,8 @@ func LoadConfig(path string) (Config, error) {
 	setIf("KB_DATA_DIR", "data_dir", &cfg.DataDir)
 	setIf("KB_LOG_LEVEL", "log.level", &cfg.Log.Level)
 	setIf("KB_LOG_FORMAT", "log.format", &cfg.Log.Format)
+	setIf("KB_GITHUB_CLIENT_ID", "github.client_id", &cfg.GitHub.ClientID)
+	cfg.GitHub.ClientSecret = os.Getenv("KB_GITHUB_CLIENT_SECRET")
 	if value := os.Getenv("KB_CHECKS_DISABLED"); value != "" {
 		disabled, err := strconv.ParseBool(value)
 		if err != nil {
@@ -224,7 +234,7 @@ func decodeConfig(data []byte, cfg *Config) ([]string, error) {
 	}
 	known := map[string]bool{
 		"listen": true, "base_url": true, "data_dir": true,
-		"log": true, "limits": true, "checks": true, "backup": true,
+		"log": true, "limits": true, "checks": true, "backup": true, "github": true,
 	}
 	filtered := make([]*yaml.Node, 0, len(root.Content))
 	for i := 0; i+1 < len(root.Content); i += 2 {
@@ -288,6 +298,20 @@ func (c Config) Validate() error {
 		u, err := url.Parse(c.BaseURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("base_url %q must be an absolute http or https URL", c.BaseURL)
+		}
+	}
+	if c.GitHub.ClientID != "" || c.GitHub.ClientSecret != "" {
+		if c.GitHub.ClientID == "" || c.GitHub.ClientSecret == "" {
+			return fmt.Errorf("GitHub login needs both github.client_id and KB_GITHUB_CLIENT_SECRET")
+		}
+		u, err := url.Parse(c.BaseURL)
+		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+			return fmt.Errorf("GitHub login needs an absolute base_url without a path, query or fragment")
+		}
+		ip := net.ParseIP(u.Hostname())
+		loopback := strings.EqualFold(u.Hostname(), "localhost") || (ip != nil && ip.IsLoopback())
+		if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
+			return fmt.Errorf("GitHub login requires HTTPS except on loopback")
 		}
 	}
 	switch c.Log.Level {
@@ -363,6 +387,7 @@ func (c Config) ProcessItems() []settings.Item {
 		item("data_dir", "Data directory", c.DataDir, defaults.DataDir, settings.KindPath, ""),
 		item("log.level", "Log level", c.Log.Level, defaults.Log.Level, settings.KindString, ""),
 		item("log.format", "Log format", c.Log.Format, defaults.Log.Format, settings.KindString, ""),
+		item("github.client_id", "GitHub OAuth client ID", c.GitHub.ClientID, "", settings.KindString, "GitHub login is available when the client ID and secret are configured."),
 		item("limits.request_body", "Request body limit", strconv.FormatInt(int64(c.Limits.RequestBody), 10),
 			strconv.FormatInt(int64(defaults.Limits.RequestBody), 10), settings.KindSize, "The largest API request, including an import upload."),
 		after,

@@ -106,6 +106,15 @@ A change that is `blocked` or `failed` cannot be approved without `force`. A
 current state directly to `applied`; its policy checks run afterwards (see
 below).
 
+When `review.four_eyes` is enabled, the reviewer must be a different
+principal from the author. An account and all of its personal tokens share
+one principal; service tokens are independent principals. The setting is off
+by default. Apply-when-ready is unavailable while it is enabled. A deferred
+approval is cancelled if the reviewer loses review permission, its token is
+revoked, or the setting requires another reviewer before apply; the change
+remains ready for a fresh decision. The existing admin import is an audited
+exception, not independent review.
+
 ## Structural validation
 
 The server runs structural validation at three points: on creation, before

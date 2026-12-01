@@ -23,7 +23,7 @@ and the work is committed.
 | 12 | [Match, render and pipeline integration](12-match-render.md) | 03, 10, 11 | **done** |
 | 13 | [Packaging, CI, release and docs](13-packaging-release.md) | 07, 08, 11, 12 | **done** |
 | 14 | [Hardening and v0.1 release](14-hardening.md) | 15–18 | todo |
-| 15 | [GitHub accounts and access](15-github-accounts.md) | 13 | todo |
+| 15 | [GitHub accounts and access](15-github-accounts.md) | 13 | **in-progress** |
 | 16 | [Live updates and sync watch](16-live-updates.md) | 15 | todo |
 | 17 | [AI-assisted entry drafting](17-ai-entry-drafting.md) | 15 | todo |
 | 18 | [Local MCP integration](18-local-mcp.md) | 15, 17 | todo |

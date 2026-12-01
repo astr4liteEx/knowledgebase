@@ -138,6 +138,31 @@ func TestRestoreDrill(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "source")
 	initWithEntries(t, cfg, source, 25)
 
+	ctx := context.Background()
+	sourceStore, err := store.Open(filepath.Join(source, "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := sourceStore.RegisterGitHubAccount(ctx, 12345, "restore-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sourceStore.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, true, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	personal, personalMeta, err := sourceStore.CreatePersonalToken(ctx, account.ID, "restore-personal",
+		[]string{store.ScopeRead, store.ScopeReview}, store.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, serviceMeta, err := sourceStore.CreateToken(ctx, "restore-service", "client", nil, store.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sourceStore.Close(); err != nil {
+		t.Fatal(err)
+	}
+
 	code, stdout, stderr := call("backup", "now", "--config", cfg, "--data", source)
 	if code != 0 {
 		t.Fatalf("backup now = %d: %s", code, stderr)
@@ -164,8 +189,21 @@ func TestRestoreDrill(t *testing.T) {
 		t.Fatalf("restore summary = %q", stdout)
 	}
 
-	ctx := context.Background()
 	a, b := readOnly(t, source), readOnly(t, target)
+	restoredAccount, err := b.Account(ctx, account.ID)
+	if err != nil || restoredAccount.State != store.AccountActive || restoredAccount.Role != store.RoleReviewer || !restoredAccount.Force {
+		t.Fatalf("restored account grants = %#v, %v", restoredAccount, err)
+	}
+	personalToken, err := b.AuthenticateToken(ctx, personal)
+	if err != nil || personalToken.ID != personalMeta.ID || personalToken.PrincipalID() != account.ID ||
+		!personalToken.HasScope(store.ScopeReview) {
+		t.Fatalf("restored personal token = %#v, %v", personalToken, err)
+	}
+	serviceToken, err := b.AuthenticateToken(ctx, service)
+	if err != nil || serviceToken.ID != serviceMeta.ID || serviceToken.AccountID != "" ||
+		!serviceToken.HasScope(store.ScopePropose) {
+		t.Fatalf("restored service token = %#v, %v", serviceToken, err)
+	}
 	ca, _ := a.Counts(ctx)
 	cb, _ := b.Counts(ctx)
 	if ca.Entries != cb.Entries || ca.Types != cb.Types || ca.Keys != cb.Keys || ca.Changes != cb.Changes || ca.Cursor != cb.Cursor {

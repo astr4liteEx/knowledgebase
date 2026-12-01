@@ -1,0 +1,60 @@
+{{define "account"}}{{template "head" .}}{{with .Data}}
+<section class="widget" aria-labelledby="w-account">
+  <div class="widget-header"><h1 id="w-account">Account</h1></div>
+  <div class="widget-content">
+    <dl class="kv"><dt>Name</dt><dd>{{.Account.Name}}</dd><dt>GitHub</dt><dd>{{.Account.GitHubLogin}}</dd><dt>Role</dt><dd>{{.Account.Role}}</dd></dl>
+  </div>
+</section>
+<div class="layout-split">
+  <section class="widget" aria-labelledby="w-personal-tokens">
+    <div class="widget-header"><h2 id="w-personal-tokens">Personal tokens</h2></div>
+    <div class="widget-content">
+      {{if .Tokens}}<ul class="item-list separated">{{range .Tokens}}<li>
+        <span class="item-title">{{.Name}}</span>
+        <div class="meta"><span>{{.Prefix}}…</span><span>{{if .RevokedAt}}revoked{{else if .Disabled}}disabled{{else}}active{{end}}</span></div>
+        {{if not .RevokedAt}}<form method="post" action="/admin/account/tokens/{{.ID}}/revoke">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+          {{template "account_offsets" $.Data}}
+          <button class="small danger" type="submit">Revoke</button>
+        </form>{{end}}
+      </li>{{end}}</ul>{{else}}<p class="muted">{{if .TokenPages.HasPrev}}No personal tokens on this page.{{else}}No personal tokens.{{end}}</p>{{end}}
+      {{if or .TokenPages.HasPrev .TokenPages.HasNext}}<nav aria-label="Personal token pages">{{template "account_pagination" .TokenPages}}</nav>{{end}}
+    </div>
+  </section>
+  <section class="widget" aria-labelledby="w-register-token">
+    <div class="widget-header"><h2 id="w-register-token">Register a personal token</h2></div>
+    <div class="widget-content">
+      <p class="help">Generate a random kb token locally and save it securely before registering it. It will not be displayed or recoverable here. Select only the scopes needed.</p>
+      <form method="post" action="/admin/account/tokens" class="stack">
+        <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+        {{template "account_offsets" .}}
+        <div class="field required"><label for="personal-name">Name</label><input id="personal-name" name="name" required maxlength="100"></div>
+        <div class="field required"><label for="personal-token">Generated token</label><input id="personal-token" name="token" type="password" required autocomplete="off"></div>
+        <fieldset><legend>Scopes</legend>{{range .Account.Scopes}}<div class="checkline"><input id="scope-{{.}}" name="scope" type="checkbox" value="{{.}}"><label for="scope-{{.}}">{{.}}</label></div>{{end}}</fieldset>
+        <button class="primary" type="submit">Register token</button>
+      </form>
+    </div>
+  </section>
+</div>
+<section class="widget" aria-labelledby="w-sessions">
+  <div class="widget-header"><h2 id="w-sessions">GitHub sessions</h2></div>
+  <div class="widget-content">
+    {{if .Sessions}}<ul class="item-list separated">{{range .Sessions}}<li>
+      <div class="meta"><span>Started {{.CreatedAt | shorttime}}</span><span>Last active {{.LastSeenAt | shorttime}}</span>{{if eq .ID $.Data.CurrentSession}}<span>current session</span>{{end}}</div>
+      <form method="post" action="/admin/account/sessions/{{.ID}}/revoke">
+        <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
+        {{template "account_offsets" $.Data}}
+        <button class="small danger" type="submit">Log out session</button>
+      </form>
+    </li>{{end}}</ul>{{else}}<p class="muted">{{if .SessionPages.HasPrev}}No sessions on this page.{{else}}No sessions.{{end}}</p>{{end}}
+    {{if or .SessionPages.HasPrev .SessionPages.HasNext}}<nav aria-label="Session pages">{{template "account_pagination" .SessionPages}}</nav>{{end}}
+  </div>
+</section>
+{{end}}{{template "foot" .}}{{end}}
+{{define "account_offsets"}}<input type="hidden" name="token_offset" value="{{.TokenOffset}}"><input type="hidden" name="session_offset" value="{{.SessionOffset}}">{{end}}
+{{define "account_pagination"}}<div class="pagination">
+  {{if .HasPrev}}<a class="button small" href="{{.PrevQuery}}">← Previous</a>{{end}}
+  <span class="muted small">page {{.Page}}</span>
+  <span class="spacer"></span>
+  {{if .HasNext}}<a class="button small" href="{{.NextQuery}}">Next →</a>{{end}}
+</div>{{end}}

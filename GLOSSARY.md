@@ -121,7 +121,7 @@ The client-side view of the entries touched by the client's own open changes, sh
 _Avoid_: draft cache, local branch
 
 **Force**:
-Applying a change without policy checks passing. Structural validation always runs, the token needs the `force` scope and the reason is recorded. Policy checks still run afterwards and their problems are attached.
+Applying a change without policy checks passing. Structural validation always runs, the principal needs the `force` scope and the reason is recorded. Policy checks still run afterwards and their problems are attached.
 _Avoid_: bypass, override, admin merge
 
 **Structural validation**:
@@ -145,11 +145,11 @@ One step of a check set. Checks in a stage run together; later stages wait when 
 _Avoid_: phase, step
 
 **Approval**:
-An admin's decision that a ready change may apply.
+A reviewer's decision that a ready change may apply.
 _Avoid_: merge, sign-off
 
 **Apply when ready**:
-An approval given when an admin submits a change from the admin UI: the server applies the change as soon as its checks make it ready. A blocked or failed change still waits for a decision.
+An approval given by a reviewer when submitting a change from the UI: the server applies the change as soon as its checks make it ready, provided the reviewer still has access and four-eyes permits it. A blocked or failed change still waits for a decision.
 _Avoid_: auto-approve, auto-merge
 
 **Rejection**:
@@ -187,20 +187,28 @@ _Avoid_: sequence number, watermark
 _Avoid_: lookup (one exact query), correlate (the general idea)
 
 **Token**:
-A bearer credential for the API, with a name, a role and scopes. The server stores only a hash; the token is shown once.
+A bearer credential for the API, with a name, a role and scopes. A service token is an independent principal; a personal token acts for an account and is bounded by its current grants. The server stores only a hash.
 _Avoid_: password, API key, secret (a secret is content the secrets check finds)
 
 **Scope**:
-A permission a token carries: `read`, `propose`, `review`, `admin`, `force`.
+A permission a principal or token carries: `read`, `propose`, `review`, `admin`, `force`.
 _Avoid_: role (a role bundles scopes), permission (the general idea)
 
 **Client**:
 A token with read and propose scopes, or the person or program using one.
-_Avoid_: consumer; in the current implementation there are no user accounts.
+_Avoid_: consumer
 
 **Admin**:
-A token with review, admin and force scopes, or the person using one.
+A principal with the `admin` scope, or the person using it. An account's `force` grant is separate from its admin role.
 _Avoid_: operator, root
+
+**Account**:
+A person identified by a verified GitHub identity. Only an admin-approved, active account may use the knowledge base; its role controls access. Service tokens are not accounts.
+_Avoid_: token, tenant
+
+**Principal**:
+The account or service-token identity on whose authority an action is performed.
+_Avoid_: credential (a credential authenticates a principal)
 
 **Backup**:
 A SQLite snapshot written with `VACUUM INTO`, verified with `PRAGMA integrity_check`, hashed into a SHA-256 sidecar and kept under a retention policy.
@@ -265,14 +273,6 @@ _Avoid_: card, box, panel (in prose about the admin UI)
 ## Planned collaboration terms
 
 These terms describe proposed work, not features already implemented.
-
-**Account**:
-A person identified by a verified GitHub identity. Only an admin-approved, active account may use the knowledge base; its role controls access. Service tokens are not accounts.
-_Avoid_: token, tenant
-
-**Principal**:
-The account or service-token identity on whose authority an action is performed.
-_Avoid_: credential (a credential authenticates a principal)
 
 **Live invalidation**:
 A signal that prompts a client to re-read authoritative state after it may have changed. It carries no entry content and is not a source of truth.

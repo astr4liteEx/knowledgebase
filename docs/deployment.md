@@ -120,9 +120,81 @@ Environment variables:
 | `KB_CHECKS_DISABLED` | `false` | Record skipped checks instead of running policy checks |
 | `KB_ADMIN_TOKEN` | empty | Bootstrap admin token, first start only |
 | `KB_ADMIN_TOKEN_FILE` | empty | File holding the bootstrap token |
+| `KB_GITHUB_CLIENT_ID` | empty | GitHub OAuth App client ID; alternatively set `github.client_id` in YAML |
+| `KB_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App client secret; environment only |
 
 The server reads no other environment variable; checkers only receive what
 their definition names in `config.env` or `config.env_from`.
+
+## GitHub sign-in and account approval
+
+GitHub sign-in is optional. To enable it:
+
+1. Register a dedicated **OAuth App** on GitHub.com, not an OIDC client.
+   Set its callback to exactly
+   `https://kb.example.test/admin/auth/github/callback`, substituting your
+   public server URL. Disable callback wildcard matching.
+2. Set `KB_BASE_URL` to that public HTTPS origin, without a path, query or
+   fragment. HTTP is accepted only for loopback development. Set
+   `KB_GITHUB_CLIENT_ID` and `KB_GITHUB_CLIENT_SECRET` in the server's
+   environment and restart. Compose passes both through from `.env`; keep
+   `.env` private. The secret is not a YAML or settings value.
+3. Sign in as an existing admin using the independent bootstrap token.
+   Each user signs in with GitHub, then waits on the pending page. In
+   **Accounts**, approve the intended role. The user must sign in again;
+   approving a request does not turn its pending session into an active one.
+   If access changes during sign-in, retry the sign-in.
+4. Viewer can read; contributor can also submit changes; reviewer can also
+   decide changes; admin can also manage configuration and accounts. `force`
+   is a separate grant, including for an admin account. Disable or deny
+   unwanted accounts and review access periodically.
+
+The server requests unscoped GitHub identity access and rejects a returned
+token carrying broader scopes. GitHub can reuse earlier grants for an OAuth
+App, so use a dedicated app; if a user has previously granted it broader
+permissions, they may need to revoke that authorization in GitHub before
+signing in again. kb keys accounts by GitHub's numeric user ID, not login
+name, email or organization membership. The GitHub token is transient and
+is not a kb API token.
+
+An active account can register a personal API token from its **Account**
+page. Generate it locally with a cryptographically secure source, save it
+before registration, and select only the required scopes. For example, this
+creates a new mode-0600 file without printing the token:
+
+```sh
+install -d -m 700 "$HOME/.config/kb"
+python3 -c 'import os,secrets,sys; fd=os.open(sys.argv[1],os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.write(fd,("kb_"+secrets.token_hex(4)+"_"+secrets.token_urlsafe(32)+"\n").encode()); os.close(fd)' "$HOME/.config/kb/personal-token"
+```
+
+Paste the value from the protected file into the password field on the
+account page; it is not shown again by the server. Use the same file with
+`kb server login --token-file "$HOME/.config/kb/personal-token"`. Personal
+tokens never gain scopes their account lacks, and a role reduction takes
+effect on the next request. Disabling an account revokes its personal tokens;
+re-enabling it does not restore them. The account, personal-token and session
+lists have pagination controls for reaching older records.
+
+Service tokens are independent automation principals, including those created
+by admins. Disabling an account does **not** revoke service tokens it created.
+Keep track of their custodians and revoke them separately. An admin who can
+manage accounts, credentials and settings is trusted; four-eyes is not a
+defense against a malicious admin creating another principal or changing the
+setting.
+
+Enable **Require another reviewer** (`review.four_eyes`) in Settings when a
+principal must not approve or force its own change. It is off by default.
+Personal tokens share the account's principal. Apply-when-ready is unavailable
+while enabled. Admin imports remain a separately audited exception, not
+independent review.
+
+Keep a recovery admin service token outside GitHub. The server refuses to
+revoke the last independent admin token. During a GitHub outage, new GitHub
+sign-ins fail; existing valid sessions and the recovery token still work.
+Request logs use route patterns and omit path parameters and queries, but
+configure every reverse proxy to omit the query string on
+`/admin/auth/github/callback` too: it contains a short-lived OAuth code and
+state.
 
 ## Network and TLS
 

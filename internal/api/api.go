@@ -54,9 +54,11 @@ type ErrorResponse struct {
 
 // MeResponse describes the authenticated token.
 type MeResponse struct {
-	Name   string   `json:"name"`
-	Role   string   `json:"role"`
-	Scopes []string `json:"scopes"`
+	Name        string   `json:"name"`
+	Role        string   `json:"role"`
+	Scopes      []string `json:"scopes"`
+	AccountID   string   `json:"account_id,omitempty"`
+	AccountName string   `json:"account_name,omitempty"`
 }
 
 // EntriesResponse is one page of entry records.
@@ -271,6 +273,7 @@ type TokenView struct {
 	Role       string   `json:"role"`
 	Scopes     []string `json:"scopes"`
 	Prefix     string   `json:"prefix"`
+	AccountID  string   `json:"account_id,omitempty"`
 	CreatedAt  string   `json:"created_at"`
 	LastUsedAt string   `json:"last_used_at,omitempty"`
 	Disabled   bool     `json:"disabled"`
@@ -435,14 +438,15 @@ type ImportResponse struct {
 
 // AuditView is one audit row.
 type AuditView struct {
-	ID        int64  `json:"id"`
-	Time      string `json:"time"`
-	ActorID   string `json:"actor_id"`
-	ActorName string `json:"actor_name"`
-	Action    string `json:"action"`
-	Target    string `json:"target"`
-	Detail    string `json:"detail"`
-	RequestID string `json:"request_id,omitempty"`
+	ID           int64  `json:"id"`
+	Time         string `json:"time"`
+	ActorID      string `json:"actor_id"`
+	ActorName    string `json:"actor_name"`
+	CredentialID string `json:"credential_id,omitempty"`
+	Action       string `json:"action"`
+	Target       string `json:"target"`
+	Detail       string `json:"detail"`
+	RequestID    string `json:"request_id,omitempty"`
 }
 
 // AuditResponse lists audit rows.

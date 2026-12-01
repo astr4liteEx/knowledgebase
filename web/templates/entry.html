@@ -7,8 +7,8 @@
     <div class="meta mt-xxs"><span>{{template "tags" .Entry.Tags}}</span><span>rev {{.Entry.Rev | truncate 22}}</span><span>updated {{.Entry.UpdatedAt | shorttime}}</span></div>
   </div>
   <div class="actions">
-    {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/{{.Entry.ID}}/edit">Edit</a>{{end}}
-    {{if $.CanAdmin}}<a class="button danger" href="/admin/entries/{{.Entry.ID}}/remove">Remove…</a>{{end}}
+    {{if $.CanPropose}}<a class="button primary" href="/admin/entries/{{.Entry.ID}}/edit">Edit</a>{{end}}
+    {{if $.CanPropose}}<a class="button danger" href="/admin/entries/{{.Entry.ID}}/remove">Remove…</a>{{end}}
     <a class="button" href="/admin/changelog?entry={{.Entry.ID}}">Changelog</a>
   </div>
 </div>

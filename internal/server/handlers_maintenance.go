@@ -270,8 +270,9 @@ func (s *Server) serveBackup(w http.ResponseWriter, r *http.Request, name string
 		notFound()
 		return
 	}
+	actor := s.actor(r)
 	_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
-		ActorID: s.actor(r).ID, ActorName: s.actor(r).Name, Action: "backup.download",
+		ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID, Action: "backup.download",
 		Target: info.Name, RequestID: requestID(r),
 	})
 	extendWriteDeadline(w, transferWriteDeadline)
@@ -317,8 +318,9 @@ func (s *Server) serveExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	detail, _ := json.Marshal(map[string]any{"cursor": header.Cursor, "counts": header.Counts})
+	actor := s.actor(r)
 	_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
-		ActorID: s.actor(r).ID, ActorName: s.actor(r).Name, Action: "export",
+		ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID, Action: "export",
 		Target: header.ExportedAt, Detail: string(detail), RequestID: requestID(r),
 	})
 }

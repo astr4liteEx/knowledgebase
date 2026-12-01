@@ -9,6 +9,8 @@ services:
     environment:
       KB_BASE_URL: ${KB_BASE_URL:-http://localhost:8080}
       KB_ADMIN_TOKEN: ${KB_ADMIN_TOKEN:?set KB_ADMIN_TOKEN in .env}
+      KB_GITHUB_CLIENT_ID: ${KB_GITHUB_CLIENT_ID:-}
+      KB_GITHUB_CLIENT_SECRET: ${KB_GITHUB_CLIENT_SECRET:-}
       KB_LOG_FORMAT: json
     volumes:
       - kb-data:/data

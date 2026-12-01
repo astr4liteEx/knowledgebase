@@ -109,6 +109,18 @@
       "value": "baseline"
     },
     {
+      "default": "false",
+      "description": "Prevent a principal from approving or forcing its own change. Admin imports remain a separate audited exception.",
+      "editable": true,
+      "group": "review",
+      "key": "review.four_eyes",
+      "kind": "bool",
+      "scope": "application",
+      "source": "default",
+      "title": "Require another reviewer",
+      "value": "false"
+    },
+    {
       "default": "kb",
       "description": "Fixed in v1.",
       "editable": false,
@@ -181,6 +193,18 @@
       "value": "text"
     },
     {
+      "description": "GitHub login is available when the client ID and secret are configured.",
+      "editable": false,
+      "group": "server",
+      "key": "github.client_id",
+      "kind": "string",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "GitHub OAuth client ID",
+      "value": ""
+    },
+    {
       "default": "33554432",
       "description": "The largest API request, including an import upload.",
       "editable": false,
@@ -233,10 +257,12 @@
     "checks.timeout": "120s",
     "checks.workers": "2",
     "data_dir": "@data",
+    "github.client_id": "",
     "limits.request_body": "33554432",
     "listen": "127.0.0.1:0",
     "log.format": "text",
     "log.level": "info",
+    "review.four_eyes": "false",
     "site_name": "kb"
   }
 }

@@ -139,11 +139,11 @@
     <section class="widget" aria-labelledby="w-submit">
       <div class="widget-header"><h2 id="w-submit">Submit</h2></div>
       <div class="widget-content">
-        <div class="checkline">
+        {{if $.CanApplyWhenReady}}<div class="checkline">
           <input id="apply" type="checkbox" name="apply" value="1" {{if .ApplyIfChecks}}checked{{end}}>
           <label for="apply">Apply automatically if checks pass</label>
         </div>
-        <p class="help help-indent">Without this, the change goes to the review queue. Policy checks still run first.</p>
+        <p class="help help-indent">Without this, the change goes to the review queue. Policy checks still run first.</p>{{end}}
         <div class="actions mt"><button class="primary" type="submit">Submit for review</button></div>
       </div>
     </section>

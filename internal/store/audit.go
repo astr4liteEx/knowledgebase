@@ -11,20 +11,22 @@ import (
 
 // Actor is the token or admin who caused an audited write.
 type Actor struct {
-	ID   string
-	Name string
+	ID           string
+	Name         string
+	CredentialID string
 }
 
 // AuditEntry is one append-only security or configuration event.
 type AuditEntry struct {
-	ID        int64
-	Time      string
-	ActorID   string
-	ActorName string
-	Action    string
-	Target    string
-	Detail    string
-	RequestID string
+	ID           int64
+	Time         string
+	ActorID      string
+	ActorName    string
+	CredentialID string
+	Action       string
+	Target       string
+	Detail       string
+	RequestID    string
 }
 
 // AuditList returns audit rows newest first.
@@ -39,7 +41,7 @@ func (s *Store) AuditList(ctx context.Context, limit, offset int) ([]AuditEntry,
 		offset = 0
 	}
 	rows, err := s.read.QueryContext(ctx, `
-		SELECT id, time, actor_id, actor_name, action, target, detail, request_id
+		SELECT id, time, actor_id, actor_name, action, target, detail, request_id, credential_id
 		FROM audit ORDER BY id DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
@@ -49,7 +51,7 @@ func (s *Store) AuditList(ctx context.Context, limit, offset int) ([]AuditEntry,
 	for rows.Next() {
 		var entry AuditEntry
 		if err := rows.Scan(&entry.ID, &entry.Time, &entry.ActorID, &entry.ActorName,
-			&entry.Action, &entry.Target, &entry.Detail, &entry.RequestID); err != nil {
+			&entry.Action, &entry.Target, &entry.Detail, &entry.RequestID, &entry.CredentialID); err != nil {
 			return nil, err
 		}
 		out = append(out, entry)
@@ -71,9 +73,9 @@ func appendAudit(ctx context.Context, db dbtx, entry AuditEntry, now string) err
 		entry.Time = now
 	}
 	_, err := db.ExecContext(ctx, `
-		INSERT INTO audit (time, actor_id, actor_name, action, target, detail, request_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		entry.Time, entry.ActorID, entry.ActorName, entry.Action, entry.Target, entry.Detail, entry.RequestID)
+		INSERT INTO audit (time, actor_id, actor_name, action, target, detail, request_id, credential_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		entry.Time, entry.ActorID, entry.ActorName, entry.Action, entry.Target, entry.Detail, entry.RequestID, entry.CredentialID)
 	return err
 }
 
@@ -163,7 +165,7 @@ func (s *Store) UpdateSettings(ctx context.Context, changes map[string]*string, 
 				return err
 			}
 			if err := appendAudit(ctx, conn, AuditEntry{
-				Time: now, ActorID: actor.ID, ActorName: actor.Name,
+				Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 				Action: action, Target: key, Detail: string(detail),
 			}, now); err != nil {
 				return err

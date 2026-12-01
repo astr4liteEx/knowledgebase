@@ -37,7 +37,8 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "credential_id": { "type": "string", "minLength": 1 }
       },
       "required": ["id", "name"],
       "additionalProperties": true

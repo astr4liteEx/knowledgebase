@@ -85,6 +85,8 @@ KB_IMAGE=ghcr.io/astr4liteex/kb:${version}
 KB_BASE_URL=http://localhost:8080
 KB_PORT=8080
 KB_ADMIN_TOKEN=
+KB_GITHUB_CLIENT_ID=
+KB_GITHUB_CLIENT_SECRET=
 EOF
 	(
 		cd "$build"

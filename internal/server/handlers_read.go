@@ -51,7 +51,10 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "missing token", nil)
 		return
 	}
-	writeJSON(w, http.StatusOK, api.MeResponse{Name: token.Name, Role: token.Role, Scopes: token.Scopes})
+	writeJSON(w, http.StatusOK, api.MeResponse{
+		Name: token.Name, Role: token.Role, Scopes: token.Scopes,
+		AccountID: token.AccountID, AccountName: token.PrincipalName,
+	})
 }
 
 func (s *Server) handleEntries(w http.ResponseWriter, r *http.Request) {

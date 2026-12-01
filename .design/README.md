@@ -5,11 +5,11 @@ says what the system is and why. The implementation order and acceptance
 criteria are in [`.build/`](../.build/README.md); the hard-to-reverse choices
 are also recorded as short ADRs in [`docs/adr/`](../docs/adr/).
 
-The original documents describe the implemented baseline. The owner-requested
-additions in [19 — Collaboration and assistance](19-collaboration-and-assistance.md)
-are **planned, not implemented**. Proposed ADRs 0014–0018 record how they
-would revise the baseline; the implementing steps must resolve those ADRs
-and update the affected baseline documents as they ship.
+The original documents describe the implemented baseline. GitHub accounts are
+in progress under step 15 and ADR 0014; the other additions in
+[19 — Collaboration and assistance](19-collaboration-and-assistance.md)
+remain planned. The implementing steps must resolve their ADRs and update the
+affected baseline documents as they ship.
 
 A change to this design needs a new or amended ADR. A change to the build
 order needs an edit to the relevant `.build` step, not a rewrite here.
@@ -23,7 +23,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Data model | Entries are typed by declarative, admin-editable types with fields, keys, links, renderers and emits. [ADR 0002](../docs/adr/0002-typed-entries.md) |
 | Writes | Every entry mutation is an atomic change; types, keys, checks and settings are audited admin configuration writes. An import applies its entries as changes of at most 500 ops in one transaction, without policy checks. [ADR 0003](../docs/adr/0003-entry-writes-are-changes.md) |
 | Settings | Application settings (backup schedule, check defaults) live in the database over the configuration file; process settings come from the file, environment and flags. The UI and API name each value's source. |
-| Review | Admin approves or rejects a change. No in-place amendment in v1. |
+| Review | A reviewer approves or rejects a change; optional four-eyes forbids self-review. No in-place amendment in v1. |
 | Force | Force requires the `force` scope and a reason; it skips policy checks, never structural validation. Policy checks still run after apply and their problems are attached. [ADR 0007](../docs/adr/0007-force-never-bypasses-structure.md) |
 | Checks | Structural validation is built in; policy checks are staged builtin, command and HTTP checks, configured per type. themis is the first command preset. [ADR 0004](../docs/adr/0004-checks-are-staged-and-external.md) |
 | Admin UI | Server-rendered Go templates plus vendored htmx; no SPA or Node toolchain. [ADR 0005](../docs/adr/0005-admin-ui-is-server-rendered.md) It looks like Glance: vendored JetBrains Mono, dark by default with a light toggle, titled widgets in columns; the CSS is kb's own. [ADR 0013](../docs/adr/0013-admin-ui-follows-glance-look.md) |
@@ -31,9 +31,9 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
 | Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
-| Deployment | One server process/container on a tailnet, token auth, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
+| Deployment | One server process/container on a tailnet, bearer-token API and optional GitHub account login, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
 | Release | Tags are `v0.1.0`; the version in binaries, archives and images is `0.1.0`. [ADR 0012](../docs/adr/0012-release-version-has-no-v-prefix.md) |
-| Planned additions | GitHub-approved accounts, live updates, AI-assisted proposals and MCP; review, search and other additions follow. [Planned design](19-collaboration-and-assistance.md); ADRs 0014–0018 are proposed, not implemented. |
+| Collaboration | GitHub-approved accounts are in progress; live updates, AI-assisted proposals, MCP and later additions remain planned. [Design](19-collaboration-and-assistance.md); ADR 0014 is accepted, ADRs 0015–0018 are proposed. |
 
 ## Reading order
 
@@ -99,6 +99,6 @@ reads (the SQLite cache, `kb sync`, read-through, `--offline`,
 and diff, and the pending overlay), its pipeline commands (`kb match`,
 `kb render`, the navi and Arsenal documents and the Nessus-to-rpt pipeline),
 and packaging: the pinned themis, full and slim containers, compose, install
-and release scripts, CI, the demo seed, guides and tapes. Planned steps 15–18
-come next; step 14 remains the hardening and v0.1 conformance gate after
-them. Later work is listed separately in `.build/README.md`.
+and release scripts, CI, the demo seed, guides and tapes. Step 15 is in
+progress; steps 16–18 follow it. Step 14 remains the hardening and v0.1
+conformance gate after them. Later work is listed in `.build/README.md`.

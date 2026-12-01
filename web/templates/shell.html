@@ -21,17 +21,19 @@
     <nav class="nav" aria-label="Main">
       <a class="nav-item" href="/admin"{{if eq .Active "dashboard"}} aria-current="page"{{end}}>Dashboard</a>
       <a class="nav-item" href="/admin/entries"{{if eq .Active "entries"}} aria-current="page"{{end}}>Entries</a>
-      <a class="nav-item" href="/admin/review"{{if eq .Active "review"}} aria-current="page"{{end}}>Review{{if .ReviewCount}} <span class="nav-count">{{.ReviewCount}}</span>{{end}}</a>
+      {{if .CanReview}}<a class="nav-item" href="/admin/review"{{if eq .Active "review"}} aria-current="page"{{end}}>Review{{if .ReviewCount}} <span class="nav-count">{{.ReviewCount}}</span>{{end}}</a>{{end}}
       {{if .CanAdmin}}<a class="nav-item" href="/admin/types"{{if eq .Active "types"}} aria-current="page"{{end}}>Types</a>{{end}}
       {{if .CanAdmin}}<a class="nav-item" href="/admin/keys"{{if eq .Active "keys"}} aria-current="page"{{end}}>Keys</a>{{end}}
-      <a class="nav-item" href="/admin/checks"{{if or (eq .Active "checks") (eq .Active "check-sets")}} aria-current="page"{{end}}>Checks</a>
+      {{if .CanReview}}<a class="nav-item" href="/admin/checks"{{if or (eq .Active "checks") (eq .Active "check-sets")}} aria-current="page"{{end}}>Checks</a>{{end}}
       <a class="nav-item" href="/admin/changelog"{{if eq .Active "changelog"}} aria-current="page"{{end}}>Changelog</a>
       {{if .CanAdmin}}<a class="nav-item" href="/admin/audit"{{if eq .Active "audit"}} aria-current="page"{{end}}>Audit</a>{{end}}
+      {{if .CanAdmin}}<a class="nav-item" href="/admin/accounts"{{if eq .Active "accounts"}} aria-current="page"{{end}}>Accounts</a>{{end}}
       {{if .CanAdmin}}<a class="nav-item" href="/admin/tokens"{{if eq .Active "tokens"}} aria-current="page"{{end}}>Tokens</a>{{end}}
       {{if .CanAdmin}}<a class="nav-item" href="/admin/settings"{{if eq .Active "settings"}} aria-current="page"{{end}}>Settings</a>{{end}}
+{{if .AccountSession}}      <a class="nav-item" href="/admin/account"{{if eq .Active "account"}} aria-current="page"{{end}}>Account</a>{{end}}
     </nav>
     <div class="header-tools">
-      {{if .CanReview}}
+      {{if .CanRead}}
       <form class="header-search" method="get" action="/admin/entries" role="search">
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         <label class="sr-only" for="global-search">Search entries</label>

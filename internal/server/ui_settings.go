@@ -98,6 +98,7 @@ type settingsData struct {
 	Server     []settings.Item
 	Backups    []settingField
 	Checks     []settingField
+	Review     []settingField
 	GlobalSet  settings.Item
 	After      settings.Item
 	Backup     *backup.Overview
@@ -147,6 +148,8 @@ func (s *Server) settingsData(ctx context.Context, submitted map[string]string, 
 			data.Backups = append(data.Backups, field(item))
 		case item.Group == "checks":
 			data.Checks = append(data.Checks, field(item))
+		case item.Group == "review":
+			data.Review = append(data.Review, field(item))
 		}
 	}
 	overview, err := s.backups.Overview(ctx)

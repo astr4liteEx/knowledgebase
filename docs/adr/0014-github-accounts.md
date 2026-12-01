@@ -1,6 +1,6 @@
 # 0014 — GitHub identities with admin-approved accounts
 
-Status: proposed; not implemented.
+Status: accepted; implementation in progress.
 
 ## Context
 
@@ -8,7 +8,7 @@ The current server authenticates named tokens, not people. The owner wants
 several people to use the web UI, to sign in with GitHub, and to have an
 admin approve new users. Existing clients and deployments depend on tokens.
 
-## Proposed decision
+## Decision
 
 Use the GitHub.com OAuth App authorization-code flow with PKCE S256 and
 session-bound, single-use state. Resolve the verified GitHub user to its
@@ -39,4 +39,4 @@ four-eyes policy for review and force. Details and tests are in
   role changes and revocation must take effect on sessions, tokens and streams.
 - This changes the original token-only identity decision and web permission
   matrix. Migrations, backup/restore, the threat model, operator docs and
-  historical authorship all need explicit tests before this ADR is accepted.
+  historical authorship all need explicit tests before step 15 is complete.

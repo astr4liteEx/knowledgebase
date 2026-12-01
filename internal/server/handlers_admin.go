@@ -133,12 +133,39 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeJSON(w, r, &req) {
 		return
 	}
+	if !canDelegateToken(tokenFrom(r.Context()), req.Role, req.Scopes) {
+		writeError(w, r, http.StatusForbidden, api.CodePermission, "cannot grant scopes you do not hold", nil)
+		return
+	}
 	plain, token, err := s.store.CreateToken(r.Context(), req.Name, req.Role, req.Scopes, s.actor(r))
 	if err != nil {
 		s.writeStoreError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, api.TokenCreateResponse{Token: plain, Meta: tokenView(token)})
+}
+
+// Account credentials cannot mint a service credential with broader scopes.
+// Legacy service tokens retain their existing administrative behaviour.
+func canDelegateToken(token *store.Token, role string, scopes []string) bool {
+	if token == nil {
+		return false
+	}
+	if token.AccountID == "" {
+		return true
+	}
+	switch role {
+	case "admin":
+		scopes = []string{store.ScopeRead, store.ScopePropose, store.ScopeReview, store.ScopeAdmin, store.ScopeForce}
+	case "client":
+		scopes = []string{store.ScopeRead, store.ScopePropose}
+	}
+	for _, scope := range scopes {
+		if !token.HasScope(scope) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) handleRevokeToken(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +196,8 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 	for _, entry := range entries {
 		out = append(out, api.AuditView{
 			ID: entry.ID, Time: entry.Time, ActorID: entry.ActorID, ActorName: entry.ActorName,
-			Action: entry.Action, Target: entry.Target, Detail: entry.Detail, RequestID: entry.RequestID,
+			CredentialID: entry.CredentialID,
+			Action:       entry.Action, Target: entry.Target, Detail: entry.Detail, RequestID: entry.RequestID,
 		})
 	}
 	writeJSON(w, http.StatusOK, api.AuditResponse{Entries: out})
@@ -179,14 +207,22 @@ func tokenView(token *store.Token) api.TokenView {
 	return api.TokenView{
 		ID: token.ID, Name: token.Name, Role: token.Role, Scopes: token.Scopes,
 		Prefix: token.Prefix, CreatedAt: token.CreatedAt, LastUsedAt: token.LastUsedAt,
-		Disabled: token.Disabled, RevokedAt: token.RevokedAt,
+		AccountID: token.AccountID,
+		Disabled:  token.Disabled, RevokedAt: token.RevokedAt,
 	}
 }
 
 func (s *Server) actor(r *http.Request) store.Actor {
-	token := tokenFrom(r.Context())
+	return actorOfToken(tokenFrom(r.Context()))
+}
+
+func actorOfToken(token *store.Token) store.Actor {
 	if token == nil {
 		return store.Actor{}
 	}
-	return store.Actor{ID: token.ID, Name: token.Name}
+	actor := store.Actor{ID: token.PrincipalID(), Name: token.ActorName()}
+	if token.AccountID != "" && token.ID != token.AccountID {
+		actor.CredentialID = token.ID
+	}
+	return actor
 }

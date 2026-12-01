@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/domain"
@@ -16,6 +17,9 @@ import (
 // ApplyOptions controls one apply. A zero Now uses the store clock.
 type ApplyOptions struct {
 	Now time.Time
+	// RevalidateReviewer checks a deferred approval's current permissions in
+	// the same transaction as apply. Ordinary review is authorized on request.
+	RevalidateReviewer bool
 }
 
 // ApplyResult is the committed change and its sync sequence.
@@ -74,6 +78,14 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 			}
 		}
 
+		if err := enforceFourEyes(ctx, conn, change); err != nil {
+			return err
+		}
+		if opts.RevalidateReviewer {
+			if err := revalidateReviewer(ctx, conn, change.Reviewer); err != nil {
+				return err
+			}
+		}
 		world, err := snapshot(ctx, conn)
 		if err != nil {
 			return err
@@ -111,6 +123,77 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 		return nil, err
 	}
 	return result, nil
+}
+
+// A deferred approval cannot outlive the review grant, the account, or the
+// token that made it. This runs under the same write lock as apply.
+func revalidateReviewer(ctx context.Context, conn *sql.Conn, reviewer *domain.Author) error {
+	if reviewer == nil || reviewer.ID == "" {
+		return fmt.Errorf("%w: deferred reviewer is unavailable", ErrAuth)
+	}
+	account, err := scanAccount(conn.QueryRowContext(ctx, accountSelect+" WHERE id = ?", reviewer.ID))
+	switch {
+	case err == nil:
+		if !account.HasScope(ScopeReview) {
+			return fmt.Errorf("%w: deferred reviewer no longer has review access", ErrAuth)
+		}
+		if reviewer.CredentialID == "" {
+			return nil // GitHub account session
+		}
+		return revalidateReviewerToken(ctx, conn, reviewer.CredentialID, account.ID)
+	case !errors.Is(err, ErrNotFound):
+		return err
+	case reviewer.CredentialID != "":
+		return fmt.Errorf("%w: deferred reviewer is unavailable", ErrAuth)
+	default:
+		return revalidateReviewerToken(ctx, conn, reviewer.ID, "")
+	}
+}
+
+func revalidateReviewerToken(ctx context.Context, conn *sql.Conn, id, accountID string) error {
+	var scopesJSON, owner, revokedAt string
+	var disabled int
+	err := conn.QueryRowContext(ctx, `
+		SELECT scopes, COALESCE(account_id, ''), disabled, revoked_at
+		FROM tokens WHERE id = ?`, id).Scan(&scopesJSON, &owner, &disabled, &revokedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("%w: deferred review token is unavailable", ErrAuth)
+	}
+	if err != nil {
+		return err
+	}
+	var scopes []string
+	if owner != accountID || disabled != 0 || revokedAt != "" || json.Unmarshal([]byte(scopesJSON), &scopes) != nil {
+		return fmt.Errorf("%w: deferred review token is unavailable", ErrAuth)
+	}
+	for _, scope := range scopes {
+		if scope == ScopeReview {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: deferred review token lacks review access", ErrAuth)
+}
+
+// enforceFourEyes is inside the apply transaction so a concurrent setting
+// change cannot race the decision. Admin imports use their separate audited
+// transaction, not Apply.
+func enforceFourEyes(ctx context.Context, conn *sql.Conn, change *domain.Change) error {
+	var value string
+	err := conn.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = 'review.four_eyes'").Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	enabled, err := strconv.ParseBool(value)
+	if err != nil {
+		return fmt.Errorf("%w: invalid four-eyes setting", ErrInvalid)
+	}
+	if enabled && (change.Reviewer == nil || change.Reviewer.ID == "" || change.Reviewer.ID == change.Author.ID) {
+		return fmt.Errorf("%w: an independent reviewer is required", ErrInvalid)
+	}
+	return nil
 }
 
 // writeChangeTx commits one validated change inside the caller's write
@@ -166,13 +249,15 @@ func (s *Store) writeChangeTx(ctx context.Context, conn *sql.Conn, change *domai
 	}
 	audit := AuditEntry{
 		Time: nowStr, ActorID: applied.Author.ID, ActorName: applied.Author.Name,
-		Action: "change.apply", Target: applied.ID, Detail: applied.ForceReason,
+		CredentialID: applied.Author.CredentialID,
+		Action:       "change.apply", Target: applied.ID, Detail: applied.ForceReason,
 	}
 	if applied.Forced {
 		audit.Action = "change.force"
 		if applied.Reviewer != nil {
 			audit.ActorID = applied.Reviewer.ID
 			audit.ActorName = applied.Reviewer.Name
+			audit.CredentialID = applied.Reviewer.CredentialID
 		}
 	}
 	if err := appendAudit(ctx, conn, audit, nowStr); err != nil {

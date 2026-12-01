@@ -805,7 +805,11 @@ func TestProcessRejectsStructuralDrift(t *testing.T) {
 func TestApplyWhenReady(t *testing.T) {
 	service, st := testService(t)
 	ctx := context.Background()
-	author := domain.Author{ID: "tok_admin", Name: "admin"}
+	_, token, err := st.CreateToken(ctx, "admin", "admin", nil, store.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	author := domain.Author{ID: token.ID, Name: token.Name}
 	ready := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "ready-note", "Ready note", []string{"web"})
 	req := addChange("chg_01arz3ndektsv4rrffq69g5fav", ready)
 	req.ApplyWhenReady = &author
@@ -856,6 +860,155 @@ func TestApplyWhenReady(t *testing.T) {
 	bad.ApplyWhenReady = &domain.Author{}
 	if _, err := service.Create(ctx, bad, author); !errors.Is(err, store.ErrInvalid) {
 		t.Fatalf("empty reviewer error = %v", err)
+	}
+}
+
+func TestApplyWhenReadyLosesReviewAuthority(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		credential string
+		change     string
+	}{
+		{"account role reduced", "account", "downgrade"},
+		{"account disabled", "account", "disable"},
+		{"personal token role reduced", "personal", "downgrade"},
+		{"personal token revoked", "personal", "revoke"},
+		{"service token revoked", "service", "revoke"},
+		{"four eyes enabled", "account", "four-eyes"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service, st := testService(t)
+			ctx := context.Background()
+			account, err := st.RegisterGitHubAccount(ctx, 12345, "example-reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, false, store.Actor{}); err != nil {
+				t.Fatal(err)
+			}
+			reviewer := domain.Author{ID: account.ID, Name: account.Name}
+			var tokenID string
+			switch tc.credential {
+			case "personal":
+				_, token, err := st.CreatePersonalToken(ctx, account.ID, "personal", []string{store.ScopeReview}, store.Actor{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				tokenID = token.ID
+				reviewer.CredentialID = token.ID
+			case "service":
+				_, token, err := st.CreateToken(ctx, "service", "custom", []string{store.ScopeReview}, store.Actor{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				tokenID = token.ID
+				reviewer = domain.Author{ID: token.ID, Name: token.Name}
+			}
+			entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "deferred-review", "Deferred review", []string{"web"})
+			req := addChange("chg_01arz3ndektsv4rrffq69g5fav", entry)
+			req.ApplyWhenReady = &reviewer
+			created, err := service.Create(ctx, req, reviewer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch tc.change {
+			case "downgrade":
+				_, err = st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleViewer, false, store.Actor{})
+			case "disable":
+				_, err = st.SetAccountAccess(ctx, account.ID, store.AccountDisabled, store.RoleReviewer, false, store.Actor{})
+			case "revoke":
+				err = st.RevokeToken(ctx, tokenID, store.Actor{})
+			case "four-eyes":
+				err = st.SetSetting(ctx, "review.four_eyes", "true", store.Actor{})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := process(t, service, created.ID)
+			if got.Status != domain.ChangeReady {
+				t.Fatalf("status after losing authority = %s", got.Status)
+			}
+			if _, ok := change.ApplyWhenReady(got); ok {
+				t.Fatal("deferred approval was not cancelled")
+			}
+			if _, err := st.Entry(ctx, entry.ID); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("entry was published: %v", err)
+			}
+			audit, err := st.AuditList(ctx, 100, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, item := range audit {
+				if item.Action == "change.deferred_approval_cancelled" && item.Target == created.ID &&
+					item.ActorID == reviewer.ID && item.CredentialID == reviewer.CredentialID {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatal("deferred approval cancellation not audited")
+			}
+			// Restoring a role or policy and rechecking must not revive an old
+			// approval. Another reviewer can still explicitly approve it.
+			if _, err := st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, false, store.Actor{}); err != nil {
+				t.Fatal(err)
+			}
+			if err := st.SetSetting(ctx, "review.four_eyes", "false", store.Actor{}); err != nil {
+				t.Fatal(err)
+			}
+			if err := service.Recheck(ctx, created.ID); err != nil {
+				t.Fatal(err)
+			}
+			if got := process(t, service, created.ID); got.Status != domain.ChangeReady {
+				t.Fatalf("recheck revived deferred approval: %s", got.Status)
+			}
+			if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_independent", Name: "reviewer"}, ""); err != nil {
+				t.Fatalf("fresh approval failed: %v", err)
+			}
+		})
+	}
+}
+
+func TestApplyWhenReadyKeepsValidAccountReview(t *testing.T) {
+	for _, useToken := range []bool{false, true} {
+		name := "account session"
+		if useToken {
+			name = "personal token"
+		}
+		t.Run(name, func(t *testing.T) {
+			service, st := testService(t)
+			ctx := context.Background()
+			account, err := st.RegisterGitHubAccount(ctx, 12345, "example-reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, false, store.Actor{}); err != nil {
+				t.Fatal(err)
+			}
+			reviewer := domain.Author{ID: account.ID, Name: account.Name}
+			if useToken {
+				_, token, err := st.CreatePersonalToken(ctx, account.ID, "personal", []string{store.ScopeReview}, store.Actor{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				reviewer.CredentialID = token.ID
+			}
+			entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "approved-deferred", "Deferred approval", []string{"web"})
+			req := addChange("chg_01arz3ndektsv4rrffq69g5fav", entry)
+			req.ApplyWhenReady = &reviewer
+			created, err := service.Create(ctx, req, reviewer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			applied := process(t, service, created.ID)
+			if applied.Status != domain.ChangeApplied || applied.Reviewer == nil ||
+				applied.Reviewer.ID != reviewer.ID || applied.Reviewer.CredentialID != reviewer.CredentialID {
+				t.Fatalf("valid deferred approval = %#v", applied.Reviewer)
+			}
+			if _, err := st.Entry(ctx, entry.ID); err != nil {
+				t.Fatalf("approved entry was not published: %v", err)
+			}
+		})
 	}
 }
 

@@ -20,7 +20,7 @@
       <span class="muted small">{{.ServerName}}</span>
     </div>
     <div class="widget-content">
-      {{if .Error}}<p class="alert alert-error mb" role="alert">{{.Error}}</p>{{end}}
+      {{if .Error}}<p class="alert alert-error mb" role="alert">{{.Error}}</p>{{end}}{{if .GitHubEnabled}}<p><a class="button primary" href="/admin/auth/github/start?next={{urlquery .Next}}">Sign in with GitHub</a></p>{{end}}
       <form method="post" action="/admin/login">
         <input type="hidden" name="_ui" value="1">
         {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}

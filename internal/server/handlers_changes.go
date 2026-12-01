@@ -39,7 +39,7 @@ func (s *Server) handleChanges(w http.ResponseWriter, r *http.Request) {
 		(r.URL.Query().Get("review") == "1" || r.URL.Query().Get("all") == "1") {
 		// all changes
 	} else if token != nil {
-		filter.AuthorID = token.ID
+		filter.AuthorID = token.PrincipalID()
 	}
 	if raw := r.URL.Query().Get("status"); raw != "" {
 		for _, status := range strings.Split(raw, ",") {
@@ -166,14 +166,18 @@ func (s *Server) canReadChange(r *http.Request, c *domain.Change) bool {
 	if token == nil {
 		return false
 	}
-	return token.ID == c.Author.ID || token.HasScope(store.ScopeReview) || token.HasScope(store.ScopeAdmin)
+	return token.PrincipalID() == c.Author.ID || token.HasScope(store.ScopeReview) || token.HasScope(store.ScopeAdmin)
 }
 
 func authorOf(token *store.Token) domain.Author {
 	if token == nil {
 		return domain.Author{}
 	}
-	return domain.Author{ID: token.ID, Name: token.Name}
+	author := domain.Author{ID: token.PrincipalID(), Name: token.ActorName()}
+	if token.AccountID != "" && token.ID != token.AccountID {
+		author.CredentialID = token.ID
+	}
+	return author
 }
 
 // --- checks and check sets ---------------------------------------------

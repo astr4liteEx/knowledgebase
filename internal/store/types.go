@@ -116,7 +116,7 @@ func storeTypeTx(ctx context.Context, conn *sql.Conn, typ *domain.Type, exists b
 	}
 	detail, _ := json.Marshal(map[string]string{"before": oldData, "after": string(data)})
 	return appendAudit(ctx, conn, AuditEntry{
-		Time: now, ActorID: actor.ID, ActorName: actor.Name,
+		Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 		Action: action, Target: typ.Name, Detail: string(detail),
 	}, now)
 }
@@ -183,7 +183,7 @@ func (s *Store) DeleteType(ctx context.Context, name string, actor Actor) error 
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
+			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "type.delete", Target: name,
 		}, now)
 	})
@@ -276,7 +276,7 @@ func storeKeyTx(ctx context.Context, conn *sql.Conn, key *domain.KeyDef, exists 
 		action = "key.update"
 	}
 	return appendAudit(ctx, conn, AuditEntry{
-		Time: now, ActorID: actor.ID, ActorName: actor.Name,
+		Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 		Action: action, Target: key.Name, Detail: string(data),
 	}, now)
 }
@@ -346,7 +346,7 @@ func (s *Store) DeleteKey(ctx context.Context, name string, actor Actor) error {
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
+			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "key.delete", Target: name,
 		}, now)
 	})

@@ -155,7 +155,7 @@ func (s *Server) changeViewData(ctx context.Context, c *domain.Change) changeDat
 	}
 	switch c.Status {
 	case domain.ChangePending, domain.ChangeChecking, domain.ChangeBlocked, domain.ChangeReady:
-		data.CanWithdraw = token != nil && token.ID == c.Author.ID
+		data.CanWithdraw = uiAllowed(token, scopeUIPropose) && token.PrincipalID() == c.Author.ID
 	}
 	return data
 }
@@ -355,6 +355,10 @@ func (s *Server) renderChangePage(w http.ResponseWriter, r *http.Request, id str
 		s.renderUIError(w, r, http.StatusInternalServerError, "Change unavailable", err.Error())
 		return
 	}
+	if !s.canReadChange(r, c) {
+		s.renderUIError(w, r, http.StatusNotFound, "Change not found", "That change ID does not exist.")
+		return
+	}
 	data := s.changeViewData(r.Context(), c)
 	data.Error = message
 	page := s.newUIPage(r, "Change "+c.ID, "review")
@@ -420,6 +424,10 @@ func (s *Server) handleUIForce(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleUIChangeChecks(w http.ResponseWriter, r *http.Request) {
 	c, err := s.changes.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
+		http.Error(w, "change not found", http.StatusNotFound)
+		return
+	}
+	if !s.canReadChange(r, c) {
 		http.Error(w, "change not found", http.StatusNotFound)
 		return
 	}

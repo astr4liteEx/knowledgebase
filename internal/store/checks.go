@@ -19,7 +19,7 @@ func (s *Store) PutCheck(ctx context.Context, name, data string, actor Actor) er
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
+			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "check.put", Target: name,
 		}, now)
 	})
@@ -68,7 +68,7 @@ func (s *Store) DeleteCheck(ctx context.Context, name string, actor Actor) error
 			return fmt.Errorf("%w: check %q", ErrNotFound, name)
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
+			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "check.delete", Target: name,
 		}, now)
 	})
@@ -86,7 +86,7 @@ func (s *Store) PutCheckSet(ctx context.Context, name, data string, actor Actor)
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
+			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "check-set.put", Target: name,
 		}, now)
 	})
@@ -135,7 +135,7 @@ func (s *Store) DeleteCheckSet(ctx context.Context, name string, actor Actor) er
 			return fmt.Errorf("%w: check set %q", ErrNotFound, name)
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: now, ActorID: actor.ID, ActorName: actor.Name,
+			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "check-set.delete", Target: name,
 		}, now)
 	})

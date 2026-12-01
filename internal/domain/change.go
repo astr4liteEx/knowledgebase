@@ -110,15 +110,17 @@ func (s CheckStatus) Valid() bool {
 	}
 }
 
-// Author is the token that authored or reviewed a change.
+// Author is the principal that authored or reviewed a change. CredentialID
+// identifies a personal token when one acted for an account.
 type Author struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	CredentialID string `json:"credential_id,omitempty"`
 
 	Extra map[string]json.RawMessage `json:"-"`
 }
 
-var authorKeys = []string{"id", "name"}
+var authorKeys = []string{"id", "name", "credential_id"}
 
 func (a Author) MarshalJSON() ([]byte, error) {
 	type alias Author

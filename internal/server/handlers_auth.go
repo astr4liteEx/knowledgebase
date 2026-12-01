@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -22,6 +23,32 @@ func sessionFrom(ctx context.Context) *store.Session {
 	return session
 }
 
+// resolveUISession supports both the legacy token session and a GitHub
+// account session. Pending accounts receive no scopes.
+func (s *Server) resolveUISession(ctx context.Context, raw string) (*store.Session, *store.Token, error) {
+	session, token, err := s.store.SessionByToken(ctx, raw)
+	if err == nil {
+		return session, token, nil
+	}
+	if !errors.Is(err, store.ErrAuth) {
+		return nil, nil, err
+	}
+	accountSession, account, err := s.store.AccountSessionByToken(ctx, raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	session = &store.Session{
+		ID: accountSession.ID, AccountID: account.ID, Kind: accountSession.Kind,
+		CreatedAt: accountSession.CreatedAt, LastSeenAt: accountSession.LastSeenAt,
+		ExpiresAt: accountSession.ExpiresAt,
+	}
+	token = &store.Token{
+		ID: account.ID, AccountID: account.ID, Name: account.Name,
+		PrincipalName: account.Name, Role: account.Role, Scopes: account.Scopes(),
+	}
+	return session, token, nil
+}
+
 // withSession resolves the admin UI session cookie and attaches the session
 // and its token to the request. It does not check CSRF; wrap unsafe handlers
 // with requireCSRF.
@@ -36,7 +63,7 @@ func (s *Server) withSession(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "missing session", nil)
 			return
 		}
-		session, token, err := s.store.SessionByToken(r.Context(), cookie.Value)
+		session, token, err := s.resolveUISession(r.Context(), cookie.Value)
 		if err != nil {
 			if wantsHTML(r) {
 				s.redirectToLogin(w, r)
@@ -83,7 +110,13 @@ func (s *Server) requireCSRF(next http.HandlerFunc) http.HandlerFunc {
 			s.csrfError(w, r, "csrf token is missing or invalid")
 			return
 		}
-		if err := s.store.CheckCSRF(r.Context(), session.ID, submitted); err != nil {
+		var checkErr error
+		if session.AccountID != "" && session.TokenID == "" {
+			checkErr = s.store.CheckAccountCSRF(r.Context(), session.ID, submitted)
+		} else {
+			checkErr = s.store.CheckCSRF(r.Context(), session.ID, submitted)
+		}
+		if checkErr != nil {
 			s.csrfError(w, r, "csrf token is missing or invalid")
 			return
 		}
@@ -102,6 +135,7 @@ func (s *Server) csrfError(w http.ResponseWriter, r *http.Request, message strin
 func (s *Server) loginPage(r *http.Request, status int, message string) *uiPage {
 	page := &uiPage{
 		Title: "Log in", ServerName: s.serverName(r), Next: safeAdminNext(r.URL.Query().Get("next")),
+		GitHubEnabled: s.cfg.GitHub.ClientID != "",
 	}
 	if r.Method == http.MethodPost {
 		page.Next = safeAdminNext(r.FormValue("next"))
@@ -116,7 +150,11 @@ func (s *Server) loginPage(r *http.Request, status int, message string) *uiPage 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	next := safeAdminNext(r.URL.Query().Get("next"))
 	if cookie, err := r.Cookie(sessionCookie); err == nil && cookie.Value != "" {
-		if _, _, err := s.store.SessionByToken(r.Context(), cookie.Value); err == nil {
+		if session, _, err := s.resolveUISession(r.Context(), cookie.Value); err == nil {
+			if session.Kind == "pending" {
+				http.Redirect(w, r, "/admin/account/pending", http.StatusSeeOther)
+				return
+			}
 			http.Redirect(w, r, next, http.StatusSeeOther)
 			return
 		}
@@ -166,9 +204,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "invalid token", nil)
 		return
 	}
-	if !token.HasScope(store.ScopeReview) && !token.HasScope(store.ScopeAdmin) {
+	if !token.HasScope(store.ScopeReview) && !token.HasScope(store.ScopeAdmin) &&
+		!(token.AccountID != "" && token.HasScope(store.ScopeRead)) {
+		actor := actorOfToken(token)
 		_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
-			ActorID: token.ID, ActorName: token.Name,
+			ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "session.login_denied", Target: token.ID, Detail: "no review or admin scope", RequestID: requestID(r),
 		})
 		if ui {
@@ -186,8 +226,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	expires := parseCookieExpiry(session.ExpiresAt)
 	s.setCookie(w, sessionCookie, sessionRaw, expires)
 	s.setCookie(w, csrfCookie, csrfRaw, expires)
+	actor := actorOfToken(token)
 	_ = s.store.AppendAudit(r.Context(), store.AuditEntry{
-		ActorID: token.ID, ActorName: token.Name,
+		ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 		Action: "session.login", Target: token.ID, RequestID: requestID(r),
 	})
 	if ui {
@@ -200,7 +241,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	session := sessionFrom(r.Context())
 	if session != nil {
-		_ = s.store.DeleteSession(r.Context(), session.ID)
+		if session.AccountID != "" && session.TokenID == "" {
+			_ = s.store.DeleteAccountSession(r.Context(), session.ID)
+		} else {
+			_ = s.store.DeleteSession(r.Context(), session.ID)
+		}
 	}
 	s.clearCookie(w, sessionCookie)
 	s.clearCookie(w, csrfCookie)

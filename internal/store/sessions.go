@@ -22,6 +22,8 @@ const (
 type Session struct {
 	ID         string
 	TokenID    string
+	AccountID  string
+	Kind       string
 	CreatedAt  string
 	LastSeenAt string
 	ExpiresAt  string
@@ -51,9 +53,9 @@ func (s *Store) CreateSession(ctx context.Context, tokenID string) (string, stri
 	}
 	err = s.withWrite(ctx, func(conn *sql.Conn) error {
 		var disabled int
-		var revokedAt string
+		var revokedAt, accountID string
 		err := conn.QueryRowContext(ctx,
-			"SELECT disabled, revoked_at FROM tokens WHERE id = ?", tokenID).Scan(&disabled, &revokedAt)
+			"SELECT disabled, revoked_at, COALESCE(account_id, '') FROM tokens WHERE id = ?", tokenID).Scan(&disabled, &revokedAt, &accountID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -62,6 +64,12 @@ func (s *Store) CreateSession(ctx context.Context, tokenID string) (string, stri
 		}
 		if disabled != 0 || revokedAt != "" {
 			return ErrAuth
+		}
+		if accountID != "" {
+			account, err := scanAccount(conn.QueryRowContext(ctx, accountSelect+" WHERE id = ?", accountID))
+			if err != nil || account.State != AccountActive {
+				return ErrAuth
+			}
 		}
 		_, err = conn.ExecContext(ctx, `
 			INSERT INTO sessions (id, token_id, session_hash, csrf_hash, created_at, last_seen_at, expires_at)

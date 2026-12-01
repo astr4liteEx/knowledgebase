@@ -22,11 +22,12 @@ ADR 0013 and [Visual design](#visual-design).
 
 ## Authentication and layout
 
-- `/admin/login`: token paste form. A successful login creates a session
-  cookie and redirects to the dashboard. Failed attempts are rate-limited and
-  audited.
-- Every page shows the logged-in token name, its role and a logout action in
-  the header, and the server name and version in the footer.
+- `/admin/login`: token paste form and, when configured, GitHub sign-in.
+  A new GitHub identity gets a pending page with logout until an admin
+  approves it; approval requires a fresh sign-in. Failed attempts are
+  rate-limited and audited.
+- Every page shows the signed-in account or token name, its role and a logout
+  action in the header, and the server name and version in the footer.
 - Navigation: Dashboard, Entries, Review, Types, Keys, Checks, Changelog,
   Audit, Tokens, Settings.
 - A global search box queries entries from any page.
@@ -35,21 +36,20 @@ ADR 0013 and [Visual design](#visual-design).
 
 ### Permission matrix
 
-| Area | Client | Review scope | Admin |
-| --- | --- | --- | --- |
-| Dashboard | no | yes | yes |
-| Entries read | no (CLI only) | yes | yes |
-| Entry edit | no | no | yes |
-| Review queue | no | yes | yes |
-| Types/keys | no | no | yes |
-| Checks | read-only | read-only | yes |
-| Changelog | no | yes | yes |
-| Audit | no | no | yes |
-| Tokens/settings/backups | no | no | yes |
+| Area | Viewer | Contributor | Reviewer | Admin |
+| --- | --- | --- | --- | --- |
+| Dashboard, published entries, changelog | yes | yes | yes | yes |
+| Submit/withdraw own changes | no | yes | yes | yes |
+| Review queue and decisions | no | no | yes | yes |
+| Checks | no | no | read-only | yes |
+| Types/keys configuration, audit | no | no | no | yes |
+| Accounts, service tokens, settings, backups | no | no | no | yes |
+| Personal tokens and sessions | own | own | own | own |
 
-v1 has no browser experience for client tokens. A client uses the CLI. A
-token with `review` but not `admin` can log in to review but not configure;
-that is a custom token, not a third role.
+`force` is a separate account grant. Token sessions retain their effective
+scopes, and existing client service tokens continue to use the CLI rather
+than the UI. A personal-token session does not manage the owner's account.
+Only reviewers or admins can see other principals' pending changes.
 
 ## Pages
 
@@ -190,6 +190,16 @@ List: name, role, scopes, prefix, created, last used, disabled. Create:
 name, role or custom scopes; the token is shown once with a copy button and a
 warning. Revoke asks for confirmation and kills matching sessions. The admin
 cannot recover an old token.
+
+### Accounts
+
+The admin lists GitHub account requests and approves a role, denies, disables
+or changes access, with an optional explicit force grant. A signed-in account
+can register a locally generated personal token with a subset of its grants,
+revoke its own personal tokens and end its own GitHub sessions. Personal
+tokens and sessions lose removed privileges on their next request. Account,
+personal-token and session lists are paginated, so older credentials remain
+visible and revocable; each query is bounded.
 
 ### Settings and backups
 

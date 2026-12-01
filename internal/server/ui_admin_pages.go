@@ -219,7 +219,12 @@ func (s *Server) handleUITokens(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUITokenCreate(w http.ResponseWriter, r *http.Request) {
 	scopes := splitCSV(r.FormValue("scopes"))
-	plain, token, err := s.store.CreateToken(r.Context(), strings.TrimSpace(r.FormValue("name")), strings.TrimSpace(r.FormValue("role")), scopes, s.actor(r))
+	role := strings.TrimSpace(r.FormValue("role"))
+	if !canDelegateToken(tokenFrom(r.Context()), role, scopes) {
+		s.renderUIError(w, r, http.StatusForbidden, "Token not created", "You cannot grant scopes you do not hold.")
+		return
+	}
+	plain, token, err := s.store.CreateToken(r.Context(), strings.TrimSpace(r.FormValue("name")), role, scopes, s.actor(r))
 	if err != nil {
 		data := s.tokensData(r)
 		data.Error = err.Error()

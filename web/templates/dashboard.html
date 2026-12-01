@@ -20,7 +20,7 @@
     </section>
 
     <section class="widget" aria-labelledby="w-changes">
-      <div class="widget-header"><h2 id="w-changes">Changes</h2><a class="widget-link" href="/admin/review?status=all">All</a></div>
+      <div class="widget-header"><h2 id="w-changes">Changes</h2>{{if $.CanReview}}<a class="widget-link" href="/admin/review?status=all">All</a>{{end}}</div>
       <div class="widget-content">
         <ul class="stat-list">
           <li><span class="stat-name">Pending<small>submitted, not checked</small></span><span class="stat-value{{if not .Pending}} zero{{end}}">{{.Pending}}</span></li>
@@ -46,7 +46,7 @@
 
   <div class="column column-main">
     <section class="widget" aria-labelledby="w-review">
-      <div class="widget-header"><h2 id="w-review">Review queue</h2><a class="widget-link" href="/admin/review">All changes →</a></div>
+      <div class="widget-header"><h2 id="w-review">{{if $.CanReview}}Review queue{{else}}Your changes{{end}}</h2>{{if $.CanReview}}<a class="widget-link" href="/admin/review">All changes →</a>{{end}}</div>
       <div class="widget-content">
         {{if .Review}}
         <ul class="item-list">
@@ -80,8 +80,8 @@
       <div class="widget-header"><h2 id="w-shortcuts">Shortcuts</h2></div>
       <div class="widget-content">
         <ul class="link-list">
-          {{if $.CanAdmin}}<li><a href="/admin/entries/new"><span class="arrow" aria-hidden="true">+</span> New entry</a></li>{{end}}
-          <li><a href="/admin/review"><span class="arrow" aria-hidden="true">→</span> Review queue</a></li>
+          {{if $.CanPropose}}<li><a href="/admin/entries/new"><span class="arrow" aria-hidden="true">+</span> New entry</a></li>{{end}}
+          {{if $.CanReview}}<li><a href="/admin/review"><span class="arrow" aria-hidden="true">→</span> Review queue</a></li>{{end}}
           <li><a href="/admin/entries"><span class="arrow" aria-hidden="true">→</span> Search entries</a></li>
           {{if $.CanAdmin}}<li><form method="post" action="/admin/backups">
             <input type="hidden" name="_csrf" value="{{$.CSRF}}">

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -36,6 +37,45 @@ func (s *Store) SaveChange(ctx context.Context, change *domain.Change) error {
 			return err
 		}
 		return replaceCheckRuns(ctx, conn, change)
+	})
+}
+
+// CancelChangeIntent removes a deferred decision from an open change without
+// overwriting a concurrent review. The cancellation and its audit are atomic.
+func (s *Store) CancelChangeIntent(ctx context.Context, id, member string, reviewer domain.Author) error {
+	return s.withWrite(ctx, func(conn *sql.Conn) error {
+		var data string
+		err := conn.QueryRowContext(ctx, "SELECT data FROM changes WHERE id = ?", id).Scan(&data)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var change domain.Change
+		if err := json.Unmarshal([]byte(data), &change); err != nil {
+			return err
+		}
+		switch change.Status {
+		case domain.ChangeApplied, domain.ChangeRejected, domain.ChangeWithdrawn, domain.ChangeStale:
+			return nil
+		}
+		if _, ok := change.Extra[member]; !ok {
+			return nil
+		}
+		delete(change.Extra, member)
+		updated, err := json.Marshal(&change)
+		if err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, "UPDATE changes SET data = ? WHERE id = ?", string(updated), id); err != nil {
+			return err
+		}
+		return appendAudit(ctx, conn, AuditEntry{
+			ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
+			Action: "change.deferred_approval_cancelled", Target: id,
+			Detail: "review permission or review policy changed before apply",
+		}, s.nowString())
 	})
 }
 

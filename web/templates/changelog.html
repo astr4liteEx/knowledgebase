@@ -40,7 +40,7 @@
       <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th><th>Request</th></tr></thead>
       <tbody>{{range .Entries}}<tr>
         <td class="nowrap muted small">{{.Time | shorttime}}</td>
-        <td class="highlight">{{.ActorName}}<span class="sub">{{.ActorID}}</span></td>
+        <td class="highlight">{{.ActorName}}<span class="sub">{{.ActorID}}{{if .CredentialID}} · {{.CredentialID}}{{end}}</span></td>
         <td class="highlight">{{.Action}}</td>
         <td>{{.Target}}</td>
         <td class="small break">{{if .Detail}}{{.Detail | truncate 120}}{{else}}<span class="subdue">—</span>{{end}}</td>

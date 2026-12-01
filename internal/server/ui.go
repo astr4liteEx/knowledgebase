@@ -16,6 +16,7 @@ import (
 
 	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/settings"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
 	"github.com/astr4liteEx/kb/web"
@@ -33,11 +34,14 @@ type uiPage struct {
 	Notice     string
 	Error      string
 
-	CanAdmin    bool
-	CanReview   bool
-	CanForce    bool
-	ReviewCount int
-	Banners     []string
+	CanAdmin          bool
+	CanRead           bool
+	CanPropose        bool
+	CanReview         bool
+	CanApplyWhenReady bool
+	CanForce          bool
+	ReviewCount       int
+	Banners           []string
 
 	Data any
 
@@ -45,7 +49,9 @@ type uiPage struct {
 	ErrorTitle   string
 	ErrorMessage string
 
-	Next string
+	Next           string
+	GitHubEnabled  bool
+	AccountSession bool
 }
 
 func (s *Server) parseUITemplates() (*template.Template, error) {
@@ -89,8 +95,18 @@ func (s *Server) newUIPage(r *http.Request, title, active string) *uiPage {
 	}
 	if token != nil {
 		page.CanAdmin = token.HasScope(store.ScopeAdmin)
-		page.CanReview = uiAllowed(token, scopeUIView)
+		page.CanRead = uiAllowed(token, scopeUIView)
+		page.CanPropose = uiAllowed(token, scopeUIPropose)
+		page.CanReview = token.HasScope(store.ScopeReview) || page.CanAdmin
 		page.CanForce = token.HasScope(store.ScopeForce)
+		if session := sessionFrom(r.Context()); session != nil {
+			page.AccountSession = session.AccountID != "" && session.TokenID == "" && session.Kind == "active"
+		}
+		if token.HasScope(store.ScopeReview) {
+			if snap, err := s.settings.Snapshot(r.Context()); err == nil {
+				page.CanApplyWhenReady = !snap.Bool(settings.ReviewFourEyes)
+			}
+		}
 	}
 	if page.CanReview {
 		page.ReviewCount = s.reviewCount(r.Context())
@@ -181,15 +197,23 @@ func (s *Server) uiAction(scope string, next http.HandlerFunc) http.HandlerFunc 
 	})
 }
 
-// scopeUIView is the admin UI's read access: any token that may log in,
-// that is review or admin. Decisions still need the API's exact scopes.
-const scopeUIView = "ui:view"
+const (
+	scopeUIView    = "ui:view"
+	scopeUIPropose = "ui:propose"
+	scopeUIReview  = "ui:review"
+)
 
 func uiAllowed(token *store.Token, scope string) bool {
 	if token == nil {
 		return false
 	}
 	if scope == scopeUIView {
+		return token.HasScope(store.ScopeRead) || token.HasScope(store.ScopeReview) || token.HasScope(store.ScopeAdmin)
+	}
+	if scope == scopeUIPropose {
+		return token.HasScope(store.ScopePropose) || token.HasScope(store.ScopeAdmin)
+	}
+	if scope == scopeUIReview {
 		return token.HasScope(store.ScopeReview) || token.HasScope(store.ScopeAdmin)
 	}
 	return token.HasScope(scope)
@@ -202,9 +226,13 @@ func (s *Server) withUISession(next http.HandlerFunc) http.HandlerFunc {
 			s.redirectToLogin(w, r)
 			return
 		}
-		session, token, err := s.store.SessionByToken(r.Context(), cookie.Value)
+		session, token, err := s.resolveUISession(r.Context(), cookie.Value)
 		if err != nil {
 			s.redirectToLogin(w, r)
+			return
+		}
+		if session.Kind == "pending" {
+			http.Redirect(w, r, "/admin/account/pending", http.StatusSeeOther)
 			return
 		}
 		if info := requestInfoFrom(r.Context()); info != nil {
@@ -524,5 +552,5 @@ func (s *Server) author(r *http.Request) domain.Author {
 	if token == nil {
 		return domain.Author{}
 	}
-	return domain.Author{ID: token.ID, Name: token.Name}
+	return authorOf(token)
 }

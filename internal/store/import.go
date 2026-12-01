@@ -257,7 +257,7 @@ func (s *Store) Import(ctx context.Context, bundle *ImportBundle, opts ImportOpt
 			return err
 		}
 		result.ImportID = "imp_" + importID
-		author := domain.Author{ID: opts.Actor.ID, Name: opts.Actor.Name}
+		author := domain.Author{ID: opts.Actor.ID, Name: opts.Actor.Name, CredentialID: opts.Actor.CredentialID}
 		message := opts.Message
 		if message == "" {
 			message = fmt.Sprintf("Import %d entries", len(entries))
@@ -343,7 +343,7 @@ func (s *Store) Import(ctx context.Context, bundle *ImportBundle, opts ImportOpt
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
-			Time: nowStr, ActorID: opts.Actor.ID, ActorName: opts.Actor.Name,
+			Time: nowStr, ActorID: opts.Actor.ID, ActorName: opts.Actor.Name, CredentialID: opts.Actor.CredentialID,
 			Action: "import.apply", Target: result.ImportID, Detail: string(detail),
 		}, nowStr)
 	})

@@ -120,6 +120,27 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
+func TestGitHubOAuthConfiguration(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GitHub.ClientID = "example-client"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("accepted GitHub configuration without a client secret")
+	}
+	cfg.GitHub.ClientSecret = "test-secret"
+	for _, base := range []string{"", "http://kb.example.test", "https://kb.example.test/path", "https://kb.example.test?x=1"} {
+		cfg.BaseURL = base
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("accepted GitHub login with base URL %q", base)
+		}
+	}
+	for _, base := range []string{"https://kb.example.test", "http://127.0.0.1:8080", "http://[::1]:8080"} {
+		cfg.BaseURL = base
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("rejected base URL %q: %v", base, err)
+		}
+	}
+}
+
 func TestSecureCookies(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.BaseURL = "https://kb.example.test"

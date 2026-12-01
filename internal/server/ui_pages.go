@@ -17,6 +17,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/settings"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
 )
@@ -86,7 +87,11 @@ func (s *Server) handleUIDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(data.TypeCounts, func(i, j int) bool { return data.TypeCounts[i].Title < data.TypeCounts[j].Title })
 
-	changes, err := s.changes.List(ctx, store.ChangeFilter{Limit: 500})
+	filter := store.ChangeFilter{Limit: 500}
+	if !uiAllowed(tokenFrom(ctx), scopeUIReview) {
+		filter.AuthorID = tokenFrom(ctx).PrincipalID()
+	}
+	changes, err := s.changes.List(ctx, filter)
 	if err != nil {
 		s.renderUIError(w, r, http.StatusInternalServerError, "Dashboard unavailable", err.Error())
 		return
@@ -125,7 +130,9 @@ func (s *Server) handleUIDashboard(w http.ResponseWriter, r *http.Request) {
 	if info, err := os.Stat(s.cfg.DBPath()); err == nil {
 		data.DBBytes = info.Size()
 	}
-	data.Warnings = append(data.Warnings, s.missingCheckers(ctx)...)
+	if uiAllowed(tokenFrom(ctx), scopeUIReview) {
+		data.Warnings = append(data.Warnings, s.missingCheckers(ctx)...)
+	}
 	if data.Failed > 0 {
 		data.Warnings = append(data.Warnings, fmt.Sprintf("%d change(s) have failed check infrastructure. Open the review queue to recheck or reject.", data.Failed))
 	}
@@ -280,7 +287,7 @@ type entriesData struct {
 	HasNext      bool
 	PrevQuery    template.URL
 	NextQuery    template.URL
-	CanAdmin     bool
+	CanPropose   bool
 }
 
 func (s *Server) handleUIEntries(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +329,7 @@ func (s *Server) handleUIEntries(w http.ResponseWriter, r *http.Request) {
 		Types: types, SelectedType: filter.Type, KeyName: filter.KeyName, KeyValue: filter.KeyValue, Query: filter.Query,
 		TagsText: strings.Join(tags, ", "), Sort: filter.Sort,
 		Total: pageResult.Total, Offset: offset, Limit: limit,
-		CanAdmin: tokenFrom(ctx).HasScope(store.ScopeAdmin),
+		CanPropose: uiAllowed(tokenFrom(ctx), scopeUIPropose),
 	}
 	data.Page = offset/limit + 1
 	for _, entry := range pageResult.Entries {
@@ -354,13 +361,17 @@ func (s *Server) handleUIEntries(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) pendingEntries(ctx context.Context) (map[string]string, error) {
-	changes, err := s.changes.List(ctx, store.ChangeFilter{
+	filter := store.ChangeFilter{
 		Statuses: []string{
 			string(domain.ChangePending), string(domain.ChangeChecking),
 			string(domain.ChangeReady), string(domain.ChangeBlocked), string(domain.ChangeFailed),
 		},
 		Limit: 500,
-	})
+	}
+	if !uiAllowed(tokenFrom(ctx), scopeUIReview) {
+		filter.AuthorID = tokenFrom(ctx).PrincipalID()
+	}
+	changes, err := s.changes.List(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -576,7 +587,11 @@ func (s *Server) entryIncoming(ctx context.Context, entry *domain.Entry) []incom
 }
 
 func (s *Server) changesForEntry(ctx context.Context, entryID string) ([]changeRow, error) {
-	changes, err := s.changes.List(ctx, store.ChangeFilter{Limit: 500})
+	filter := store.ChangeFilter{Limit: 500}
+	if !uiAllowed(tokenFrom(ctx), scopeUIReview) {
+		filter.AuthorID = tokenFrom(ctx).PrincipalID()
+	}
+	changes, err := s.changes.List(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -742,6 +757,13 @@ func defaultMessage(entry *domain.Entry, isNew bool) string {
 
 func (s *Server) handleUIEntrySave(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if r.FormValue("apply") == "1" {
+		snap, err := s.settings.Snapshot(ctx)
+		if err != nil || snap.Bool(settings.ReviewFourEyes) || !tokenFrom(ctx).HasScope(store.ScopeReview) {
+			s.renderUIError(w, r, http.StatusForbidden, "Approval not available", "A separate reviewer is required or your account cannot approve changes.")
+			return
+		}
+	}
 	typ, err := s.store.Type(ctx, r.FormValue("type"))
 	if err != nil {
 		s.renderUIError(w, r, http.StatusBadRequest, "Unknown type", "The submitted type is not registered.")

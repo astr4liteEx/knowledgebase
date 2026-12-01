@@ -124,6 +124,12 @@ func TestTokenLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.RevokeToken(ctx, token.ID, Actor{ID: "admin", Name: "Admin"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("last admin token revoke = %v", err)
+	}
+	if _, _, err := s.CreateToken(ctx, "recovery", "admin", nil, Actor{}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.RevokeToken(ctx, token.ID, Actor{ID: "admin", Name: "Admin"}); err != nil {
 		t.Fatal(err)
 	}

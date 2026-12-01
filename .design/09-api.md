@@ -6,7 +6,8 @@ admin UI uses the same service layer internally, not the public API.
 ## Ground rules
 
 - Base path `/api/v1`; JSON only; UTF-8.
-- Bearer token in `Authorization: Bearer <token>` or a UI session cookie.
+- Bearer token in `Authorization: Bearer <token>`; UI session cookies are
+  used on `/admin`, not as bearer credentials for the JSON API.
 - Request and response bodies are JSON objects unless stated.
 - Timestamps are UTC RFC 3339 with `Z`.
 - IDs and revisions are opaque strings; compare, do not parse.
@@ -23,23 +24,34 @@ are stored. Tokens carry:
 
 | Scope | Allows |
 | --- | --- |
-| `read` | Read entries, types, keys, tags, own changes, changelog, info, sync. |
-| `propose` | Create, withdraw and read own changes; lookup. |
+| `read` | Read entries, types, keys, tags, changelog, sync and lookup. |
+| `propose` | Create, withdraw and read own changes. |
 | `review` | List all changes and approve/reject them. |
 | `admin` | Types, keys, checks, settings, tokens, audit, backups, export/import. |
 | `force` | Force a change, with a reason. |
 
-v1's built-in roles are bundles: admin = all scopes; client = `read`,
-`propose`. Tokens can carry custom scope sets for automation (for example
-`review` only); those are still tokens, not user accounts or a third role.
+Service-token roles are bundles: admin = all scopes; client = `read`,
+`propose`. Custom service tokens can carry selected scopes. Existing tokens
+remain independent service principals. A personal token belongs to an account
+and exercises only the intersection of its requested scopes and that
+account's current grants. Downgrading or disabling the account takes effect
+on the next request; disabling revokes its personal tokens.
+
+Account roles are viewer (`read`), contributor (`read`, `propose`), reviewer
+(also `review`) and admin (also `admin`). The `force` grant is separate.
+Actions by a personal token record its account as principal and its token ID
+as `credential_id`. Existing service-token author IDs are preserved.
 
 ### Sessions
 
-The admin UI logs in with a token in a form and receives a random session
-cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when the base URL is https). The
-session stores the token ID; revoking the token invalidates it. Unsafe
-requests with cookie auth require a CSRF token in `X-CSRF-Token` or a `_csrf`
-form field. Bearer requests do not need CSRF.
+The UI supports token login and GitHub OAuth App sign-in with PKCE. A verified
+GitHub identity initially gets a restricted pending session; only an admin
+can approve it, and the applicant must sign in again afterwards. Account
+sessions and token sessions use random `HttpOnly`, `SameSite=Lax` cookies,
+`Secure` when the base URL is HTTPS. Revocation, account status and role
+changes are checked on each request. Unsafe cookie-authenticated requests
+require a CSRF token in `X-CSRF-Token` or a `_csrf` form field. Bearer
+requests do not need CSRF.
 
 ### Bootstrap
 
@@ -91,10 +103,12 @@ record).
 | Method | Path | Scope | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/info` | none | Name, version, API/schema versions, cursor, capabilities. |
-| GET | `/api/v1/me` | any token | Token name, role, scopes. |
+| GET | `/api/v1/me` | any token | Token name, role, effective scopes; personal tokens also include `account_id` and `account_name`. |
 | GET | `/healthz` | none | Liveness; no database access. |
 | GET | `/readyz` | none | Readiness: DB ping, migrations current. |
 | POST | `/admin/login` | none | Form login; sets the session cookie. |
+| GET | `/admin/auth/github/start`, `/admin/auth/github/callback` | none | Start and complete GitHub sign-in when configured. |
+| GET | `/admin/account/pending` | pending session | Approval or denial status. |
 | POST | `/admin/logout` | session | Clears the session. |
 
 ### Read
@@ -238,6 +252,11 @@ before/after snapshots; `text_diff` is the unified view a terminal prints.
 
 Approval body: `{"note": "..."}`. Rejection: `{"reason": "..."}` (required).
 Force: `{"reason": "..."}` (required) plus the same structural checks.
+When `review.four_eyes` is enabled, a principal cannot approve or force its
+own change, including through another personal token. Service tokens are
+independent principals. Apply-when-ready is unavailable under this setting;
+an earlier deferred decision is cancelled if the setting or review access
+changes before apply. Admin imports are a separate audited exception.
 
 ### Admin configuration
 

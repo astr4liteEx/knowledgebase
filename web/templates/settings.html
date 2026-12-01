@@ -68,6 +68,10 @@
       </div>
     </section>
   </div>
+  <section class="widget" id="review-policy" aria-labelledby="w-review-policy">
+    <div class="widget-header"><h2 id="w-review-policy">Review policy</h2></div>
+    <div class="widget-content">{{range .Review}}{{template "setting_field" .}}{{end}}</div>
+  </section>
   <div class="form-foot"><button class="primary" type="submit">Save settings</button><span class="help">Only changed values are stored; a reset returns a value to the configuration file or its default.</span></div>
 </form>
 

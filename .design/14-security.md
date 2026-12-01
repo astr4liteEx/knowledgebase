@@ -19,6 +19,8 @@ publish a secret. This document states the threat model and the controls.
 | --- | --- |
 | Admin | Fully trusted to configure types, keys, checks, tokens and force. Actions are audited. |
 | Client token | Trusted to read and propose; not to configure or approve. |
+| GitHub account | No access until approved. Its current role and explicit force grant bound its sessions and personal tokens. |
+| GitHub OAuth app | Used only to establish GitHub identity. OAuth authorization does not approve a kb account. |
 | Content from clients | Untrusted until reviewed; always validated, escaped and checked. |
 | Custom checkers | Admin-configured code running as the server user. Trusted by configuration, contained by the runner. |
 | Server host | Trusted. |
@@ -30,27 +32,40 @@ publish a secret. This document states the threat model and the controls.
 - Tokens are 256-bit random values formatted `kb_<prefix>_<secret>`. Only a
   SHA-256 hash and the 8-character prefix are stored.
 - Tokens are shown once at creation. There is no recovery; rotate.
-- Scopes: `read`, `propose`, `review`, `admin`, `force`. Roles bundle them:
-  client = read + propose; admin = all.
+- Scopes: `read`, `propose`, `review`, `admin`, `force`. Service-token roles
+  bundle them: client = read + propose; admin = all. Account roles are viewer,
+  contributor, reviewer and admin; `force` is a separate account grant.
+- GitHub OAuth App sign-in uses authorization code, PKCE S256 and
+  single-use session-bound state. The callback is constructed from the
+  configured `base_url`, not request headers. HTTPS is required except on
+  loopback. The GitHub numeric ID is the stable identity; the returned
+  transient access token is discarded. Only unscoped identity access is
+  accepted. A pending or denied account has no knowledge-base scopes.
+- Personal-token scopes are intersected with the owner's current grants on
+  every request. Disable revokes personal tokens and account sessions;
+  previously existing service tokens remain independent principals.
 - Tokens can be disabled/revoked; sessions bound to a revoked token are
   invalid on their next request.
 - `last_used_at` is updated at most once a minute to avoid write amplification.
 - Login attempts (UI and API 401s) are rate-limited per IP/token prefix and
   audited without revealing whether a token exists.
 - The first admin token comes from `kb-server init` or `KB_ADMIN_TOKEN`;
-  `serve` refuses to run with no admin.
+  `serve` refuses to run with no recovery admin. The last independent admin
+  service token cannot be revoked.
 
 ## Sessions and CSRF
 
-- UI login exchanges a token for a random 256-bit session, stored hashed with
-  an expiry (12h idle, 7d absolute).
+- UI token login and verified GitHub login create random 256-bit sessions,
+  stored hashed with an expiry (12h idle, 7d absolute).
 - Cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when `base_url` is HTTPS,
   `Path=/admin`.
 - Unsafe requests with cookie auth require a per-session CSRF token in
   `X-CSRF-Token` or `_csrf`; missing/invalid is 403. Bearer requests are not
   CSRF-vulnerable and are exempt.
 - Logout deletes the session. Revoking a token deletes its sessions.
-- No "remember me", no password reset, no self-registration.
+- Account approval requires a new sign-in. No "remember me" or local password
+  reset. A verified GitHub identity can request access but cannot approve
+  itself merely by signing in.
 
 ## Transport
 
@@ -120,6 +135,14 @@ Mitigations:
 - Tokens, session IDs and CSRF tokens are never logged or printed. Errors show
   at most a prefix and length.
 - Request bodies are not logged.
+- Request logs use the route pattern, not path parameters or queries.
+  Configure proxies to omit the OAuth callback query too: it contains a
+  short-lived code and state.
+- With four-eyes enabled, a principal cannot approve or force its own change.
+  Personal tokens share their account's principal. Service tokens remain
+  independent: their custodians and admins who can create credentials or
+  change settings are trusted, and can undermine the policy. Imports are a
+  separate audited exception.
 - Check problems may include masked previews from themis; custom checkers are
   responsible for not printing secrets, and their logs are admin-only.
 - SQLite files, backups and exports are not encrypted; protect the volume and

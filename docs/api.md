@@ -23,19 +23,26 @@ hash and the public prefix. Tokens carry scopes:
 
 | Scope | Grants |
 | --- | --- |
-| `read` | Entries, types, keys, tags, info, sync, own changes, changelog |
-| `propose` | Create, withdraw and read own changes; lookup |
+| `read` | Entries, types, keys, tags, sync, changelog and lookup |
+| `propose` | Create, withdraw and read own changes |
 | `review` | List every change; approve, reject and recheck |
 | `admin` | Types, keys, checks, settings, tokens, audit, backups, export and import |
 | `force` | Force a change with a reason |
 
-The built-in roles are bundles: `admin` has every scope; `client` has `read`
-and `propose`. A custom token can name a subset, for example `review` only.
+The built-in **service-token** roles are bundles: `admin` has every scope;
+`client` has `read` and `propose`. A custom token can name a subset, for
+example `review` only. Existing service tokens remain independent principals.
+Personal tokens belong to accounts and have only the scopes both requested on
+the token and currently granted to the account. Account roles are viewer
+(`read`), contributor (also `propose`), reviewer (also `review`) and admin
+(also `admin`); `force` is a separate account grant.
 
-The admin UI logs in with a token in a form and receives a random
-`HttpOnly`, `SameSite=Lax` session cookie, `Secure` when `base_url` is HTTPS.
-Unsafe requests with cookie auth need `X-CSRF-Token` or a `_csrf` form field.
-Bearer requests do not.
+The UI supports token login and optional GitHub OAuth App sign-in. New GitHub
+accounts have no access until an admin approves a role; approval requires a
+fresh sign-in. Both login methods create a random `HttpOnly`, `SameSite=Lax`
+session cookie, `Secure` when `base_url` is HTTPS. Unsafe UI requests need
+`X-CSRF-Token` or a `_csrf` form field. The JSON API uses bearer tokens, not
+the UI cookie. See [deployment](deployment.md#github-sign-in-and-account-approval).
 
 The first admin token comes from `kb-server init` or `KB_ADMIN_TOKEN` on a
 fresh database. `serve` refuses to start without an admin token.
@@ -82,8 +89,10 @@ An unreachable server is not an HTTP error; the CLI reports it as exit 3.
 | GET | `/healthz` | none | Liveness; no database access |
 | GET | `/readyz` | none | Readiness: database ping and current migrations |
 | GET | `/api/v1/info` | none | Name, version, API/schema versions, cursor, capabilities |
-| GET | `/api/v1/me` | any token | Token name, role and scopes |
+| GET | `/api/v1/me` | any token | Token name, role and effective scopes; personal tokens also report `account_id` and `account_name` |
 | POST | `/admin/login` | none | Form login; sets the session cookie |
+| GET | `/admin/auth/github/start`, `/admin/auth/github/callback` | none | GitHub sign-in when configured |
+| GET | `/admin/account/pending` | pending session | Approval or denial status |
 | POST | `/admin/logout` | session | Clears the session |
 
 `/api/v1/info` capabilities include `lookup`, `sync`, `fts5` or `search-like`,
@@ -203,6 +212,12 @@ Approval body: `{"note":"..."}`. Rejection and force need
 `{"reason":"..."}`. Force still runs structural validation; policy checks run
 after apply and attach their problems.
 
+When `review.four_eyes` is enabled, a principal cannot approve or force its
+own change. Different personal tokens of the same account are the same
+principal; service tokens are independent principals. A personal token's
+`credential_id` is recorded alongside the account author or reviewer in
+change and audit records. Admin imports are a separate audited exception.
+
 ### Admin configuration
 
 These require `admin` unless noted.
@@ -273,8 +288,8 @@ The API returns the same shapes as the JSON Lines records:
 - Responses are `application/json` except the export, backup download and the
   admin UI.
 - The request body limit is 32 MiB by default and is checked before decoding.
-- Request logs include method, path, status, duration, request ID and actor,
-  never tokens or bodies.
+- Request logs include method, route pattern, status, duration, request ID and
+  actor, never path parameters, query strings, tokens or bodies.
 
 ## Versioning
 

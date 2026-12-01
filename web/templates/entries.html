@@ -4,7 +4,7 @@
     <h1 id="w-entries">Entries</h1>
     <span class="count">{{.Total}} matching entries{{if .SelectedType}} of type {{.SelectedType}}{{end}}</span>
     <span class="spacer"></span>
-    {{if $.CanAdmin}}<a class="button primary small" href="/admin/entries/new">New entry</a>{{end}}
+    {{if $.CanPropose}}<a class="button primary small" href="/admin/entries/new">New entry</a>{{end}}
   </div>
   <div class="widget-content flush">
     <form class="toolbar" method="get" action="/admin/entries"
@@ -69,8 +69,8 @@
 {{else}}
 <div class="empty">
   <h3>No entries match</h3>
-  <p>Try a different search, type or tag. {{if $.CanAdmin}}A new entry starts with a type and a title.{{end}}</p>
-  {{if $.CanAdmin}}<a class="button primary" href="/admin/entries/new">New entry</a>{{end}}
+  <p>Try a different search, type or tag. {{if $.CanPropose}}A new entry starts with a type and a title.{{end}}</p>
+  {{if $.CanPropose}}<a class="button primary" href="/admin/entries/new">New entry</a>{{end}}
 </div>
 {{end}}
 </div>

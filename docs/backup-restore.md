@@ -2,12 +2,12 @@
 
 A backup is a consistent snapshot of the SQLite database, not an export of
 records. It carries entries, types, keys, changes, check runs, audit history,
-tokens, sessions and settings. Restoring a backup restores the server as it
-was at that point, except for clients' local caches and anything written
-after the snapshot.
+tokens, GitHub accounts and grants, sessions and settings. Restoring a backup
+restores the server as it was at that point, except for clients' local caches,
+process configuration and anything written after the snapshot.
 
 An export is different: JSON Lines for portability and review, with no
-history, changes, audit, settings or tokens. Use a backup for disaster
+history, changes, audit, settings, accounts or tokens. Use a backup for disaster
 recovery and an export to move content to another server. See
 [`.design/13-operations.md`](../.design/13-operations.md).
 
@@ -180,8 +180,8 @@ timestamps. Policy checks do not run during import. The API and admin UI offer
 the same operation with an upload limit of `limits.request_body`.
 
 An export is not a backup: it omits history, changes, check runs, audit,
-settings, sessions and tokens. Restoring an export gives you content, not the
-server's past.
+settings, accounts, sessions and tokens. Restoring an export gives you
+content, not the server's past.
 
 ## Disaster recovery
 
@@ -190,7 +190,10 @@ server's past.
 3. Restore it with the same `kb-server` version.
 4. Start, watch `/readyz`, run `verify`.
 5. Check counts, one entry, one type, the changelog tail and one client sync.
-6. Rotate every token if the host or token store was compromised.
+6. Reconcile account grants and token/session revocations made after the
+   snapshot: a restore can bring old access back. Rotate every token if the
+   host or token store was compromised. Configure the GitHub OAuth secret
+   separately; it is not in the backup.
 7. Write an admin note in the audit log with the restore point.
 
 If the data directory is lost entirely, create a new one, restore the newest

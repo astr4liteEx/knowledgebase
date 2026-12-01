@@ -43,7 +43,8 @@ each effective value.
 The application settings are `backup.enabled`, `backup.dir`, `backup.every`,
 `backup.keep`, `backup.on_start`, `checks.workers`, `checks.timeout`,
 `checks.change_budget` and `checks.global_set`; `site_name` is fixed at `kb`
-in v1. Each one's effective value is the database value if an admin set one,
+in v1. `review.four_eyes` is an application setting, off by default. Each
+one's effective value is the database value if an admin set one,
 else the file's or the environment's, else the built-in default. The file's
 `backup` and `checks` sections are therefore the layer under the database,
 and every layer obeys the same ranges (`every` at least 1h, `keep` 1–1000,
@@ -71,6 +72,8 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 | `KB_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks. Structural validation still runs. |
 | `KB_ADMIN_TOKEN` | First-run admin token; used only when no token exists. Never logged. |
 | `KB_ADMIN_TOKEN_FILE` | First-run admin token read from a `0600` file; used only when no token exists. |
+| `KB_GITHUB_CLIENT_ID` | Optional GitHub OAuth App client ID; also configurable as `github.client_id` in YAML. |
+| `KB_GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret; environment only, not shown in settings. |
 | `THEMIS_BACKENDS` | Backend directory for the bundled themis, passed to its checks through `env_from`. |
 
 A token is never read from argv. The admin token is hashed on first use and

@@ -394,7 +394,13 @@ func (s *Service) Process(ctx context.Context, id string) error {
 	// or failed change still waits for a reviewer's decision.
 	if change.Status == domain.ChangeReady {
 		if reviewer, ok := ApplyWhenReady(change); ok {
-			if _, err := s.Approve(ctx, id, *reviewer, "applied when checks passed (approved at submission)"); err != nil && !errors.Is(err, store.ErrStale) {
+			_, err := s.approve(ctx, id, *reviewer, "applied when checks passed (approved at submission)", true)
+			switch {
+			case errors.Is(err, store.ErrAuth), errors.Is(err, store.ErrInvalid):
+				// Do not revive an old decision if a role is later restored or
+				// four-eyes is turned off. A fresh review is required.
+				return s.store.CancelChangeIntent(ctx, id, ApplyWhenReadyMember, *reviewer)
+			case err != nil && !errors.Is(err, store.ErrStale):
 				return err
 			}
 		}
@@ -462,6 +468,10 @@ func (s *Service) Recheck(ctx context.Context, id string) error {
 
 // Approve applies a ready change after recording the reviewer.
 func (s *Service) Approve(ctx context.Context, id string, reviewer domain.Author, note string) (*domain.Change, error) {
+	return s.approve(ctx, id, reviewer, note, false)
+}
+
+func (s *Service) approve(ctx context.Context, id string, reviewer domain.Author, note string, deferred bool) (*domain.Change, error) {
 	change, err := s.store.Change(ctx, id)
 	if err != nil {
 		return nil, err
@@ -473,7 +483,7 @@ func (s *Service) Approve(ctx context.Context, id string, reviewer domain.Author
 	change.Reviewer = &reviewer
 	change.ReviewNote = note
 	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	result, err := s.store.Apply(ctx, change, store.ApplyOptions{Now: s.clock()})
+	result, err := s.store.Apply(ctx, change, store.ApplyOptions{Now: s.clock(), RevalidateReviewer: deferred})
 	if err != nil {
 		if errors.Is(err, store.ErrStale) {
 			_ = s.markStale(ctx, id)
@@ -481,7 +491,7 @@ func (s *Service) Approve(ctx context.Context, id string, reviewer domain.Author
 		return nil, err
 	}
 	_ = s.store.AppendAudit(ctx, store.AuditEntry{
-		ActorID: reviewer.ID, ActorName: reviewer.Name,
+		ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
 		Action: "change.approve", Target: id, Detail: note,
 	})
 	return result.Change, nil
@@ -509,7 +519,7 @@ func (s *Service) Reject(ctx context.Context, id string, reviewer domain.Author,
 		return err
 	}
 	return s.store.AppendAudit(ctx, store.AuditEntry{
-		ActorID: reviewer.ID, ActorName: reviewer.Name,
+		ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
 		Action: "change.reject", Target: id, Detail: reason,
 	})
 }
