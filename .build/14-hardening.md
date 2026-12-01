@@ -75,9 +75,16 @@ tag v0.1.0 with documentation that matches behaviour.
 
 ## Notes
 
-- 2026-12-01 baseline: `scripts/check.sh` passed, including race tests, both
-  binary vulnerability scans, the end-to-end flow and release snapshot.
-  This is not the final release-gate run and does not include container jobs.
+- 2026-12-01: `scripts/check.sh` passed before and after the issue 04 and
+  10 fixes, including race tests, both binary vulnerability scans, the
+  end-to-end flow and release snapshot. These are not final gate runs.
+- Full and slim Compose images built and passed `scripts/container-smoke.sh`
+  at commit `27edc23`, including proposal, approval, sync and backup/restore
+  verification. The slim image reported disabled policy checks. These are not
+  the final tagged-commit jobs or the complete restore comparison drill.
+- Issue 01: step 15 had already repaired request IDs in logs; new regression
+  tests compare the logged ID to response headers and API errors and check
+  that credentials, query strings and path parameters stay out of logs.
 - Issue 04: token creation and revocation now take the data directory lock;
   token listing is read-only. See the issue and ADR 0006 for the decision.
 - Issue 10: stable search IDs remove the FTS write scan; a 500-op apply to a

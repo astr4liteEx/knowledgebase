@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/astr4liteEx/kb/internal/api"
 )
 
 func TestRateLimiter(t *testing.T) {
@@ -98,8 +101,64 @@ func TestNoTokenInLogs(t *testing.T) {
 	if strings.Contains(buf.String(), st.admin) {
 		t.Fatal("log contains the plaintext token")
 	}
-	if !strings.Contains(buf.String(), "request_id") || !strings.Contains(buf.String(), "actor") {
-		t.Fatalf("log lacks request metadata: %s", buf.String())
+	id := rec.Header().Get("X-Request-ID")
+	if id == "" || !strings.Contains(buf.String(), "request_id="+id) || !strings.Contains(buf.String(), "actor") {
+		t.Fatalf("log does not identify request %q: %s", id, buf.String())
+	}
+}
+
+func TestRequestLogMatchesResponseID(t *testing.T) {
+	st := newTestServer(t)
+	var buf strings.Builder
+	cfg := DefaultConfig()
+	cfg.DataDir = t.TempDir()
+	srv, err := New(cfg, st.store, slog.New(slog.NewJSONHandler(&buf, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, path, token, route string
+		status                   int
+		errorEnvelope            bool
+	}{
+		{"public", "/api/v1/info?secret=querysentinel", "", "/api/v1/info", http.StatusOK, false},
+		{"unauthorized", "/api/v1/entries?secret=querysentinel", "", "/api/v1/entries", http.StatusUnauthorized, true},
+		{"missing entry", "/api/v1/entries/pathsentinel?secret=querysentinel", st.admin, "/api/v1/entries/{id}", http.StatusNotFound, true},
+		{"unmatched", "/not-a-route/pathsentinel?secret=querysentinel", "", "(unmatched)", http.StatusNotFound, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			buf.Reset()
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			if tc.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tc.token)
+			}
+			rec := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+			id := rec.Header().Get("X-Request-ID")
+			var log struct {
+				Message   string `json:"msg"`
+				RequestID string `json:"request_id"`
+				Path      string `json:"path"`
+			}
+			if err := json.Unmarshal([]byte(buf.String()), &log); err != nil {
+				t.Fatalf("parse request log: %v", err)
+			}
+			if id == "" || log.Message != "request" || log.RequestID != id || log.Path != tc.route {
+				t.Fatalf("header ID %q, log = %+v, want route %q", id, log, tc.route)
+			}
+			if strings.Contains(buf.String(), st.admin) || strings.Contains(buf.String(), "querysentinel") || strings.Contains(buf.String(), "pathsentinel") {
+				t.Fatal("request log includes a credential, query or path parameter")
+			}
+			if tc.errorEnvelope {
+				var body api.ErrorResponse
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Error.RequestID != id {
+					t.Fatalf("error request ID = %q, header = %q: %v", body.Error.RequestID, id, err)
+				}
+			}
+		})
 	}
 }
 
