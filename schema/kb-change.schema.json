@@ -23,6 +23,32 @@
       "type": "array",
       "items": { "$ref": "#/$defs/check_run" }
     },
+    "assistance": {
+      "type": "object",
+      "properties": {
+        "source": { "enum": ["agent", "provider"] },
+        "principal_id": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "generated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["source", "principal_id"],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": { "source": { "const": "agent" } },
+          "not": { "anyOf": [
+            { "required": ["provider"] },
+            { "required": ["model"] },
+            { "required": ["generated_at"] }
+          ] }
+        },
+        {
+          "properties": { "source": { "const": "provider" } },
+          "required": ["provider", "model", "generated_at"]
+        }
+      ]
+    },
     "forced": { "type": "boolean" },
     "force_reason": { "type": "string" },
     "reviewer": { "$ref": "#/$defs/author" },

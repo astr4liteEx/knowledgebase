@@ -5,6 +5,7 @@
 package change
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -36,6 +37,8 @@ type CreateRequest struct {
 	Message        string
 	Ops            []InputOp
 	ApplyWhenReady *domain.Author
+	Assistance     *domain.Assistance
+	DraftProof     *store.DraftProof
 }
 
 // ApplyWhenReadyMember is the change member holding an approval given at
@@ -192,6 +195,12 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 		if existing.Author.ID != "" && author.ID != "" && existing.Author.ID != author.ID {
 			return nil, fmt.Errorf("%w: change %s belongs to another author", store.ErrExists, req.ID)
 		}
+		if req.Assistance != nil && existing.Assistance == nil {
+			return nil, fmt.Errorf("%w: assistance cannot be added to an existing change; submit a new change", store.ErrExists)
+		}
+		if req.DraftProof != nil && !sameDraftRetry(req, existing) {
+			return nil, fmt.Errorf("%w: the assisted change already exists with different content", store.ErrExists)
+		}
 		return existing, nil
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return nil, err
@@ -200,9 +209,13 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 		ID: req.ID, Author: author, Message: req.Message,
 		Status: domain.ChangePending, CreatedAt: s.clock().Format(time.RFC3339),
-		UpdatedAt: s.clock().Format(time.RFC3339),
+		UpdatedAt:  s.clock().Format(time.RFC3339),
+		Assistance: req.Assistance,
 	}
 	if req.ApplyWhenReady != nil {
+		if req.Assistance != nil {
+			return nil, fmt.Errorf("%w: assisted changes cannot apply when ready", store.ErrInvalid)
+		}
 		if req.ApplyWhenReady.ID == "" {
 			return nil, fmt.Errorf("%w: apply-when-ready needs a reviewer", store.ErrInvalid)
 		}
@@ -281,11 +294,28 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 	if p := domain.ValidateChange(change, snapshot); p.HasErrors() {
 		return nil, &store.ValidationError{Problems: p}
 	}
-	if err := s.store.SaveChange(ctx, change); err != nil {
+	if err := s.store.SaveChangeWithDraft(ctx, change, req.DraftProof); err != nil {
 		return nil, err
 	}
 	s.enqueue(workItem{id: change.ID})
 	return change, nil
+}
+
+func sameDraftRetry(req CreateRequest, existing *domain.Change) bool {
+	if req.Assistance == nil || existing.Assistance == nil || *req.Assistance != *existing.Assistance ||
+		req.Message != existing.Message || len(req.Ops) != 1 || len(existing.Ops) != 1 {
+		return false
+	}
+	input, op := req.Ops[0], existing.Ops[0]
+	if input.Op != op.Op || input.EntryID != op.EntryID || input.BaseRev != op.BaseRev {
+		return false
+	}
+	a, err := json.Marshal(input.Entry)
+	if err != nil {
+		return false
+	}
+	b, err := json.Marshal(op.After)
+	return err == nil && bytes.Equal(a, b)
 }
 
 func clone(entry *domain.Entry) *domain.Entry {
@@ -394,7 +424,7 @@ func (s *Service) Process(ctx context.Context, id string) error {
 	// or failed change still waits for a reviewer's decision.
 	if change.Status == domain.ChangeReady {
 		if reviewer, ok := ApplyWhenReady(change); ok {
-			_, err := s.approve(ctx, id, *reviewer, "applied when checks passed (approved at submission)", true)
+			_, err := s.approve(ctx, id, *reviewer, "applied when checks passed (approved at submission)", true, "")
 			switch {
 			case errors.Is(err, store.ErrAuth), errors.Is(err, store.ErrInvalid):
 				// Do not revive an old decision if a role is later restored or
@@ -468,10 +498,16 @@ func (s *Service) Recheck(ctx context.Context, id string) error {
 
 // Approve applies a ready change after recording the reviewer.
 func (s *Service) Approve(ctx context.Context, id string, reviewer domain.Author, note string) (*domain.Change, error) {
-	return s.approve(ctx, id, reviewer, note, false)
+	return s.approve(ctx, id, reviewer, note, false, "")
 }
 
-func (s *Service) approve(ctx context.Context, id string, reviewer domain.Author, note string, deferred bool) (*domain.Change, error) {
+// ApproveFromAccountSession is an explicit browser review. The store checks
+// the account session and its current review grant in the apply transaction.
+func (s *Service) ApproveFromAccountSession(ctx context.Context, id string, reviewer domain.Author, note, sessionID string) (*domain.Change, error) {
+	return s.approve(ctx, id, reviewer, note, false, sessionID)
+}
+
+func (s *Service) approve(ctx context.Context, id string, reviewer domain.Author, note string, deferred bool, sessionID string) (*domain.Change, error) {
 	change, err := s.store.Change(ctx, id)
 	if err != nil {
 		return nil, err
@@ -483,7 +519,7 @@ func (s *Service) approve(ctx context.Context, id string, reviewer domain.Author
 	change.Reviewer = &reviewer
 	change.ReviewNote = note
 	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	result, err := s.store.Apply(ctx, change, store.ApplyOptions{Now: s.clock(), RevalidateReviewer: deferred})
+	result, err := s.store.Apply(ctx, change, store.ApplyOptions{Now: s.clock(), RevalidateReviewer: deferred, ReviewSessionID: sessionID})
 	if err != nil {
 		if errors.Is(err, store.ErrStale) {
 			_ = s.markStale(ctx, id)
@@ -499,6 +535,15 @@ func (s *Service) approve(ctx context.Context, id string, reviewer domain.Author
 
 // Reject closes a change with a reason and writes nothing else.
 func (s *Service) Reject(ctx context.Context, id string, reviewer domain.Author, reason string) error {
+	return s.reject(ctx, id, reviewer, reason, "")
+}
+
+// RejectFromAccountSession records an explicit account-session decision.
+func (s *Service) RejectFromAccountSession(ctx context.Context, id string, reviewer domain.Author, reason, sessionID string) error {
+	return s.reject(ctx, id, reviewer, reason, sessionID)
+}
+
+func (s *Service) reject(ctx context.Context, id string, reviewer domain.Author, reason, sessionID string) error {
 	if reason == "" {
 		return fmt.Errorf("%w: rejection needs a reason", store.ErrInvalid)
 	}
@@ -515,7 +560,7 @@ func (s *Service) Reject(ctx context.Context, id string, reviewer domain.Author,
 	change.Reviewer = &reviewer
 	change.ReviewNote = reason
 	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	if err := s.store.SaveChange(ctx, change); err != nil {
+	if err := s.store.SaveChangeWithAccountDecision(ctx, change, sessionID); err != nil {
 		return err
 	}
 	return s.store.AppendAudit(ctx, store.AuditEntry{
@@ -552,6 +597,9 @@ func (s *Service) Force(ctx context.Context, id string, reviewer domain.Author, 
 	change, err := s.store.Change(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if change.Assistance != nil {
+		return nil, fmt.Errorf("%w: assisted changes cannot be forced", store.ErrPermission)
 	}
 	switch change.Status {
 	case domain.ChangePending, domain.ChangeChecking, domain.ChangeReady, domain.ChangeBlocked, domain.ChangeFailed:

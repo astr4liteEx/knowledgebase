@@ -635,6 +635,29 @@ func validateEntryContent(e *Entry, typ *Type, p *Problems) {
 	}
 }
 
+// ValidateSuggestedContent checks only fields a suggestion actually supplies.
+// Missing required fields are left for the author and submission validator.
+func ValidateSuggestedContent(typ *Type, content map[string]any) Problems {
+	var p Problems
+	if typ == nil {
+		p.Add(RuleSchema, "type is required")
+		return p
+	}
+	fields := make(map[string]*Field, len(typ.Fields))
+	for i := range typ.Fields {
+		fields[typ.Fields[i].Name] = &typ.Fields[i]
+	}
+	for name, value := range content {
+		field, ok := fields[name]
+		if !ok {
+			p.AddAt(RuleSchema, "", "content."+name, "suggestion contains an unknown field")
+			continue
+		}
+		validateFieldValue(field, value, "", &p)
+	}
+	return p
+}
+
 func validateFieldValue(field *Field, value any, entryID string, p *Problems) {
 	path := "content." + field.Name
 	tooLarge := func(size int) bool {

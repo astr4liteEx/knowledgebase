@@ -20,6 +20,9 @@ type ApplyOptions struct {
 	// RevalidateReviewer checks a deferred approval's current permissions in
 	// the same transaction as apply. Ordinary review is authorized on request.
 	RevalidateReviewer bool
+	// ReviewSessionID is the account browser session making an explicit
+	// assisted-change decision. Token sessions and API calls cannot use it.
+	ReviewSessionID string
 }
 
 // ApplyResult is the committed change and its sync sequence.
@@ -71,13 +74,41 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 				if err := json.Unmarshal([]byte(existingData), &applied); err != nil {
 					return err
 				}
+				if applied.Assistance != nil {
+					if !sameAssistance(applied.Assistance, change.Assistance) || change.Forced ||
+						opts.RevalidateReviewer || opts.ReviewSessionID == "" {
+						return fmt.Errorf("%w: assisted changes require an explicit account-session review", ErrPermission)
+					}
+					if err := reviewAccountSession(ctx, conn, opts.ReviewSessionID, change.Reviewer, now); err != nil {
+						return err
+					}
+				}
 				result = &ApplyResult{Sequence: existingSeq, Change: &applied}
 				return nil
 			case string(domain.ChangeRejected), string(domain.ChangeWithdrawn):
 				return fmt.Errorf("%w: change %s is %s", ErrInvalid, change.ID, existingStatus)
 			}
+			var existing domain.Change
+			if err := json.Unmarshal([]byte(existingData), &existing); err != nil {
+				return err
+			}
+			if !sameAssistance(existing.Assistance, change.Assistance) {
+				return fmt.Errorf("%w: change assistance is immutable", ErrInvalid)
+			}
 		}
 
+		if change.Assistance != nil {
+			if rowErr != nil || existingStatus != string(domain.ChangeReady) || change.Forced || change.Status != domain.ChangeApproved ||
+				opts.RevalidateReviewer || opts.ReviewSessionID == "" {
+				return fmt.Errorf("%w: assisted changes require an explicit account-session review", ErrPermission)
+			}
+			if err := reviewAccountSession(ctx, conn, opts.ReviewSessionID, change.Reviewer, now); err != nil {
+				return err
+			}
+		}
+		if err := guardDrafts(ctx, conn, change, nil, now); err != nil {
+			return err
+		}
 		if err := enforceFourEyes(ctx, conn, change); err != nil {
 			return err
 		}
@@ -123,6 +154,51 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 		return nil, err
 	}
 	return result, nil
+}
+
+func sameAssistance(a, b *domain.Assistance) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// Review credentials are rechecked under the writer lock, so revocation,
+// expiry and role changes cannot race the actual commit.
+func reviewAccountSession(ctx context.Context, conn *sql.Conn, sessionID string, reviewer *domain.Author, now time.Time) error {
+	if reviewer == nil || reviewer.ID == "" || reviewer.CredentialID != "" {
+		return fmt.Errorf("%w: assisted changes require an account-session reviewer", ErrPermission)
+	}
+	return checkAccountSession(ctx, conn, sessionID, reviewer.ID, ScopeReview, now)
+}
+
+// checkAccountSession requires a current, active GitHub account session of
+// principalID whose account still holds scope. Token sessions never pass.
+func checkAccountSession(ctx context.Context, conn *sql.Conn, sessionID, principalID, scope string, now time.Time) error {
+	var accountID, kind, lastSeen, expires string
+	err := conn.QueryRowContext(ctx, `SELECT account_id, kind, last_seen_at, expires_at
+		FROM account_sessions WHERE id = ?`, sessionID).Scan(&accountID, &kind, &lastSeen, &expires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("%w: the account session is unavailable", ErrPermission)
+	}
+	if err != nil {
+		return err
+	}
+	if accountID != principalID || kind != "active" || now.After(parseTime(expires)) ||
+		now.After(parseTime(lastSeen).Add(sessionIdle)) {
+		return fmt.Errorf("%w: the account session is unavailable", ErrPermission)
+	}
+	account, err := scanAccount(conn.QueryRowContext(ctx, accountSelect+" WHERE id = ?", accountID))
+	if errors.Is(err, ErrNotFound) {
+		return fmt.Errorf("%w: the account is unavailable", ErrPermission)
+	}
+	if err != nil {
+		return err
+	}
+	if !account.HasScope(scope) {
+		return fmt.Errorf("%w: the account lacks the %s permission", ErrPermission, scope)
+	}
+	return nil
 }
 
 // A deferred approval cannot outlive the review grant, the account, or the

@@ -1,6 +1,7 @@
 {
   "api": 1,
   "capabilities": [
+    "agent-assistance-v1",
     "live",
     "lookup",
     "sync",

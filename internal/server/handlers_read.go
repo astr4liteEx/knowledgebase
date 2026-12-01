@@ -29,7 +29,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, r, err)
 		return
 	}
-	capabilities := []string{"live", "lookup", "sync"}
+	capabilities := []string{"agent-assistance-v1", "live", "lookup", "sync"}
 	if s.store.FTS() {
 		capabilities = append(capabilities, "fts5")
 	} else {

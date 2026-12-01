@@ -216,6 +216,44 @@ func TestGoldensValidateAgainstSchemas(t *testing.T) {
 	}
 }
 
+func TestAssistedChangeRecordSchema(t *testing.T) {
+	change := baseChange(setOp(fixtureEntry(), changedEntry()))
+	schema := loadSchemas(t)[KindChange]
+	for _, assistance := range []*Assistance{
+		{Source: "agent", PrincipalID: change.Author.ID},
+		{Source: "provider", PrincipalID: change.Author.ID, Provider: "openai", Model: "example-model", GeneratedAt: fixtureTime},
+	} {
+		change.Assistance = assistance
+		data, err := json.Marshal(change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := schema.Validate(doc); err != nil {
+			t.Fatalf("assisted change does not validate: %v", err)
+		}
+		var decoded Change
+		if err := json.Unmarshal(data, &decoded); err != nil || decoded.Assistance == nil || *decoded.Assistance != *assistance {
+			t.Fatal("assisted provenance did not survive a record round trip")
+		}
+	}
+	change.Assistance = &Assistance{Source: "provider", PrincipalID: change.Author.ID}
+	data, err := json.Marshal(change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := schema.Validate(doc); err == nil {
+		t.Fatal("provider provenance without model and time passed the schema")
+	}
+}
+
 func TestGoldenEntryRevAndValidation(t *testing.T) {
 	f, err := os.Open(filepath.Join("testdata", "golden", "records.jsonl"))
 	if err != nil {

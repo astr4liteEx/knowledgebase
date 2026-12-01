@@ -89,6 +89,26 @@ permission items. Remove `/tmp/kb-ui` and the token file afterwards.
       ended.
 - [ ] With JavaScript off, none of this appears and every page still works.
 
+### AI-assisted drafting
+
+These need GitHub sign-in and drafting configured (see
+[deployment](deployment.md#optional-ai-assisted-drafting)); use a test model
+and non-sensitive text.
+
+- [ ] A token session's new-entry editor shows no drafting widget. An approved
+      contributor's shows the provider, model and the data that will be sent,
+      and **Generate suggestion** sends nothing until the consent box is ticked.
+- [ ] **Run local scan** reports whether it ran and what it found, and says it
+      is not a guarantee; generating without it still works.
+- [ ] A suggestion fills only empty fields, renders markup as text, leaves the
+      author's typed values and checkboxes alone, and keeps the prompt and
+      excerpts.
+- [ ] A provider error, an exceeded rate limit and an expired receipt each keep
+      every typed field; **Renew draft receipt** recovers the receipt.
+- [ ] The submitted change shows the assisted-proposal notice, offers no force
+      dialog and refuses approval from a token session; an approved reviewer's
+      account session can approve or reject it.
+
 ### Settings, backups, export and import
 
 - [ ] Settings: each editable field shows its source; a reset box appears only

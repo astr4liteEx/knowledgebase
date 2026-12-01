@@ -31,6 +31,9 @@ var (
 	ErrInUse    = errors.New("store: in use")
 	ErrInvalid  = errors.New("store: invalid")
 	ErrAuth     = errors.New("store: authentication failed")
+	// ErrPermission is an authenticated principal or session that may not
+	// take an action, such as a token deciding an assisted change.
+	ErrPermission = errors.New("store: permission denied")
 )
 
 // Store owns one writer connection and a small read pool. It is safe for

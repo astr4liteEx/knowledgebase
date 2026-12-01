@@ -241,9 +241,36 @@
       "source": "default",
       "title": "Policy checks disabled",
       "value": "false"
+    },
+    {
+      "default": "false",
+      "description": "Optional OpenAI drafting; the credential is environment-only and is never displayed.",
+      "editable": false,
+      "group": "assistance",
+      "key": "ai.enabled",
+      "kind": "bool",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "AI-assisted drafting",
+      "value": "false"
+    },
+    {
+      "description": "OpenAI model selected by the operator. Requires a restart.",
+      "editable": false,
+      "group": "assistance",
+      "key": "ai.model",
+      "kind": "string",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "AI drafting model",
+      "value": ""
     }
   ],
   "settings": {
+    "ai.enabled": "false",
+    "ai.model": "",
     "backup.after": "",
     "backup.dir": "@backups",
     "backup.enabled": "true",

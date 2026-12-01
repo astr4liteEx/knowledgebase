@@ -141,6 +141,38 @@ func TestGitHubOAuthConfiguration(t *testing.T) {
 	}
 }
 
+func TestAIConfiguration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("ai:\n  enabled: true\n  model: example-model\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KB_AI_OPENAI_API_KEY", "")
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("enabled drafting accepted a missing provider credential")
+	}
+	t.Setenv("KB_AI_OPENAI_API_KEY", "fake-provider-credential")
+	cfg, err := LoadConfig(path)
+	if err != nil || !cfg.AI.Enabled || cfg.AI.Model != "example-model" {
+		t.Fatalf("could not load AI configuration: %v", err)
+	}
+	for _, item := range cfg.ProcessItems() {
+		if strings.Contains(item.Value, "fake-provider-credential") {
+			t.Fatal("settings exposed the provider credential")
+		}
+	}
+	t.Setenv("KB_AI_ENABLED", "false")
+	cfg, err = LoadConfig(path)
+	if err != nil || cfg.AI.Enabled {
+		t.Fatalf("environment did not disable drafting: %v", err)
+	}
+	if err := os.WriteFile(path, []byte("ai:\n  api_key: fake-key\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("provider credential accepted from YAML")
+	}
+}
+
 func TestSecureCookies(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.BaseURL = "https://kb.example.test"

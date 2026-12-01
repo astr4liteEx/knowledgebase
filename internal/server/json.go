@@ -73,6 +73,8 @@ func (s *Server) writeStoreError(w http.ResponseWriter, r *http.Request, err err
 		writeError(w, r, http.StatusBadRequest, api.CodeInput, err.Error(), nil)
 	case errors.Is(err, store.ErrAuth):
 		writeError(w, r, http.StatusUnauthorized, api.CodeAuth, "authentication failed", nil)
+	case errors.Is(err, store.ErrPermission):
+		writeError(w, r, http.StatusForbidden, api.CodePermission, err.Error(), nil)
 	default:
 		// An error can contain untrusted data, including credentials. Keep its
 		// type for diagnosis without logging its message.

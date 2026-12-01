@@ -217,6 +217,17 @@ func (o *Op) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Assistance records provenance without storing prompts or model output.
+// A declared agent proposal has only Source and PrincipalID; a kb-generated
+// draft additionally records the provider, model and generation time.
+type Assistance struct {
+	Source      string `json:"source"`
+	PrincipalID string `json:"principal_id"`
+	Provider    string `json:"provider,omitempty"`
+	Model       string `json:"model,omitempty"`
+	GeneratedAt string `json:"generated_at,omitempty"`
+}
+
 // Change is one atomic proposal. See .design/07-review-pipeline.md.
 type Change struct {
 	Kind          string       `json:"kind"`
@@ -227,6 +238,7 @@ type Change struct {
 	Status        ChangeStatus `json:"status"`
 	Ops           []Op         `json:"ops"`
 	Checks        []CheckRun   `json:"checks,omitempty"`
+	Assistance    *Assistance  `json:"assistance,omitempty"`
 
 	Forced      bool    `json:"forced,omitempty"`
 	ForceReason string  `json:"force_reason,omitempty"`
@@ -243,7 +255,7 @@ type Change struct {
 
 var changeKeys = []string{
 	"kind", "schema_version", "id", "author", "message", "status", "ops",
-	"checks", "forced", "force_reason", "reviewer", "review_note",
+	"checks", "assistance", "forced", "force_reason", "reviewer", "review_note",
 	"created_at", "updated_at", "applied_at", "sequence",
 }
 
@@ -303,6 +315,21 @@ func ValidateChange(c *Change, w World) Problems {
 		}
 		if c.Reviewer == nil {
 			p.AddAt(RuleInput, "", "reviewer", "a forced change needs a reviewer")
+		}
+	}
+	if c.Assistance != nil {
+		a := c.Assistance
+		if a.PrincipalID != c.Author.ID || (a.Source != "agent" && a.Source != "provider") {
+			p.AddAt(RuleInput, "", "assistance", "assistance must identify its author and source")
+		}
+		if a.Source == "provider" && (a.Provider == "" || a.Model == "" || ValidateTimestamp(a.GeneratedAt) != nil) {
+			p.AddAt(RuleInput, "", "assistance", "generated assistance needs provider, model and generation time")
+		}
+		if a.Source == "agent" && (a.Provider != "" || a.Model != "" || a.GeneratedAt != "") {
+			p.AddAt(RuleInput, "", "assistance", "agent-declared assistance cannot claim provider provenance")
+		}
+		if c.Forced {
+			p.AddAt(RuleInput, "", "assistance", "assisted changes cannot be forced")
 		}
 	}
 	if c.Reviewer != nil {

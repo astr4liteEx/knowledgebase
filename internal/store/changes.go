@@ -22,6 +22,22 @@ type ChangeFilter struct {
 // SaveChange stores or updates a change and its ops and check runs without
 // applying it. The service owns the state machine.
 func (s *Store) SaveChange(ctx context.Context, change *domain.Change) error {
+	return s.saveChange(ctx, change, nil, "")
+}
+
+// SaveChangeWithDraft consumes a session-bound receipt with the pending
+// change, in the same transaction. Validation failures leave it usable.
+func (s *Store) SaveChangeWithDraft(ctx context.Context, change *domain.Change, proof *DraftProof) error {
+	return s.saveChange(ctx, change, proof, "")
+}
+
+// SaveChangeWithAccountDecision rechecks an assisted rejection's account
+// session in the same transaction as the decision.
+func (s *Store) SaveChangeWithAccountDecision(ctx context.Context, change *domain.Change, sessionID string) error {
+	return s.saveChange(ctx, change, nil, sessionID)
+}
+
+func (s *Store) saveChange(ctx context.Context, change *domain.Change, proof *DraftProof, decisionSessionID string) error {
 	if change == nil {
 		return fmt.Errorf("%w: null change", ErrInvalid)
 	}
@@ -30,6 +46,40 @@ func (s *Store) SaveChange(ctx context.Context, change *domain.Change) error {
 		return err
 	}
 	return s.withWrite(ctx, func(conn *sql.Conn) error {
+		var existingData string
+		err := conn.QueryRowContext(ctx, "SELECT data FROM changes WHERE id = ?", change.ID).Scan(&existingData)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err == nil {
+			var existing domain.Change
+			if err := json.Unmarshal([]byte(existingData), &existing); err != nil {
+				return err
+			}
+			if !sameAssistance(existing.Assistance, change.Assistance) {
+				return fmt.Errorf("%w: change assistance is immutable", ErrInvalid)
+			}
+			if existing.Assistance != nil &&
+				(existing.Status == domain.ChangeApplied || existing.Status == domain.ChangeRejected || existing.Status == domain.ChangeWithdrawn || existing.Status == domain.ChangeStale) {
+				return fmt.Errorf("%w: assisted change is already closed", ErrInvalid)
+			}
+			if existing.Assistance != nil && change.Status == domain.ChangeRejected && existing.Status != domain.ChangeRejected {
+				switch existing.Status {
+				case domain.ChangeReady, domain.ChangeBlocked, domain.ChangeFailed:
+				default:
+					return fmt.Errorf("%w: assisted change is no longer open for a decision", ErrInvalid)
+				}
+				if decisionSessionID == "" {
+					return fmt.Errorf("%w: assisted changes require an account-session reviewer", ErrPermission)
+				}
+				if err := reviewAccountSession(ctx, conn, decisionSessionID, change.Reviewer, s.now()); err != nil {
+					return err
+				}
+			}
+		}
+		if err := guardDrafts(ctx, conn, change, proof, s.now()); err != nil {
+			return err
+		}
 		if err := upsertChange(ctx, conn, change, string(data)); err != nil {
 			return err
 		}

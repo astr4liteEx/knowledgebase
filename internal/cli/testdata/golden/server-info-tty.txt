@@ -1,5 +1,5 @@
 kb 0.0.0-dev at @server
 api 1 · schema 1 · cursor 14
-capabilities: live, lookup, sync, fts5
+capabilities: agent-assistance-v1, live, lookup, sync, fts5
 logged in as: laptop (client: read, propose)
 5 entries · 4 types · 5 keys

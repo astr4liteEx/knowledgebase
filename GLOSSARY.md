@@ -281,13 +281,17 @@ _Avoid_: completion, plugin
 A titled panel of the admin UI: an upper-case title, with an optional count, link or tabs, above a bordered box, as on a Glance dashboard. Pages are columns of widgets.
 _Avoid_: card, box, panel (in prose about the admin UI)
 
-## Planned collaboration terms
-
-These terms describe proposed work, not features already implemented.
+## Collaboration terms
 
 **AI-assisted proposal**:
 A change marked through kb's generation feature or a client's declaration of agent assistance. Generated content is untrusted and remains subject to structural validation and the deployment's configured policy checks.
 _Avoid_: AI-approved change, generated entry (generation alone publishes nothing)
+
+**Draft receipt**:
+A short-lived server-issued proof binding kb-generated assistance to its originating account session and new-entry editor. The server retains minimal provenance and requires the receipt when the associated change is submitted.
+_Avoid_: approval, API token
+
+The following collaboration terms describe planned work:
 
 **Wanted entry**:
 An explicitly submitted, minimal key definition and key value that had no matching published entry when reported, recorded for a team to consider creating.

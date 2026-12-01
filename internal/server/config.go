@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -102,6 +103,14 @@ type GitHubConfig struct {
 	ClientSecret string `yaml:"-"`
 }
 
+// AIConfig enables the optional OpenAI adapter. The credential is read
+// exclusively from the environment and never exposed through settings.
+type AIConfig struct {
+	Enabled bool   `yaml:"enabled"`
+	Model   string `yaml:"model"`
+	APIKey  string `yaml:"-"`
+}
+
 // Config is the process configuration. Application settings editable in the
 // admin UI live in the database; these are process settings and need a
 // restart after a change. The backup and checks sections are the file layer
@@ -115,6 +124,7 @@ type Config struct {
 	Checks  ChecksConfig `yaml:"checks"`
 	Backup  BackupConfig `yaml:"backup"`
 	GitHub  GitHubConfig `yaml:"github"`
+	AI      AIConfig     `yaml:"ai"`
 
 	// Sources records which layer set each dotted key; a missing key is the
 	// built-in default.
@@ -193,6 +203,16 @@ func LoadConfig(path string) (Config, error) {
 	setIf("KB_LOG_FORMAT", "log.format", &cfg.Log.Format)
 	setIf("KB_GITHUB_CLIENT_ID", "github.client_id", &cfg.GitHub.ClientID)
 	cfg.GitHub.ClientSecret = os.Getenv("KB_GITHUB_CLIENT_SECRET")
+	setIf("KB_AI_MODEL", "ai.model", &cfg.AI.Model)
+	cfg.AI.APIKey = os.Getenv("KB_AI_OPENAI_API_KEY")
+	if value := os.Getenv("KB_AI_ENABLED"); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return cfg, fmt.Errorf("KB_AI_ENABLED: invalid boolean")
+		}
+		cfg.AI.Enabled = enabled
+		cfg.SetSource("ai.enabled", settings.SourceEnv)
+	}
 	if value := os.Getenv("KB_CHECKS_DISABLED"); value != "" {
 		disabled, err := strconv.ParseBool(value)
 		if err != nil {
@@ -234,7 +254,7 @@ func decodeConfig(data []byte, cfg *Config) ([]string, error) {
 	}
 	known := map[string]bool{
 		"listen": true, "base_url": true, "data_dir": true,
-		"log": true, "limits": true, "checks": true, "backup": true, "github": true,
+		"log": true, "limits": true, "checks": true, "backup": true, "github": true, "ai": true,
 	}
 	filtered := make([]*yaml.Node, 0, len(root.Content))
 	for i := 0; i+1 < len(root.Content); i += 2 {
@@ -314,6 +334,11 @@ func (c Config) Validate() error {
 			return fmt.Errorf("GitHub login requires HTTPS except on loopback")
 		}
 	}
+	if c.AI.Enabled {
+		if !regexp.MustCompile(`^[a-zA-Z0-9._:-]{1,128}$`).MatchString(c.AI.Model) || c.AI.APIKey == "" {
+			return fmt.Errorf("AI drafting needs ai.model and KB_AI_OPENAI_API_KEY")
+		}
+	}
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":
 	default:
@@ -381,6 +406,12 @@ func (c Config) ProcessItems() []settings.Item {
 	checksDisabled := item("checks.disabled", "Policy checks disabled", strconv.FormatBool(c.Checks.Disabled),
 		"false", settings.KindBool, "The slim image has no themis: changes pass structural validation and record one skipped check.")
 	checksDisabled.Group = "checks"
+	aiEnabled := item("ai.enabled", "AI-assisted drafting", strconv.FormatBool(c.AI.Enabled), "false",
+		settings.KindBool, "Optional OpenAI drafting; the credential is environment-only and is never displayed.")
+	aiEnabled.Group = "assistance"
+	aiModel := item("ai.model", "AI drafting model", c.AI.Model, "", settings.KindString,
+		"OpenAI model selected by the operator. Requires a restart.")
+	aiModel.Group = "assistance"
 	return []settings.Item{
 		item("listen", "Listen address", c.Listen, defaults.Listen, settings.KindString, ""),
 		item("base_url", "Base URL", c.BaseURL, "", settings.KindString, "The public URL used for links and cookies."),
@@ -392,6 +423,8 @@ func (c Config) ProcessItems() []settings.Item {
 			strconv.FormatInt(int64(defaults.Limits.RequestBody), 10), settings.KindSize, "The largest API request, including an import upload."),
 		after,
 		checksDisabled,
+		aiEnabled,
+		aiModel,
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/api"
+	"github.com/astr4liteEx/kb/internal/assist"
 	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/domain"
@@ -33,23 +34,26 @@ const (
 
 // Server owns the HTTP handler and the shared store.
 type Server struct {
-	cfg          Config
-	store        *store.Store
-	log          *slog.Logger
-	handler      http.Handler
-	apiLimiter   *limiter
-	loginLimiter *limiter
-	changes      *change.Service
-	renderer     *render.Engine
-	now          func() time.Time
-	uiTemplates  *template.Template
-	settings     *settings.Resolver
-	backups      *backup.Manager
-	imports      *importStage
-	banners      bannerCache
-	github       *githubOAuth
-	live         *live.Hub
-	liveTiming   liveTiming
+	cfg           Config
+	store         *store.Store
+	log           *slog.Logger
+	handler       http.Handler
+	apiLimiter    *limiter
+	loginLimiter  *limiter
+	changes       *change.Service
+	renderer      *render.Engine
+	now           func() time.Time
+	uiTemplates   *template.Template
+	settings      *settings.Resolver
+	backups       *backup.Manager
+	imports       *importStage
+	banners       bannerCache
+	github        *githubOAuth
+	live          *live.Hub
+	liveTiming    liveTiming
+	assistant     *assist.OpenAI
+	assistLimiter *limiter
+	assistGate    chan struct{}
 }
 
 // New builds a server. The configuration must already be validated.
@@ -65,8 +69,13 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 	}
 	s := &Server{
 		cfg: cfg, store: st, log: logger, now: time.Now,
-		apiLimiter:   newLimiter(apiRatePerMinute, apiRatePerMinute, time.Now),
-		loginLimiter: newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
+		apiLimiter:    newLimiter(apiRatePerMinute, apiRatePerMinute, time.Now),
+		loginLimiter:  newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
+		assistLimiter: newLimiter(4, 2, time.Now),
+		assistGate:    make(chan struct{}, 2),
+	}
+	if cfg.AI.Enabled {
+		s.assistant = &assist.OpenAI{Model: cfg.AI.Model, APIKey: cfg.AI.APIKey}
 	}
 	s.renderer = render.New()
 	s.settings = settings.New(st, cfg.SettingsBase(), cfg.ProcessItems())
@@ -258,6 +267,9 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/admin/entries/new", s.ui(scopeUIPropose, s.handleUIEntryNew)},
 		{"POST", "/admin/entries/preview", s.uiAction(scopeUIPropose, s.handleUIEntryPreview)},
 		{"POST", "/admin/entries/save", s.uiAction(scopeUIPropose, s.handleUIEntrySave)},
+		{"POST", "/admin/entries/assist/scan", s.uiAction(scopeUIPropose, s.handleUIAssistScan)},
+		{"POST", "/admin/entries/assist/generate", s.uiAction(scopeUIPropose, s.handleUIAssistGenerate)},
+		{"POST", "/admin/entries/assist/renew", s.uiAction(scopeUIPropose, s.handleUIAssistRenew)},
 		{"GET", "/admin/entries/{id}", s.ui(scopeUIView, s.handleUIEntry)},
 		{"GET", "/admin/entries/{id}/rev", s.ui(scopeUIView, s.handleUIEntryRev)},
 		{"GET", "/admin/entries/{id}/edit", s.ui(scopeUIPropose, s.handleUIEntryEdit)},

@@ -122,6 +122,9 @@ Environment variables:
 | `KB_ADMIN_TOKEN_FILE` | empty | File holding the bootstrap token |
 | `KB_GITHUB_CLIENT_ID` | empty | GitHub OAuth App client ID; alternatively set `github.client_id` in YAML |
 | `KB_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App client secret; environment only |
+| `KB_AI_ENABLED` | `false` | Explicitly enable OpenAI drafting |
+| `KB_AI_MODEL` | empty | Operator-selected OpenAI model |
+| `KB_AI_OPENAI_API_KEY` | empty | Provider credential; environment only |
 
 The server reads no other environment variable; checkers only receive what
 their definition names in `config.env` or `config.env_from`.
@@ -195,6 +198,73 @@ Request logs use route patterns and omit path parameters and queries, but
 configure every reverse proxy to omit the query string on
 `/admin/auth/github/callback` too: it contains a short-lived OAuth code and
 state.
+
+## Optional AI-assisted drafting
+
+Drafting is off by default. It requires a GitHub account web session, an
+approved account with `propose`, and an OpenAI model that supports Chat
+Completions JSON mode. No local model endpoint is included. To enable it:
+
+1. Review the provider's terms, data retention, pricing and network egress
+   policy. Configure the account and review access described above.
+2. Set `KB_AI_ENABLED=1`, `KB_AI_MODEL` to a supported model ID, and
+   `KB_AI_OPENAI_API_KEY` to the provider credential in the server's
+   protected environment. Compose passes these variables through from `.env`;
+   protect that file and do not commit it or put credentials in shell history.
+   `ai.enabled` and `ai.model` may instead be set in YAML. The credential is
+   accepted only from the environment, never from YAML or the settings API.
+3. Restart the server. The new-entry editor discloses the provider and model.
+   It requires explicit consent before any generation request, and asks again
+   if the configured model has changed since the form was opened.
+
+The server sends the prompt, the selected type's generated schema and
+relation constraints, and only the excerpts the author enters deliberately.
+It does not automatically send entries, scans, hosts or files. The request
+goes to `https://api.openai.com/v1/chat/completions`; redirects are not
+followed. `store: false` is requested, but this is not a promise of zero
+retention: check the provider's current terms and settings. The optional
+local scan checks a few secret patterns; it can miss sensitive data, and
+generation is allowed without it.
+
+Suggestions fill empty text, number, list, tag and link fields; existing
+input and boolean controls are left unchanged. The author verifies claims and
+references and submits a normal change. The server stores minimal provenance
+(principal, provider, model and time), not prompts or generated responses in
+its generation audit. Once submitted, the change itself necessarily contains
+the author's chosen entry content. Provider failure never publishes a change.
+
+A 30-minute draft receipt binds the editor to the initiating account session
+and reserves the new entry's ID for its assisted submission. Use **Renew
+draft receipt** in that same session if it expires; an error or renewal
+leaves the editor contents in the form. A receipt cannot move to another
+session or account, so a draft whose session has ended can no longer be
+submitted. If a submission response is lost, retrying that form from the same
+session returns the same change rather than creating another one. After a
+rejection or withdrawal, start a new entry: submitting the closed draft again
+only shows its existing change. Draft reservations and their minimal metadata
+persist in the database and its backups, including after an abandoned draft;
+prompts and responses are not stored there.
+
+Assisted changes require an explicit approval or rejection by an approved
+reviewer in an account web session; token decisions and force are refused
+with 403 `permission`, and apply-when-ready is unavailable. A reviewer who
+signs in with a token, including the bootstrap admin token, cannot decide
+them, so without GitHub sign-in nobody can; their authors can still withdraw
+them. Structural validation always runs and
+policy checks reflect the deployment, including a visible warning when they
+are disabled. An API client may set `agent_assisted: true` on a new change to
+add the same restrictions; manual paste or external assistance cannot be
+detected. Admin import remains a separate audited exception.
+
+The server allows two concurrent requests and a per-account token bucket of
+four per minute with a burst of two; the bucket resets on restart. A request
+has a 40-second deadline, 12 KiB prompt and 32 KiB excerpt limits, a 256 KiB
+outbound and response cap, and a 4,096 completion-token limit. These bounds
+are not a monetary budget. Request logs and error messages omit prompts,
+responses and credentials. A minimal audit record is written before every
+provider call, including calls that fail or are cancelled; a successful
+generation also records its provenance. The server still displays the user's
+input in the editor.
 
 ## Network and TLS
 

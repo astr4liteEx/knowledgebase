@@ -472,7 +472,7 @@ func TestAccountMigrationPreservesLegacyTokenAndSession(t *testing.T) {
 	}
 	backup := filepath.Join(t.TempDir(), "pre-migration.sqlite")
 	migrated, err := OpenWith(path, OpenOptions{BeforeMigrate: func(ctx context.Context, m Migration) error {
-		if m.From != 1 || m.To != 2 {
+		if m.From != 1 || m.To != SchemaVersion {
 			t.Errorf("migration = %d → %d", m.From, m.To)
 		}
 		return m.Snapshot(ctx, backup)

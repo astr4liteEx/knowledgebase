@@ -22,6 +22,7 @@ publish a secret. This document states the threat model and the controls.
 | GitHub account | No access until approved. Its current role and explicit force grant bound its sessions and personal tokens. |
 | GitHub OAuth app | Used only to establish GitHub identity. OAuth authorization does not approve a kb account. |
 | Content from clients | Untrusted until reviewed; always validated, escaped and checked. |
+| Model provider and generated content | Outbound disclosure is explicit; model output is untrusted and does not publish. |
 | Custom checkers | Admin-configured code running as the server user. Trusted by configuration, contained by the runner. |
 | Server host | Trusted. |
 | Tailnet / proxy | Trusted for transport when TLS/WireGuard is used; not for identity beyond the token. |
@@ -167,6 +168,15 @@ Mitigations:
   responsible for not printing secrets, and their logs are admin-only.
 - SQLite files, backups and exports are not encrypted; protect the volume and
   copy off-host with encryption if the medium is untrusted.
+- Optional AI drafting does not log prompts, completions, provider credentials
+  or unredacted provider errors. The generation audit contains minimal
+  provenance. Submitted change content remains in the change, as usual.
+- Draft receipts are session-bound, short-lived and stored hashed. A
+  server-side binding prevents omission of the receipt from clearing
+  provenance for the same new-entry ID. Provider output is escaped and
+  checked as untrusted data. Assisted changes require explicit account-session
+  decisions and cannot be forced or applied when ready. Manual paste and
+  outside assistance cannot be reliably detected.
 
 ## Denial of service
 
@@ -234,3 +244,7 @@ Mitigations:
 | Backup theft | Volume/file permissions, off-host encryption via hook. |
 | DB corruption | Integrity checks, pre-migration backup, restore drill. |
 | Dependency compromise | Pins, checksums, govulncheck, vendored JS, minimal deps. |
+| Sensitive input sent to a model provider | Drafting off by default; provider and model disclosed and consent required per request; only the prompt, type schema and author-entered excerpts sent; optional local scan; disclosure audited before each call. |
+| Instructions or markup in model output | Output parsed strictly against the type, escaped, only filling empty editable fields; nothing publishes without structural validation, policy checks and an account-session review. |
+| Stripping AI provenance | Assistance is immutable; a session-bound draft receipt reserves the entry ID, so an API or edited form cannot submit it unmarked; token decisions, force and apply-when-ready refused. Manual paste cannot be detected. |
+| Provider credential leak | Environment only; never in YAML, settings, logs, errors or audit; redirects refused. |

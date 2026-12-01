@@ -115,6 +115,20 @@ revoked, or the setting requires another reviewer before apply; the change
 remains ready for a fresh decision. The existing admin import is an audited
 exception, not independent review.
 
+### Assisted changes
+
+An AI-assisted proposal records `assistance`: either a client's `agent`
+declaration or `provider` provenance from kb's drafting action. A provider
+receipt binds the new-entry editor and principal to an account session.
+Assistance is immutable once stored, including on idempotent retries.
+Approval or rejection requires an explicit decision by an approved account
+web session with `review`; the store rechecks that session and its grant in
+the decision transaction. API and token-session decisions, force and
+apply-when-ready are unavailable. Four-eyes, when enabled, also applies.
+Structural validation and configured policy checks remain unchanged.
+Manually pasted or externally generated material cannot be detected, and
+the privileged import path remains a separate audited exception.
+
 ## Structural validation
 
 The server runs structural validation at three points: on creation, before

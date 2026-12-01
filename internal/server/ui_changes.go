@@ -142,16 +142,24 @@ func (s *Server) changeViewData(ctx context.Context, c *domain.Change) changeDat
 	switch c.Status {
 	case domain.ChangeReady:
 		data.CanApprove = canReview
+		if c.Assistance != nil {
+			session := sessionFrom(ctx)
+			data.CanApprove = canReview && session != nil && session.AccountID != "" && session.TokenID == "" && session.Kind == "active"
+		}
 		data.CanReject = canReview
 		data.CanRecheck = canReview
 	case domain.ChangeBlocked, domain.ChangeFailed:
 		data.CanReject = canReview
 		data.CanRecheck = canReview
 	}
+	if c.Assistance != nil {
+		session := sessionFrom(ctx)
+		data.CanReject = data.CanReject && session != nil && session.AccountID != "" && session.TokenID == "" && session.Kind == "active"
+	}
 	switch c.Status {
 	case domain.ChangeApplied, domain.ChangeRejected, domain.ChangeWithdrawn, domain.ChangeStale:
 	default:
-		data.CanForce = token != nil && token.HasScope(store.ScopeForce)
+		data.CanForce = c.Assistance == nil && token != nil && token.HasScope(store.ScopeForce)
 	}
 	switch c.Status {
 	case domain.ChangePending, domain.ChangeChecking, domain.ChangeBlocked, domain.ChangeReady:
@@ -373,6 +381,8 @@ func (s *Server) actionErrorStatus(err error) int {
 	switch {
 	case errors.Is(err, store.ErrInvalid):
 		return http.StatusUnprocessableEntity
+	case errors.Is(err, store.ErrPermission):
+		return http.StatusForbidden
 	case errors.Is(err, store.ErrStale):
 		return http.StatusConflict
 	default:
@@ -382,7 +392,11 @@ func (s *Server) actionErrorStatus(err error) int {
 
 func (s *Server) handleUIApprove(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	applied, err := s.changes.Approve(r.Context(), id, s.author(r), strings.TrimSpace(r.FormValue("note")))
+	sessionID := ""
+	if session := sessionFrom(r.Context()); session != nil && session.AccountID != "" && session.TokenID == "" && session.Kind == "active" {
+		sessionID = session.ID
+	}
+	applied, err := s.changes.ApproveFromAccountSession(r.Context(), id, s.author(r), strings.TrimSpace(r.FormValue("note")), sessionID)
 	if err != nil {
 		s.renderChangePage(w, r, id, s.actionErrorStatus(err), err.Error())
 		return
@@ -392,7 +406,11 @@ func (s *Server) handleUIApprove(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUIReject(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if err := s.changes.Reject(r.Context(), id, s.author(r), strings.TrimSpace(r.FormValue("reason"))); err != nil {
+	sessionID := ""
+	if session := sessionFrom(r.Context()); session != nil && session.AccountID != "" && session.TokenID == "" && session.Kind == "active" {
+		sessionID = session.ID
+	}
+	if err := s.changes.RejectFromAccountSession(r.Context(), id, s.author(r), strings.TrimSpace(r.FormValue("reason")), sessionID); err != nil {
 		s.renderChangePage(w, r, id, s.actionErrorStatus(err), err.Error())
 		return
 	}

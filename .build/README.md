@@ -25,7 +25,7 @@ and the work is committed.
 | 14 | [Hardening and v0.1 release](14-hardening.md) | 15–18 | todo |
 | 15 | [GitHub accounts and access](15-github-accounts.md) | 13 | **done** |
 | 16 | [Live updates and sync watch](16-live-updates.md) | 15 | **done** |
-| 17 | [AI-assisted entry drafting](17-ai-entry-drafting.md) | 15 | todo |
+| 17 | [AI-assisted entry drafting](17-ai-entry-drafting.md) | 15 | **done** |
 | 18 | [Local MCP integration](18-local-mcp.md) | 15, 17 | todo |
 | 19 | [Review revisions and word diffs](19-review-revisions.md) | 14, 15 | todo |
 | 20 | [Search, saved views and UI preferences](20-search-and-ui.md) | 14, 15, 16 | todo |

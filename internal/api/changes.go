@@ -16,6 +16,9 @@ type ChangeCreateRequest struct {
 	ID      string          `json:"id"`
 	Message string          `json:"message"`
 	Ops     []ChangeOpInput `json:"ops"`
+	// AgentAssisted adds review restrictions. Omission cannot remove a mark
+	// already stored on an idempotently retried change.
+	AgentAssisted bool `json:"agent_assisted,omitempty"`
 }
 
 // ChangesResponse lists changes.

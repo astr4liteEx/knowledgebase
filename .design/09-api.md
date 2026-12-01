@@ -271,6 +271,7 @@ Submission body:
 {
   "id": "chg_01j...",
   "message": "Fix remediation wording",
+  "agent_assisted": true,
   "ops": [
     {"op": "set", "entry_id": "kb_...", "base_rev": "sha256:...", "entry": {<kb-entry>}}
   ]
@@ -282,6 +283,17 @@ required for `set`/`remove`. Add ops carry a complete entry with a client ID;
 the server refuses an entry whose status is `pending` (that is the client's
 overlay mark, never a submitted state). The response is the `kb-change`
 record with status `pending`.
+
+`agent_assisted: true` is optional and only adds restrictions: the stored
+change has `assistance.source: "agent"` and its principal. Omission on an
+idempotent retry never removes the mark. An existing unmarked change cannot
+be retroactively marked by retrying its ID; submit a new change instead.
+Marked changes require approval or rejection through an approved reviewer
+account's web session, not the bearer-token API, which answers a decision or
+force with 403 `permission`; apply-when-ready is unavailable. `/api/v1/info` advertises `agent-assistance-v1` when this
+contract is supported, even when the optional model provider is disabled.
+Receipt-bound web drafts additionally record provider, model and generation
+time; neither prompts nor responses are included in provenance.
 
 `GET /changes` returns the caller's own changes by default; `all=1` returns
 every author's when the token has `review` or `admin`, and `status` narrows to

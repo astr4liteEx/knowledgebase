@@ -11,6 +11,9 @@ services:
       KB_ADMIN_TOKEN: ${KB_ADMIN_TOKEN:?set KB_ADMIN_TOKEN in .env}
       KB_GITHUB_CLIENT_ID: ${KB_GITHUB_CLIENT_ID:-}
       KB_GITHUB_CLIENT_SECRET: ${KB_GITHUB_CLIENT_SECRET:-}
+      KB_AI_ENABLED: ${KB_AI_ENABLED:-}
+      KB_AI_MODEL: ${KB_AI_MODEL:-}
+      KB_AI_OPENAI_API_KEY: ${KB_AI_OPENAI_API_KEY:-}
       KB_LOG_FORMAT: json
     volumes:
       - kb-data:/data

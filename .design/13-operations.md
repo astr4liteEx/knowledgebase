@@ -74,10 +74,20 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 | `KB_ADMIN_TOKEN_FILE` | First-run admin token read from a `0600` file; used only when no token exists. |
 | `KB_GITHUB_CLIENT_ID` | Optional GitHub OAuth App client ID; also configurable as `github.client_id` in YAML. |
 | `KB_GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret; environment only, not shown in settings. |
+| `KB_AI_ENABLED` | Explicitly enable optional OpenAI drafting; off by default. |
+| `KB_AI_MODEL` | Operator-selected OpenAI model. |
+| `KB_AI_OPENAI_API_KEY` | Provider credential; environment only, not shown in settings. |
 | `THEMIS_BACKENDS` | Backend directory for the bundled themis, passed to its checks through `env_from`. |
 
 A token is never read from argv. The admin token is hashed on first use and
 the environment value is not stored.
+
+AI drafting sends the prompt, generated type schema and deliberately supplied
+excerpts to OpenAI only after disclosure and consent. A local, best-effort
+preflight is optional. Requests, output, concurrency and per-account use are
+bounded; no monetary budget is claimed. Review provider retention and egress
+before enabling it. Setup, receipt recovery and failure handling are in
+[`docs/deployment.md`](../docs/deployment.md#optional-ai-assisted-drafting).
 
 ### First run
 

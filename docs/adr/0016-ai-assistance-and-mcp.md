@@ -1,6 +1,7 @@
 # 0016 — AI assists proposals; MCP uses existing authority
 
-Status: proposed; not implemented.
+Status: accepted for AI-assisted drafting, implemented in step 17; the local
+MCP portion remains proposed until step 18.
 
 ## Context
 
@@ -9,13 +10,13 @@ models are acceptable for initial generation; an input secrets pass is
 useful but not required. Generated material can be wrong, contain
 instructions, or disclose sensitive input before any review takes place.
 
-## Proposed decision
+## Decision
 
 Make web generation optional and disabled until configured, with an
 operator-configured cloud provider and an optional local-model endpoint. A
-person chooses the type, prompt, provider and any selected context, sees the
-outbound-data warning, edits the result and explicitly submits a normal
-change. Keep generation and entry publication separate. An optional local
+person chooses the type, prompt and selected context, sees the configured
+provider and model and the outbound-data warning, edits the result and submits
+a normal change. Keep generation and entry publication separate. An optional local
 secrets scan warns when available but is not described as a guarantee or a
 prerequisite. Do not log prompt/response content or credentials.
 
@@ -37,6 +38,26 @@ opt-in, and requires a separate network/authentication threat review.
 GitHub OAuth identity is not itself an MCP authorization server.
 See [design 19](../../.design/19-collaboration-and-assistance.md) and
 [steps 17–18](../../.build/README.md).
+
+### Step 17 implementation choices
+
+- The first provider is OpenAI's Chat Completions API, with an operator-chosen
+  model and process-only credential. It is disabled unless explicitly enabled
+  and configured. No local-model endpoint is implemented in this step. Provider
+  HTTP redirects are refused and requests and responses are bounded; fake
+  providers are used in tests.
+- The new-entry editor sends only the prompt, the selected type's field and
+  relation schema, and excerpts explicitly supplied by the author. A local
+  best-effort secrets preflight is optional and is not a guarantee.
+- Provenance records contain no prompt or response. Generation receipts bind
+  the initiating principal, browser session and editor draft; submission
+  persists the assistance mark with the change. Agent declarations add the
+  same restrictions and cannot remove recorded provenance.
+- Approval or rejection of a marked change requires a current approved
+  account web session with review permission, checked again inside the
+  decision transaction. API token decisions and force answer 403
+  `permission`, and apply-when-ready is unavailable for marked changes. Withdrawal does not publish. Imports remain
+  a separate exception.
 
 ## Alternatives and consequences
 

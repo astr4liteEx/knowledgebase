@@ -39,6 +39,9 @@ and static Linux client binaries.
   `kb-<name>` extensions.
 - **Offline reads when asked.** A local SQLite cache, an explicit `kb sync`,
   and pending proposals that stay visible until they are approved or rejected.
+- **Optional drafting assistance.** An approved account can request an
+  editable suggestion from an explicitly enabled provider; generation alone
+  publishes nothing, and assisted changes require an account-session review.
 
 It is not a document editor, a scanner, a report renderer or a multi-tenant
 service. It stores reusable content and the decisions around it.
@@ -314,6 +317,9 @@ backup:
 | `KB_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks |
 | `KB_ADMIN_TOKEN` | First admin token, used only when no admin exists |
 | `KB_ADMIN_TOKEN_FILE` | File holding the first admin token |
+| `KB_AI_ENABLED` | Explicitly enable optional OpenAI drafting |
+| `KB_AI_MODEL` | Operator-selected OpenAI model |
+| `KB_AI_OPENAI_API_KEY` | Provider credential, environment only |
 
 Application settings (backup schedule, check defaults) live in the database
 and are edited in the admin UI. Process settings (listen, data directory, log

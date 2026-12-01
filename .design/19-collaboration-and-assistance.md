@@ -1,11 +1,11 @@
 # 19 — Collaboration and assistance
 
-Status: **GitHub accounts and live updates implemented (steps 15 and 16);
-later additions planned**. This document captures the owner's request and
-the design for implementation. GitHub accounts are implemented under ADR
-0014 and live updates under ADR 0015; the remaining additions do not yet
-describe the server or CLI. The build order and acceptance criteria are in
-[`.build/`](../.build/README.md); ADRs 0016–0018 remain proposed.
+Status: **GitHub accounts, live updates and AI drafting implemented (steps
+15–17); later additions planned**. This document captures the owner's
+request and the design for implementation. GitHub accounts and live updates
+are implemented under ADRs 0014 and 0015, and AI drafting under the drafting
+portion of ADR 0016; its MCP portion and ADRs 0017–0018 remain proposed. The
+build order and acceptance criteria are in [`.build/`](../.build/README.md).
 
 ## Direction and release boundary
 
@@ -155,6 +155,19 @@ The server asks an explicitly configured provider to suggest fields, tags and
 links. The result fills an editable form, not the entry store. The person
 reviews the result and explicitly submits a normal change; structural
 validation, the deployment's policy checks and human review still apply.
+
+Built as designed with one provider: OpenAI Chat Completions at a fixed
+endpoint, off until an operator sets `ai.enabled`, `ai.model` and the
+environment-only `KB_AI_OPENAI_API_KEY`; no local-model adapter yet. The
+new-entry editor of an approved account session discloses the provider and
+model and needs consent per request, offers an optional local pattern scan,
+and fills only empty fields. A 30-minute receipt, stored hashed and bound to
+the session, reserves the new entry's ID, so the change it submits carries
+immutable `assistance` provenance. `agent_assisted: true` on the API adds
+the same mark. Token decisions and force on a marked change answer 403
+`permission`; an approved reviewer's account session decides it. See
+[09 — API](09-api.md#changes) and
+[deployment](../docs/deployment.md#optional-ai-assisted-drafting).
 Show the actual checks-disabled state in slim deployments; do not imply that
 themis ran when it did not.
 

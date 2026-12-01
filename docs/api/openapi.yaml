@@ -794,6 +794,9 @@ components:
       properties:
         id: { type: string }
         message: { type: string }
+        agent_assisted:
+          type: boolean
+          description: Adds account-session review restrictions. Omission on a retry never removes them.
         ops:
           type: array
           items:

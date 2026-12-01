@@ -24,7 +24,14 @@ func (s *Server) handleCreateChange(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	token := tokenFrom(r.Context())
-	created, err := s.changes.Create(r.Context(), change.CreateRequest{ID: req.ID, Message: req.Message, Ops: ops}, authorOf(token))
+	author := authorOf(token)
+	var assistance *domain.Assistance
+	if req.AgentAssisted {
+		assistance = &domain.Assistance{Source: "agent", PrincipalID: author.ID}
+	}
+	created, err := s.changes.Create(r.Context(), change.CreateRequest{
+		ID: req.ID, Message: req.Message, Ops: ops, Assistance: assistance,
+	}, author)
 	if err != nil {
 		s.writeStoreError(w, r, err)
 		return

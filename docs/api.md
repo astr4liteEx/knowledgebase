@@ -69,7 +69,7 @@ status and code to a `problem` and an exit code.
 | --- | --- | --- |
 | 400 | `input` | Malformed request or value |
 | 401 | `auth` | Missing or bad token |
-| 403 | `permission`, `force` | Scope or force reason missing |
+| 403 | `permission`, `force` | Scope or force reason missing; an assisted change decided or forced outside an approved reviewer's account session |
 | 404 | `exists` | Unknown entry, type, key or backup |
 | 409 | `rev`, `slug`, `exists`, `busy` | Stale revision, taken slug, duplicate ID, backup already running |
 | 413 | `limit` | Request body too large |
@@ -96,12 +96,12 @@ An unreachable server is not an HTTP error; the CLI reports it as exit 3.
 | POST | `/admin/logout` | session | Clears the session |
 | GET | `/admin/live` | session | Live invalidations for the admin UI; 401 rather than a redirect without a session |
 
-`/api/v1/info` capabilities include `live`, `lookup`, `sync`, `fts5` or
+`/api/v1/info` capabilities include `agent-assistance-v1`, `live`, `lookup`, `sync`, `fts5` or
 `search-like`, and `checks-disabled` when the deployment has policy checks
 off. Example:
 
 ```json
-{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["live","lookup","sync","fts5"]}
+{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["agent-assistance-v1","live","lookup","sync","fts5"]}
 ```
 
 ### Reads
@@ -260,6 +260,15 @@ Submission:
 `id` is client-generated and makes retries idempotent. `set` and `remove`
 need `base_rev`; `add` carries a complete entry with a client ID. The response
 is the `kb-change` record with status `pending`.
+
+Set optional `agent_assisted: true` to declare agent assistance. The server
+records the declaration and requires an explicit account-session review:
+approving, rejecting or forcing the change with a bearer token answers 403
+`permission`, and apply-when-ready is unavailable.
+Omitting the declaration on a retry does not clear a recorded mark; an
+unmarked change cannot be marked retroactively with the same ID. Clients that
+depend on this restriction must first verify the `agent-assistance-v1`
+capability. See [drafting setup and privacy](deployment.md#optional-ai-assisted-drafting).
 
 Approval body: `{"note":"..."}`. Rejection and force need
 `{"reason":"..."}`. Force still runs structural validation; policy checks run

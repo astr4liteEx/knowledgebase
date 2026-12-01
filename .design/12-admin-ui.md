@@ -109,6 +109,13 @@ Actions: Edit, Remove, Render as…, Copy record, Copy a format.
 - Delete submits a remove change and offers "remove incoming links too"
   (`--cleanup` equivalent) when referenced.
 - A dirty form warns before leaving.
+- An approved account's new-entry editor offers optional AI-assisted drafting
+  only when configured. It discloses the provider, model, prompt, type schema
+  and explicitly supplied excerpts before consent. A separate local
+  best-effort secret scan can run before sending. Suggestions fill empty
+  fields and stay editable; boolean controls are left unchanged. A draft
+  receipt binds the suggestion to its account session and can be renewed
+  there. Generation creates neither an entry nor a change.
 
 ### Review queue and change detail
 
@@ -120,6 +127,8 @@ JavaScript.
 Change detail:
 
 - Header: ID, status, author, message, timestamps, forced badge/reason.
+- Assisted changes show minimal provenance and require an explicit account
+  web-session decision. Force and apply-when-ready are unavailable.
 - Diff: per entry, per field; Markdown line diffs; added/removed entries;
   links and keys separately. A rendered Markdown preview toggle.
 - Structural result.
