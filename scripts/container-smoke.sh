@@ -70,7 +70,11 @@ if ((slim)); then
 	disabled=$(curl -fsS -H @"$tmp/header" "$url/api/v1/settings" |
 		jq -r '.items[] | select(.key == "checks.disabled") | .value')
 	[ "$disabled" = "true" ] || fail "slim image checks.disabled is $disabled"
-	if ! docker compose logs "$service" 2>/dev/null | grep -q "policy checks are disabled"; then
+	# Read the whole log before searching it. Piped into grep -q, docker can
+	# die of SIGPIPE when grep stops at the match, and pipefail then fails a
+	# log that does contain the line (issue 12).
+	logs=$(docker compose logs "$service" 2>/dev/null) || fail "could not read the $service logs"
+	if ! grep -q "policy checks are disabled" <<<"$logs"; then
 		fail "the slim image did not log that checks are disabled"
 	fi
 	echo "slim: policy checks are disabled in this deployment"
