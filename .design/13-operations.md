@@ -118,13 +118,14 @@ it or captures it from `init`'s stdout.
 ```
 
 `serve` holds an exclusive lock on `kb.lock` for its whole life, so a second
-server on the same data directory refuses to start. `init`, `restore` and
-`import` take the same lock and refuse to run beside a server; the lock is
-also the migration lock. `backup now`, `backup list`, `backup verify`,
-`verify` and `export` open the database read-only and are safe while the
-server runs. `token create|list|revoke` refuse a database whose schema needs
-a migration. The kernel releases the lock when the process exits, so a crash
-never leaves it stale.
+server on the same data directory refuses to start. `init`, `seed`, `restore`,
+`import`, `token create` and `token revoke` take the same lock and refuse to
+run beside a server; the lock is also the migration lock. Manage tokens
+through the admin UI or API while the server runs. `backup now`, `backup
+list`, `backup verify`, `verify`, `export` and `token list` open the database
+read-only and are safe while the server runs. Token commands require an
+existing database with a current schema; they do not migrate it. The kernel
+releases the lock when the process exits, so a crash never leaves it stale.
 
 The directory and files are owned by the server user, mode `0700`/`0600`.
 Backups should be on a different filesystem or copied off-host by the

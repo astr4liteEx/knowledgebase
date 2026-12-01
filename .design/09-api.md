@@ -57,8 +57,9 @@ requests do not need CSRF.
 
 `kb-server init` (or `KB_ADMIN_TOKEN` on a fresh database) creates the first
 admin token. `serve` refuses to start without an admin token. Tokens are
-shown once; the server stores a hash. `kb-server token create|list|revoke`
-and the UI manage the rest.
+shown once; the server stores a hash. The UI and `/api/v1/tokens` manage the
+rest while the server runs. `kb-server token create|revoke` are offline
+writers and refuse beside the server; `kb-server token list` is read-only.
 
 ## Errors
 

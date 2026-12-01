@@ -60,6 +60,6 @@ writer or a guarantee that every intermediate state is shown. See
   heartbeat/proxy timeout configuration and tests for lost events,
   permissions and recovery. This revises the earlier “polling suffices”
   non-goal while retaining polling as a fallback.
-- A credential revoked by another process, such as `kb-server token
-  revoke`, sends no access notice; the stream still stops delivering at its
-  next recheck, within one heartbeat.
+- Streams recheck credentials before delivery and on heartbeats, in addition
+  to in-process access notices. As amended by ADR 0006, offline token writes
+  refuse while the server holds the data directory lock.

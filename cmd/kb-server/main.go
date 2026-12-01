@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -103,8 +104,9 @@ usage:
   kb-server help | version | --describe
 
 The server stores only token hashes. A token is shown once, by init or
-token create. serve holds the data directory's lock, so init, seed, restore
-and import refuse to run beside it; backup now, backup list, verify and
+token create. serve holds the data directory's lock, so offline writers,
+including token create and revoke, refuse to run beside it. Manage tokens
+through the admin UI or API while serving. token list, backup, verify and
 export only read the database and are safe while it runs. A schema
 migration takes a pre-migration backup first. See .design/13-operations.md.
 `, prog, version.Get())
@@ -132,11 +134,32 @@ func loadConfig(configPath, dataDir string) (server.Config, error) {
 	return cfg, nil
 }
 
-// openStore opens the database for a command that writes but must not
-// migrate: a schema that is behind is refused until serve or init migrates
-// it with a pre-migration backup.
-func openStore(cfg server.Config) (*store.Store, error) {
-	return store.OpenWith(cfg.DBPath(), store.OpenOptions{NoMigrate: true})
+// openTokenWriter locks the data directory and opens an existing, current
+// database without migrating it. The read-only preflight also refuses an
+// uninitialised database before OpenWith can create or migrate it. The caller
+// closes the store before releasing the lock.
+func openTokenWriter(cfg server.Config) (*store.Store, *datalock.Lock, error) {
+	lock, err := datalock.Acquire(cfg.DataDir)
+	if err != nil {
+		if errors.Is(err, datalock.ErrLocked) {
+			return nil, nil, fmt.Errorf("%w; stop kb-server or use the admin UI or /api/v1/tokens while it is running", err)
+		}
+		return nil, nil, err
+	}
+	readOnly, err := store.OpenReadOnly(cfg.DBPath())
+	if err == nil {
+		err = readOnly.Close()
+	}
+	if err != nil {
+		lock.Release()
+		return nil, nil, err
+	}
+	st, err := store.OpenWith(cfg.DBPath(), store.OpenOptions{NoMigrate: true})
+	if err != nil {
+		lock.Release()
+		return nil, nil, err
+	}
+	return st, lock, nil
 }
 
 // openOwned takes the data directory lock, then opens the database and
@@ -387,11 +410,12 @@ func runTokenCreate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	st, err := openStore(cfg)
+	st, lock, err := openTokenWriter(cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
+	defer lock.Release()
 	defer st.Close()
 	plain, _, err := st.CreateToken(context.Background(), *name, *role, []string(scopes), store.Actor{ID: "cli", Name: "kb-server"})
 	if err != nil {
@@ -412,7 +436,7 @@ func runTokenList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	st, err := openStore(cfg)
+	st, err := store.OpenReadOnly(cfg.DBPath())
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
@@ -447,11 +471,12 @@ func runTokenRevoke(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
-	st, err := openStore(cfg)
+	st, lock, err := openTokenWriter(cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
 	}
+	defer lock.Release()
 	defer st.Close()
 	if err := st.RevokeToken(context.Background(), fs.Arg(0), store.Actor{ID: "cli", Name: "kb-server"}); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)

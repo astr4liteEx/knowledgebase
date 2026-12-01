@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"io"
 	"log/slog"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/datalock"
 	"github.com/astr4liteEx/kb/internal/store"
 	"github.com/astr4liteEx/kb/internal/version"
 )
@@ -111,6 +113,122 @@ func TestInitAndTokenCommands(t *testing.T) {
 	if !strings.Contains(stdout, "revoked") {
 		t.Fatalf("revoked token not shown: %s", stdout)
 	}
+}
+
+func TestTokenCommandsRespectTheSingleWriter(t *testing.T) {
+	dir, cfg := t.TempDir(), emptyConfig(t)
+	if code, _, stderr := call("init", "--config", cfg, "--data", dir); code != 0 {
+		t.Fatalf("init = %d: %s", code, stderr)
+	}
+	if code, _, stderr := call("token", "create", "--config", cfg, "--data", dir, "--name", "client"); code != 0 {
+		t.Fatalf("create client = %d: %s", code, stderr)
+	}
+	_, list, _ := call("token", "list", "--config", cfg, "--data", dir)
+	var clientID string
+	for _, line := range strings.Split(list, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 1 && fields[1] == "client" {
+			clientID = fields[0]
+		}
+	}
+	if clientID == "" {
+		t.Fatal("client token not listed")
+	}
+
+	// Observe commits made by other connections. A read-only list must not
+	// even update the store's FTS metadata when another process owns it.
+	db, err := sql.Open("sqlite", filepath.Join(dir, "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var before, after int
+	if err := conn.QueryRowContext(context.Background(), "PRAGMA data_version").Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := datalock.Acquire(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release()
+	for _, args := range [][]string{
+		{"token", "create", "--config", cfg, "--data", dir, "--name", "blocked"},
+		{"token", "revoke", "--config", cfg, "--data", dir, clientID},
+	} {
+		code, stdout, stderr := call(args...)
+		if code != 3 || stdout != "" || !strings.Contains(stderr, "data directory") || !strings.Contains(stderr, "/api/v1/tokens") {
+			t.Fatalf("%s while locked: exit %d, stdout empty %t, stderr %q", args[1], code, stdout == "", stderr)
+		}
+	}
+	code, got, stderr := call("token", "list", "--config", cfg, "--data", dir)
+	if code != 0 || got != list {
+		t.Fatalf("list while locked: exit %d, changed %t: %s", code, got != list, stderr)
+	}
+	if err := conn.QueryRowContext(context.Background(), "PRAGMA data_version").Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if after != before {
+		t.Fatalf("token commands committed while another writer held the lock: data_version %d -> %d", before, after)
+	}
+	if err := lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := call("token", "revoke", "--config", cfg, "--data", dir, clientID); code != 0 {
+		t.Fatalf("revoke after unlock = %d: %s", code, stderr)
+	}
+	if code, _, stderr := call("token", "create", "--config", cfg, "--data", dir, "--name", "replacement"); code != 0 {
+		t.Fatalf("create after unlock = %d: %s", code, stderr)
+	}
+}
+
+func TestTokenCommandsRequireAnExistingCurrentDatabase(t *testing.T) {
+	dir, cfg := t.TempDir(), emptyConfig(t)
+	commands := [][]string{
+		{"token", "create", "--config", cfg, "--data", dir, "--name", "client"},
+		{"token", "list", "--config", cfg, "--data", dir},
+		{"token", "revoke", "--config", cfg, "--data", dir, "tok_missing"},
+	}
+	for _, args := range commands {
+		if code, stdout, _ := call(args...); code != 3 || stdout != "" {
+			t.Fatalf("%s without database: exit %d, stdout empty %t", args[1], code, stdout == "")
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "kb.sqlite")); !os.IsNotExist(err) {
+		t.Fatalf("token commands created a database: %v", err)
+	}
+	if code, _, stderr := call("init", "--config", cfg, "--data", dir); code != 0 {
+		t.Fatalf("init = %d: %s", code, stderr)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(dir, "kb.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, version := range []string{"0", "1"} {
+		if _, err := db.Exec("PRAGMA user_version = " + version); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range commands {
+			code, stdout, stderr := call(args...)
+			if code != 3 || stdout != "" || !strings.Contains(stderr, "schema is behind") {
+				t.Fatalf("%s with schema %s: exit %d, stdout empty %t, stderr %q", args[1], version, code, stdout == "", stderr)
+			}
+		}
+		var actual string
+		if err := db.QueryRow("PRAGMA user_version").Scan(&actual); err != nil || actual != version {
+			t.Fatalf("token commands migrated schema %s to %s: %v", version, actual, err)
+		}
+	}
+	lock, err := datalock.Acquire(dir)
+	if err != nil {
+		t.Fatalf("refused token command left the data directory locked: %v", err)
+	}
+	lock.Release()
 }
 
 func TestInitTokenAuthenticates(t *testing.T) {
@@ -242,6 +360,14 @@ func TestServeStartsAndReady(t *testing.T) {
 	if !ready {
 		cancel()
 		t.Fatalf("serve did not become ready; stderr: %s", stderr.String())
+	}
+	if code, _, errText := call("token", "list", "--config", cfg, "--data", dir); code != 0 {
+		cancel()
+		t.Fatalf("token list while serving = %d: %s", code, errText)
+	}
+	if code, out, errText := call("token", "create", "--config", cfg, "--data", dir, "--name", "other"); code != 3 || out != "" || !strings.Contains(errText, "/api/v1/tokens") {
+		cancel()
+		t.Fatalf("token create while serving = %d, stdout empty %t: %s", code, out == "", errText)
 	}
 	cancel()
 	select {

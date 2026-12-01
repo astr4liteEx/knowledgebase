@@ -83,8 +83,8 @@ publish a secret. This document states the threat model and the controls.
   at once after a revocation, logout or account change in this process. A
   revoked token, an ended session or a disabled account ends the stream; a
   narrowed role restricts it and resets the client, which reads again with
-  its new permissions. A revocation written by another process, such as
-  `kb-server token revoke`, stops delivery at the next recheck.
+  its new permissions. Offline token writes refuse while the server holds
+  the data directory lock, so they cannot bypass these invalidations.
 - An invalidation is published only after its transaction commits, so a
   rolled-back write cannot announce state that never existed.
 

@@ -75,6 +75,11 @@ tag v0.1.0 with documentation that matches behaviour.
 
 ## Notes
 
+- 2026-12-01 baseline: `scripts/check.sh` passed, including race tests, both
+  binary vulnerability scans, the end-to-end flow and release snapshot.
+  This is not the final release-gate run and does not include container jobs.
+- Issue 04: token creation and revocation now take the data directory lock;
+  token listing is read-only. See the issue and ADR 0006 for the decision.
 - This step is allowed to change code, tests, docs and the design. It is not
   a bug-fix-only step; if the design was wrong, fix the design and its ADR.
 - Steps 15–18 must be done before this gate; steps 19–24 are explicitly

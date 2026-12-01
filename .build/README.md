@@ -22,7 +22,7 @@ and the work is committed.
 | 11 | [Client writes and pending changes](11-client-writes.md) | 06, 10 | **done** |
 | 12 | [Match, render and pipeline integration](12-match-render.md) | 03, 10, 11 | **done** |
 | 13 | [Packaging, CI, release and docs](13-packaging-release.md) | 07, 08, 11, 12 | **done** |
-| 14 | [Hardening and v0.1 release](14-hardening.md) | 15–18 | todo |
+| 14 | [Hardening and v0.1 release](14-hardening.md) | 15–18 | **in progress** |
 | 15 | [GitHub accounts and access](15-github-accounts.md) | 13 | **done** |
 | 16 | [Live updates and sync watch](16-live-updates.md) | 15 | **done** |
 | 17 | [AI-assisted entry drafting](17-ai-entry-drafting.md) | 15 | **done** |

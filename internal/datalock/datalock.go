@@ -1,6 +1,6 @@
 // Package datalock is the data directory's single-writer lock. kb-server
-// serve holds it for its whole life; init, import and restore take it before
-// they touch the database. A second server on the same data directory, or an
+// serve holds it for its whole life; offline writers take it before they
+// touch the database. A second server on the same data directory, or an
 // offline write beside a running server, is refused instead of interleaving
 // writes (ADR 0006). It also serialises migrations.
 //

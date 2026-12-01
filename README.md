@@ -200,7 +200,8 @@ run until the server stops.
 | `kb-server serve` | Serves the API and admin UI | — |
 | `kb-server init [--demo]` | Creates the first admin token and seeds built-ins; `--demo` adds hand-written examples | no |
 | `kb-server seed [--demo]` | Seeds built-ins and, with `--demo`, the sample entries | no |
-| `kb-server token create\|list\|revoke` | Manages tokens; a created token is shown once | no |
+| `kb-server token create\|revoke` | Creates or revokes a token; a created token is shown once. Use the UI or API while serving | no |
+| `kb-server token list` | Lists token metadata without secrets | yes |
 | `kb-server backup now` | Takes a verified `VACUUM INTO` snapshot with a SHA-256 sidecar and prunes old backups | yes |
 | `kb-server backup list` / `backup verify` | Lists backups, or checks sidecars and integrity | yes |
 | `kb-server verify` | Checks the live database schema and integrity | yes |

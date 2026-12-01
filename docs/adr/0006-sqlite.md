@@ -60,3 +60,13 @@ Consequences:
 
 - Two servers cannot share a data directory by mistake.
 - The lock is advisory and Linux-only (flock); kb-server ships for Linux.
+
+## Amended 2026-12-01
+
+The exception for `token` writes above contradicts the single-writer rule and
+bypasses in-process access invalidations. `token create` and `token revoke`
+now take the data directory lock and refuse beside a server; they do not
+create or migrate a database. While the server runs, admins manage tokens
+through the UI or API instead. `token list` opens the existing database
+read-only and remains safe beside the server. All three refuse a schema that
+is not current. `seed` is also an offline writer and takes the lock.
