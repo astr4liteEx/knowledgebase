@@ -8,7 +8,7 @@
   </div>
   <div class="widget-content flush">
     <form class="toolbar" method="get" action="/admin/entries"
-          hx-get="/admin/entries" hx-target="#entries-table" hx-select="#entries-table" hx-push-url="true"
+          hx-get="/admin/entries" hx-target="#entries-table" hx-select="#entries-table" hx-swap="outerHTML" hx-push-url="true"
           hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name=q]">
       <div class="field grow">
         <label for="q">Search</label>

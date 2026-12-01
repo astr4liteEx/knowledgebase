@@ -443,10 +443,10 @@ type keyView struct {
 }
 
 type linkView struct {
-	Relation string
-	TargetID string
-	Slug     string
-	Title    string
+	Relation    string
+	TargetID    string
+	TargetSlug  string
+	TargetTitle string
 }
 
 type incomingView struct {
@@ -561,9 +561,9 @@ func (s *Server) entryKeys(ctx context.Context, entry *domain.Entry) []keyView {
 func (s *Server) entryLinks(ctx context.Context, entry *domain.Entry) []linkView {
 	var out []linkView
 	for _, link := range entry.Links {
-		view := linkView{Relation: link.Relation, TargetID: link.Target, Slug: link.Target, Title: "missing target"}
+		view := linkView{Relation: link.Relation, TargetID: link.Target, TargetSlug: link.Target, TargetTitle: "missing target"}
 		if target, err := s.store.Entry(ctx, link.Target); err == nil {
-			view.Slug, view.Title = target.Slug, target.Title
+			view.TargetSlug, view.TargetTitle = target.Slug, target.Title
 		}
 		out = append(out, view)
 	}
