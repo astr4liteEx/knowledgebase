@@ -396,8 +396,12 @@ container.
   are never logged.
 - A backup older than two intervals, or a failed backup, is shown as a warning
   in the UI. There is no paging in v1; use the JSON logs.
-- The admin dashboard shows database size, last backup, pending and blocked
-  changes and failed checks.
+- The dashboard shows the main database file's size (excluding WAL) and
+  pending, ready, blocked and failed changes among the latest 500 changes
+  visible to the viewer; non-reviewers see only their own. Admins also see
+  backup status, available from `GET /api/v1/backups` with an admin token.
+  Public `/api/v1/info` reports compatibility, cursor and capabilities, not
+  these operational details. There is no consolidated monitoring API in v0.1.
 
 ## Resources
 

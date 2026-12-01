@@ -96,6 +96,10 @@ An unreachable server is not an HTTP error; the CLI reports it as exit 3.
 | POST | `/admin/logout` | session | Clears the session |
 | GET | `/admin/live` | session | Live invalidations for the admin UI; 401 rather than a redirect without a session |
 
+`/api/v1/info` is public and does not include database size, review counts or
+backup details, even when called with a token. Backup state is available to
+admins from `/api/v1/backups`; see [ADR 0019](adr/0019-public-info-and-monitoring.md).
+
 `/api/v1/info` capabilities include `agent-assistance-v1`, `live`, `lookup`, `sync`, `fts5` or
 `search-like`, and `checks-disabled` when the deployment has policy checks
 off. Example:

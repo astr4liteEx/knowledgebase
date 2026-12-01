@@ -62,8 +62,10 @@ Only reviewers or admins can see other principals' pending changes.
   counts (pending, ready, blocked, failed, forced with problems) and entries
   by type; a flexible column with the review queue and recent changes; and a
   300 px column with shortcuts, the last backup and recent audit events.
-- Counts: entries by type, pending/ready/blocked changes, failed check runs,
-  last backup age, DB size, server version.
+- Counts: entries by type and pending/ready/blocked/failed changes among the
+  latest 500 visible changes, not authoritative totals; non-reviewers see
+  only their own changes. The dashboard also shows the main DB file size
+  (excluding WAL), server version and, for admins, the last backup's age.
 - Review queue summary with the oldest ready/blocked changes.
 - Recent applied changes (changelog) and recent audit events.
 - Warnings: missing checkers, last backup failed, pending migration, forced

@@ -85,6 +85,9 @@ tag v0.1.0 with documentation that matches behaviour.
 - Issue 01: step 15 had already repaired request IDs in logs; new regression
   tests compare the logged ID to response headers and API errors and check
   that credentials, query strings and path parameters stay out of logs.
+- Issue 03: `/api/v1/info` stays public and does not expose monitoring
+  details; ADR 0019 and the operations documents describe the existing
+  authenticated alternatives and dashboard limits.
 - Issue 04: token creation and revocation now take the data directory lock;
   token listing is read-only. See the issue and ADR 0006 for the decision.
 - Issue 10: stable search IDs remove the FTS write scan; a 500-op apply to a

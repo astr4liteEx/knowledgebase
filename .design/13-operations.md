@@ -396,8 +396,13 @@ and `/api/v1/info`. A client refuses an unknown major rather than guessing.
   check runs, backups, errors. Never tokens or request bodies. A live
   stream's request line is written when it ends, with how long it lasted.
 - `/readyz` for the container; an external tailnet monitor can poll it.
-- The dashboard and `/api/v1/info` show DB size, last backup, pending/blocked
-  changes and failed checks.
+- The authenticated dashboard shows the main DB file size (excluding WAL)
+  and pending, ready, blocked and failed changes among the latest 500 changes
+  visible to the viewer. Reviewers see all authors; other users see their
+  own. Backup status is shown to admins, and `GET /api/v1/backups` is the
+  admin-only API for it. `/api/v1/info` is public and reports compatibility,
+  cursor and capabilities, not operational counts or backup details. There
+  is no consolidated monitoring API in v0.1 (ADR 0019).
 - A backup older than two intervals, or a failed backup, is shown as a
   warning. No paging/alerting in v1; use the JSON logs.
 

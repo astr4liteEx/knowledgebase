@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,28 @@ func TestSecurityAndRequestIDHeaders(t *testing.T) {
 	}
 	if rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("missing no-store")
+	}
+}
+
+func TestPublicInfoDoesNotExposeMonitoring(t *testing.T) {
+	ts := newTestServer(t)
+	for _, token := range []string{"", ts.admin} {
+		rec := ts.call(t, "GET", "/api/v1/info", token, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("info status = %d", rec.Code)
+		}
+		var body map[string]json.RawMessage
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		keys := make([]string, 0, len(body))
+		for key := range body {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		if got, want := strings.Join(keys, ","), "api,capabilities,cursor,kind,name,schema_version,version"; got != want {
+			t.Fatalf("public info fields = %s, want %s", got, want)
+		}
 	}
 }
 
