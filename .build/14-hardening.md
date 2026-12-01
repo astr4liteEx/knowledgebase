@@ -78,6 +78,9 @@ tag v0.1.0 with documentation that matches behaviour.
 - 2026-12-01: `scripts/check.sh` passed before and after the issue 04, 05
   and 10 fixes, including race tests, both binary vulnerability scans, the
   end-to-end flow and release snapshot. These are not final gate runs.
+  One intermediate race-test run failed when build and test directories
+  disappeared from shared `/tmp`; the cause was not established. The full
+  rerun with an isolated `TMPDIR` passed.
 - Full and slim Compose images built and passed `scripts/container-smoke.sh`
   at commits `27edc23` and `ae93e99`, including proposal, approval, sync and
   backup/restore verification. The slim image reported disabled policy
