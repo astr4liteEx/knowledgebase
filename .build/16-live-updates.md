@@ -1,8 +1,8 @@
 # 16 — Live updates and sync watch
 
-Status: todo
+Status: in-progress
 Depends on: 15
-Owner: -
+Owner: agent
 
 ## Goal
 
