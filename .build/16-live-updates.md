@@ -1,6 +1,6 @@
 # 16 — Live updates and sync watch
 
-Status: in-progress
+Status: done
 Depends on: 15
 Owner: agent
 
