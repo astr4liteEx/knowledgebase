@@ -293,23 +293,3 @@ func setMeta(ctx context.Context, db dbtx, key, value string) error {
 		key, value)
 	return err
 }
-
-func (s *Store) ensureFTS() error {
-	_, err := s.write.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
-		entry_id UNINDEXED,
-		title,
-		summary,
-		body,
-		tags,
-		keys
-	)`)
-	if err != nil {
-		s.fts = false
-		if metaErr := setMeta(context.Background(), s.write, "fts", "like"); metaErr != nil {
-			return metaErr
-		}
-		return nil
-	}
-	s.fts = true
-	return setMeta(context.Background(), s.write, "fts", "fts5")
-}

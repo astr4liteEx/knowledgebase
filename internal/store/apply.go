@@ -508,6 +508,11 @@ func writeEntry(ctx context.Context, conn *sql.Conn, s *Store, entry *domain.Ent
 	if err != nil {
 		return err
 	}
+	// Explicit integer primary keys survive VACUUM INTO; entries' implicit
+	// rowids do not. Keep a stable key even for a tombstone or without FTS.
+	if _, err := conn.ExecContext(ctx, "INSERT INTO entry_search_ids (entry_id) VALUES (?) ON CONFLICT(entry_id) DO NOTHING", entry.ID); err != nil {
+		return err
+	}
 	if _, err := conn.ExecContext(ctx, "DELETE FROM entry_tags WHERE entry_id = ?", entry.ID); err != nil {
 		return err
 	}
@@ -518,7 +523,7 @@ func writeEntry(ctx context.Context, conn *sql.Conn, s *Store, entry *domain.Ent
 		return err
 	}
 	if s.fts {
-		if _, err := conn.ExecContext(ctx, "DELETE FROM entries_fts WHERE entry_id = ?", entry.ID); err != nil {
+		if _, err := conn.ExecContext(ctx, "DELETE FROM entries_fts WHERE rowid = (SELECT search_id FROM entry_search_ids WHERE entry_id = ?)", entry.ID); err != nil {
 			return err
 		}
 	}
@@ -536,10 +541,10 @@ func writeEntry(ctx context.Context, conn *sql.Conn, s *Store, entry *domain.Ent
 			}
 		}
 		if s.fts {
-			if _, err := conn.ExecContext(ctx,
-				"INSERT INTO entries_fts (entry_id, title, summary, body, tags, keys) VALUES (?, ?, ?, ?, ?, ?)",
+			if _, err := conn.ExecContext(ctx, `INSERT INTO entries_fts (rowid, entry_id, title, summary, body, tags, keys)
+				SELECT search_id, ?, ?, ?, ?, ?, ? FROM entry_search_ids WHERE entry_id = ?`,
 				entry.ID, entry.Title, entry.Summary, search.Body(entry),
-				search.Tags(entry), search.Keys(entry)); err != nil {
+				search.Tags(entry), search.Keys(entry), entry.ID); err != nil {
 				return err
 			}
 		}

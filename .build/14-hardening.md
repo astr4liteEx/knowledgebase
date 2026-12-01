@@ -80,6 +80,14 @@ tag v0.1.0 with documentation that matches behaviour.
   This is not the final release-gate run and does not include container jobs.
 - Issue 04: token creation and revocation now take the data directory lock;
   token listing is read-only. See the issue and ADR 0006 for the decision.
+- Issue 10: stable search IDs remove the FTS write scan; a 500-op apply to a
+  20,000-entry store measured 5.762 s before and 0.729 s after (one sample
+  each). The issue records the host, command and migration/restore tests.
+- Store-level 20k benchmark, single sample on the same host: full sync
+  314 ms, 500-entry incremental sync 15.6 ms, lookup of 10k values 169 ms,
+  500-op apply 571 ms (after the incremental-sync fixture), FTS query 1.27 ms
+  and `VACUUM INTO` 224 ms. These are not end-to-end client, backup-manager,
+  memory or soak measurements; the load/soak item remains open.
 - This step is allowed to change code, tests, docs and the design. It is not
   a bug-fix-only step; if the design was wrong, fix the design and its ADR.
 - Steps 15–18 must be done before this gate; steps 19–24 are explicitly

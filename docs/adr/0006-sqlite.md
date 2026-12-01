@@ -70,3 +70,11 @@ create or migrate a database. While the server runs, admins manage tokens
 through the UI or API instead. `token list` opens the existing database
 read-only and remains safe beside the server. All three refuse a schema that
 is not current. `seed` is also an offline writer and takes the lock.
+
+The search index uses stable integer IDs mapped to entry IDs, so replacing an
+FTS row does not scan the whole index. These IDs are explicit SQLite integer
+primary keys rather than implicit entry rowids: `VACUUM INTO` may renumber
+implicit rowids when making a backup. Migration records a rebuild marker;
+the server rebuilds the optional FTS index transactionally from published
+entries before using it. A failed or unavailable rebuild leaves the marker
+in place and read-only opens use the LIKE fallback until it succeeds.

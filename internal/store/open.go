@@ -140,12 +140,18 @@ func OpenReadOnly(path string) (*Store, error) {
 		read.Close()
 		return nil, err
 	}
-	var fts int
-	if err := read.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name = 'entries_fts'").Scan(&fts); err != nil {
+	var fts, rebuild int
+	var mode string
+	if err := read.QueryRow(`SELECT
+		(SELECT COUNT(*) FROM sqlite_master WHERE name = 'entries_fts'),
+		COALESCE((SELECT value FROM meta WHERE key = 'fts'), ''),
+		EXISTS(SELECT 1 FROM meta WHERE key = 'fts_rebuild_required' AND value = '1')`).Scan(&fts, &mode, &rebuild); err != nil {
 		read.Close()
 		return nil, err
 	}
-	return &Store{path: path, write: read, read: read, now: time.Now, fts: fts > 0, readOnly: true}, nil
+	// A migration or an interrupted rebuild can leave an old or absent
+	// index in a current-schema database. Only a writer may repair it.
+	return &Store{path: path, write: read, read: read, now: time.Now, fts: fts > 0 && mode == "fts5" && rebuild == 0, readOnly: true}, nil
 }
 
 // ReadOnly reports whether the store was opened with OpenReadOnly.

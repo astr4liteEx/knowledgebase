@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -149,9 +151,74 @@ func BenchmarkStore20k(b *testing.B) {
 			}
 		}
 	})
+	b.Run("fts-query", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			page, err := s.ListEntries(ctx, EntryFilter{Query: "Benchmark entry 19999"})
+			if err != nil || page.Total != 1 {
+				b.Fatalf("search: %v, %v", page, err)
+			}
+		}
+	})
 	b.Run("lookup-10k", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			if _, err := s.Lookup(ctx, "nessus.plugin_id", allValues, "report-finding"); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("backup", func(b *testing.B) {
+		path := filepath.Join(b.TempDir(), "backup.sqlite")
+		for i := 0; i < b.N; i++ {
+			b.StopTimer()
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				b.Fatal(err)
+			}
+			b.StartTimer()
+			if err := s.VacuumInto(ctx, path); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	// Keep IDs unique across benchmark calibration runs; write benchmarks
+	// follow the reads so those always measure the original 20,000 entries.
+	next := total
+	b.Run("incremental-sync", func(b *testing.B) {
+		cursor, err := s.Cursor(ctx)
+		if err != nil {
+			b.Fatal(err)
+		}
+		start := next
+		next += batch
+		ops := make([]domain.Op, 0, batch)
+		for i := 0; i < batch; i++ {
+			ops = append(ops, addOp(benchEntry(start+i)))
+		}
+		if _, err := s.Apply(ctx, benchChange(start, ops), ApplyOptions{}); err != nil {
+			b.Fatal(err)
+		}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			result, err := s.Sync(ctx, cursor, 5000)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if len(result.Entries) != batch {
+				b.Fatalf("incremental sync: %d entries, want %d", len(result.Entries), batch)
+			}
+		}
+	})
+	b.Run("apply-500", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			b.StopTimer()
+			start := next
+			next += batch
+			ops := make([]domain.Op, 0, batch)
+			for j := 0; j < batch; j++ {
+				ops = append(ops, addOp(benchEntry(start+j)))
+			}
+			change := benchChange(start, ops)
+			b.StartTimer()
+			if _, err := s.Apply(ctx, change, ApplyOptions{}); err != nil {
 				b.Fatal(err)
 			}
 		}
