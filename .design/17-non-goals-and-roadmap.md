@@ -2,17 +2,19 @@
 
 This page describes the original baseline. The owner has since requested
 several additions, including GitHub-approved accounts and live updates before
-the first release. Their proposed design and actual delivery order are in
+the first release. Their design and delivery order are in
 [19 — Collaboration and assistance](19-collaboration-and-assistance.md) and
-[the build plan](../.build/README.md); until implemented, the baseline below
-continues to describe current behaviour.
+[the build plan](../.build/README.md). GitHub-approved accounts are
+implemented (step 15) and the rows below reflect them; until the other
+additions are implemented, the baseline below continues to describe current
+behaviour.
 
 ## v1 non-goals
 
 | Not in v1 | Why |
 | --- | --- |
-| User accounts, teams, OIDC | v1 has admin/client token scopes, as agreed. The scope model leaves room. |
-| Per-user force tags | `force` is an admin token scope; user-level tags need accounts. |
+| Teams, generic OIDC, local passwords | v1 has GitHub-approved accounts (ADR 0014) and token scopes. Organisation mapping and other identity providers are out of scope. |
+| Force limited by tag or type | `force` is a token scope or an explicit per-account grant; it applies to any change. |
 | Attachments and binary blobs | v1 is text. Report screenshots belong to rpt, not to a finding template. |
 | Postgres, HA, multiple replicas | One admin, one writer. SQLite is enough; the store interface keeps the door open. |
 | Serverless/local-only mode | The server owns review, checks, history and backup. A local-only mode would duplicate it. |
@@ -41,8 +43,9 @@ Ordered roughly by value and cost:
 3. **Entry slug aliases**: rename a slug with redirects and preserved links.
 4. **Attachments**: a blob store with content types, size limits, checksum,
    backup inclusion and a link from findings; needs a real design.
-5. **User accounts and OIDC**: replace tokens with accounts, teams and
-   per-user force tags, keeping tokens for automation.
+5. **Teams and other identity providers**: teams and visibility rules on
+   top of GitHub-approved accounts; generic OIDC only with a new ADR. Tokens
+   stay for automation.
 6. **Webhooks**: POST a signed event on apply/reject/backup; retries and a
    dead-letter view.
 7. **Importers**: `kb-navi`, `kb-arsenal` extensions and a `kb-nessie` helper
