@@ -56,7 +56,7 @@ made elsewhere without requiring a manual reload.
       delivered invalidation and 3 s for a visible refresh. Record the
       hardware, workload and results; any miss blocks acceptance until
       fixed or explicitly accepted in the release gate.
-- [ ] `go test -race ./internal/server/... ./internal/client/... ./internal/cli/...`
+- [x] `go test -race ./internal/server/... ./internal/client/... ./internal/cli/...`
       and `scripts/check.sh` pass; full and slim container CI are green.
 
 ## Notes
@@ -78,6 +78,8 @@ made elsewhere without requiring a manual reload.
   dashboard must follow an applied add, edit and removal without reloading,
   keeping the query and filters; an editor must keep its draft and show the
   stale warning. The test skips only where no browser is installed.
+- CI run 46654659838 on `9b8736a` passed the check, full container and slim
+  container jobs; `scripts/check.sh` passed on a copy identical to that tree.
 - Measurement, `KB_LIVE_PERF=1 KB_LIVE_PERF_VIEW='q=needle00001&type=note'
   go test -run TestLivePerformance ./internal/server`, with the production
   stream timings: an Intel Xeon E5-2690 v4 with 2 CPUs and Go 1.27.4; 20,000
