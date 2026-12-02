@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/check"
 	"github.com/astr4liteEx/kb/internal/domain"
@@ -509,6 +510,34 @@ func TestSyncEndpoint(t *testing.T) {
 	}](t, rec)
 	if len(tombstone.Deleted) != 1 || tombstone.Deleted[0].ID != entry.ID {
 		t.Fatalf("tombstone sync = %#v", tombstone)
+	}
+}
+
+func TestSyncDefinitionDeletions(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	start, err := ts.store.Cursor(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.store.DeleteType(ctx, "note", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.store.DeleteKey(ctx, "mitre.attack_id", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	rec := ts.call(t, "GET", "/api/v1/sync?since="+fmt.Sprint(start), ts.client, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sync = %d: %s", rec.Code, rec.Body.String())
+	}
+	batch := decode[api.SyncResponse](t, rec)
+	if len(batch.DeletedTypes) != 1 || batch.DeletedTypes[0].Name != "note" || batch.DeletedTypes[0].Seq != start+1 ||
+		len(batch.DeletedKeys) != 1 || batch.DeletedKeys[0].Name != "mitre.attack_id" || batch.DeletedKeys[0].Seq != start+2 {
+		t.Fatalf("definition tombstones = %+v", batch)
+	}
+	full := decode[api.SyncResponse](t, ts.call(t, "GET", "/api/v1/sync", ts.client, nil))
+	if len(full.DeletedTypes) != 1 || len(full.DeletedKeys) != 1 {
+		t.Fatalf("full sync omitted definition tombstones: %+v", full)
 	}
 }
 

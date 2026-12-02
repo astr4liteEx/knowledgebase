@@ -290,6 +290,28 @@ func TestLiveStreamSendsOnlyCommittedInvalidations(t *testing.T) {
 	}
 }
 
+func TestLiveStreamInvalidatesDefinitionDeletions(t *testing.T) {
+	ts, srv := liveTestServer(t)
+	conn, _ := dialLive(t, srv.URL+"/api/v1/live", bearer(ts.client))
+	conn.connected()
+	before, err := ts.store.Cursor(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.store.DeleteType(context.Background(), "note", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := syncCursor(t, conn.expect("sync")); got != before+1 {
+		t.Fatalf("type deletion cursor = %d, want %d", got, before+1)
+	}
+	if err := ts.store.DeleteKey(context.Background(), "mitre.attack_id", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := syncCursor(t, conn.expect("sync")); got != before+2 {
+		t.Fatalf("key deletion cursor = %d, want %d", got, before+2)
+	}
+}
+
 func TestLiveStreamFiltersChangesByViewer(t *testing.T) {
 	ts, srv := liveTestServer(t)
 	_, otherToken, err := ts.store.CreateToken(context.Background(), "other", "client", nil, store.Actor{})

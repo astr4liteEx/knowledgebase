@@ -33,7 +33,7 @@ func syncCommand() *Command {
 			{Name: "watch", Help: "Keep the cache up to date as the server publishes changes, until interrupted"},
 		},
 		Notes: "Fetches the types, key definitions and published entries that changed since the cache's cursor, and " +
-			"the entries deleted since, in batches of 2,000; each batch is one transaction, so an interrupted sync " +
+			"their deletions, in batches of 2,000; each batch is one transaction, so an interrupted sync " +
 			"resumes where it stopped. Prints a kb-sync record with the counts and the new cursor. --full rebuilds " +
 			"the cache, and is the way back from a damaged one: a cache SQLite cannot read is moved aside, not " +
 			"deleted. A cache bound to another server is refused until kb cache clear. Sync needs the server, so " +
@@ -107,10 +107,11 @@ func runSync(c *Context) int {
 
 // syncer syncs one cache with one server, once or watching.
 type syncer struct {
-	c         *Context
-	cl        *client.Client
-	ch        *cache.Cache
-	serverURL string
+	c               *Context
+	cl              *client.Client
+	ch              *cache.Cache
+	serverURL       string
+	warnedOldServer bool
 }
 
 // once brings the cache up to date and returns the kb-sync record.
@@ -123,6 +124,13 @@ func (s *syncer) once(full bool) (domain.Sync, error) {
 	state, err := ch.State(c.Ctx)
 	if err != nil {
 		return domain.Sync{}, err
+	}
+	if state.DefinitionsNeedFullSync && !full {
+		return domain.Sync{}, cache.ErrDefinitionsNeedFullSync
+	}
+	if !slices.Contains(info.Capabilities, api.CapabilityDefinitionTombstones) && !s.warnedOldServer {
+		c.Diag.Warnf("%s does not report type or key deletions in incremental sync; upgrade the server or use kb sync --full", serverURL)
+		s.warnedOldServer = true
 	}
 	cursor := state.Cursor
 	if full {

@@ -100,7 +100,8 @@ An unreachable server is not an HTTP error; the CLI reports it as exit 3.
 backup details, even when called with a token. Backup state is available to
 admins from `/api/v1/backups`; see [ADR 0019](adr/0019-public-info-and-monitoring.md).
 
-`/api/v1/info` capabilities include `agent-assistance-v1`, `live`, `lookup`, `sync`, `fts5` or
+`/api/v1/info` capabilities include `agent-assistance-v1`, `live`, `lookup`, `sync`,
+`sync-definition-tombstones`, `fts5` or
 `search-like`, and `checks-disabled` when the deployment has policy checks
 off. Example:
 
@@ -173,14 +174,20 @@ GET /api/v1/sync?since=0&limit=2000
   "types": [<kb-type>],
   "keys": [<kb-key>],
   "entries": [<kb-entry>],
-  "deleted": [{"id":"kb_...","seq":4810}]
+  "deleted": [{"id":"kb_...","seq":4810}],
+  "deleted_types": [{"name":"retired-type","seq":4811}],
+  "deleted_keys": [{"name":"retired.key","seq":4812}]
 }
 ```
 
 `since=0` or absent is a full snapshot. Every applied change allocates a
 sequence; rows carry their sequence as a sync-only member, so the client can
-merge read-through data. Deleted entries arrive as tombstones; the client
-removes them. The server caps a batch and sets `more` when another call is
+merge read-through data. Deleted entries arrive as tombstones; deleted type
+and key names arrive in optional `deleted_types` and `deleted_keys` arrays,
+each with its sequence. Definition tombstones are included in full sync too
+and removed when a name is recreated. `/info` advertises
+`sync-definition-tombstones`; older clients ignore these members and must be
+upgraded and full-synced. The server caps a batch and sets `more` when another call is
 needed with the returned `cursor`. A sequence's rows are never split across
 batches. Check configuration, audit, tokens and pending changes are not
 synced.

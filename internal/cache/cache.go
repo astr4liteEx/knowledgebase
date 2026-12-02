@@ -49,6 +49,9 @@ var (
 	ErrNotFound = errors.New("not in the cache")
 	// ErrDeleted: the cache holds a tombstone for the entry.
 	ErrDeleted = errors.New("deleted")
+	// ErrDefinitionsNeedFullSync prevents migrated caches from advancing past
+	// definition deletions an older client may have ignored.
+	ErrDefinitionsNeedFullSync = errors.New("cached definitions may be stale after the upgrade; run kb sync --full")
 )
 
 // ForeignError is a cache bound to one server used with another. The client
@@ -66,10 +69,11 @@ func (e *ForeignError) Error() string {
 
 // Meta keys.
 const (
-	metaServerURL = "server_url"
-	metaCursor    = "cursor"
-	metaLastSync  = "last_sync"
-	metaSearch    = "search"
+	metaServerURL               = "server_url"
+	metaCursor                  = "cursor"
+	metaLastSync                = "last_sync"
+	metaSearch                  = "search"
+	metaDefinitionsNeedFullSync = "definitions_need_full_sync"
 )
 
 // Search modes.
@@ -435,6 +439,9 @@ type State struct {
 	Cursor    int64
 	// LastSync is when kb sync last finished; zero when it never has.
 	LastSync time.Time
+	// DefinitionsNeedFullSync marks a migrated cache whose old client may
+	// have missed a type or key deletion.
+	DefinitionsNeedFullSync bool
 }
 
 // State reads the binding, the cursor and the last sync.
@@ -453,6 +460,11 @@ func (c *Cache) State(ctx context.Context) (State, error) {
 			return s, fmt.Errorf("%w: %s: cursor %q", ErrCorrupt, c.path, cursor)
 		}
 	}
+	needsFull, err := c.meta(ctx, c.db, metaDefinitionsNeedFullSync)
+	if err != nil {
+		return s, err
+	}
+	s.DefinitionsNeedFullSync = needsFull == "1"
 	last, err := c.meta(ctx, c.db, metaLastSync)
 	if err != nil {
 		return s, err
@@ -600,7 +612,7 @@ type Cleared struct {
 
 // syncedTables are the tables sync and online reads fill; Clear and a full
 // sync empty them.
-var syncedTables = []string{"types", "keys", "entries", "entry_tags", "entry_keys", "entry_links", "revisions"}
+var syncedTables = []string{"types", "keys", "definition_tombstones", "entries", "entry_tags", "entry_keys", "entry_links", "revisions"}
 
 // clearSynced empties the synced tables and resets the cursor, inside tx.
 func (c *Cache) clearSynced(ctx context.Context, tx *sql.Tx) error {
@@ -613,7 +625,7 @@ func (c *Cache) clearSynced(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
-	_, err := tx.ExecContext(ctx, "DELETE FROM meta WHERE key IN (?, ?)", metaCursor, metaLastSync)
+	_, err := tx.ExecContext(ctx, "DELETE FROM meta WHERE key IN (?, ?, ?)", metaCursor, metaLastSync, metaDefinitionsNeedFullSync)
 	return err
 }
 

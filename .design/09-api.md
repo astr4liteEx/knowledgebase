@@ -190,7 +190,9 @@ POST /api/v1/lookup
   "types": [<kb-type>],
   "keys": [<kb-key>],
   "entries": [<kb-entry>],
-  "deleted": [{"id": "kb_...", "seq": 4810}]
+  "deleted": [{"id": "kb_...", "seq": 4810}],
+  "deleted_types": [{"name": "retired-type", "seq": 4811}],
+  "deleted_keys": [{"name": "retired.key", "seq": 4812}]
 }
 ```
 
@@ -200,14 +202,20 @@ POST /api/v1/lookup
   object as a sync-only member (not part of the stored record), so the client
   can merge read-through data. The server returns rows with
   `updated_seq > since`, in sequence order, batched.
-- Deleted entries appear as tombstones with at least their ID and sequence;
-  the client removes them.
+- Deleted entries appear as tombstones with at least their ID and sequence.
+  Deleted types and key definitions appear in optional `deleted_types` and
+  `deleted_keys` arrays with their names and sequences. Their latest
+  tombstones are retained while the name is deleted, included in full and
+  incremental syncs, and removed when the definition is recreated. Each
+  deletion advances the cursor and emits a live sync invalidation. The
+  `sync-definition-tombstones` capability advertises this contract; older
+  clients ignore the arrays and need upgrading and a full sync.
 - The server caps the batch; `more` says to call again with the returned
   cursor. A sequence's rows are never split across batches.
 - Each batch is read in one transaction, so a change committing meanwhile is
   wholly in it or wholly after its cursor. The last batch (`more` false) ends
   at the server's cursor, as `/info` reports it: a full snapshot leaves
-  tombstones out, and a cursor short of them would bring them again.
+  entry tombstones out, and a cursor short of them would bring them again.
 - Check configuration, audit records, tokens and pending changes are not
   synced. A client's own pending changes are already local.
 - A client whose cursor is older than the retained history (not currently

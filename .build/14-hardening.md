@@ -75,8 +75,8 @@ tag v0.1.0 with documentation that matches behaviour.
 
 ## Notes
 
-- 2026-12-01: `scripts/check.sh` passed before and after the issue 04, 05
-  and 10 fixes, including race tests, both binary vulnerability scans, the
+- 2026-12-01: `scripts/check.sh` passed before and after the issue 04, 05,
+  09 and 10 fixes, including race tests, both binary vulnerability scans, the
   end-to-end flow and release snapshot. These are not final gate runs.
   One intermediate race-test run failed when build and test directories
   disappeared from shared `/tmp`; the cause was not established. The full
@@ -96,6 +96,12 @@ tag v0.1.0 with documentation that matches behaviour.
   token listing is read-only. See the issue and ADR 0006 for the decision.
 - Issue 05: a fresh server now refuses a missing, unreadable or malformed
   bootstrap token before creating its data directory, lock or database.
+- Issue 09: definition deletions now have sync tombstones and live cursor
+  invalidations. Migrated caches with definitions require one full sync;
+  older servers warn and cannot guarantee incremental deletion tracking.
+- Issue 13: a paged full sync can include entry tombstones after its first
+  batch, contrary to the existing design. The separate issue records the
+  reproduction and the need to decide continuation semantics.
 - Issue 10: stable search IDs remove the FTS write scan; a 500-op apply to a
   20,000-entry store measured 5.762 s before and 0.729 s after (one sample
   each). The issue records the host, command and migration/restore tests.

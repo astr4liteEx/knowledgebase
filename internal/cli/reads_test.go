@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -167,6 +169,119 @@ func TestSyncDeltasTombstonesAndResume(t *testing.T) {
 	}
 	if again := syncRecord(t, mustRun(t, te2, ExitOK, "sync").stdout); counts(again) != [4]float64{} {
 		t.Fatalf("delta after a full sync = %v", again)
+	}
+}
+
+func TestSyncRemovesDeletedDefinitions(t *testing.T) {
+	k := newKBServer(t)
+	ctx := context.Background()
+	note, err := k.store.Type(ctx, "note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := k.store.Key(ctx, "mitre.attack_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	te := k.clientEnv(t)
+	before := syncRecord(t, mustRun(t, te, ExitOK, "sync").stdout)
+	// Another cache has only read-through data, not a sync cursor. Its
+	// first sync also has to apply definition tombstones.
+	readThrough := k.clientEnv(t)
+	mustRun(t, readThrough, ExitOK, "type", "get", "note")
+	mustRun(t, readThrough, ExitOK, "key", "get", "mitre.attack_id")
+	if err := k.store.DeleteType(ctx, "note", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.store.DeleteKey(ctx, "mitre.attack_id", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	delta := syncRecord(t, mustRun(t, te, ExitOK, "sync").stdout)
+	if delta["cursor"].(float64) <= before["cursor"].(float64) {
+		t.Fatalf("definition deletions did not advance cursor: %v -> %v", before, delta)
+	}
+	mustRun(t, readThrough, ExitOK, "sync")
+	for _, env := range []*testEnv{te, readThrough} {
+		mustRun(t, env, ExitProblems, "--offline", "type", "get", "note")
+		mustRun(t, env, ExitProblems, "--offline", "key", "get", "mitre.attack_id")
+		if got := mustRun(t, env, ExitOK, "__completeNoDesc", "type", "get", "no").stdout; strings.Contains(got, "note") {
+			t.Fatalf("completion offered deleted type: %q", got)
+		}
+	}
+	if _, err := k.store.PutType(ctx, note, "", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.store.PutKey(ctx, key, "", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, te, ExitOK, "sync")
+	mustRun(t, te, ExitOK, "--offline", "type", "get", "note")
+	mustRun(t, te, ExitOK, "--offline", "key", "get", "mitre.attack_id")
+}
+
+func TestSyncWarnsForOlderServer(t *testing.T) {
+	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/info":
+			_, _ = w.Write([]byte(`{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.0.9","api":1,"cursor":1,"capabilities":["sync"]}`))
+		case "/api/v1/sync":
+			_, _ = w.Write([]byte(`{"cursor":1,"more":false,"types":[],"keys":[],"entries":[],"deleted":[]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer old.Close()
+	te := newTestEnv(t)
+	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "server:\n  url: "+old.URL+"\n", 0o600)
+	te.writeFile(filepath.Join(te.configDir(), "token"), "kb_abcdefgh_secret\n", 0o600)
+	r := mustRun(t, te, ExitOK, "sync", "--quiet")
+	if r.stdout != "" || !strings.Contains(r.stderr, "does not report type or key deletions") || !strings.Contains(r.stderr, "kb sync --full") {
+		t.Fatalf("old-server warning = stdout %q, stderr %q", r.stdout, r.stderr)
+	}
+}
+
+func TestMigratedCacheRequiresFullSync(t *testing.T) {
+	k := newKBServer(t)
+	te := k.clientEnv(t)
+	mustRun(t, te, ExitOK, "sync")
+	addPending(t, te.cachePath())
+	if err := k.store.DeleteType(context.Background(), "note", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.store.DeleteKey(context.Background(), "mitre.attack_id", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	serverCursor, err := k.store.Cursor(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", te.cachePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an older client advancing past deletion fields it ignored.
+	if _, err := db.Exec("UPDATE meta SET value = ? WHERE key = 'cursor'", strconv.FormatInt(serverCursor, 10)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DROP TABLE definition_tombstones"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("PRAGMA user_version = 1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if r := mustRun(t, te, ExitFailed, "sync"); !strings.Contains(r.stderr, "kb sync --full") {
+		t.Fatalf("migration hint = %q", r.stderr)
+	}
+	mustRun(t, te, ExitOK, "sync", "--full")
+	mustRun(t, te, ExitOK, "sync")
+	mustRun(t, te, ExitProblems, "--offline", "type", "get", "note")
+	mustRun(t, te, ExitProblems, "--offline", "key", "get", "mitre.attack_id")
+	if pending := mustRun(t, te, ExitOK, "cache", "verify"); !strings.Contains(pending.stdout, `"pending_changes":1`) {
+		t.Fatalf("full sync lost pending change: %s", pending.stdout)
 	}
 }
 

@@ -43,6 +43,32 @@ func TestSyncRecordFlattening(t *testing.T) {
 	}
 }
 
+func TestSyncDefinitionTombstonesAreAdditive(t *testing.T) {
+	batch := SyncResponse{Cursor: 9,
+		DeletedTypes: []DeletedDefinition{{Name: "note", Seq: 8}},
+		DeletedKeys:  []DeletedDefinition{{Name: "example.key", Seq: 9}},
+	}
+	data, err := json.Marshal(batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var round SyncResponse
+	if err := json.Unmarshal(data, &round); err != nil || len(round.DeletedTypes) != 1 || round.DeletedTypes[0].Seq != 8 ||
+		len(round.DeletedKeys) != 1 || round.DeletedKeys[0].Name != "example.key" {
+		t.Fatalf("definition tombstones = %+v, %v", round, err)
+	}
+	var olderClient struct {
+		Cursor int64 `json:"cursor"`
+	}
+	if err := json.Unmarshal(data, &olderClient); err != nil || olderClient.Cursor != 9 {
+		t.Fatalf("older client could not read the additive fields: %+v, %v", olderClient, err)
+	}
+	empty, err := json.Marshal(SyncResponse{})
+	if err != nil || strings.Contains(string(empty), "deleted_types") || strings.Contains(string(empty), "deleted_keys") {
+		t.Fatalf("empty definition tombstones were not omitted: %s, %v", empty, err)
+	}
+}
+
 func TestEntryResponseIncomingFlattening(t *testing.T) {
 	entry := domain.Entry{
 		Kind: domain.KindEntry, SchemaVersion: domain.SchemaVersion,

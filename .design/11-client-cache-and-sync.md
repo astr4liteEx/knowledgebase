@@ -38,6 +38,7 @@ The cache is derived data. The server is the source of truth.
 meta(key TEXT PRIMARY KEY, value TEXT);          -- server_url, cursor, last_sync, search
 types(name TEXT PRIMARY KEY, rev TEXT, updated_seq INTEGER, updated_at TEXT, data TEXT);
 keys(name TEXT PRIMARY KEY, rev TEXT, updated_seq INTEGER, data TEXT);
+definition_tombstones(kind TEXT, name TEXT, seq INTEGER, PRIMARY KEY(kind, name));
 entries(id TEXT PRIMARY KEY, type TEXT, slug TEXT, status TEXT, rev TEXT,
         updated_seq INTEGER, deleted_seq INTEGER, title TEXT, summary TEXT,
         search_body TEXT, updated_at TEXT, data TEXT);
@@ -72,7 +73,7 @@ searches that way.
 ## Sync
 
 `kb sync` pulls types, key definitions and published entries changed after the
-cursor, plus tombstones:
+cursor, plus entry and definition tombstones (ADR 0008):
 
 1. Check the binding, then call `/api/v1/info`: an API or record schema the
    client does not know is refused, and a cache cursor ahead of the server's
@@ -80,9 +81,10 @@ cursor, plus tombstones:
    --full`.
 2. Read `cursor` from `meta` (0 if absent) and call
    `/api/v1/sync?since=...&limit=2000`.
-3. In one transaction, upsert types and keys, upsert or delete entries,
-   rebuild their tag/key/link/FTS rows, and store the new cursor. A record of
-   a kind or schema version the client does not know fails the batch.
+3. In one transaction, upsert types and keys, apply definition tombstones,
+   upsert or delete entries, rebuild their tag/key/link/FTS rows, and store
+   the new cursor. A record of a kind or schema version the client does not
+   know fails the batch.
 4. Repeat while `more` is true, with a progress line on a TTY's stderr once a
    sync takes more than one batch. A failure leaves the last committed
    cursor; the next run resumes.
@@ -91,9 +93,11 @@ cursor, plus tombstones:
 
 The server reads each batch in one read transaction, so a change committing
 meanwhile is wholly in the batch or wholly after its cursor, and the last
-batch ends at the server's cursor: a full snapshot leaves tombstones out, and
-the next delta does not send them again. A sync with no server change is a
-no-op; a change or a tombstone arrives exactly once.
+batch ends at the server's cursor: a full snapshot leaves entry tombstones
+out, and the next delta does not send them again. Definition tombstones are
+included in a full snapshot too, so read-through definitions deleted before
+the first sync are removed. A sync with no server change is a no-op; a change or a
+tombstone arrives exactly once.
 
 `kb sync --watch` repeats this sync: once at start, then after every
 reconnect of the server's live stream and whenever the stream sends a
@@ -110,9 +114,16 @@ a new cache together migrate it once.
 
 `--full` clears synced tables (not pending changes) and refetches from cursor
 0; the clearing commits with the first batch, so an interrupted `--full`
-leaves the old cache as it was. It is the recovery path for a corrupt cache
-or one out of step with its server. A cache bound to another server needs
-`kb cache clear` first.
+leaves the old cache as it was until that commit, then can resume by cursor.
+A cache migrated from the old schema while holding definitions requires one
+explicit `kb sync --full`: an older client may have advanced past deletion
+notifications it did not understand. Stop older kb processes sharing the
+cache before upgrading it. The requirement clears with the first full batch,
+in the same transaction. `--full` is also the recovery path for
+a corrupt cache or one out of step with its server. A cache bound to another
+server needs `kb cache clear` first. A server without the
+`sync-definition-tombstones` capability cannot keep definition deletions
+current incrementally; the client warns until it is upgraded.
 
 The client never syncs check configuration, settings, tokens, audit records or
 another author's pending changes. Tags carry no metadata of their own in v1:
@@ -142,8 +153,8 @@ stays:
 - otherwise the later `updated_at` wins, and on a tie a synced copy beats a
   read; key definitions carry no time, so a read never replaces a synced one
   that differs;
-- a read never brings back an entry the cache holds a tombstone for; only a
-  sync of a later sequence does (a revert).
+- a read never brings back an entry, type or key the cache holds a tombstone
+  for; only a sync of a later sequence does (a revert or recreation).
 
 A read cannot tell its own age, so these rules keep any mistake in the
 direction the next sync repairs: the change a read missed has a sequence

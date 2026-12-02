@@ -342,6 +342,11 @@ kb sync [--full] [--quiet] [--watch]
 - Prints a `kb-sync` record with counts and the new cursor; `--quiet` prints
   nothing on success.
 - Safe to interrupt; the next run resumes from the stored cursor.
+- A cache migrated from an older client while it holds definitions requires
+  one `--full` to discard deletions that client may have missed; pending
+  changes survive, and the requirement clears with the first committed
+  batch. A server without `sync-definition-tombstones` causes a warning:
+  its incremental sync cannot report deleted types or keys.
 - Refused with `--offline`, and for a cache bound to another server until
   `kb cache clear`. See [11 — Client cache and sync](11-client-cache-and-sync.md).
 - `--watch` keeps the cache current until interrupted. It syncs once, with

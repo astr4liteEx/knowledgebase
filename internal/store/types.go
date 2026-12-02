@@ -100,6 +100,9 @@ func storeTypeTx(ctx context.Context, conn *sql.Conn, typ *domain.Type, exists b
 	if err != nil {
 		return err
 	}
+	if _, err := conn.ExecContext(ctx, "DELETE FROM definition_tombstones WHERE kind = 'type' AND name = ?", typ.Name); err != nil {
+		return err
+	}
 	if _, err := conn.ExecContext(ctx, "DELETE FROM type_keys WHERE type_name = ?", typ.Name); err != nil {
 		return err
 	}
@@ -179,7 +182,14 @@ func (s *Store) DeleteType(ctx context.Context, name string, actor Actor) error 
 		if live > 0 {
 			return fmt.Errorf("%w: type %q has %d published entries", ErrInUse, name, live)
 		}
+		seq, err := nextSeq(ctx, conn)
+		if err != nil {
+			return err
+		}
 		if _, err := conn.ExecContext(ctx, "DELETE FROM types WHERE name = ?", name); err != nil {
+			return err
+		}
+		if err := putDefinitionTombstone(ctx, conn, "type", name, seq); err != nil {
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
@@ -271,6 +281,9 @@ func storeKeyTx(ctx context.Context, conn *sql.Conn, key *domain.KeyDef, exists 
 	if err != nil {
 		return err
 	}
+	if _, err := conn.ExecContext(ctx, "DELETE FROM definition_tombstones WHERE kind = 'key' AND name = ?", key.Name); err != nil {
+		return err
+	}
 	action := "key.create"
 	if exists {
 		action = "key.update"
@@ -342,7 +355,14 @@ func (s *Store) DeleteKey(ctx context.Context, name string, actor Actor) error {
 		if used > 0 {
 			return fmt.Errorf("%w: key %q is still used", ErrInUse, name)
 		}
+		seq, err := nextSeq(ctx, conn)
+		if err != nil {
+			return err
+		}
 		if _, err := conn.ExecContext(ctx, "DELETE FROM key_defs WHERE name = ?", name); err != nil {
+			return err
+		}
+		if err := putDefinitionTombstone(ctx, conn, "key", name, seq); err != nil {
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{
@@ -350,4 +370,10 @@ func (s *Store) DeleteKey(ctx context.Context, name string, actor Actor) error {
 			Action: "key.delete", Target: name,
 		}, now)
 	})
+}
+
+func putDefinitionTombstone(ctx context.Context, conn *sql.Conn, kind, name string, seq int64) error {
+	_, err := conn.ExecContext(ctx, `INSERT INTO definition_tombstones (kind, name, seq) VALUES (?, ?, ?)
+		ON CONFLICT(kind, name) DO UPDATE SET seq = excluded.seq`, kind, name, seq)
+	return err
 }

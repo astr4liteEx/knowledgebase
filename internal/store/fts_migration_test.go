@@ -41,6 +41,7 @@ func TestFTSMigrationAndVacuum(t *testing.T) {
 			for _, statement := range []string{
 				"UPDATE entries SET rowid = rowid * 11",
 				"DROP TABLE entry_search_ids",
+				"DROP TABLE definition_tombstones",
 				"DELETE FROM meta WHERE key = 'fts_rebuild_required'",
 				"DELETE FROM entries_fts",
 			} {

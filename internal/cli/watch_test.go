@@ -178,6 +178,32 @@ func TestSyncWatchFollowsChanges(t *testing.T) {
 	}
 }
 
+func TestSyncWatchersShareDefinitionDeletions(t *testing.T) {
+	fastWatch(t)
+	k := newKBServer(t)
+	te := k.clientEnv(t)
+	first := startWatch(t, te, nil, "sync", "--watch")
+	second := startWatch(t, te, nil, "sync", "--watch")
+	first.reaches(k)
+	second.reaches(k)
+	if err := k.store.DeleteType(context.Background(), "note", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.store.DeleteKey(context.Background(), "mitre.attack_id", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	first.reaches(k)
+	second.reaches(k)
+	if code := first.stop(); code != ExitOK {
+		t.Fatalf("first watch = %d: %s", code, first.stderr.String())
+	}
+	if code := second.stop(); code != ExitOK {
+		t.Fatalf("second watch = %d: %s", code, second.stderr.String())
+	}
+	mustRun(t, te, ExitProblems, "--offline", "type", "get", "note")
+	mustRun(t, te, ExitProblems, "--offline", "key", "get", "mitre.attack_id")
+}
+
 func TestSyncWatchCatchesUpAfterAnOutage(t *testing.T) {
 	fastWatch(t)
 	k := newKBServer(t)

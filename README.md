@@ -140,6 +140,11 @@ kb sync
 kb status
 ```
 
+When upgrading an older cache, stop older kb processes sharing it. kb may ask
+for a one-time `kb sync --full` to discard type and key definitions deleted
+before the upgrade; pending changes are preserved. Update the server too:
+older servers cannot report those deletions incrementally.
+
 Add a note, review it and sync the published entry:
 
 The examples use `jq` for the records. The quick start's propose step needs

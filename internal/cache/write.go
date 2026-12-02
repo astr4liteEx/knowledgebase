@@ -79,6 +79,14 @@ func (c *Cache) ApplyBatch(ctx context.Context, serverURL string, since int64, b
 			if err := c.clearSynced(ctx, tx); err != nil {
 				return err
 			}
+		} else {
+			needsFull, err := c.meta(ctx, tx, metaDefinitionsNeedFullSync)
+			if err != nil {
+				return err
+			}
+			if needsFull == "1" {
+				return ErrDefinitionsNeedFullSync
+			}
 		}
 		w := c.writer(tx)
 		defer w.close()
@@ -105,6 +113,23 @@ func (c *Cache) ApplyBatch(ctx context.Context, serverURL string, since int64, b
 				return err
 			}
 			counts.Keys++
+		}
+		for _, d := range batch.DeletedTypes {
+			if !domain.IsSlug(d.Name) || d.Seq <= 0 || d.Seq > batch.Cursor {
+				return fmt.Errorf("invalid type tombstone %q at sequence %d", d.Name, d.Seq)
+			}
+			if err := w.deleteDefinition(ctx, "type", d.Name, d.Seq); err != nil {
+				return err
+			}
+		}
+		for _, d := range batch.DeletedKeys {
+			key := &domain.KeyDef{Kind: domain.KindKey, SchemaVersion: domain.SchemaVersion, Name: d.Name}
+			if domain.ValidateKeyDef(key).HasErrors() || d.Seq <= 0 || d.Seq > batch.Cursor {
+				return fmt.Errorf("invalid key tombstone %q at sequence %d", d.Name, d.Seq)
+			}
+			if err := w.deleteDefinition(ctx, "key", d.Name, d.Seq); err != nil {
+				return err
+			}
 		}
 		for _, e := range batch.Entries {
 			if e.Record == nil {
@@ -433,6 +458,10 @@ func (w *writer) deleteEntry(ctx context.Context, id string, seq int64) error {
 }
 
 func (w *writer) putType(ctx context.Context, t *domain.Type, seq int64) error {
+	allowed, err := w.definitionAfterTombstone(ctx, "type", t.Name, seq)
+	if err != nil || !allowed {
+		return err
+	}
 	cached, err := w.cachedConfig(ctx, "SELECT rev, updated_seq, updated_at FROM types WHERE name = ?", t.Name)
 	if err != nil {
 		return err
@@ -459,6 +488,10 @@ func (w *writer) putType(ctx context.Context, t *domain.Type, seq int64) error {
 // never replaces a synced copy that differs; the next sync brings the
 // change it saw.
 func (w *writer) putKey(ctx context.Context, k *domain.KeyDef, seq int64) error {
+	allowed, err := w.definitionAfterTombstone(ctx, "key", k.Name, seq)
+	if err != nil || !allowed {
+		return err
+	}
 	cached, err := w.cachedConfig(ctx, "SELECT rev, updated_seq, '' FROM keys WHERE name = ?", k.Name)
 	if err != nil {
 		return err
@@ -478,6 +511,52 @@ func (w *writer) putKey(ctx context.Context, k *domain.KeyDef, seq int64) error 
 		INSERT INTO keys (name, rev, updated_seq, data) VALUES (?, ?, ?, ?)
 		ON CONFLICT(name) DO UPDATE SET rev = excluded.rev, updated_seq = excluded.updated_seq, data = excluded.data`,
 		k.Name, k.Rev, seq, string(data))
+}
+
+// definitionAfterTombstone allows only a later sync, never a read-through,
+// to recreate a definition after a known deletion.
+func (w *writer) definitionAfterTombstone(ctx context.Context, kind, name string, seq int64) (bool, error) {
+	var deletedSeq int64
+	err := w.queryRow(ctx, "SELECT seq FROM definition_tombstones WHERE kind = ? AND name = ?", kind, name).Scan(&deletedSeq)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if seq <= deletedSeq {
+		return false, nil
+	}
+	return true, w.exec(ctx, "DELETE FROM definition_tombstones WHERE kind = ? AND name = ?", kind, name)
+}
+
+// deleteDefinition keeps the newest version when batches or reads overlap.
+func (w *writer) deleteDefinition(ctx context.Context, kind, name string, seq int64) error {
+	table := "types"
+	if kind == "key" {
+		table = "keys"
+	}
+	var current int64
+	err := w.queryRow(ctx, "SELECT updated_seq FROM "+table+" WHERE name = ?", name).Scan(&current)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil && current > seq {
+		return nil
+	}
+	var deletedSeq int64
+	err = w.queryRow(ctx, "SELECT seq FROM definition_tombstones WHERE kind = ? AND name = ?", kind, name).Scan(&deletedSeq)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil && deletedSeq >= seq {
+		return nil
+	}
+	if err := w.exec(ctx, "DELETE FROM "+table+" WHERE name = ?", name); err != nil {
+		return err
+	}
+	return w.exec(ctx, `INSERT INTO definition_tombstones (kind, name, seq) VALUES (?, ?, ?)
+		ON CONFLICT(kind, name) DO UPDATE SET seq = excluded.seq`, kind, name, seq)
 }
 
 func (w *writer) cachedConfig(ctx context.Context, query, name string) (*copyInfo, error) {

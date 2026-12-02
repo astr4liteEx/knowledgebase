@@ -16,6 +16,10 @@ import (
 // new path and a new version.
 const Version = 1
 
+// CapabilityDefinitionTombstones advertises sequenced type and key deletes
+// in sync responses.
+const CapabilityDefinitionTombstones = "sync-definition-tombstones"
+
 // Error codes used in the envelope. They are public API contract.
 const (
 	CodeInput       = "input"
@@ -169,14 +173,22 @@ type DeletedEntry struct {
 	Seq int64  `json:"seq"`
 }
 
+// DeletedDefinition is a deleted type or key definition in a sync batch.
+type DeletedDefinition struct {
+	Name string `json:"name"`
+	Seq  int64  `json:"seq"`
+}
+
 // SyncResponse is one sync batch.
 type SyncResponse struct {
-	Cursor  int64          `json:"cursor"`
-	More    bool           `json:"more"`
-	Types   []SyncType     `json:"types"`
-	Keys    []SyncKey      `json:"keys"`
-	Entries []SyncEntry    `json:"entries"`
-	Deleted []DeletedEntry `json:"deleted"`
+	Cursor       int64               `json:"cursor"`
+	More         bool                `json:"more"`
+	Types        []SyncType          `json:"types"`
+	Keys         []SyncKey           `json:"keys"`
+	Entries      []SyncEntry         `json:"entries"`
+	Deleted      []DeletedEntry      `json:"deleted"`
+	DeletedTypes []DeletedDefinition `json:"deleted_types,omitempty"`
+	DeletedKeys  []DeletedDefinition `json:"deleted_keys,omitempty"`
 }
 
 func (s SyncType) MarshalJSON() ([]byte, error) {

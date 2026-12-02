@@ -5,6 +5,7 @@
     "live",
     "lookup",
     "sync",
+    "sync-definition-tombstones",
     "fts5"
   ],
   "cursor": 11,

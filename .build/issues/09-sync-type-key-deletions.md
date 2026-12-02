@@ -1,7 +1,7 @@
 # 09 — Sync never tells a client that a type or key definition was deleted
 
 Type: design
-Status: todo
+Status: done
 Found in: 10
 
 `DELETE /api/v1/types/{name}` and `DELETE /api/v1/keys/{name}` remove the
@@ -18,5 +18,25 @@ the store keeping a small tombstone table); or have `kb sync` compare the
 full type and key lists, which are small, after the delta. Decide with step
 14 (hardening), update `.design/09-api.md` and `.design/11-client-cache-and-sync.md`,
 and add a sync test that deletes a type.
+
+## Resolution
+
+Step 14 adds sequenced type/key deletion tombstones to the sync API and
+cache. Deletions advance the cursor and emit live invalidations; recreated
+names replace the tombstone with a newer definition. Full sync includes
+current definition tombstones too, protecting caches that only had an online
+read-through. Client tombstones reject stale concurrent batches and reads.
+
+The server migration backfills still-deleted names from the audit log at new
+sequences. A cache migrated from an older client with definitions requires
+one `kb sync --full` to remove previously missed deletions; pending changes
+survive and a failed first batch does not clear the requirement. Stop older
+kb processes sharing a cache before migrating it. A new client warns when a
+server does not advertise `sync-definition-tombstones`; older clients must be
+upgraded. ADR 0008 and the sync/API/CLI documents record these choices.
+
+Tests cover server migration, pagination, API compatibility, live events,
+read-through, recreation, stale batches, invalid input, cache migration,
+interrupted reset, old servers and two concurrent sync watchers.
 
 ## Comments

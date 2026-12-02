@@ -29,7 +29,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, r, err)
 		return
 	}
-	capabilities := []string{"agent-assistance-v1", "live", "lookup", "sync"}
+	capabilities := []string{"agent-assistance-v1", "live", "lookup", "sync", api.CapabilityDefinitionTombstones}
 	if s.store.FTS() {
 		capabilities = append(capabilities, "fts5")
 	} else {
@@ -291,6 +291,12 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, deleted := range batch.Deleted {
 		response.Deleted = append(response.Deleted, api.DeletedEntry{ID: deleted.ID, Seq: deleted.Seq})
+	}
+	for _, deleted := range batch.DeletedTypes {
+		response.DeletedTypes = append(response.DeletedTypes, api.DeletedDefinition{Name: deleted.Name, Seq: deleted.Seq})
+	}
+	for _, deleted := range batch.DeletedKeys {
+		response.DeletedKeys = append(response.DeletedKeys, api.DeletedDefinition{Name: deleted.Name, Seq: deleted.Seq})
 	}
 	writeJSON(w, http.StatusOK, response)
 }

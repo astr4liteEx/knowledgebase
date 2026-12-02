@@ -209,6 +209,10 @@ paths:
   /api/v1/sync:
     get:
       summary: Delta or full sync
+      description: >
+        Definition deletions are carried in optional deleted_types and
+        deleted_keys arrays of {name, seq}; they also appear in a full sync.
+        The sync-definition-tombstones capability advertises this behavior.
       parameters:
         - { name: since, in: query, schema: { type: integer, minimum: 0 } }
         - { name: limit, in: query, schema: { type: integer, maximum: 5000 } }
