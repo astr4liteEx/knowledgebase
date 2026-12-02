@@ -32,7 +32,7 @@ tag v0.1.0 with documentation that matches behaviour.
   - revoke a token mid-session; 401 and session invalidation.
   - revoke/disable an account while its stream is open; test GitHub and model
     provider outages without losing the bootstrap recovery path.
-- [ ] Backup/restore drill:
+- [x] Backup/restore drill:
   - restore the latest backup into a fresh data dir;
   - compare counts, types, keys, sample entries, changelog tail;
   - start a second instance on another port and run a client flow.
@@ -67,7 +67,7 @@ tag v0.1.0 with documentation that matches behaviour.
 - [ ] No known high-severity security issue is open.
 - [ ] Load targets from `.design/15-testing-and-release.md` are met or the
       deviation is documented with numbers.
-- [ ] Restore drill passes and is written up.
+- [x] Restore drill passes and is written up.
 - [ ] `scripts/check.sh` and the container job are green on the tagged commit.
 - [ ] A clean-host quick start works exactly as the README says.
 - [ ] The repository contains no client data, secrets or real scans.
@@ -84,8 +84,16 @@ tag v0.1.0 with documentation that matches behaviour.
 - Full and slim Compose images built and passed `scripts/container-smoke.sh`
   at commits `27edc23`, `ae93e99` and `b46f690`, including proposal,
   approval, sync and backup/restore verification. The slim image reported
-  disabled policy checks. These are not the final tagged-commit jobs or the
-  complete restore comparison drill.
+  disabled policy checks. These are not the final tagged-commit jobs.
+- 2026-12-02 restore drill: `scripts/e2e.sh` backed up a running source,
+  verified the snapshot and restored it to a fresh directory. A second
+  server ran on a different port while the source stayed up. Both reported
+  schema 5, 2 entries, 4 types, 5 keys, 3 changes and cursor 11; all type,
+  key and published-entry records and the latest 20 changelog records matched.
+  A separate client synced, read offline, proposed and approved a new note on
+  the restored server, and confirmed the note was absent on the source.
+  The fixture uses invented content and deliberately disables policy checks;
+  checks and failure handling remain separate release-gate items.
 - Issue 01: step 15 had already repaired request IDs in logs; new regression
   tests compare the logged ID to response headers and API errors and check
   that credentials, query strings and path parameters stay out of logs.

@@ -2,8 +2,9 @@
 # e2e.sh runs a real kb-server and the real kb client against a temporary data
 # directory and client home: init, serve, login, sync, propose, check (with
 # policy checks deliberately disabled), approve, sync, read online and
-# offline, a watched sync, kb mcp on real pipes, and completion. It is called
-# by scripts/check.sh and can be run alone. It never prints the token.
+# offline, a watched sync, kb mcp on real pipes, a backup/restore drill with
+# a second live server, and completion. It is called by scripts/check.sh and
+# can be run alone. It never prints the token.
 #
 #   scripts/e2e.sh
 #   KB_BIN=/path/to/kb KB_SERVER_BIN=/path/to/kb-server scripts/e2e.sh
@@ -12,8 +13,13 @@ cd "$(dirname "$0")/.."
 
 tmp=$(mktemp -d)
 server_pid=
+restored_pid=
 watch_pid=
 cleanup() {
+	if [ -n "$restored_pid" ]; then
+		kill "$restored_pid" 2>/dev/null || true
+		wait "$restored_pid" 2>/dev/null || true
+	fi
 	if [ -n "$watch_pid" ]; then
 		kill "$watch_pid" 2>/dev/null || true
 		wait "$watch_pid" 2>/dev/null || true
@@ -37,8 +43,10 @@ fi
 
 data=$tmp/data
 home=$tmp/home
-mkdir -p "$home/.config/kb" "$home/.local/share"
-token=$("$server" init --data "$data" --admin-name admin 2>"$tmp/init.err")
+mkdir -p "$home/.config/kb" "$home/.local/share" "$tmp/server-home"
+: >"$tmp/server.yaml"
+serverenv=(env -i PATH="$PATH" HOME="$tmp/server-home" TMPDIR="$tmp" KB_CHECKS_DISABLED=1)
+token=$("${serverenv[@]}" "$server" init --config "$tmp/server.yaml" --data "$data" --admin-name admin 2>"$tmp/init.err")
 printf '%s\n' "$token" >"$tmp/token"
 unset token
 chmod 600 "$tmp/token"
@@ -52,20 +60,20 @@ s.close()
 PY
 )
 url="http://127.0.0.1:$port"
-KB_CHECKS_DISABLED=1 "$server" serve --data "$data" --listen "127.0.0.1:$port" \
+"${serverenv[@]}" "$server" serve --config "$tmp/server.yaml" --data "$data" --listen "127.0.0.1:$port" \
 	--base-url "$url" >"$tmp/server.log" 2>&1 &
 server_pid=$!
 for _ in $(seq 1 100); do
-	curl -fsS "$url/healthz" >/dev/null 2>&1 && break
+	curl -q --noproxy '*' -fsS "$url/healthz" >/dev/null 2>&1 && break
 	sleep 0.1
 done
-curl -fsS "$url/healthz" >/dev/null || {
+curl -q --noproxy '*' -fsS "$url/healthz" >/dev/null || {
 	echo "e2e: the server did not start:" >&2
 	cat "$tmp/server.log" >&2
 	exit 1
 }
 
-kbenv=(env HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share")
+kbenv=(env -i PATH="$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" TMPDIR="$tmp")
 "${kbenv[@]}" "$kb" server login --url "$url" --token-file "$tmp/token" >/dev/null
 "${kbenv[@]}" "$kb" sync --quiet
 
@@ -121,7 +129,7 @@ jq -e -s 'length >= 2 and all(.[]; .kind == "kb-sync")' "$tmp/watch.jsonl" >/dev
 	exit 1
 }
 
-info=$(curl -fsS "$url/api/v1/info")
+info=$(curl -q --noproxy '*' -fsS "$url/api/v1/info")
 [ "$(jq -r '.capabilities | index("checks-disabled")' <<<"$info")" != null ] || {
 	echo "e2e: /info does not report disabled checks" >&2
 	exit 1
@@ -204,6 +212,65 @@ status=0
 	echo "e2e: the MCP proposal is not agent-assisted" >&2
 	exit 1
 }
+
+# Restore the latest backup into a fresh data directory while the source
+# server stays up. Compare the whole invented published dataset, definitions,
+# changelog tail and server counts before changing the restored instance.
+backup=$("${serverenv[@]}" "$server" backup now --config "$tmp/server.yaml" --data "$data" --dir "$tmp/backups" 2>"$tmp/backup.err")
+"${serverenv[@]}" "$server" backup verify --config "$tmp/server.yaml" --data "$data" --dir "$tmp/backups" "$(basename "$backup")" >/dev/null
+restored=$tmp/restored
+"${serverenv[@]}" "$server" restore --config "$tmp/server.yaml" --from "$backup" --data "$restored" >"$tmp/restore.out" 2>"$tmp/restore.err"
+port2=$(python3 - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)
+url2="http://127.0.0.1:$port2"
+"${serverenv[@]}" "$server" serve --config "$tmp/server.yaml" --data "$restored" --listen "127.0.0.1:$port2" \
+	--base-url "$url2" >"$tmp/restored.log" 2>&1 &
+restored_pid=$!
+for _ in $(seq 1 100); do
+	curl -q --noproxy '*' -fsS "$url2/readyz" >/dev/null 2>&1 && break
+	sleep 0.1
+done
+curl -q --noproxy '*' -fsS "$url/readyz" >/dev/null || { echo "e2e: source server stopped during restore" >&2; exit 1; }
+curl -q --noproxy '*' -fsS "$url2/readyz" >/dev/null || { echo "e2e: restored server did not start" >&2; exit 1; }
+restored_home="$tmp/restored-home"
+mkdir -p "$restored_home/.config/kb" "$restored_home/.local/share"
+restoredenv=(env -i PATH="$PATH" HOME="$restored_home" XDG_CONFIG_HOME="$restored_home/.config" XDG_DATA_HOME="$restored_home/.local/share" TMPDIR="$tmp")
+"${restoredenv[@]}" "$kb" server login --url "$url2" --token-file "$tmp/token" >/dev/null
+"${serverenv[@]}" "$server" verify --config "$tmp/server.yaml" --data "$data" >"$tmp/source-counts"
+"${serverenv[@]}" "$server" verify --config "$tmp/server.yaml" --data "$restored" >"$tmp/restored-counts"
+cmp -s "$tmp/source-counts" "$tmp/restored-counts" || { echo "e2e: restored counts or cursor differ" >&2; exit 1; }
+printf 'e2e: restore comparison: %s\n' "$(<"$tmp/source-counts")"
+for kind in types keys entries log; do
+	case $kind in
+	types) args=(type get) ;;
+	keys) args=(key get) ;;
+	entries) args=(entry get --published-only) ;;
+	log) args=(log --limit 20) ;;
+	esac
+	"${kbenv[@]}" "$kb" "${args[@]}" >"$tmp/source-$kind"
+	"${restoredenv[@]}" "$kb" "${args[@]}" >"$tmp/restored-$kind"
+	cmp -s "$tmp/source-$kind" "$tmp/restored-$kind" || { echo "e2e: restored $kind differ" >&2; exit 1; }
+done
+"${restoredenv[@]}" "$kb" sync --quiet
+"${restoredenv[@]}" "$kb" --offline entry get e2e-note >/dev/null
+restore_change=$("${restoredenv[@]}" "$kb" entry add --type note --title "Restore drill note" \
+	--field body="A note written to the restored server." --wait)
+"${restoredenv[@]}" "$kb" change approve "$(jq -r .id <<<"$restore_change")" --note "restore drill" >/dev/null
+"${restoredenv[@]}" "$kb" sync --quiet
+"${restoredenv[@]}" "$kb" --offline entry get restore-drill-note >/dev/null
+status=0
+"${kbenv[@]}" "$kb" entry get restore-drill-note >"$tmp/source-missing" 2>"$tmp/source-missing.err" || status=$?
+if [ "$status" != 1 ] || ! jq -e 'select(.kind == "problem" and .rule == "exists")' "$tmp/source-missing" >/dev/null; then
+	echo "e2e: source did not report the restored-only note as missing" >&2
+	exit 1
+fi
+echo "e2e: backup/restore counts, definitions, entries, changelog and restored client flow passed"
 
 "$kb" completion bash | bash -n
 if "${kbenv[@]}" "$kb" help --json | grep -q '"name":"completion"'; then
