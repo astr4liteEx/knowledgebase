@@ -341,7 +341,9 @@ kb sync [--full] [--quiet] [--watch]
   to rebuild it.
 - Prints a `kb-sync` record with counts and the new cursor; `--quiet` prints
   nothing on success.
-- Safe to interrupt; the next run resumes from the stored cursor.
+- Safe to interrupt; the next run resumes from the stored cursor. A paged
+  full sync may count entry tombstones in continuation batches, including
+  entries deleted between pages; it is not one point-in-time snapshot.
 - A cache migrated from an older client while it holds definitions requires
   one `--full` to discard deletions that client may have missed; pending
   changes survive, and the requirement clears with the first committed

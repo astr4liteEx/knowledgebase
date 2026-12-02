@@ -92,12 +92,14 @@ cursor, plus entry and definition tombstones (ADR 0008):
    and the final cursor (unless `--quiet`).
 
 The server reads each batch in one read transaction, so a change committing
-meanwhile is wholly in the batch or wholly after its cursor, and the last
-batch ends at the server's cursor: a full snapshot leaves entry tombstones
-out, and the next delta does not send them again. Definition tombstones are
-included in a full snapshot too, so read-through definitions deleted before
-the first sync are removed. A sync with no server change is a no-op; a change or a
-tombstone arrives exactly once.
+meanwhile is wholly in the batch or wholly after its cursor. A full sync is
+not one point-in-time snapshot: its initial `since=0` batch omits entry
+tombstones, but continuation batches are deltas and may include them,
+including deletions committed between pages. Definition tombstones are also
+included in a full sync, so read-through definitions deleted before the
+first sync are removed. The last batch ends at the server's cursor; a
+no-change follow-up sync sends no rows again. Intermediate versions may be
+superseded by newer ones before they are fetched (ADR 0008).
 
 `kb sync --watch` repeats this sync: once at start, then after every
 reconnect of the server's live stream and whenever the stream sends a

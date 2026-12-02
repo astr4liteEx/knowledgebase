@@ -61,17 +61,18 @@ type syncItem struct {
 	id   string
 }
 
-// Sync returns rows changed after since, in sequence order. since=0 is a full
-// snapshot of types, keys and published entries. rowLimit defaults to 2000 and
+// Sync returns rows changed after since, in sequence order. since=0 starts a
+// full sync of types, keys and published entries. rowLimit defaults to 2000 and
 // is capped at 5000.
 //
 // One read transaction holds the batch, so a change committing meanwhile is
 // either wholly in it or wholly after its cursor; with separate reads a
 // change touching a type and an entry could be half seen, and the half
 // missed would never come. The last batch (More false) ends at the store's
-// cursor, not the newest row it returned: a full snapshot leaves out entry
-// tombstones, and the next delta would otherwise send them again. Definition
-// tombstones are included even in a full snapshot to repair read-throughs.
+// cursor, not the newest row it returned. Only the first since=0 batch omits
+// entry tombstones: continuation batches are deltas and can include them,
+// including a deletion committed between pages. Definition tombstones are
+// included even in the first batch to repair read-throughs.
 func (s *Store) Sync(ctx context.Context, since int64, rowLimit int) (*SyncBatch, error) {
 	if since < 0 {
 		since = 0

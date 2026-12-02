@@ -213,9 +213,11 @@ POST /api/v1/lookup
 - The server caps the batch; `more` says to call again with the returned
   cursor. A sequence's rows are never split across batches.
 - Each batch is read in one transaction, so a change committing meanwhile is
-  wholly in it or wholly after its cursor. The last batch (`more` false) ends
-  at the server's cursor, as `/info` reports it: a full snapshot leaves
-  entry tombstones out, and a cursor short of them would bring them again.
+  wholly in it or wholly after its cursor. A full sync is not one snapshot
+  across all requests: its first `since=0` batch omits entry tombstones, but
+  continuation batches are ordinary deltas and may include them, including
+  deletions committed between pages. The last batch (`more` false) ends at
+  the store cursor, so a no-change delta does not send them again (ADR 0008).
 - Check configuration, audit records, tokens and pending changes are not
   synced. A client's own pending changes are already local.
 - A client whose cursor is older than the retained history (not currently

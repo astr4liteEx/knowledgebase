@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -169,6 +171,61 @@ func TestSyncDeltasTombstonesAndResume(t *testing.T) {
 	}
 	if again := syncRecord(t, mustRun(t, te2, ExitOK, "sync").stdout); counts(again) != [4]float64{} {
 		t.Fatalf("delta after a full sync = %v", again)
+	}
+}
+
+func TestPagedFullSyncSeesDeletionAndResumes(t *testing.T) {
+	oldBatch := syncBatch
+	syncBatch = 1
+	defer func() { syncBatch = oldBatch }()
+	for _, interrupt := range []bool{false, true} {
+		t.Run(fmt.Sprintf("interrupt-%t", interrupt), func(t *testing.T) {
+			k := newKBServer(t)
+			k.add(note(1, "first-note", "First note"))
+			firstSeq, err := k.store.Cursor(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			k.add(note(2, "second-note", "Second note"))
+			te := k.clientEnv(t)
+			var removed atomic.Bool
+			k.failWith(func(r *http.Request) bool {
+				if r.URL.Path != "/api/v1/sync" || removed.Load() {
+					return false
+				}
+				since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+				if since < firstSeq {
+					return false
+				}
+				// The first entry was in a committed batch. Delete it just
+				// before the continuation fetches the next batch.
+				removed.Store(true)
+				k.remove(entryID(1))
+				return interrupt
+			})
+			if interrupt {
+				mustRun(t, te, ExitFailed, "sync", "--full")
+				k.failWith(nil)
+				resumed := syncRecord(t, mustRun(t, te, ExitOK, "sync").stdout)
+				if resumed["deleted"].(float64) != 1 {
+					t.Fatalf("resumed sync did not receive the deletion: %v", resumed)
+				}
+			} else {
+				full := syncRecord(t, mustRun(t, te, ExitOK, "sync", "--full").stdout)
+				k.failWith(nil)
+				if full["deleted"].(float64) != 1 {
+					t.Fatalf("full continuation did not receive the deletion: %v", full)
+				}
+			}
+			if !removed.Load() {
+				t.Fatal("test did not delete between batches")
+			}
+			mustRun(t, te, ExitProblems, "--offline", "entry", "get", "first-note")
+			mustRun(t, te, ExitOK, "--offline", "entry", "get", "second-note")
+			if again := syncRecord(t, mustRun(t, te, ExitOK, "sync").stdout); again["deleted"].(float64) != 0 {
+				t.Fatalf("deletion arrived twice: %v", again)
+			}
+		})
 	}
 }
 

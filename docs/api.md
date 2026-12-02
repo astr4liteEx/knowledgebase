@@ -187,10 +187,12 @@ and key names arrive in optional `deleted_types` and `deleted_keys` arrays,
 each with its sequence. Definition tombstones are included in full sync too
 and removed when a name is recreated. `/info` advertises
 `sync-definition-tombstones`; older clients ignore these members and must be
-upgraded and full-synced. The server caps a batch and sets `more` when another call is
-needed with the returned `cursor`. A sequence's rows are never split across
-batches. Check configuration, audit, tokens and pending changes are not
-synced.
+upgraded and full-synced. The server caps a batch and sets `more` when another
+call is needed with the returned `cursor`. A sequence's rows are never split
+across batches. Each batch is a consistent read, but a paged full sync is not
+one point-in-time snapshot: the first batch omits entry tombstones and later
+delta batches can include them, including deletions made between pages.
+Check configuration, audit, tokens and pending changes are not synced.
 
 ### Live updates
 

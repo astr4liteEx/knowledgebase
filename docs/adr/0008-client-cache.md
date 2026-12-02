@@ -63,3 +63,11 @@ preserves pending changes and commits with the first batch; it clears the
 requirement in that transaction, so an interrupted sync resumes. A new
 client warns when an older server lacks the capability: it cannot guarantee
 incremental definition deletions until the server is upgraded.
+
+A full sync is a sequence of individually consistent batches, not one
+point-in-time snapshot held open across requests. Its initial `since=0`
+batch omits deleted-entry tombstones, but later batches are ordinary deltas
+and may include them. Suppressing those later tombstones could miss an entry
+deleted after an earlier batch had already cached it. They are applied and
+counted normally; after the final cursor, a no-change sync sends none again.
+Interrupted full syncs resume from the last committed cursor.

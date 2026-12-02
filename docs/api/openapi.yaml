@@ -213,6 +213,8 @@ paths:
         Definition deletions are carried in optional deleted_types and
         deleted_keys arrays of {name, seq}; they also appear in a full sync.
         The sync-definition-tombstones capability advertises this behavior.
+        The first full-sync batch omits entry tombstones, but continuation
+        batches are deltas and may include them, including concurrent deletes.
       parameters:
         - { name: since, in: query, schema: { type: integer, minimum: 0 } }
         - { name: limit, in: query, schema: { type: integer, maximum: 5000 } }

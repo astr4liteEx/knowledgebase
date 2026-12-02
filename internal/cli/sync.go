@@ -35,7 +35,8 @@ func syncCommand() *Command {
 		Notes: "Fetches the types, key definitions and published entries that changed since the cache's cursor, and " +
 			"their deletions, in batches of 2,000; each batch is one transaction, so an interrupted sync " +
 			"resumes where it stopped. Prints a kb-sync record with the counts and the new cursor. --full rebuilds " +
-			"the cache, and is the way back from a damaged one: a cache SQLite cannot read is moved aside, not " +
+			"the cache; its later batches may include deletions, and it is not a single point-in-time snapshot. " +
+			"It is the way back from a damaged cache: one SQLite cannot read is moved aside, not " +
 			"deleted. A cache bound to another server is refused until kb cache clear. Sync needs the server, so " +
 			"--offline refuses it.\n\n" +
 			"--watch syncs once, as kb sync does and with its errors, then follows the server's live stream and " +
