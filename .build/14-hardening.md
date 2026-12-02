@@ -82,10 +82,10 @@ tag v0.1.0 with documentation that matches behaviour.
   disappeared from shared `/tmp`; the cause was not established. The full
   rerun with an isolated `TMPDIR` passed.
 - Full and slim Compose images built and passed `scripts/container-smoke.sh`
-  at commits `27edc23` and `ae93e99`, including proposal, approval, sync and
-  backup/restore verification. The slim image reported disabled policy
-  checks. These are not the final tagged-commit jobs or the complete restore
-  comparison drill.
+  at commits `27edc23`, `ae93e99` and `b46f690`, including proposal,
+  approval, sync and backup/restore verification. The slim image reported
+  disabled policy checks. These are not the final tagged-commit jobs or the
+  complete restore comparison drill.
 - Issue 01: step 15 had already repaired request IDs in logs; new regression
   tests compare the logged ID to response headers and API errors and check
   that credentials, query strings and path parameters stay out of logs.
