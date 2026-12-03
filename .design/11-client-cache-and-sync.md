@@ -214,7 +214,7 @@ Pending changes are not silently lost.
 
 | Command | Offline behaviour |
 | --- | --- |
-| `entry get`, `match`, `render`, `type get`, `key get` | Read the cache; a missing entry, type or key is a `not-synced` problem with a hint to run `kb sync`; a tombstoned entry is an `exists` problem. |
+| `entry get`, `entry pick`, `match`, `render`, `type get`, `key get` | Read the cache; a missing entry, type or key is a `not-synced` problem with a hint to run `kb sync`; a tombstoned entry is an `exists` problem. |
 | `entry history` | Reads the revisions online history reads kept; none kept is a `not-synced` problem. |
 | `log` | Unsupported in v1; prints a hint and exits 3. |
 | `status` | Shows cache state and marks the server not asked. |

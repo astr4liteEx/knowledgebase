@@ -39,6 +39,7 @@ disable colour; piping never styles output. `--` ends flags.
 | Command | Summary | Reads | Emits |
 | --- | --- | --- | --- |
 | `kb entry get [<id\|slug>...]` | Read entries | server/cache | `kb-entry` or `--emit` records |
+| `kb entry pick` | Choose one entry interactively | server/cache | `kb-entry` or `--emit` record |
 | `kb entry add [<file>...]` | Propose new entries | records or flags | `kb-change` |
 | `kb entry set <id> [<path> <value>...]` | Propose changes to one entry | server + flags/stdin | `kb-change` |
 | `kb entry unset <id> <path>...` | Propose removing fields/tags/keys/links | server + flags | `kb-change` |
@@ -83,6 +84,30 @@ kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
   records.
 - Problems about a read name where kb looked as their path: the server's URL,
   or with `--offline` the cache file.
+
+#### `entry pick`
+
+```text
+kb entry pick [--type <t>]... [--tag <tag>]... [--all-tags]
+              [--key <name>=<value>]... [--query <text>] [--status pending]
+              [--include-pending|--published-only] [--sort type|title|updated]
+              [--limit N] [--emit <name>]
+```
+
+- Reads and filters the same server or explicit `--offline` cache selection
+  as `entry get`, including its pending overlay, read-through and warnings.
+  It accepts no positional entry names.
+- A built-in menu displays ten entries per page. `/words` filters the loaded
+  entries by ID, type, slug, title, summary, tag or key; `/` clears it. `n`
+  and `p` turn pages, a displayed number selects, and `q` cancels. `--query`
+  is the separate server/cache full-text search.
+- Requires terminal stdin and stderr. The menu and prompts go to stderr;
+  stdout is the selected entry or emit, a detail/table on a terminal and
+  JSON Lines when piped or `--json`. No `fzf` or other picker is required.
+  Only the selected pending entry produces a pending warning.
+- Cancellation, EOF or no entries exits 1 without an entry record; missing
+  terminal streams are a usage error. A failed read or emit retains the
+  ordinary read/emit problem and exit behaviour.
 
 #### `entry add`
 
@@ -533,7 +558,7 @@ network:
 - stdout carries records only; JSON Lines when piped or `--json`. The one
   exception is `kb mcp`, whose stdout carries MCP protocol messages while it
   serves.
-- On a TTY, `entry get`, `change get`, `type get`, `key get`, `log`, `status`,
+- On a TTY, `entry get`, `entry pick`, `change get`, `type get`, `key get`, `log`, `status`,
   `sync`, `server info`/`login` and `cache verify`/`clear` draw tables or
   details. `render` writes the document (that is its purpose). `match` is a
   pipeline source, so its records stay JSON Lines on a terminal too. `table`

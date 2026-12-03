@@ -2,7 +2,7 @@
 # release.sh builds the release archives for the v* tag at HEAD, for linux
 # amd64 and arm64: dist/kb_<tag>_linux_<arch>.tar.gz, each holding
 # bin/kb, bin/kb-server, bin/kb-stats, schema/, seed/, compose.yaml,
-# config.yaml, .env.example, install.sh, README.md, LICENSE and a SHA256SUMS
+# config.yaml, .env.example, integrations/, install.sh, README.md, LICENSE and a SHA256SUMS
 # of the binaries; plus dist/SHA256SUMS of the archives. It refuses a dirty
 # tree, a non-v* tag, a tag off HEAD, and a source version that is neither
 # 0.0.0-dev nor the tag.
@@ -75,6 +75,8 @@ for arch in amd64 arm64; do
 	chmod 0755 "$build/bin/kb-stats"
 	cp schema/*.json "$build/schema/"
 	cp -R seed/. "$build/seed/"
+	mkdir -p "$build/integrations/rpt-tui"
+	cp integrations/rpt-tui/kb.yaml "$build/integrations/rpt-tui/"
 	cp README.md LICENSE "$build/"
 	cp scripts/install.sh "$build/install.sh"
 	chmod 0644 "$build/install.sh"

@@ -205,7 +205,36 @@ for arch in amd64 arm64; do
 		echo "release: $archive lacks bin/kb" >&2
 		exit 1
 	}
+	tar -tzf "$archive" | grep -x "kb_snapshot_linux_${arch}/integrations/rpt-tui/kb.yaml" >/dev/null || {
+		echo "release: $archive lacks the rpt-tui chains" >&2
+		exit 1
+	}
 done
 (cd dist && sha256sum --check SHA256SUMS >/dev/null)
+
+echo "== selective release installation"
+host_arch=$(go env GOARCH)
+case $host_arch in
+amd64 | arm64)
+	mkdir -p "$tmp/release" "$tmp/install-home"
+	tar -xzf "dist/kb_snapshot_linux_${host_arch}.tar.gz" -C "$tmp/release"
+	installer="$tmp/release/kb_snapshot_linux_${host_arch}/install.sh"
+	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
+		bash "$installer" --prefix "$tmp/client" --client-only --rpt-tui
+	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
+		bash "$installer" --prefix "$tmp/server" --server-only
+	if [ ! -x "$tmp/client/bin/kb" ] || [ ! -x "$tmp/client/bin/kb-stats" ] ||
+		[ -e "$tmp/client/bin/kb-server" ] || [ ! -f "$tmp/install-home/config/rpt-tui/chains.d/kb.yaml" ]; then
+		echo "release: client-only install did not install only the client and its chains" >&2
+		exit 1
+	fi
+	if [ ! -x "$tmp/server/bin/kb-server" ] || [ -e "$tmp/server/bin/kb" ] ||
+		[ -e "$tmp/server/bin/kb-stats" ]; then
+		echo "release: server-only install did not install only the server" >&2
+		exit 1
+	fi
+	;;
+*) echo "release: cannot run a selective install for host architecture $host_arch" >&2; exit 1 ;;
+esac
 
 echo "all checks passed"

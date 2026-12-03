@@ -53,7 +53,8 @@ service. It stores reusable content and the decisions around it.
 Guides: [type authoring](docs/type-authoring.md), [checks](docs/checks.md),
 [deployment](docs/deployment.md), [backup and restore](docs/backup-restore.md),
 [API](docs/api.md), the [scanner pipeline](docs/pipeline.md), the
-[MCP server](docs/mcp.md) and the [dependencies](docs/dependencies.md).
+[rpt-tui chains](docs/rpt-tui.md), the [MCP server](docs/mcp.md) and the
+[dependencies](docs/dependencies.md).
 
 ## Install
 
@@ -75,9 +76,21 @@ sha256sum --check SHA256SUMS
 bash install.sh --prefix "$HOME/.local"
 ```
 
-`install.sh` copies `kb`, `kb-server` and the starter `kb-stats` extension to
-`<prefix>/bin` (`~/.local/bin` by default). It prints a note when `jq` 1.7 or
-later is missing, because `kb-stats` needs it at run time.
+By default, `install.sh` copies both `kb` and `kb-server`, plus the starter
+`kb-stats` extension, to `<prefix>/bin` (`~/.local/bin` by default). To install
+only one side, use either option with the release installer or the source
+installer:
+
+```sh
+bash install.sh --client-only          # kb and kb-stats
+bash install.sh --server-only          # kb-server
+```
+
+An unselected binary already in the prefix is left untouched. The client
+installer prints a note when `jq` 1.7 or later is missing, because `kb-stats`
+needs it at run time. Add `--rpt-tui` to a client or default install to include
+the optional rpt-tui chains; a different existing `chains.d/kb.yaml` is left
+untouched.
 
 **From source** (Go 1.27):
 
@@ -87,8 +100,15 @@ cd kb
 scripts/install.sh --prefix "$HOME/.local"
 ```
 
-The source installer builds both binaries static with a `git describe`
-version and installs `kb-stats` beside them. To build without installing:
+The source installer builds the selected binaries static with a `git describe`
+version. It installs `kb-stats` when the client is selected. For example:
+
+```sh
+scripts/install.sh --client-only --rpt-tui
+scripts/install.sh --server-only --prefix /opt/kb
+```
+
+To build both binaries without installing:
 
 ```sh
 go build ./cmd/kb ./cmd/kb-server
@@ -179,6 +199,7 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `kb server info` / `kb server logout` | Shows the server and who you are; forgets the token |
 | `kb sync [--full] [--watch]` | Brings the cache up to date in resumable batches; `--full` rebuilds it; `--watch` keeps it current until interrupted |
 | `kb entry get [<id\|slug>...]` | Reads entries, or selects them with `--type`, `--tag`, `--key`, `--query`, `--sort` and `--limit`; `--emit finding` projects them; your pending entries are included and marked |
+| `kb entry pick` | Interactively chooses one entry from the server or, with `--offline`, the cache; supports the same filters and emits |
 | `kb entry add`, `set`, `unset`, `remove`, `revert` | Proposes changes: new entries from records or flags, one value, cleared fields, removals with `--cleanup`, and a revert to a revision |
 | `kb change get` | Lists your changes, the review queue (`--review`) or every author's (`--all`); one change in detail with its diff and checks |
 | `kb change withdraw`, `recheck`, `approve`, `reject`, `force` | Stops, re-runs, approves, rejects or forces a change; force needs the scope and a reason |
@@ -358,6 +379,18 @@ scripts test the `status` member with `jq`.
 
 ## Recipes
 
+**Choose an entry.**
+
+```sh
+kb entry pick --type report-finding
+kb --offline entry pick --type command
+kb entry pick --type report-finding --published-only --emit finding > finding.jsonl
+```
+
+Type `/` and search words to filter the menu, `n` or `p` to turn pages, and
+the displayed number to select. `q` cancels. The menu uses terminal stdin and
+stderr, so the selected record can go to a pipe or file. It needs no fzf.
+
 **Find every web finding and its scanner key.**
 
 ```sh
@@ -368,14 +401,20 @@ kb entry get --type report-finding --tag web --json |
 **Turn Nessus results into rpt findings.**
 
 ```sh
-cat results.jsonl |
-  kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe |
-  rpt finding add
+kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
+  results.jsonl > findings.jsonl &&
+  jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
+    < findings.jsonl > findings-rpt.jsonl &&
+  rpt scope match < findings-rpt.jsonl > findings-scoped.jsonl &&
+  rpt finding add < findings-scoped.jsonl
 ```
 
 The fixture in [`docs/demo/nessus-results.jsonl`](docs/demo/nessus-results.jsonl)
 uses documentation addresses only. `kb match` groups repeated plugin IDs into
-one finding and carries each host and port into `targets`.
+one finding and carries each host and port into `targets`. The jq step avoids
+an rpt v0.2.0 crash on nested `x-kb` provenance by preserving it as JSON text
+in `x-kb-json`; `rpt scope match` maps the targets to the report's scope. See
+[the rpt-tui guide](docs/rpt-tui.md).
 
 **Export cheat sheets.**
 

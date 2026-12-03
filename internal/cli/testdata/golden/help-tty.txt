@@ -16,6 +16,7 @@
 │ entry add       │ builtin │ Propose new entries from records or flags        │
 │ entry get       │ builtin │ Read entries by ID or slug, or select them with… │
 │ entry history   │ builtin │ List an entry's revisions, newest first          │
+│ entry pick      │ builtin │ Choose an entry interactively from the server o… │
 │ entry remove    │ builtin │ Propose removing entries                         │
 │ entry revert    │ builtin │ Propose restoring an entry to an earlier revisi… │
 │ entry set       │ builtin │ Propose changing one value of an entry           │
@@ -35,4 +36,4 @@
 │ type get        │ builtin │ Print type definitions                           │
 │ version         │ builtin │ Print kb's version, its API version and its rec… │
 ╰─────────────────┴─────────┴──────────────────────────────────────────────────╯
-33 commands
+34 commands

@@ -33,6 +33,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Admin UI | Server-rendered Go templates plus vendored htmx; no SPA or Node toolchain. [ADR 0005](../docs/adr/0005-admin-ui-is-server-rendered.md) It looks like Glance: vendored JetBrains Mono, dark by default with a light toggle, titled widgets in columns; the CSS is kb's own. [ADR 0013](../docs/adr/0013-admin-ui-follows-glance-look.md) |
 | Templates | Renderers and emits are sandboxed Go templates; custom code lives in checks. [ADR 0009](../docs/adr/0009-templates-not-code.md) |
 | Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
+| Entry picker | A built-in terminal menu selects one server or cached entry and emits its record; rpt-tui chains use it. [ADR 0021](../docs/adr/0021-entry-picker-and-rpt-tui-chains.md) |
 | Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
 | Deployment | One server process/container on a tailnet, bearer-token API and optional GitHub account login, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |

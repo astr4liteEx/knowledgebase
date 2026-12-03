@@ -121,21 +121,32 @@ records with `jq`; use `--require-all` only when every value must be known.
 finding, inside a report folder created by `rpt new`:
 
 ```sh
-set -o pipefail
 kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
-  results.jsonl | rpt finding add
+  results.jsonl > findings.jsonl &&
+  jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
+    < findings.jsonl > findings-rpt.jsonl &&
+  rpt scope match < findings-rpt.jsonl > findings-scoped.jsonl &&
+  rpt finding add < findings-scoped.jsonl
 ```
 
-`set -o pipefail` matters: without it, a failure in `kb match` can be hidden by
-a successful `rpt finding add` that imported a partial stream. rpt preserves
-the `x-kb` member, so a later tool can trace a finding back to its template.
+Staging each step prevents a failed match from importing a partial stream.
+rpt v0.2.0 crashes on the seeded emit's nested `x-kb` object, so jq preserves
+the complete object as JSON text in `x-kb-json` before import. It refuses an
+existing `x-kb-json` rather than overwriting it. Protect these files as
+report content. If using a shell pipeline instead, set `set -o pipefail` to
+make failures visible; it does not undo a partial import.
+`rpt scope match` maps hosts to the report's scope; unresolved targets can
+cause the final import to be refused.
 
 The seeded `report-finding` emit maps `description`, `remediation` and `poc`
 into rpt's sections and builds targets from each input's host and port. A type
 can define other emits, for example `page` for report-level prose:
 
 ```sh
-kb entry get --type report-page --emit page | rpt page add
+kb entry get --type report-page --emit page > pages.jsonl &&
+  jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
+    < pages.jsonl > pages-rpt.jsonl &&
+  rpt page add < pages-rpt.jsonl
 ```
 
 ## Rendering
@@ -174,21 +185,28 @@ and an Arsenal selection:
 ## A complete local pipeline
 
 ```sh
-set -o pipefail
+set -euo pipefail
 
 kb server login --url http://127.0.0.1:8080 --token-file ~/.config/kb/admin.token
 kb sync
 
 # Scanner results to findings, in a report folder.
 kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
-  docs/demo/nessus-results.jsonl | rpt finding add
+  docs/demo/nessus-results.jsonl > findings.jsonl
+jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
+  < findings.jsonl > findings-rpt.jsonl
+rpt scope match < findings-rpt.jsonl > findings-scoped.jsonl
+rpt finding add < findings-scoped.jsonl
 
 # Reusable cheat sheets.
 kb render --type command --format navi > commands.cheat
 kb render --type command --format arsenal --out commands.yml
 
 # Report prose.
-kb entry get --type report-page --emit page | rpt page add
+kb entry get --type report-page --emit page > pages.jsonl
+jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
+  < pages.jsonl > pages-rpt.jsonl
+rpt page add < pages-rpt.jsonl
 ```
 
 The demo tapes in [`docs/demo/`](demo/) record the same steps against a local

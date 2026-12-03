@@ -277,6 +277,11 @@ _Avoid_: build number, tag (the tag is `v0.1.0`)
 The shell script printed by `kb completion bash|zsh|fish`, which calls `kb __complete` on each tab.
 _Avoid_: completion, plugin
 
+**Entry picker**:
+The interactive `kb entry pick` menu, which chooses one entry from the server
+or the cache and prints its record or emit.
+_Avoid_: selector (alone), fzf (the picker has no fzf dependency)
+
 **Widget**:
 A titled panel of the admin UI: an upper-case title, with an optional count, link or tabs, above a bordered box, as on a Glance dashboard. Pages are columns of widgets.
 _Avoid_: card, box, panel (in prose about the admin UI)
