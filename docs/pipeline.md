@@ -38,6 +38,14 @@ and `mitre.attack_id`. An entry lists the values it carries:
  "keys":{"nessus.plugin_id":["11219"],"cve":["CVE-2024-0001"]}, ...}
 ```
 
+An entry can carry up to 10,000 values per key definition, so one finding can
+cover many Nessus plugins. The limit applies to all key definitions; each
+value is limited to 200 characters. Other request and change size limits
+still apply. A lookup response repeats the entry for each matching value; a
+very large number of matches to the same entry can exceed the client's
+256 MiB response limit. If this happens, match smaller input batches; each
+batch emits its own finding.
+
 `kb match` reads the key's `input` member from each record, normalises it
 (`trim`, `upper`, or the key's own rule), checks the pattern, and looks up
 every published entry carrying that value. A value with no entry is quiet by

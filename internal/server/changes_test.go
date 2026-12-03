@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,6 +119,88 @@ func TestChangeAPI(t *testing.T) {
 	}
 	if rec := ts.call(t, "GET", "/api/v1/checks/required-tags", ts.admin, nil); rec.Code != 200 {
 		t.Fatalf("check = %d", rec.Code)
+	}
+}
+
+func TestChangeAPILargeNessusKeyList(t *testing.T) {
+	ts := newTestServer(t)
+	service := testChangeService(t, ts)
+	ctx := context.Background()
+	typ, err := ts.store.Type(ctx, "report-finding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	typ.Checks.Set = "minimal"
+	if _, err := ts.store.PutType(ctx, typ, typ.Rev, store.Actor{ID: "test", Name: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	values := make([]string, domain.MaxKeyValues+1)
+	for i := range values {
+		values[i] = fmt.Sprint(100000 + i)
+	}
+	entry := &domain.Entry{
+		Kind: domain.KindEntry, SchemaVersion: domain.SchemaVersion,
+		ID: "kb_01arz3ndektsv4rrffq69g5fav", Type: "report-finding",
+		Slug: "outdated-software", Title: "Outdated software",
+		Content: map[string]any{"severity": "medium", "description": "Software is outdated.", "remediation": "Update the software."},
+		Tags:    []string{"software"},
+		Keys:    map[string][]string{"nessus.plugin_id": values[:domain.MaxKeyValues]},
+	}
+	body := map[string]any{
+		"id": "chg_01arz3ndektsv4rrffq69g5fav", "message": "Add outdated software finding",
+		"ops": []any{map[string]any{"op": "add", "entry_id": entry.ID, "entry": entry}},
+	}
+	rec := ts.call(t, "POST", "/api/v1/changes", ts.client, body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create at limit = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := service.Process(ctx, body["id"].(string)); err != nil {
+		t.Fatal(err)
+	}
+	rec = ts.call(t, "POST", "/api/v1/changes/"+body["id"].(string)+"/approve", ts.admin, map[string]any{"note": "ok"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("approve at limit = %d: %s", rec.Code, rec.Body.String())
+	}
+	stored, err := ts.store.Entry(ctx, entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(stored.Keys["nessus.plugin_id"]); got != domain.MaxKeyValues {
+		t.Fatalf("stored %d key values, want %d", got, domain.MaxKeyValues)
+	}
+	rec = ts.call(t, "POST", "/api/v1/lookup", ts.client, api.LookupRequest{
+		Key: "nessus.plugin_id", Type: "report-finding",
+		Values: []string{values[0], values[500], values[domain.MaxKeyValues-1]},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("lookup = %d: %s", rec.Code, rec.Body.String())
+	}
+	lookup := decode[api.LookupResponse](t, rec)
+	for _, match := range lookup.Matches {
+		if len(match.Entries) != 1 || match.Entries[0].ID != entry.ID {
+			t.Fatalf("lookup %q did not find the entry", match.Value)
+		}
+	}
+	if len(lookup.Matches) != 3 {
+		t.Fatalf("lookup returned %d values", len(lookup.Matches))
+	}
+
+	// A change above the limit is refused at submission, before it can be
+	// reviewed or forced, and does not write an entry.
+	entry.ID = "kb_01arz3ndektsv4rrffq69g5faw"
+	entry.Slug = "too-many-plugins"
+	entry.Keys["nessus.plugin_id"] = values
+	body["id"] = "chg_01arz3ndektsv4rrffq69g5faw"
+	body["ops"] = []any{map[string]any{"op": "add", "entry_id": entry.ID, "entry": entry}}
+	rec = ts.call(t, "POST", "/api/v1/changes", ts.admin, body)
+	if rec.Code < 400 || !strings.Contains(rec.Body.String(), `"rule":"limit"`) {
+		t.Fatalf("over-limit change = %d: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := ts.store.Change(ctx, body["id"].(string)); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("over-limit change was stored: %v", err)
+	}
+	if _, err := ts.store.Entry(ctx, entry.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("over-limit entry was stored: %v", err)
 	}
 }
 

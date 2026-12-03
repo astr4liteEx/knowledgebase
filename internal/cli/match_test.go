@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -381,6 +382,50 @@ func TestMatchGrouping(t *testing.T) {
 	matched, _ := entries[0]["matched"].([]any)
 	if len(matched) != 2 || matched[0] != "11219" || matched[1] != "10231" {
 		t.Fatalf("matched = %v", matched)
+	}
+}
+
+func TestLargeNessusKeyList(t *testing.T) {
+	k := newKBServer(t)
+	te := k.clientEnv(t)
+	values := make([]string, 500)
+	var input strings.Builder
+	for i := range values {
+		values[i] = fmt.Sprint(100000 + i)
+		fmt.Fprintln(&input, values[i])
+	}
+	entry := finding(1, "outdated-software", "Outdated software", "medium", []string{"software"},
+		map[string][]string{"nessus.plugin_id": values})
+
+	// The same entry passes the client's local validation when proposed.
+	data, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	te.stdin = strings.NewReader(string(data) + "\n")
+	dryRun := mustRun(t, te, ExitOK, "entry", "add", "--dry-run")
+	change := readyChange(t, dryRun.stdout)
+	after := change["ops"].([]any)[0].(map[string]any)["after"].(map[string]any)
+	if got := len(after["keys"].(map[string]any)["nessus.plugin_id"].([]any)); got != len(values) {
+		t.Fatalf("dry-run retained %d values, want %d", got, len(values))
+	}
+
+	k.add(entry)
+	mustRun(t, te, ExitOK, "sync")
+	te.stdin = strings.NewReader(input.String())
+	online := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding")
+	te.stdin = strings.NewReader(input.String())
+	offline := mustRun(t, te, ExitOK, "--offline", "match", "--key", "nessus.plugin_id", "--type", "report-finding")
+	if online.stdout != offline.stdout {
+		t.Fatal("online and offline matches differ")
+	}
+	entries := records(t, online.stdout)
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want one", len(entries))
+	}
+	matched := entries[0]["matched"].([]any)
+	if len(matched) != len(values) || matched[0] != values[0] || matched[len(matched)-1] != values[len(values)-1] {
+		t.Fatalf("matched %d values, want all %d in input order", len(matched), len(values))
 	}
 }
 

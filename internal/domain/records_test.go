@@ -216,6 +216,33 @@ func TestGoldensValidateAgainstSchemas(t *testing.T) {
 	}
 }
 
+func TestEntrySchemaKeyValueLimit(t *testing.T) {
+	schema := loadSchemas(t)[KindEntry]
+	entry := cloneEntry(fixtureEntry())
+	values := make([]string, MaxKeyValues+1)
+	for i := range values {
+		values[i] = "12345"
+	}
+	for _, count := range []int{101, MaxKeyValues, MaxKeyValues + 1} {
+		entry.Keys["nessus.plugin_id"] = values[:count]
+		data, err := json.Marshal(entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = schema.Validate(doc)
+		if count <= MaxKeyValues && err != nil {
+			t.Fatalf("schema rejected %d values: %v", count, err)
+		}
+		if count > MaxKeyValues && err == nil {
+			t.Fatalf("schema accepted %d values", count)
+		}
+	}
+}
+
 func TestAssistedChangeRecordSchema(t *testing.T) {
 	change := baseChange(setOp(fixtureEntry(), changedEntry()))
 	schema := loadSchemas(t)[KindChange]

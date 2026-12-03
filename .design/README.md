@@ -23,6 +23,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Language | One Go 1.27 module; `kb` and `kb-server` share domain, render and API packages. [ADR 0001](../docs/adr/0001-go-client-and-server.md) |
 | Store | SQLite, WAL, one writer held by a data directory lock, embedded migrations after a pre-migration backup, `VACUUM INTO` backups. [ADR 0006](../docs/adr/0006-sqlite.md) |
 | Data model | Entries are typed by declarative, admin-editable types with fields, keys, links, renderers and emits. [ADR 0002](../docs/adr/0002-typed-entries.md) |
+| Key values | An entry may carry up to 10,000 values per key definition, including Nessus plugin IDs. [ADR 0020](../docs/adr/0020-key-value-limit.md) |
 | Writes | Every entry mutation is an atomic change; types, keys, checks and settings are audited admin configuration writes. An import applies its entries as changes of at most 500 ops in one transaction, without policy checks. [ADR 0003](../docs/adr/0003-entry-writes-are-changes.md) |
 | Settings | Application settings (backup schedule, check defaults) live in the database over the configuration file; process settings come from the file, environment and flags. The UI and API name each value's source. |
 | Monitoring | Public `/api/v1/info` reports compatibility and capabilities, not operational counts or backup details; use the authenticated dashboard and existing admin endpoints. [ADR 0019](../docs/adr/0019-public-info-and-monitoring.md) |

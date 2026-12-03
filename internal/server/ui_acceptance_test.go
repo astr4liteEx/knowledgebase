@@ -97,6 +97,35 @@ func TestUIAcceptanceTypeToPublishedEntry(t *testing.T) {
 	}
 }
 
+func TestUILargeNessusKeyList(t *testing.T) {
+	ts := seededUIServer(t)
+	session, csrf := uiLogin(t, ts, ts.admin)
+	values := make([]string, 500)
+	for i := range values {
+		values[i] = fmt.Sprint(100000 + i)
+	}
+	rec := uiCall(t, ts, "POST", "/admin/entries/save", session, csrf, url.Values{
+		"_csrf": {csrf.Value}, "_ui": {"1"}, "type": {"report-finding"},
+		"title": {"Outdated software"}, "slug": {"outdated-software"},
+		"field.severity": {"medium"}, "field.description": {"Software is outdated."},
+		"field.remediation": {"Update the software."}, "key.nessus.plugin_id": {strings.Join(values, ", ")},
+	}, nil)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("submit finding = %d: %s", rec.Code, rec.Body.String())
+	}
+	change, err := ts.store.Change(context.Background(), changeIDFrom(t, rec.Header().Get("Location")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(change.Ops[0].After.Keys["nessus.plugin_id"]); got != len(values) {
+		t.Fatalf("change retained %d key values, want %d", got, len(values))
+	}
+	page := uiCall(t, ts, "GET", "/admin/settings", session, csrf, nil, nil)
+	if !strings.Contains(page.Body.String(), "10000 per key, 200 characters each") {
+		t.Fatal("settings do not show the key value limit")
+	}
+}
+
 // A warning-level problem is shown but does not prevent approval.
 func TestUIWarningDoesNotBlock(t *testing.T) {
 	ts := seededUIServer(t)

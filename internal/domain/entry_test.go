@@ -210,6 +210,32 @@ func TestEntryValidationRules(t *testing.T) {
 	}
 }
 
+func TestKeyValueLimit(t *testing.T) {
+	values := make([]string, MaxKeyValues+1)
+	for i := range values {
+		values[i] = fmt.Sprint(100000 + i)
+	}
+	for _, count := range []int{100, 101, 1000, MaxKeyValues, MaxKeyValues + 1} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			e := cloneEntry(fixtureEntry())
+			e.Keys["nessus.plugin_id"] = values[:count]
+			problems := ValidateEntry(e, fixtureWorld())
+			if count <= MaxKeyValues {
+				mustNoErrors(t, problems)
+			} else if !hasRule(problems, RuleLimit) {
+				t.Fatalf("accepted %d values: %#v", count, problems)
+			}
+		})
+	}
+	// Raising the count limit does not relax validation of individual values.
+	e := cloneEntry(fixtureEntry())
+	e.Keys["nessus.plugin_id"] = append([]string(nil), values[:1000]...)
+	e.Keys["nessus.plugin_id"][999] = "not-a-plugin-id"
+	if problems := ValidateEntry(e, fixtureWorld()); !hasRule(problems, RuleKey) {
+		t.Fatalf("accepted invalid value in a large list: %#v", problems)
+	}
+}
+
 func TestRelationCardinalityAndTargets(t *testing.T) {
 	w := fixtureWorld()
 	typ := w.Types["report-finding"]

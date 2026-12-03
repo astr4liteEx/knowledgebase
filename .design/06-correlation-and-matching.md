@@ -37,7 +37,9 @@ An entry stores `keys` as a map of key name to a sorted array of normalised
 strings. One entry can carry several values for a key; several entries can
 carry the same value. The relationship is deliberately many-to-many: one
 Nessus plugin can point at more than one finding template, and one template
-can cover several plugin IDs.
+can cover several plugin IDs. An entry may carry up to 10,000 values per key
+definition, including `nessus.plugin_id`; each value may be up to 200
+characters. See [ADR 0020](../docs/adr/0020-key-value-limit.md).
 
 The seeds are:
 
@@ -198,7 +200,10 @@ Response:
 Unknown values return an empty `entries` array. The server caps values per
 request at 10,000; the client chunks larger streams. The response excludes
 other authors' pending entries. `type` is optional in the API but required by
-the CLI.
+the CLI. A response repeats each entry for every value it matches; a large
+batch can exceed the client's 256 MiB response cap, especially for an entry
+with many key values. Splitting the input into smaller batches emits a finding
+per batch.
 
 ## Output ordering and identity
 

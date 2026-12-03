@@ -171,6 +171,7 @@ func (s *Server) settingsData(ctx context.Context, submitted map[string]string, 
 		{"Record line", humanBytes(transfer.MaxLine), "fixed in v1"},
 		{"Change", fmt.Sprintf("%d ops, %s", domain.MaxChangeOps, humanBytes(domain.MaxChangeBytes)), "fixed in v1"},
 		{"Entry content", humanBytes(domain.MaxContentBytes), "fixed in v1"},
+		{"Key values", fmt.Sprintf("%d per key, %d characters each", domain.MaxKeyValues, domain.MaxKeyValueChars), "fixed in v1"},
 	}
 	return data, nil
 }

@@ -47,8 +47,8 @@ func GenerateTypeSchema(t *domain.Type) map[string]any {
 			"keys": map[string]any{
 				"type": "object",
 				"additionalProperties": map[string]any{
-					"type": "array", "maxItems": 100,
-					"items": map[string]any{"type": "string", "minLength": 1, "maxLength": 200},
+					"type": "array", "maxItems": domain.MaxKeyValues,
+					"items": map[string]any{"type": "string", "minLength": 1, "maxLength": domain.MaxKeyValueChars},
 				},
 			},
 			"links": map[string]any{

@@ -130,6 +130,19 @@ func TestGenerateTypeSchema(t *testing.T) {
 	if err := schema.Validate(entry); err != nil {
 		t.Fatalf("generated schema rejects a valid entry: %v\n%s", err, data)
 	}
+	values := make([]any, domain.MaxKeyValues+1)
+	for i := range values {
+		values[i] = "12345"
+	}
+	entry["keys"] = map[string]any{"nessus.plugin_id": values[:domain.MaxKeyValues]}
+	if err := schema.Validate(entry); err != nil {
+		t.Fatalf("generated schema rejects %d key values: %v", domain.MaxKeyValues, err)
+	}
+	entry["keys"] = map[string]any{"nessus.plugin_id": values}
+	if err := schema.Validate(entry); err == nil {
+		t.Fatalf("generated schema accepts %d key values", len(values))
+	}
+	entry["keys"] = map[string]any{}
 	entry["content"].(map[string]any)["kind"] = "c"
 	if err := schema.Validate(entry); err == nil {
 		t.Fatal("generated schema accepts an invalid enum")

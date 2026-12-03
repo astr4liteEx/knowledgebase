@@ -569,6 +569,10 @@ func validateEntryKeys(e *Entry, typ *Type, w World, p *Problems) {
 		if len(values) > MaxKeyValues {
 			p.AddAt(RuleLimit, e.ID, field, "key %q has %d values; the limit is %d", name, len(values), MaxKeyValues)
 		}
+		var pattern *regexp.Regexp
+		if kd != nil && kd.Pattern != "" {
+			pattern, _ = regexp.Compile(kd.Pattern)
+		}
 		seen := make(map[string]bool, len(values))
 		for _, value := range values {
 			if value == "" {
@@ -583,10 +587,8 @@ func validateEntryKeys(e *Entry, typ *Type, w World, p *Problems) {
 				if normal != value {
 					p.AddAt(RuleKey, e.ID, field, "key %q value %q is not normalised; use %q", name, value, normal)
 				}
-				if kd.Pattern != "" {
-					if re, err := regexp.Compile(kd.Pattern); err == nil && !fullMatch(re, normal) {
-						p.AddAt(RuleKey, e.ID, field, "key %q value %q does not match %s", name, normal, kd.Pattern)
-					}
+				if pattern != nil && !fullMatch(pattern, normal) {
+					p.AddAt(RuleKey, e.ID, field, "key %q value %q does not match %s", name, normal, kd.Pattern)
 				}
 			}
 			if seen[value] {

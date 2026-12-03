@@ -9,7 +9,7 @@ const (
 	MaxContentBytes      = 1 * 1024 * 1024
 	MaxTags              = 50
 	MaxTagChars          = 64
-	MaxKeyValues         = 100
+	MaxKeyValues         = 10000
 	MaxKeyValueChars     = 200
 	MaxLinks             = 500
 	MaxTypeBytes         = 256 * 1024

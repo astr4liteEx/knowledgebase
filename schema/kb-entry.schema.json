@@ -41,7 +41,7 @@
       "description": "Key definition name to normalised values.",
       "additionalProperties": {
         "type": "array",
-        "maxItems": 100,
+        "maxItems": 10000,
         "items": { "type": "string", "minLength": 1, "maxLength": 200 }
       }
     },

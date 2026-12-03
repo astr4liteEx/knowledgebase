@@ -226,7 +226,7 @@ These hold after every commit. Tests must assert them.
 | Field value | 256 KiB | domain |
 | Entry content total | 1 MiB | domain |
 | Tags | 50, each 64 chars | domain |
-| Key values | 100 per key, 200 chars each | domain |
+| Key values | 10,000 per key, 200 chars each | domain |
 | Links | 500 per entry | domain |
 | Type definition | 256 KiB | store/domain |
 | Change | 500 ops, 16 MiB | API/store |
