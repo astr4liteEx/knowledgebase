@@ -110,12 +110,11 @@ type Context struct {
 	cfgDone bool
 }
 
-// Config loads the settings once, with --config, --server and --token-file
-// laid over them.
+// Config loads the settings once, with the global overrides laid over them.
 func (c *Context) Config() (*Config, error) {
 	if !c.cfgDone {
 		flags := map[string]string{}
-		for _, name := range []string{"server", "token-file"} {
+		for _, name := range []string{"server", "token-file", "cookie-file"} {
 			if c.Flags.Has(name) {
 				flags[name] = c.Flags.String(name)
 			}

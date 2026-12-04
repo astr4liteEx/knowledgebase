@@ -53,8 +53,8 @@ service. It stores reusable content and the decisions around it.
 Guides: [type authoring](docs/type-authoring.md), [checks](docs/checks.md),
 [deployment](docs/deployment.md), [backup and restore](docs/backup-restore.md),
 [API](docs/api.md), the [scanner pipeline](docs/pipeline.md), the
-[rpt-tui chains](docs/rpt-tui.md), the [MCP server](docs/mcp.md) and the
-[dependencies](docs/dependencies.md).
+[rpt-tui chains](docs/rpt-tui.md), [proxy cookies](docs/proxy-cookies.md),
+the [MCP server](docs/mcp.md) and the [dependencies](docs/dependencies.md).
 
 ## Install
 
@@ -195,8 +195,8 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 
 | Command | Does |
 | --- | --- |
-| `kb server login [--url <url>] [--token-file <file>]` | Checks the server and token, then remembers both; the token goes in a `0600` file, never in settings |
-| `kb server info` / `kb server logout` | Shows the server and who you are; forgets the token |
+| `kb server login [--url <url>] [--token-file <file>] [--cookie\|--cookie-file <file>]` | Checks the server and token, then remembers them; optional proxy cookies go in a private file |
+| `kb server info` / `kb server logout` | Shows the server and who you are; forgets the token and saved proxy cookies |
 | `kb sync [--full] [--watch]` | Brings the cache up to date in resumable batches; `--full` rebuilds it; `--watch` keeps it current until interrupted |
 | `kb entry get [<id\|slug>...]` | Reads entries, or selects them with `--type`, `--tag`, `--key`, `--query`, `--sort` and `--limit`; `--emit finding` projects them; your pending entries are included and marked |
 | `kb entry pick` | Interactively chooses one entry from the server or, with `--offline`, the cache; supports the same filters and emits |
@@ -288,6 +288,9 @@ so comments and unknown `x-*` keys survive.
 server:
   url: https://kb.example.ts.net
   token_file: ~/.config/kb/token
+  cookie_file: ""         # set by login --cookie or --cookie-file
+  cookie_url: ""          # URL the saved cookies are bound to
+  cookie_managed: false   # whether kb owns the cookie file
   ca_file: ""
 cache:
   path: ~/.local/share/kb/cache.sqlite
@@ -302,14 +305,19 @@ network:
 | Environment variable | Meaning |
 | --- | --- |
 | `KB_URL` | Server URL, overridden by `--server` |
-| `KB_TOKEN` | Token value; wins over the token file |
+| `KB_TOKEN` | Token value; wins over the configured token file, but not `--token-file` |
 | `KB_TOKEN_FILE` | Token file, default `~/.config/kb/token` |
+| `KB_COOKIE` | Proxy Cookie header value; wins over the configured cookie file |
+| `KB_COOKIE_FILE` | Proxy Cookie header file, mode `0600` |
 | `KB_CONFIG` | Client settings file in place of the XDG file |
 | `KB_CACHE` | Cache database in place of the XDG path |
 | `KB_TIMEOUT` | Request timeout, such as `30s` |
 
-A token file readable by group or others is refused, with the `chmod 600`
-that fixes it. A token is never read from argv or printed.
+A token or cookie file readable by group or others is refused, with the
+`chmod 600` that fixes it. Credentials are never read from argv or printed.
+For a Pangolin-protected server, run `kb server login --url <url> --cookie`
+and paste the proxy Cookie header when prompted. See
+[proxy cookies](docs/proxy-cookies.md) for file-based login and expiry.
 
 ### Server
 

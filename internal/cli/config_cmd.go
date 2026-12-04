@@ -24,8 +24,8 @@ func configGetCommand() *Command {
 		Notes: "Prints a kb-config record per setting: key, effective value, source (default, file, env or flag) and " +
 			"from (the file, variable or flag). A path such as server.url gives one setting; a section such as server " +
 			"gives its settings. Layers: built-in defaults, the user's file ($KB_CONFIG or " +
-			"$XDG_CONFIG_HOME/kb/config.yaml), --config, then KB_URL, KB_TOKEN_FILE, KB_CACHE and KB_TIMEOUT, then " +
-			"--server and --token-file. Tokens are never settings.",
+			"$XDG_CONFIG_HOME/kb/config.yaml), --config, then KB_URL, KB_TOKEN_FILE, KB_COOKIE_FILE, KB_CACHE and " +
+			"KB_TIMEOUT, then --server, --token-file and --cookie-file. Tokens and cookie values are never settings.",
 		Run: runConfigGet,
 	}
 }
@@ -39,7 +39,8 @@ func configSetCommand() *Command {
 		Args:    CompleteConfig,
 		Notes: "Writes the user's settings file, or the --config file when one is given, keeping its comments, its " +
 			"order and its x- keys. A known setting takes one value, checked like any other layer. An x- key takes any " +
-			"value; several values make a list. Tokens are never set here: use kb server login, --token-file or KB_TOKEN. " +
+			"value; several values make a list. Token and cookie values are never set here: use kb server login " +
+			"or a credential file or environment variable. " +
 			"Prints the setting's record as it now is.",
 		Run: runConfigSet,
 	}
@@ -122,6 +123,9 @@ func settingPath(path string) (configKey, bool, error) {
 	if strings.Contains(path, "token") {
 		return configKey{}, false, fmt.Errorf("no setting %s: tokens are never settings; use kb server login, --token-file or KB_TOKEN", Clean(path))
 	}
+	if strings.Contains(path, "cookie") {
+		return configKey{}, false, fmt.Errorf("no setting %s: cookie values are never settings; use kb server login --cookie or --cookie-file", Clean(path))
+	}
 	return configKey{}, false, fmt.Errorf("no setting %s (see kb config get)", Clean(path))
 }
 
@@ -138,7 +142,7 @@ func (c *Context) settingsTarget() (*Config, string, error) {
 		return cfg, cfg.UserFile, nil
 	}
 	flags := map[string]string{}
-	for _, name := range []string{"server", "token-file"} {
+	for _, name := range []string{"server", "token-file", "cookie-file"} {
 		if c.Flags.Has(name) {
 			flags[name] = c.Flags.String(name)
 		}

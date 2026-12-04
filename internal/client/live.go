@@ -58,9 +58,7 @@ func (c *Client) Live(ctx context.Context, since string, idle time.Duration) (*L
 	if since != "" {
 		req.Header.Set("Last-Event-ID", since)
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
+	c.credentials(req)
 	// The usual client's timeout covers a whole answer; a stream's body does
 	// not end, so only its headers are timed.
 	streaming := &http.Client{Transport: c.http.Transport, CheckRedirect: c.http.CheckRedirect}
@@ -75,19 +73,19 @@ func (c *Client) Live(ctx context.Context, since string, idle time.Duration) (*L
 	}
 	if err != nil {
 		cancel()
-		return nil, &NetError{URL: c.base.String(), Err: cleanURLError(err)}
+		return nil, &NetError{URL: c.base.String(), Err: c.safeNetworkError(cleanURLError(err))}
 	}
 	if resp.StatusCode != http.StatusOK {
 		e := decodeError(resp, io.LimitReader(resp.Body, 1<<20))
 		e.URL = c.base.String()
 		resp.Body.Close()
 		cancel()
-		return nil, e
+		return nil, c.safeServerError(e)
 	}
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
 		resp.Body.Close()
 		cancel()
-		return nil, fmt.Errorf("server answered %q, not an event stream; is it a kb-server with live updates?", ct)
+		return nil, fmt.Errorf("server answered %q, not an event stream; is it a kb-server with live updates?", c.safeText(ct))
 	}
 	s := &LiveStream{
 		url: c.base.String(), body: resp.Body, cancel: cancel, idle: idle,

@@ -53,12 +53,16 @@ const (
 	kindName     = "name"
 )
 
-// configKeys are kb's settings (.design/10-cli.md). Tokens are not among
-// them: a token comes from a file or KB_TOKEN, never from settings or argv.
+// configKeys are kb's settings (.design/10-cli.md). Credentials themselves
+// come from files or the environment, never from settings or argv.
 var configKeys = []configKey{
 	{path: "server.url", kind: kindURL, env: "KB_URL", flag: "server", help: "The kb-server URL"},
 	{path: "server.token_file", kind: kindPath, env: "KB_TOKEN_FILE", flag: "token-file", help: "A file holding the token, mode 0600",
 		def: func(d dirs) string { return filepath.Join(d.config, "token") }},
+	{path: "server.cookie_file", kind: kindPath, env: "KB_COOKIE_FILE", flag: "cookie-file", help: "A file holding the Cookie header, mode 0600"},
+	{path: "server.cookie_url", kind: kindURL, help: "The server URL the saved cookies are bound to"},
+	{path: "server.cookie_managed", kind: kindBool, help: "Whether kb owns the saved cookie file",
+		def: func(dirs) string { return "false" }},
 	{path: "server.ca_file", kind: kindPath, help: "PEM certificates that sign the server's TLS certificate"},
 	{path: "cache.path", kind: kindPath, env: "KB_CACHE", help: "The local cache database",
 		def: func(d dirs) string { return filepath.Join(d.data, "cache.sqlite") }},
@@ -113,13 +117,14 @@ type Config struct {
 	// UserFile is the user's settings file; it need not exist.
 	UserFile string
 	// Overlay is the --config file, if one was given.
-	Overlay   string
-	getenv    func(string) string
-	tokenFlag bool
+	Overlay    string
+	getenv     func(string) string
+	tokenFlag  bool
+	cookieFlag bool
 }
 
-// LoadConfig reads the settings. overlay is --config; flags holds --server
-// and --token-file when given.
+// LoadConfig reads the settings. overlay is --config; flags holds the
+// global setting overrides when given.
 func LoadConfig(getenv func(string) string, overlay string, flags map[string]string) (*Config, error) {
 	d := xdgDirs(getenv)
 	c := &Config{settings: map[string]Setting{}, dirs: d, getenv: getenv}
@@ -162,6 +167,9 @@ func LoadConfig(getenv func(string) string, overlay string, flags map[string]str
 			}
 			if k.flag == "token-file" {
 				c.tokenFlag = true
+			}
+			if k.flag == "cookie-file" {
+				c.cookieFlag = true
 			}
 		}
 	}

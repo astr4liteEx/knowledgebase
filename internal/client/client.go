@@ -34,6 +34,8 @@ type Options struct {
 	URL string
 	// Token is the bearer token; empty for unauthenticated calls.
 	Token string
+	// Cookie is an optional Cookie request header for an authenticating proxy.
+	Cookie string
 	// Timeout bounds one request; zero is 30 seconds.
 	Timeout time.Duration
 	// CAFile is a PEM bundle of extra roots for the server's certificate.
@@ -48,6 +50,8 @@ type Options struct {
 type Client struct {
 	base    *url.URL
 	token   string
+	cookie  string
+	secrets []string
 	http    *http.Client
 	ua      string
 	retry   bool
@@ -65,6 +69,23 @@ func New(opts Options) (*Client, error) {
 	base, err := url.Parse(strings.TrimRight(opts.URL, "/"))
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" {
 		return nil, fmt.Errorf("server URL %q is not an http or https URL", opts.URL)
+	}
+	cookie, err := ValidateCookieHeader(opts.Cookie)
+	if err != nil {
+		return nil, err
+	}
+	var secrets []string
+	if opts.Token != "" {
+		secrets = append(secrets, opts.Token)
+	}
+	if cookie != "" {
+		secrets = append(secrets, cookie)
+		cookies, _ := http.ParseCookie(cookie) // ValidateCookieHeader checked it.
+		for _, item := range cookies {
+			if item.Value != "" {
+				secrets = append(secrets, item.Value)
+			}
+		}
 	}
 	timeout := opts.Timeout
 	if timeout <= 0 {
@@ -91,8 +112,10 @@ func New(opts Options) (*Client, error) {
 		transport = t
 	}
 	return &Client{
-		base:  base,
-		token: opts.Token,
+		base:    base,
+		token:   opts.Token,
+		cookie:  cookie,
+		secrets: secrets,
 		http: &http.Client{
 			Timeout:   timeout,
 			Transport: transport,
@@ -128,6 +151,11 @@ type Error struct {
 	RequestID  string
 	Problems   []domain.Problem
 	RetryAfter time.Duration
+	// Proxy marks a redirect or refusal without kb-server's error envelope:
+	// something in front of the server, such as an authenticating proxy,
+	// answered instead. Its message points at the proxy cookie, not the
+	// token.
+	Proxy bool
 }
 
 func (e *Error) Error() string {
@@ -144,14 +172,15 @@ func (e *Error) Error() string {
 // ExitCode maps the answer to kb's exit code (.design/09-api.md): a
 // problem in the request or the data is 1, a request the server calls
 // malformed (400 usage) is 2, and rate limits, server errors and
-// unavailability are 3.
+// unavailability are 3. A proxy's redirect or refusal is 1, like a refused
+// token: retrying with the same credentials cannot help.
 func (e *Error) ExitCode() int {
 	switch {
 	case e.Status == http.StatusTooManyRequests, e.Status >= 500:
 		return 3
 	case e.Status == http.StatusBadRequest && e.Code == api.CodeUsage:
 		return 2
-	case e.Status >= 400:
+	case e.Status >= 400, e.Proxy:
 		return 1
 	}
 	return 3
@@ -258,19 +287,17 @@ func (c *Client) once(ctx context.Context, method, path string, query url.Values
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
+	c.credentials(req)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return &NetError{URL: c.base.String(), Err: cleanURLError(err)}
+		return &NetError{URL: c.base.String(), Err: c.safeNetworkError(cleanURLError(err))}
 	}
 	defer resp.Body.Close()
 	limited := io.LimitReader(resp.Body, maxResponse+1)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		e := decodeError(resp, limited)
 		e.URL = c.base.String()
-		return e
+		return c.safeServerError(e)
 	}
 	if out == nil || resp.StatusCode == http.StatusNoContent {
 		_, _ = io.Copy(io.Discard, limited)
@@ -287,6 +314,17 @@ func (c *Client) once(ctx context.Context, method, path string, query url.Values
 		return fmt.Errorf("server answer is not the expected JSON: %w", err)
 	}
 	return nil
+}
+
+// credentials adds both the kb token and any proxy cookies. Redirects are
+// disabled, so neither can follow a response to another origin.
+func (c *Client) credentials(req *http.Request) {
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	if c.cookie != "" {
+		req.Header.Set("Cookie", c.cookie)
+	}
 }
 
 // cleanURLError drops the URL from a transport error; NetError names the
@@ -320,8 +358,33 @@ func decodeError(resp *http.Response, body io.Reader) *Error {
 		e.Code = "input"
 	}
 	e.Message = strings.ToLower(http.StatusText(resp.StatusCode))
+	// kb-server answers every API error with its envelope, so a bare
+	// redirect or refusal came from something in front of it. An
+	// authenticating proxy, such as Pangolin, sends a request without a
+	// valid session cookie to its login page, or refuses it.
+	switch resp.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther,
+		http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		e.Code, e.Proxy = "redirect", true
+		e.Message = "redirected"
+		if loc, err := resp.Location(); err == nil && loc.Host != "" {
+			// The host only: the rest of a login URL can carry state.
+			e.Message += " to " + loc.Host
+		}
+		e.Message += ", which kb does not follow: " + proxyHint
+	case http.StatusUnauthorized, http.StatusProxyAuthRequired:
+		e.Code, e.Proxy = api.CodeAuth, true
+		e.Message += " (not kb-server's answer): " + proxyHint
+	case http.StatusForbidden:
+		e.Code, e.Proxy = api.CodePermission, true
+		e.Message += " (not kb-server's answer): " + proxyHint
+	}
 	return e
 }
+
+// proxyHint ends the message of an answer that came from a proxy in front
+// of kb-server rather than from kb-server.
+const proxyHint = "an authenticating proxy in front of kb-server may want its session cookie; see kb server login --cookie"
 
 // Info reads /api/v1/info and refuses a server whose API or record schema
 // this client does not know, rather than guessing.
@@ -331,7 +394,7 @@ func (c *Client) Info(ctx context.Context) (*domain.ServerInfo, error) {
 		return nil, err
 	}
 	if info.Kind != domain.KindServerInfo {
-		return nil, fmt.Errorf("%s is not a kb-server (its /api/v1/info has kind %q)", c.base, info.Kind)
+		return nil, fmt.Errorf("%s is not a kb-server (its /api/v1/info has kind %q)", c.base, c.safeText(info.Kind))
 	}
 	if info.API != api.Version {
 		return nil, fmt.Errorf("%s speaks API %d; this kb speaks %d: upgrade the one that is older", c.base, info.API, api.Version)

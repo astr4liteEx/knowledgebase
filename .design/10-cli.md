@@ -23,6 +23,7 @@ extension exits 2 with a hint.
 | `--config <file>` | Settings file laid over the user's. |
 | `--server <url>` | Server URL, over the configured one. |
 | `--token-file <file>` | Token file, over the configured one. |
+| `--cookie-file <file>` | Proxy Cookie header file, over the configured one. |
 | `--offline` | Read from the cache only; never contact the server. |
 | `--json` | JSON Lines on stdout even on a terminal. |
 | `--strict` | Warnings make the exit code 1. |
@@ -449,7 +450,7 @@ how many it deleted, and never deletes a change silently.
 ### `kb server`
 
 ```text
-kb server login [--url <url>] [--token-file <path>]
+kb server login [--url <url>] [--token-file <path>] [--cookie | --cookie-file <path>]
 kb server info
 kb server logout [--yes]
 ```
@@ -463,13 +464,27 @@ default) with mode `0600`, or with `--token-file` records that file's path as
 `server.token_file` instead of copying the secret. `--url` defaults to the
 configured server. It prints the `kb-server-info` record with `server_url`
 and `auth`.
+`--cookie` also prompts, without echo, for one or more Cookie request-header
+pairs and, after both checks succeed, saves them in a mode-`0600` file under
+`$XDG_CONFIG_HOME/kb/`, separate for each settings file and server URL.
+`--cookie-file` instead reads a private user-owned file and remembers its
+absolute path without copying it. Login stores the cookie file's path, the
+checked URL and whether kb owns the file as `server.cookie_file`,
+`server.cookie_url` and `server.cookie_managed`; never the cookie values.
+Without either option, login reuses any configured cookies. A saved cookie
+file is refused for another server URL. Explicit
+`--cookie-file`, `KB_COOKIE` and `KB_COOKIE_FILE` overrides are deliberately
+sent to the URL in effect. Cookies accompany every request, including `/info`
+and the live stream; redirects are not followed. A cookie is never put in
+argv or printed. See [the proxy guide](../docs/proxy-cookies.md).
 `info` prints server name, version, API/schema versions, the URL used, and,
 with a token, the current auth (name, role, scopes) and the counts of
 entries, types and key definitions it can read.
 `logout` asks on a terminal and needs `--yes` elsewhere; it deletes kb's own
-token file and removes `server.token_file` from the settings file, and says
-what still holds a token (a file of the user's own, `KB_TOKEN`). The URL and
-the cache stay.
+token and currently configured managed cookie file and removes their paths
+and the cookie binding from the settings file. Other profiles' cookies,
+user-owned files and environment credentials remain and are reported. The
+URL and cache stay.
 
 ### `kb config`
 
@@ -528,6 +543,9 @@ never set through `config set`; use `server login`, `--token-file` or
 server:
   url: https://kb.example.ts.net
   token_file: ~/.config/kb/token
+  cookie_file: ""
+  cookie_url: ""
+  cookie_managed: false
   ca_file: ""
 cache:
   path: ~/.local/share/kb/cache.sqlite
@@ -540,18 +558,22 @@ network:
 ```
 
 - `$XDG_CONFIG_HOME/kb/config.yaml`; data in `$XDG_DATA_HOME/kb/`.
-- Environment: `KB_URL`, `KB_TOKEN`, `KB_TOKEN_FILE`, `KB_CONFIG`,
+- Environment: `KB_URL`, `KB_TOKEN`, `KB_TOKEN_FILE`, `KB_COOKIE`,
+  `KB_COOKIE_FILE`, `KB_CONFIG`,
   `KB_CACHE`, `KB_TIMEOUT`. `KB_CONFIG` names the user's file in place of
   the XDG one; `--config` is laid over it.
 - `network.timeout` bounds one request (1s to 1h). `network.retry_reads`
   retries a failed read once, after a 502, 503, 504 or no answer; writes are
   never retried.
-- A token file readable by group or others is refused with the `chmod 600`
-  that fixes it.
+- A token or cookie file readable by group or others is refused with the
+  `chmod 600` that fixes it.
 - A token is never read from argv or printed. Errors show `kb_abc…(31 chars)`
   at most.
 - Unknown config keys are an error with the file and key, except `x-*`.
-- `KB_TOKEN` wins over the token file. `--server` wins over `KB_URL`.
+- `--token-file` wins over `KB_TOKEN`, which wins over the configured token
+  file. `--cookie-file` wins over `KB_COOKIE`, which wins over
+  `KB_COOKIE_FILE` and the configured cookie file. `--server` wins over
+  `KB_URL`. Explicit cookie overrides are not tied to the saved URL.
 
 ## Output
 

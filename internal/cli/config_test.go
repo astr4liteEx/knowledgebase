@@ -56,7 +56,7 @@ func TestConfigPrecedence(t *testing.T) {
 		t.Fatalf("default token file = %v", v)
 	}
 	r := te.run("config", "get", "server")
-	if recs := records(t, r.stdout); len(recs) != 3 {
+	if recs := records(t, r.stdout); len(recs) != 6 {
 		t.Fatalf("section = %d records", len(recs))
 	}
 	r = te.run("config", "get", "nope")

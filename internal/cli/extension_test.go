@@ -217,7 +217,7 @@ func TestCompletion(t *testing.T) {
 	check([]string{"table"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
 	check([]string{"approve", "force", "get", "recheck", "reject", "withdraw"}, ":4", "change", "")
-	check([]string{"server.url", "server.token_file", "server.ca_file"}, ":4", "config", "get", "server.")
+	check([]string{"server.url", "server.token_file", "server.cookie_file", "server.cookie_url", "server.cookie_managed", "server.ca_file"}, ":4", "config", "get", "server.")
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")
 	check(nil, ":0", "config", "get", "--config", "")

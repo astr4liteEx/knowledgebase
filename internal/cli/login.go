@@ -20,16 +20,22 @@ func serverLoginCommand() *Command {
 	return &Command{
 		Name:    "server login",
 		Summary: "Log in to a kb-server and remember it",
-		Usage:   "server login [--url <url>] [--token-file <file>]",
+		Usage:   "server login [--url <url>] [--token-file <file>] [--cookie | --cookie-file <file>]",
 		Output:  "records",
 		Flags: []Flag{
 			{Name: "url", Value: "<url>", Help: "The server, such as https://kb.example.test; the configured one by default"},
+			{Name: "cookie", Help: "Prompt without echo for proxy cookies and save them in a private file"},
 		},
 		Notes: "Asks for the token on the terminal without showing it, or reads it from --token-file (mode 0600). " +
 			"It checks the server's API and record versions and the token, and only then writes: server.url to the " +
 			"settings file, and the token to the token file (server.token_file, ~/.config/kb/token by default) with " +
 			"mode 0600, or, with --token-file, that file's path as server.token_file. The token never goes on the " +
-			"command line or into the settings. Prints the server's kb-server-info record with who you are.",
+			"command line or into the settings.\n\n" +
+			"For a proxy such as Pangolin, --cookie asks for Cookie header pairs without echo and saves them in " +
+			"a private file under ~/.config/kb. Alternatively --cookie-file reads a private file containing " +
+			"one Cookie header and remembers its path without copying it. These cookies are sent with the token " +
+			"on every request, including login and live streams. Saved cookies are bound to this server URL. " +
+			"Never put their values in command arguments. Prints the server's kb-server-info record with who you are.",
 		Run: runServerLogin,
 	}
 }
@@ -40,6 +46,12 @@ func runServerLogin(c *Context) int {
 	}
 	if c.Offline {
 		return c.Fail(errors.New("server login needs the server, so it cannot run with --offline"))
+	}
+	if c.Flags.Bool("cookie") && c.Flags.Has("cookie-file") {
+		return c.Usage("--cookie and --cookie-file cannot be combined")
+	}
+	if c.Flags.Bool("cookie") && (!c.Env.StdinTTY || c.Env.ReadSecret == nil) {
+		return c.Usage("--cookie needs a terminal; pass --cookie-file <file> instead")
 	}
 	cfg, err := c.Config()
 	if err != nil {
@@ -77,8 +89,43 @@ func runServerLogin(c *Context) int {
 		c.Diag.Errorf("no token given")
 		return ExitProblems
 	}
+	cookieFile := ""
+	var cookies string
+	switch {
+	case c.Flags.Bool("cookie"):
+		cookies, err = c.Env.ReadSecret("cookies (name=value; ...): ")
+		if err != nil {
+			return c.Fail(fmt.Errorf("read cookies: %w", err))
+		}
+		cookies, err = client.ValidateCookieHeader(cookies)
+		if err != nil {
+			c.Diag.Errorf("%v", err)
+			return ExitProblems
+		}
+		if cookies == "" {
+			c.Diag.Errorf("no cookies given")
+			return ExitProblems
+		}
+		_, target, err := c.settingsTarget()
+		if err != nil {
+			return c.Fail(err)
+		}
+		cookieFile = managedCookiePath(cfg.dirs.config, target, serverURL)
+	case c.Flags.Has("cookie-file"):
+		cookieFile = cfg.Get("server.cookie_file")
+		if abs, err := filepath.Abs(cookieFile); err == nil {
+			cookieFile = abs
+		}
+		cookies, err = readCookieFile(cookieFile)
+	default:
+		cookies, err = cfg.Cookies(serverURL)
+		cookieFile = cfg.Get("server.cookie_file")
+	}
+	if err != nil {
+		return c.Fail(err)
+	}
 	cl, err := client.New(client.Options{
-		URL: serverURL, Token: token, Timeout: cfg.Timeout(), CAFile: cfg.Get("server.ca_file"),
+		URL: serverURL, Token: token, Cookie: cookies, Timeout: cfg.Timeout(), CAFile: cfg.Get("server.ca_file"),
 		RetryReads: cfg.Get("network.retry_reads") == "true",
 	})
 	if err != nil {
@@ -102,7 +149,24 @@ func runServerLogin(c *Context) int {
 		if tokenFile = base.Get("server.token_file"); tokenFile == "" {
 			return c.Fail(errors.New("server.token_file is empty: set it, or pass --token-file"))
 		}
+	}
+	if cookieFile != "" && sameSecretFile(tokenFile, cookieFile) {
+		return c.Fail(errors.New("token and cookie files must be different"))
+	}
+	if c.Flags.Bool("cookie") {
+		if info, err := os.Lstat(cookieFile); err == nil && !info.Mode().IsRegular() {
+			return c.Fail(errors.New("the managed cookie file is not a regular file"))
+		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return c.Fail(fmt.Errorf("cookie file: %w", err))
+		}
+	}
+	if !c.Flags.Has("token-file") {
 		if err := writeTokenFile(tokenFile, token); err != nil {
+			return c.Fail(err)
+		}
+	}
+	if c.Flags.Bool("cookie") {
+		if err := writeSecretFile(cookieFile, cookies, "cookie"); err != nil {
 			return c.Fail(err)
 		}
 	}
@@ -115,7 +179,21 @@ func runServerLogin(c *Context) int {
 			return err
 		}
 		if c.Flags.Has("token-file") {
-			return setPath(root, []string{"server", "token_file"}, scalar(tokenFile))
+			if err := setPath(root, []string{"server", "token_file"}, scalar(tokenFile)); err != nil {
+				return err
+			}
+		}
+		if c.Flags.Bool("cookie") || c.Flags.Has("cookie-file") {
+			if err := setPath(root, []string{"server", "cookie_file"}, scalar(cookieFile)); err != nil {
+				return err
+			}
+			if err := setPath(root, []string{"server", "cookie_url"}, scalar(serverURL)); err != nil {
+				return err
+			}
+			if c.Flags.Bool("cookie") {
+				return setPath(root, []string{"server", "cookie_managed"}, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: "true"})
+			}
+			deletePath(root, []string{"server", "cookie_managed"})
 		}
 		return nil
 	}); err != nil {
@@ -126,6 +204,13 @@ func runServerLogin(c *Context) int {
 	}
 	if c.Env.getenv("KB_TOKEN") != "" {
 		c.Diag.Warnf("KB_TOKEN is set and wins over the token file: unset it to use the token just checked")
+	}
+	if c.Flags.Bool("cookie") || c.Flags.Has("cookie-file") {
+		if c.Env.getenv("KB_COOKIE") != "" {
+			c.Diag.Warnf("KB_COOKIE is set and wins over the saved cookie file: unset it to use the cookies just checked")
+		} else if c.Env.getenv("KB_COOKIE_FILE") != "" {
+			c.Diag.Warnf("KB_COOKIE_FILE is set and wins over the saved cookie file: unset it to use the cookies just checked")
+		}
 	}
 	if ch, err := cache.OpenReadOnly(cfg.Get("cache.path"), defaultCacheWait); err == nil {
 		if err := ch.CheckServer(c.Ctx, serverURL); err != nil {
@@ -146,14 +231,18 @@ func scalar(value string) *yaml.Node {
 // writeTokenFile writes a token where kb reads it: mode 0600 from the
 // start, in a 0700 directory, replacing the old one in one rename.
 func writeTokenFile(path, token string) error {
+	return writeSecretFile(path, token, "token")
+}
+
+func writeSecretFile(path, value, kind string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("token file: %w", err)
+		return fmt.Errorf("%s file: %w", kind, err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
-		return fmt.Errorf("token file: %w", err)
+		return fmt.Errorf("%s file: %w", kind, err)
 	}
-	_, werr := tmp.WriteString(token + "\n")
+	_, werr := tmp.WriteString(value + "\n")
 	if cerr := tmp.Close(); werr == nil {
 		werr = cerr
 	}
@@ -162,9 +251,21 @@ func writeTokenFile(path, token string) error {
 	}
 	if werr != nil {
 		_ = os.Remove(tmp.Name())
-		return fmt.Errorf("token file: %w", werr)
+		return fmt.Errorf("%s file: %w", kind, werr)
 	}
 	return nil
+}
+
+// sameSecretFile also catches two paths or symlinks naming the same file.
+func sameSecretFile(a, b string) bool {
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	if errA == nil && errB == nil && absA == absB {
+		return true
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
 }
 
 func (c *Context) printServerInfo(info *domain.ServerInfo) {
@@ -250,15 +351,14 @@ func serverCounts(c *Context, cl *client.Client) (*domain.ServerCounts, error) {
 func serverLogoutCommand() *Command {
 	return &Command{
 		Name:    "server logout",
-		Summary: "Forget the token",
+		Summary: "Forget the token and any saved proxy cookies",
 		Usage:   "server logout [--yes]",
 		Flags: []Flag{
 			{Name: "yes", Help: "Log out without asking"},
 		},
-		Notes: "Asks first on a terminal; elsewhere it needs --yes. Deletes the token file kb login writes " +
-			"(~/.config/kb/token by default) and removes server.token_file from the settings file. A token file of " +
-			"your own that the settings named is left in place, and kb says so; so is KB_TOKEN. The server URL and " +
-			"the cache stay.",
+		Notes: "Asks first on a terminal; elsewhere it needs --yes. Deletes the token and cookie files kb login " +
+			"writes in ~/.config/kb and removes their settings. Files of your own named in settings are left in " +
+			"place, and kb says so; environment credentials stay too. The server URL and cache stay.",
 		Run: runServerLogout,
 	}
 }
@@ -279,9 +379,26 @@ func runServerLogout(c *Context) int {
 	_, ownErr := os.Stat(own)
 	hasOwn := ownErr == nil
 	inFile := fileSets(target, "server.token_file")
-	if !hasOwn && !inFile {
+	ownCookies, err := savedManagedCookie(cfg, target)
+	if err != nil {
+		return c.Fail(err)
+	}
+	hasOwnCookies := false
+	if ownCookies != "" {
+		cookieInfo, cookieErr := os.Lstat(ownCookies)
+		hasOwnCookies = cookieErr == nil
+		if cookieErr != nil && !errors.Is(cookieErr, fs.ErrNotExist) {
+			return c.Fail(fmt.Errorf("cookie file: %w", cookieErr))
+		}
+		if hasOwnCookies && !cookieInfo.Mode().IsRegular() {
+			return c.Fail(errors.New("the managed cookie file is not a regular file"))
+		}
+	}
+	cookieInFile := fileSets(target, "server.cookie_file") || fileSets(target, "server.cookie_url") ||
+		fileSets(target, "server.cookie_managed")
+	if !hasOwn && !inFile && !hasOwnCookies && !cookieInFile {
 		c.Diag.Notef("not logged in: there is no token file at %s and the settings name none", own)
-		return c.logoutNotes(cfg, own)
+		return c.logoutNotes(cfg, own, ownCookies)
 	}
 	server := cfg.Get("server.url")
 	if server == "" {
@@ -304,21 +421,39 @@ func runServerLogout(c *Context) int {
 		}
 		removed = append(removed, own)
 	}
-	if inFile {
+	if hasOwnCookies {
+		if err := os.Remove(ownCookies); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return c.Fail(fmt.Errorf("cookie file: %w", err))
+		}
+		removed = append(removed, ownCookies)
+	}
+	if inFile || cookieInFile {
 		if err := editSettings(target, func(root *yaml.Node) error {
-			deletePath(root, []string{"server", "token_file"})
+			if inFile {
+				deletePath(root, []string{"server", "token_file"})
+			}
+			if cookieInFile {
+				deletePath(root, []string{"server", "cookie_file"})
+				deletePath(root, []string{"server", "cookie_url"})
+				deletePath(root, []string{"server", "cookie_managed"})
+			}
 			return nil
 		}); err != nil {
 			return c.Fail(err)
 		}
-		removed = append(removed, "server.token_file from "+target)
+		if inFile {
+			removed = append(removed, "server.token_file from "+target)
+		}
+		if cookieInFile {
+			removed = append(removed, "cookie settings from "+target)
+		}
 	}
 	c.Diag.Notef("logged out of %s: removed %s", server, strings.Join(removed, " and "))
-	return c.logoutNotes(cfg, own)
+	return c.logoutNotes(cfg, own, ownCookies)
 }
 
-// logoutNotes says what still gives kb a token after logout.
-func (c *Context) logoutNotes(cfg *Config, own string) int {
+// logoutNotes says what still supplies credentials after logout.
+func (c *Context) logoutNotes(cfg *Config, own, ownCookies string) int {
 	if path := cfg.Get("server.token_file"); path != "" && path != own {
 		if _, err := os.Stat(path); err == nil {
 			c.Diag.Notef("%s still holds a token; delete it if you no longer need it", path)
@@ -326,6 +461,17 @@ func (c *Context) logoutNotes(cfg *Config, own string) int {
 	}
 	if c.Env.getenv("KB_TOKEN") != "" {
 		c.Diag.Notef("KB_TOKEN still holds a token in this environment")
+	}
+	if path := cfg.Get("server.cookie_file"); path != "" && path != ownCookies {
+		if _, err := os.Stat(path); err == nil {
+			c.Diag.Notef("%s still holds cookies; delete it if you no longer need it", path)
+		}
+	}
+	if c.Env.getenv("KB_COOKIE") != "" {
+		c.Diag.Notef("KB_COOKIE still holds cookies in this environment")
+	}
+	if c.Env.getenv("KB_COOKIE_FILE") != "" {
+		c.Diag.Notef("KB_COOKIE_FILE still names a cookie file in this environment")
 	}
 	return ExitOK
 }

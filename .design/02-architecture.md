@@ -73,7 +73,7 @@ choose or alter them.
 
 | Boundary | Contract |
 | --- | --- |
-| Client ↔ server | HTTPS JSON over `/api/v1`; bearer tokens; no other access to the database. |
+| Client ↔ server | HTTPS JSON over `/api/v1`; bearer tokens and optional proxy cookies; no other access to the database. |
 | Admin ↔ server | HTML over `/admin`; session cookie and CSRF token; same service layer as the API. |
 | Server ↔ checker | A staged temporary directory and argv; rpt `problem` records on stdout; exit codes 0/1/3. |
 | Server ↔ SQLite | One writer; embedded migrations; no second process. `serve` holds the data directory lock; offline writers (`init`, `seed`, `restore`, `import`, `token create` and `token revoke`) take it and refuse beside a server; read-only commands open the database read-only. |

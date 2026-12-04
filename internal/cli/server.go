@@ -8,8 +8,8 @@ import (
 	"github.com/astr4liteEx/kb/internal/domain"
 )
 
-// Client builds an API client from the settings: the server URL, the token
-// when auth is set, the timeout, the CA file and read retries.
+// Client builds an API client from the settings. Proxy cookies are used
+// even without a kb token, because a proxy may protect the public info API.
 func (c *Context) Client(auth bool) (*client.Client, error) {
 	cfg, err := c.Config()
 	if err != nil {
@@ -25,8 +25,12 @@ func (c *Context) Client(auth bool) (*client.Client, error) {
 			return nil, err
 		}
 	}
+	cookies, err := cfg.Cookies(serverURL)
+	if err != nil {
+		return nil, err
+	}
 	return client.New(client.Options{
-		URL: serverURL, Token: token, Timeout: cfg.Timeout(),
+		URL: serverURL, Token: token, Cookie: cookies, Timeout: cfg.Timeout(),
 		CAFile:     cfg.Get("server.ca_file"),
 		RetryReads: cfg.Get("network.retry_reads") == "true",
 	})
@@ -51,7 +55,8 @@ func (c *Context) Report(err error) int {
 		if apiErr.RequestID != "" {
 			msg += " (request " + apiErr.RequestID + ")"
 		}
-		if apiErr.Status == http.StatusUnauthorized && c.Cmd.Name != "server login" {
+		// A proxy's refusal already says what to do; the token was not asked.
+		if apiErr.Status == http.StatusUnauthorized && c.Cmd.Name != "server login" && !apiErr.Proxy {
 			msg += "; log in again with kb server login, or check KB_TOKEN"
 		}
 		path := apiErr.URL

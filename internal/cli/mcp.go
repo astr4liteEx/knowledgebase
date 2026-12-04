@@ -146,7 +146,7 @@ func (c *Context) mcpStartFailed(where string, err error) int {
 	case errors.As(err, &netErr):
 		c.Diag.Errorf("cannot reach %s: %v", where, netErr.Err)
 		return ExitFailed
-	case errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized:
+	case errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized && !apiErr.Proxy:
 		c.Diag.Errorf("%s refused the token: log in again with kb server login, or check KB_TOKEN", where)
 		return ExitProblems
 	case errors.As(err, &apiErr):
@@ -319,11 +319,13 @@ func mcpFailure(err error) *mcp.CallToolResult {
 	case errors.As(err, &apiErr):
 		body = mcpErrorBody{Code: apiErr.Code, Message: apiErr.Message, Status: apiErr.Status,
 			RequestID: apiErr.RequestID, RetryAfterSeconds: int(apiErr.RetryAfter / time.Second), Problems: apiErr.Problems}
-		switch apiErr.Status {
-		case http.StatusUnauthorized:
+		switch {
+		case apiErr.Proxy:
+			// The message already points at the proxy cookie.
+		case apiErr.Status == http.StatusUnauthorized:
 			body.Message = "the server refused the token; it may have been revoked. The user can log in again " +
 				"with kb server login and restart kb mcp"
-		case http.StatusForbidden:
+		case apiErr.Status == http.StatusForbidden:
 			body.Message += " (the token lacks the scope this needs, or the action is not open to it)"
 		}
 	case errors.As(err, &netErr):

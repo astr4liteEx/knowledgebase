@@ -6,6 +6,7 @@ global flags:
   --config <file>          Settings file laid over the user's
   --server <url>           Server URL, over the configured one
   --token-file <file>      Token file, over the configured one
+  --cookie-file <file>     Cookie header file, over the configured one (mode 0600)
   --offline                Read from the cache only; never contact the server
   --json                   JSON Lines on stdout even on a terminal
   --strict                 Warnings make the exit code 1

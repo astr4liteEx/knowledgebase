@@ -201,6 +201,12 @@ _Avoid_: lookup (one exact query), correlate (the general idea)
 A bearer credential for the API, with a name, a role and scopes. A service token is an independent principal; a personal token acts for an account and is bounded by its current grants. The server stores only a hash.
 _Avoid_: password, API key, secret (a secret is content the secrets check finds)
 
+**Proxy cookie**:
+An optional Cookie request-header credential that kb sends to an authenticating
+proxy, such as Pangolin, in addition to its kb token. It is not a kb session
+or a substitute for the token.
+_Avoid_: kb token, admin UI session
+
 **Scope**:
 A permission a principal or token carries: `read`, `propose`, `review`, `admin`, `force`.
 _Avoid_: role (a role bundles scopes), permission (the general idea)

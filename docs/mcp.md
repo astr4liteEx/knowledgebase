@@ -61,6 +61,8 @@ the name of the top-level member, vary by client:
 
 Use `"args": ["mcp", "--enable-proposals"]` to allow proposals. Use the full
 path to `kb` if the client does not search your `PATH`.
+`kb mcp` also uses any configured proxy cookie; see
+[proxy cookies](proxy-cookies.md) for Pangolin and `KB_COOKIE_FILE`.
 
 At start, `kb mcp` checks the server and the token, then writes one line to
 stderr, such as `kb: mcp: serving https://kb.example.test read-only on stdin

@@ -29,7 +29,7 @@
 │ render          │ builtin │ Render selected entries as a document, or as re… │
 │ server info     │ builtin │ Show the server, its versions and who you are l… │
 │ server login    │ builtin │ Log in to a kb-server and remember it            │
-│ server logout   │ builtin │ Forget the token                                 │
+│ server logout   │ builtin │ Forget the token and any saved proxy cookies     │
 │ status          │ builtin │ Show the server's health, the cache and the pen… │
 │ sync            │ builtin │ Bring the cache up to date with the server       │
 │ table           │ builtin │ Draw records as tables on a terminal, and pass … │

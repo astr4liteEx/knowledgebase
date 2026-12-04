@@ -1,5 +1,8 @@
 {"kind":"kb-config","schema_version":1,"key":"server.url","value":"https://kb.example.test","source":"file","from":"@home/.config/kb/config.yaml:3"}
 {"kind":"kb-config","schema_version":1,"key":"server.token_file","value":"@home/.config/kb/token","source":"default"}
+{"kind":"kb-config","schema_version":1,"key":"server.cookie_file","value":"","source":"default"}
+{"kind":"kb-config","schema_version":1,"key":"server.cookie_url","value":"","source":"default"}
+{"kind":"kb-config","schema_version":1,"key":"server.cookie_managed","value":"false","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"server.ca_file","value":"","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"cache.path","value":"@home/kb/cache.sqlite","source":"env","from":"KB_CACHE"}
 {"kind":"kb-config","schema_version":1,"key":"defaults.emit","value":"kb-entry","source":"default"}

@@ -87,6 +87,7 @@ var globalFlags = []Flag{
 	{Name: "config", Value: "<file>", Help: "Settings file laid over the user's", Complete: CompleteFiles},
 	{Name: "server", Value: "<url>", Help: "Server URL, over the configured one"},
 	{Name: "token-file", Value: "<file>", Help: "Token file, over the configured one", Complete: CompleteFiles},
+	{Name: "cookie-file", Value: "<file>", Help: "Cookie header file, over the configured one (mode 0600)", Complete: CompleteFiles},
 	{Name: "offline", Help: "Read from the cache only; never contact the server"},
 	{Name: "json", Help: "JSON Lines on stdout even on a terminal"},
 	{Name: "strict", Help: "Warnings make the exit code 1"},

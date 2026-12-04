@@ -53,6 +53,12 @@ publish a secret. This document states the threat model and the controls.
 - The first admin token comes from `kb-server init` or `KB_ADMIN_TOKEN`;
   `serve` refuses to run with no recovery admin. The last independent admin
   service token cannot be revoked.
+- A proxy cookie is a separate optional client credential for a gate such as
+  Pangolin, not kb authentication. Login checks it alongside the bearer token
+  before saving a file path and server URL binding. The cookie file is
+  `0600`, its value never enters settings, argv, logs or the cache, and
+  redirects are not followed. Explicit cookie file or environment overrides
+  intentionally apply to the requested URL. See ADR 0022.
 
 ## Sessions and CSRF
 

@@ -97,6 +97,14 @@ exit code:
 An unreachable server is exit 3, not a problem record (there is no response to
 record).
 
+kb-server sends every API error with the envelope above. A redirect (code
+`redirect`), or a 401, 403 or 407 (`auth`, `permission`) without the envelope,
+came from something in front of the server, such as an authenticating proxy
+whose session cookie is missing or expired. The CLI never follows the
+redirect. It reports a problem with exit 1, naming only the redirect's host,
+and points at the proxy cookie ([proxy cookies](../docs/proxy-cookies.md)),
+not at the token.
+
 ## Endpoints
 
 ### Public / session

@@ -254,7 +254,8 @@ silently fall back; stale data must be a deliberate choice.
 - The cache is not encrypted. It holds entries and pending text, which may be
   client-sensitive. The file is `0600` and lives in the user's data directory;
   do not sync a machine you do not trust.
-- Tokens are never stored in the cache; they live in the config/token file.
+- Tokens and proxy cookies are never stored in the cache; they live in
+  private credential files or the environment.
 - `cache clear` removes content, type definitions, history, the cursor and the
   server binding and (confirmed on a terminal, or with `--yes`) pending
   changes; it leaves the schema, vacuums the freed pages, and prints the
