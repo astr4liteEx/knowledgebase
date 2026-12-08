@@ -266,6 +266,32 @@
       "source": "default",
       "title": "AI drafting model",
       "value": ""
+    },
+    {
+      "default": "false",
+      "description": "Ask eol.network for hardware end-of-sale and end-of-support dates, and cache the answers. It receives the product IDs and models people ask for.",
+      "editable": false,
+      "group": "lifecycle",
+      "key": "lifecycle.enabled",
+      "kind": "bool",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "Lifecycle lookups",
+      "value": "false"
+    },
+    {
+      "default": "lifecycle-lookup/1.0",
+      "description": "How the server names itself to eol.network, which asks for a project name and a contact.",
+      "editable": false,
+      "group": "lifecycle",
+      "key": "lifecycle.user_agent",
+      "kind": "string",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "Lifecycle user agent",
+      "value": "lifecycle-lookup/1.0"
     }
   ],
   "settings": {
@@ -285,6 +311,8 @@
     "checks.workers": "2",
     "data_dir": "@data",
     "github.client_id": "",
+    "lifecycle.enabled": "false",
+    "lifecycle.user_agent": "lifecycle-lookup/1.0",
     "limits.request_body": "33554432",
     "listen": "127.0.0.1:0",
     "log.format": "text",

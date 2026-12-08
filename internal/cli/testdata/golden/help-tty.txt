@@ -23,6 +23,7 @@
 │ entry unset     │ builtin │ Propose clearing fields, tags, keys or links on… │
 │ help            │ builtin │ List the commands, built in and on PATH, or sho… │
 │ key get         │ builtin │ Print key definitions                            │
+│ lifecycle get   │ builtin │ Look up when hardware products stop being sold … │
 │ log             │ builtin │ Print the changelog of applied changes, newest … │
 │ match           │ builtin │ Turn scanner records or values into the entries… │
 │ mcp             │ builtin │ Serve the knowledge base to a local MCP client … │
@@ -36,4 +37,4 @@
 │ type get        │ builtin │ Print type definitions                           │
 │ version         │ builtin │ Print kb's version, its API version and its rec… │
 ╰─────────────────┴─────────┴──────────────────────────────────────────────────╯
-34 commands
+35 commands

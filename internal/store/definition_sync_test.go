@@ -95,8 +95,10 @@ func TestDefinitionDeletionMigrationBackfillsAudit(t *testing.T) {
 	}
 	// Simulate schema 4: the historical delete audits exist but no
 	// definition tombstone table or sequenced deletion notifications do.
-	if _, err := s.write.ExecContext(ctx, "DROP TABLE definition_tombstones"); err != nil {
-		t.Fatal(err)
+	for _, table := range []string{"definition_tombstones", "lifecycle_answers"} {
+		if _, err := s.write.ExecContext(ctx, "DROP TABLE "+table); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := s.write.ExecContext(ctx, "PRAGMA user_version = 4"); err != nil {
 		t.Fatal(err)

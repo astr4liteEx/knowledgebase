@@ -125,6 +125,9 @@ Environment variables:
 | `KB_AI_ENABLED` | `false` | Explicitly enable OpenAI drafting |
 | `KB_AI_MODEL` | empty | Operator-selected OpenAI model |
 | `KB_AI_OPENAI_API_KEY` | empty | Provider credential; environment only |
+| `KB_LIFECYCLE_ENABLED` | `false` | Explicitly enable hardware lifecycle lookups at eol.network |
+| `KB_LIFECYCLE_USER_AGENT` | `lifecycle-lookup/1.0` | How the server names itself to eol.network |
+| `KB_LIFECYCLE_API_KEY` | empty | Optional eol.network key; environment only |
 
 The server reads no other environment variable; checkers only receive what
 their definition names in `config.env` or `config.env_from`.
@@ -266,6 +269,20 @@ responses and credentials. A minimal audit record is written before every
 provider call, including calls that fail or are cancelled; a successful
 generation also records its provenance. The server still displays the user's
 input in the editor.
+
+## Optional hardware lifecycle lookups
+
+`kb lifecycle get` is off by default, because the server sends the models
+people ask for to [eol.network](https://eol.network). To turn it on, allow
+outbound HTTPS to `eol.network`, set `KB_LIFECYCLE_ENABLED=1` (or
+`lifecycle.enabled` in YAML) and restart. Set `KB_LIFECYCLE_USER_AGENT` to a
+project name and a contact, which eol.network asks for; the default identifies
+nobody. No key is needed.
+
+The server caches each answer for seven days, keeps to eol.network's request
+limit and does not log what people ask. See the
+[lifecycle guide](lifecycle.md) for what is sent, the limits and how far to
+trust the dates.
 
 ## Network and TLS
 
@@ -424,4 +441,5 @@ memory use.
 | Browser login loops | `KB_BASE_URL` does not match the URL in the browser; HTTPS sets secure cookies |
 | `permission denied` on `/data` | The bind mount is not owned by `10001:10001` |
 | Slim image has no checks | Expected; mount themis and set `KB_CHECKS_DISABLED=0` |
+| `kb lifecycle get` exits 3 | Lookups are off, or eol.network cannot be reached or refuses the server; search the log for `lifecycle source failed` |
 | Backup hook fails | The hook runs without `KB_*` variables; pass secrets through its own environment |

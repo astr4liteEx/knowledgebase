@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/astr4liteEx/kb/internal/lifecycle"
 	"github.com/astr4liteEx/kb/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
@@ -111,6 +112,17 @@ type AIConfig struct {
 	APIKey  string `yaml:"-"`
 }
 
+// LifecycleConfig enables hardware lifecycle lookups at eol.network. The API
+// key is optional, read only from the environment and never exposed through
+// settings.
+type LifecycleConfig struct {
+	Enabled   bool   `yaml:"enabled"`
+	UserAgent string `yaml:"user_agent"`
+	APIKey    string `yaml:"-"`
+	// BaseURL replaces the source's origin; only tests set it.
+	BaseURL string `yaml:"-"`
+}
+
 // Config is the process configuration. Application settings editable in the
 // admin UI live in the database; these are process settings and need a
 // restart after a change. The backup and checks sections are the file layer
@@ -125,6 +137,9 @@ type Config struct {
 	Backup  BackupConfig `yaml:"backup"`
 	GitHub  GitHubConfig `yaml:"github"`
 	AI      AIConfig     `yaml:"ai"`
+	// Lifecycle is off unless the operator turns it on: it sends queries to
+	// a third party.
+	Lifecycle LifecycleConfig `yaml:"lifecycle"`
 
 	// Sources records which layer set each dotted key; a missing key is the
 	// built-in default.
@@ -156,6 +171,8 @@ func DefaultConfig() Config {
 		Limits:  LimitsConfig{RequestBody: Size(32 * 1024 * 1024)},
 		Checks:  ChecksConfig{Workers: 2, Timeout: "120s", ChangeBudget: "10m"},
 		Backup:  BackupConfig{Enabled: true, Dir: "/backups", Every: "24h", Keep: 14},
+
+		Lifecycle: LifecycleConfig{UserAgent: lifecycle.DefaultUserAgent},
 	}
 }
 
@@ -213,6 +230,16 @@ func LoadConfig(path string) (Config, error) {
 		cfg.AI.Enabled = enabled
 		cfg.SetSource("ai.enabled", settings.SourceEnv)
 	}
+	setIf("KB_LIFECYCLE_USER_AGENT", "lifecycle.user_agent", &cfg.Lifecycle.UserAgent)
+	cfg.Lifecycle.APIKey = os.Getenv("KB_LIFECYCLE_API_KEY")
+	if value := os.Getenv("KB_LIFECYCLE_ENABLED"); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return cfg, fmt.Errorf("KB_LIFECYCLE_ENABLED: invalid boolean")
+		}
+		cfg.Lifecycle.Enabled = enabled
+		cfg.SetSource("lifecycle.enabled", settings.SourceEnv)
+	}
 	if value := os.Getenv("KB_CHECKS_DISABLED"); value != "" {
 		disabled, err := strconv.ParseBool(value)
 		if err != nil {
@@ -255,6 +282,7 @@ func decodeConfig(data []byte, cfg *Config) ([]string, error) {
 	known := map[string]bool{
 		"listen": true, "base_url": true, "data_dir": true,
 		"log": true, "limits": true, "checks": true, "backup": true, "github": true, "ai": true,
+		"lifecycle": true,
 	}
 	filtered := make([]*yaml.Node, 0, len(root.Content))
 	for i := 0; i+1 < len(root.Content); i += 2 {
@@ -339,6 +367,15 @@ func (c Config) Validate() error {
 			return fmt.Errorf("AI drafting needs ai.model and KB_AI_OPENAI_API_KEY")
 		}
 	}
+	if c.Lifecycle.Enabled {
+		// Both go in a request header.
+		if !regexp.MustCompile(`^[\x21-\x7e]([\x20-\x7e]{0,198}[\x21-\x7e])?$`).MatchString(c.Lifecycle.UserAgent) {
+			return fmt.Errorf("lifecycle.user_agent must be 1 to 200 printable ASCII characters")
+		}
+		if !regexp.MustCompile(`^[\x21-\x7e]{0,200}$`).MatchString(c.Lifecycle.APIKey) {
+			return fmt.Errorf("KB_LIFECYCLE_API_KEY is not an API key: it has spaces, control characters or more than 200 characters")
+		}
+	}
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":
 	default:
@@ -412,6 +449,12 @@ func (c Config) ProcessItems() []settings.Item {
 	aiModel := item("ai.model", "AI drafting model", c.AI.Model, "", settings.KindString,
 		"OpenAI model selected by the operator. Requires a restart.")
 	aiModel.Group = "assistance"
+	lifecycleEnabled := item("lifecycle.enabled", "Lifecycle lookups", strconv.FormatBool(c.Lifecycle.Enabled), "false",
+		settings.KindBool, "Ask eol.network for hardware end-of-sale and end-of-support dates, and cache the answers. It receives the product IDs and models people ask for.")
+	lifecycleEnabled.Group = "lifecycle"
+	lifecycleUserAgent := item("lifecycle.user_agent", "Lifecycle user agent", c.Lifecycle.UserAgent, defaults.Lifecycle.UserAgent,
+		settings.KindString, "How the server names itself to eol.network, which asks for a project name and a contact.")
+	lifecycleUserAgent.Group = "lifecycle"
 	return []settings.Item{
 		item("listen", "Listen address", c.Listen, defaults.Listen, settings.KindString, ""),
 		item("base_url", "Base URL", c.BaseURL, "", settings.KindString, "The public URL used for links and cookies."),
@@ -425,6 +468,8 @@ func (c Config) ProcessItems() []settings.Item {
 		checksDisabled,
 		aiEnabled,
 		aiModel,
+		lifecycleEnabled,
+		lifecycleUserAgent,
 	}
 }
 

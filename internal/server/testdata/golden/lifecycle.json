@@ -1,0 +1,31 @@
+{
+  "fetched_at": "2026-11-28T12:00:00Z",
+  "records": [
+    {
+      "end_of_sale": "2022-05-01",
+      "end_of_support": "2027-05-01",
+      "fetched_at": "2026-11-28T12:00:00Z",
+      "kind": "kb-lifecycle",
+      "match": "exact",
+      "name": "Example switch",
+      "product_id": "SW-100",
+      "product_type": "chassis",
+      "query": "sw-100",
+      "schema_version": 1,
+      "series": [
+        "SW series"
+      ],
+      "source": {
+        "collected_at": "2026-11-07T20:12:53Z",
+        "document": "EOL-1",
+        "name": "eol.network",
+        "title": "End of sale of the SW series",
+        "url": "https://eol.network/example/sw-series/SW-100"
+      },
+      "status": "end_of_sale",
+      "vendor": "example",
+      "vendor_name": "Example"
+    }
+  ],
+  "total": 1
+}

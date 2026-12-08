@@ -269,3 +269,60 @@ func TestChecksDisabledFromEnv(t *testing.T) {
 		t.Fatalf("bad bool = %v", err)
 	}
 }
+
+func TestLifecycleConfiguration(t *testing.T) {
+	for _, name := range []string{"KB_LIFECYCLE_ENABLED", "KB_LIFECYCLE_USER_AGENT", "KB_LIFECYCLE_API_KEY"} {
+		t.Setenv(name, "")
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("")
+	if cfg, err := LoadConfig(path); err != nil || cfg.Lifecycle.Enabled {
+		t.Fatalf("lifecycle lookups are on without being asked for: %v", err)
+	}
+	// Enabling is enough: no key is needed.
+	write("lifecycle:\n  enabled: true\n")
+	if cfg, err := LoadConfig(path); err != nil || !cfg.Lifecycle.Enabled || cfg.Lifecycle.APIKey != "" {
+		t.Fatalf("could not enable lifecycle lookups: %v", err)
+	}
+	t.Setenv("KB_LIFECYCLE_API_KEY", "fake-lifecycle-credential")
+	t.Setenv("KB_LIFECYCLE_USER_AGENT", "inventory (+https://ops.example.test)")
+	cfg, err := LoadConfig(path)
+	if err != nil || cfg.Lifecycle.APIKey != "fake-lifecycle-credential" || cfg.Lifecycle.UserAgent != "inventory (+https://ops.example.test)" ||
+		cfg.Source("lifecycle.enabled") != "file" || cfg.Source("lifecycle.user_agent") != "env" {
+		t.Fatalf("lifecycle configuration = %v", err)
+	}
+	for _, item := range cfg.ProcessItems() {
+		if strings.Contains(item.Value, "fake-lifecycle-credential") {
+			t.Fatal("settings exposed the lifecycle API key")
+		}
+	}
+	t.Setenv("KB_LIFECYCLE_ENABLED", "0")
+	if cfg, err := LoadConfig(path); err != nil || cfg.Lifecycle.Enabled {
+		t.Fatalf("the environment did not disable lifecycle lookups: %v", err)
+	}
+	t.Setenv("KB_LIFECYCLE_ENABLED", "")
+	for name, value := range map[string]string{
+		"KB_LIFECYCLE_ENABLED":    "perhaps",
+		"KB_LIFECYCLE_USER_AGENT": "two\nlines",
+		"KB_LIFECYCLE_API_KEY":    "fake-lifecycle-credential with a space",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, value)
+			if _, err := LoadConfig(path); err == nil {
+				t.Error("accepted")
+			} else if strings.Contains(err.Error(), "fake-lifecycle-credential") {
+				t.Errorf("the error repeats the key: %v", err)
+			}
+		})
+	}
+	write("lifecycle:\n  api_key: fake-lifecycle-credential\n")
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("the API key was accepted from YAML")
+	}
+}

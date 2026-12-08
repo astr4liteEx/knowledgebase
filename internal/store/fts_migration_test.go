@@ -42,6 +42,7 @@ func TestFTSMigrationAndVacuum(t *testing.T) {
 				"UPDATE entries SET rowid = rowid * 11",
 				"DROP TABLE entry_search_ids",
 				"DROP TABLE definition_tombstones",
+				"DROP TABLE lifecycle_answers",
 				"DELETE FROM meta WHERE key = 'fts_rebuild_required'",
 				"DELETE FROM entries_fts",
 			} {

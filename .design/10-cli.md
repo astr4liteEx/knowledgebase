@@ -309,6 +309,36 @@ kb key get [<name>...] [--offline]
 Print `kb-type` / `kb-key` records; on a TTY a summary table. No create or
 edit in the client: types and keys are admin configuration.
 
+### `kb lifecycle`
+
+```text
+kb lifecycle get [--vendor <vendor>] [<model>...]
+```
+
+Looks up when hardware products stop being sold and supported
+([ADR 0023](../docs/adr/0023-lifecycle-lookups-through-the-server.md); the user
+guide is [`docs/lifecycle.md`](../docs/lifecycle.md)).
+
+- Takes product IDs or models as arguments, or one per line on stdin, each
+  asked once. A line that is a JSON scalar is decoded, as `kb match` does. JSON
+  records are refused whole, before anything is asked: they hold more than a
+  model. A terminal stdin without arguments is a usage error.
+- Prints `kb-lifecycle` records in the order asked. On a terminal one product
+  is a detail view and several a table, with a note that the vendor's notice
+  is the authority.
+- A model with only similar products is a warning on stderr; each record's
+  `match` says so too. A model with no record is an `exists` problem at warning
+  level. An answer past its age is a warning and has `stale` true. They exit 0,
+  or 1 with `--strict`.
+- A model the server refuses, such as an address, is an `input` problem; the
+  others are still asked, and the exit code is 1.
+- On 429 it says so on stderr, waits as `Retry-After` asks and goes on, when
+  the wait is two minutes or less and for at most three waits a model.
+  Otherwise, and for a source that does not answer, it exits 3 after the
+  records it has, saying how many models it got through.
+- The cache is the server's. `--offline` exits 3 and the client cache is not
+  touched. A server that does not offer lookups is exit 3.
+
 ### `kb change`
 
 | Command | Summary |
@@ -580,7 +610,7 @@ network:
 - stdout carries records only; JSON Lines when piped or `--json`. The one
   exception is `kb mcp`, whose stdout carries MCP protocol messages while it
   serves.
-- On a TTY, `entry get`, `entry pick`, `change get`, `type get`, `key get`, `log`, `status`,
+- On a TTY, `entry get`, `entry pick`, `change get`, `type get`, `key get`, `lifecycle get`, `log`, `status`,
   `sync`, `server info`/`login` and `cache verify`/`clear` draw tables or
   details. `render` writes the document (that is its purpose). `match` is a
   pipeline source, so its records stay JSON Lines on a terminal too. `table`

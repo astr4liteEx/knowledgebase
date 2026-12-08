@@ -1,0 +1,10 @@
+SW-100
+Example · chassis · end_of_life
+Example 100 switch, 24 ports
+
+announced: 2015-02-28
+end of sale: 2015-08-31
+end of support: 2020-08-31
+replacement: NEW-1
+notice: EOL-1, End of sale of the series
+source: https://eol.network/example/series/SW-100

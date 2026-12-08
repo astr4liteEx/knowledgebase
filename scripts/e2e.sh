@@ -135,6 +135,17 @@ info=$(curl -q --noproxy '*' -fsS "$url/api/v1/info")
 	exit 1
 }
 
+# Lifecycle lookups send queries to a third party, so a server that was not
+# told to do so refuses them. The lookups themselves are tested against a fake
+# source; this run never leaves the host.
+status=0
+"${kbenv[@]}" "$kb" lifecycle get SW-100 >"$tmp/lifecycle.out" 2>"$tmp/lifecycle.err" || status=$?
+if [ "$status" != 3 ] || [ -s "$tmp/lifecycle.out" ] || ! grep -q 'does not offer lifecycle lookups' "$tmp/lifecycle.err"; then
+	echo "e2e: kb lifecycle get on a server with lookups off exited $status:" >&2
+	cat "$tmp/lifecycle.err" >&2
+	exit 1
+fi
+
 # kb mcp on real pipes, as an MCP client starts it: initialize, list the
 # tools, read an entry and propose one. Every stdout line is a JSON-RPC
 # message, and the end of stdin ends it with exit 0. The proposal is marked

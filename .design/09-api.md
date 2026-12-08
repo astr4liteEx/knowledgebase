@@ -24,7 +24,7 @@ are stored. Tokens carry:
 
 | Scope | Allows |
 | --- | --- |
-| `read` | Read entries, types, keys, tags, changelog, sync and lookup. |
+| `read` | Read entries, types, keys, tags, changelog, sync, lookup and lifecycle records. |
 | `propose` | Create, withdraw and read own changes. |
 | `review` | List all changes and approve/reject them. |
 | `admin` | Types, keys, checks, settings, tokens, audit, backups, export/import. |
@@ -139,6 +139,7 @@ not at the token.
 | GET | `/api/v1/sync` | read | Delta or full snapshot. |
 | GET | `/api/v1/live` | read, propose, review or admin | Live invalidations as Server-Sent Events; see [Live updates](#live-updates). |
 | POST | `/api/v1/lookup` | read | Batch key lookup for `kb match`. |
+| GET | `/api/v1/lifecycle` | read | One hardware product's lifecycle records; see [Lifecycle](#lifecycle). |
 
 `GET /entries` query parameters: `type`, `tag` (repeatable; OR), `all_tags`
 (repeatable; AND), `key` + `value`, `q` (FTS), `sort` (`type`, `title`,
@@ -186,6 +187,33 @@ POST /api/v1/lookup
 - `type` is optional; the CLI always sends it.
 - Only published entries are returned. The client merges its own pending
   overlay locally; pending changes are not applied to the store.
+
+### Lifecycle
+
+`GET /api/v1/lifecycle?q=WS-C2960X-48FPD-L&vendor=cisco`:
+
+```json
+{"records": [<kb-lifecycle>...], "total": 1, "fetched_at": "2026-12-08T21:19:40Z"}
+```
+
+- Off unless the operator enables it: then `/info` lists the `lifecycle`
+  capability, and without it the endpoint is 404 `exists`.
+- `q` is a product ID or model, at most 100 characters. Text holding an IP or
+  MAC address, a URL, an email address or a host name is 400 `input` and is
+  not sent on. `vendor` is optional, by name or short name; one eol.network
+  does not know is 400 `input`.
+- The product named comes back alone with `match` `exact`. Without one, up to
+  50 products the search found come back with `match` `similar`, and `total`
+  is how many there are. There is no second page.
+- An empty `records` means eol.network has no record, not that the product is
+  supported.
+- An answer is served from the server's cache for seven days. `stale` marks an
+  older one, given because eol.network could not be asked.
+- With nothing cached, a reached request limit is 429 `rate` and a failing
+  source 503 `unavailable`, both with `Retry-After`.
+- The status is worked out from the dates at each read. See
+  [ADR 0023](../docs/adr/0023-lifecycle-lookups-through-the-server.md) and
+  [the guide](../docs/lifecycle.md).
 
 ### Sync
 
@@ -399,6 +427,7 @@ directly:
 - `kb-revision` (1)
 - `kb-log` (1)
 - `kb-server-info` (1)
+- `kb-lifecycle` (1)
 - `kb-sync` is a CLI record; the API response is `{cursor,more,types,keys,entries,deleted}`.
 
 See `schema/` (build step 02) for the JSON Schemas. Unknown members are

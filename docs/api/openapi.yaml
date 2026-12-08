@@ -256,6 +256,37 @@ paths:
         "200": { description: One group per requested value, including empty groups }
         "413": { description: More than 10,000 values }
         "422": { description: Invalid key value }
+  /api/v1/lifecycle:
+    get:
+      summary: Look up a hardware product's end of sale and support
+      description: |
+        Answers from the server's cache, or asks eol.network when the query is
+        not cached or its answer is more than seven days old. Available when
+        the operator enabled it; `/api/v1/info` then lists the `lifecycle`
+        capability. The vendor's own notice is the authority for every date.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: |
+            A product ID or model of at most 100 characters. An IP or MAC
+            address, URL, email address or host name is refused and not sent
+            on.
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - { name: vendor, in: query, description: "Only this vendor, by name, such as cisco or Palo Alto", schema: { type: string } }
+      responses:
+        "200":
+          description: |
+            The product named, or up to 50 similar ones; each record's `match`
+            says which. No records means eol.network has none, not that the
+            product is supported.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LifecycleAnswer" }
+        "400": { description: Not a product ID or model, or an unknown vendor }
+        "404": { description: Lifecycle lookups are not enabled on this server }
+        "429": { description: The limit on requests to eol.network is reached and nothing is cached; see Retry-After }
+        "503": { description: eol.network did not answer and nothing is cached; see Retry-After }
   /api/v1/tokens:
     get:
       summary: List tokens
@@ -669,6 +700,15 @@ components:
           type: string
           nullable: true
         total: { type: integer }
+    LifecycleAnswer:
+      type: object
+      properties:
+        records:
+          type: array
+          items: { type: object, description: A kb-lifecycle record }
+        total: { type: integer, description: How many products match at eol.network }
+        fetched_at: { type: string, format: date-time, description: When the server asked eol.network }
+        stale: { type: boolean, description: The answer is past its age because eol.network could not be asked again }
     History:
       type: object
       properties:

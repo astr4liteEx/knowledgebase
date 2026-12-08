@@ -23,7 +23,7 @@ hash and the public prefix. Tokens carry scopes:
 
 | Scope | Grants |
 | --- | --- |
-| `read` | Entries, types, keys, tags, sync, changelog and lookup |
+| `read` | Entries, types, keys, tags, sync, changelog, lookup and lifecycle records |
 | `propose` | Create, withdraw and read own changes |
 | `review` | List every change; approve, reject and recheck |
 | `admin` | Types, keys, checks, settings, tokens, audit, backups, export and import |
@@ -102,8 +102,8 @@ admins from `/api/v1/backups`; see [ADR 0019](adr/0019-public-info-and-monitorin
 
 `/api/v1/info` capabilities include `agent-assistance-v1`, `live`, `lookup`, `sync`,
 `sync-definition-tombstones`, `fts5` or
-`search-like`, and `checks-disabled` when the deployment has policy checks
-off. Example:
+`search-like`, `checks-disabled` when the deployment has policy checks
+off, and `lifecycle` when lifecycle lookups are on. Example:
 
 ```json
 {"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["agent-assistance-v1","live","lookup","sync","fts5"]}
@@ -126,6 +126,7 @@ off. Example:
 | GET | `/api/v1/log` | read | Changelog |
 | GET | `/api/v1/sync` | read | Delta or full snapshot |
 | POST | `/api/v1/lookup` | read | Batch key lookup |
+| GET | `/api/v1/lifecycle` | read | A hardware product's end of sale and support |
 
 `GET /entries` takes `type`, repeatable `tag` (OR), repeatable `all_tags`
 (AND), `key` + `value`, `q` (FTS), `sort` (`type`, `title`, `updated`) and
@@ -160,6 +161,32 @@ Content-Type: application/json
 `values` is required, 1–10,000, normalised server-side. An unknown value has
 an empty list, not an error. `type` is optional; the CLI always sends it.
 Only published entries are returned; the client merges its pending overlay.
+
+### Lifecycle
+
+```http
+GET /api/v1/lifecycle?q=WS-C2960X-48FPD-L&vendor=cisco
+```
+
+```json
+{"records": [<kb-lifecycle>], "total": 1, "fetched_at": "2026-12-08T21:19:40Z"}
+```
+
+The server answers from its cache, or asks eol.network when it has no answer
+or one more than seven days old. The operator turns this on; otherwise the
+endpoint is 404.
+
+`q` is a product ID or model of at most 100 characters; `vendor` is optional.
+The product named comes back alone with `match` `exact`. Otherwise up to 50
+products come back with `match` `similar`, which can have other dates, and
+`total` says how many there are. Empty `records` means eol.network has no
+record, not that the product is supported. An address, a host name or an
+unknown vendor is 400 `input`.
+
+`stale: true` marks an older answer, given because eol.network could not be
+asked. With nothing cached, the answer is 429 `rate` when the request limit is
+reached and 503 `unavailable` when eol.network fails, with `Retry-After`. See
+[the guide](lifecycle.md).
 
 ### Sync
 
@@ -352,7 +379,7 @@ Export and import:
 The API returns the same shapes as the JSON Lines records:
 
 - `kb-entry`, `kb-type`, `kb-key`, `kb-change`, `kb-log`, `kb-problem`,
-  `kb-server-info`, `kb-sync` and the rest are in [`schema/`](../schema/).
+  `kb-server-info`, `kb-sync`, `kb-lifecycle` and the rest are in [`schema/`](../schema/).
 - Unknown members are preserved.
 - A `problem` is rpt's kind, with `command` naming `kb`, a `rule`, a `level`,
   and optional `path`, `line`, `column` and `x-kb-*` members.

@@ -108,6 +108,20 @@ func goldenRecords() []Record {
 			Key: "server.url", Value: "https://kb.example.test", Source: "file",
 			From: "/home/user/.config/kb/config.yaml",
 		},
+		Lifecycle{
+			Kind: KindLifecycle, SchemaVersion: SchemaVersion,
+			Query: "example sw-100", Match: LifecycleExact,
+			Vendor: "example", VendorName: "Example", ProductID: "SW-100",
+			Name: "Example 100 switch, 24 ports", ProductType: "chassis", Series: []string{"SW-100 series"},
+			Status: LifecycleEndOfSale, Announced: "2021-05-01", EndOfSale: "2022-05-01",
+			EndOfSoftwareMaintenance: "2023-05-01", EndOfSecuritySupport: "2027-05-01", EndOfSupport: "2027-05-01",
+			Replacement: "SW-200", Notes: "Spares may still be sold.",
+			Source: LifecycleSource{
+				Name: "eol.network", URL: "https://eol.network/example/sw-100-series/SW-100",
+				Document: "EOL-1", Title: "End of sale of the Example 100 series", CollectedAt: fixtureTime,
+			},
+			FetchedAt: fixtureTime, Stale: true,
+		},
 	}
 }
 

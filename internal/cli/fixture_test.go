@@ -63,7 +63,9 @@ func (k *kbServer) endStreams() {
 	k.streams, k.endStreamF = context.WithCancel(context.Background())
 }
 
-func newKBServer(t *testing.T) *kbServer {
+// newKBServer starts a fixture server; configure changes its configuration
+// first.
+func newKBServer(t *testing.T, configure ...func(*server.Config)) *kbServer {
 	t.Helper()
 	k := &kbServer{t: t, now: serverClock}
 	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
@@ -109,6 +111,9 @@ func newKBServer(t *testing.T) *kbServer {
 	cfg := server.DefaultConfig()
 	cfg.DataDir = t.TempDir()
 	cfg.Backup.Dir = filepath.Join(t.TempDir(), "backups")
+	for _, change := range configure {
+		change(&cfg)
+	}
 	srv, err := server.New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

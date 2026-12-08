@@ -292,6 +292,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 	files = append(files, serverGoldenFiles()...)
 	files = append(files, serverWriteGoldenFiles()...)
 	files = append(files, serverPipelineGoldenFiles()...)
+	files = append(files, lifecycleGoldenFiles()...)
 	seen := map[string]bool{}
 	for _, file := range files {
 		content := readGolden(t, file)

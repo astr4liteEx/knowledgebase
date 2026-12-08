@@ -21,6 +21,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/backup"
 	"github.com/astr4liteEx/kb/internal/change"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/lifecycle"
 	"github.com/astr4liteEx/kb/internal/live"
 	"github.com/astr4liteEx/kb/internal/render"
 	"github.com/astr4liteEx/kb/internal/settings"
@@ -54,6 +55,8 @@ type Server struct {
 	assistant     *assist.OpenAI
 	assistLimiter *limiter
 	assistGate    chan struct{}
+	// lifecycle is nil unless the operator enabled lifecycle lookups.
+	lifecycle *lifecycle.Service
 }
 
 // New builds a server. The configuration must already be validated.
@@ -76,6 +79,11 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 	}
 	if cfg.AI.Enabled {
 		s.assistant = &assist.OpenAI{Model: cfg.AI.Model, APIKey: cfg.AI.APIKey}
+	}
+	if cfg.Lifecycle.Enabled {
+		s.lifecycle = lifecycle.New(st, lifecycle.Options{
+			UserAgent: cfg.Lifecycle.UserAgent, APIKey: cfg.Lifecycle.APIKey, BaseURL: cfg.Lifecycle.BaseURL, Logger: logger,
+		})
 	}
 	s.renderer = render.New()
 	s.settings = settings.New(st, cfg.SettingsBase(), cfg.ProcessItems())
@@ -106,12 +114,15 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 // Handler returns the middleware-wrapped HTTP handler.
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// WithClock sets the clock used for relative times in the admin UI and for
-// backup ages and names.
+// WithClock sets the clock used for relative times in the admin UI, for
+// backup ages and names, and for lifecycle records.
 func (s *Server) WithClock(now func() time.Time) *Server {
 	if now != nil {
 		s.now = now
 		s.backups.Now = now
+		if s.lifecycle != nil {
+			s.lifecycle.Now = now
+		}
 	}
 	return s
 }
@@ -211,6 +222,7 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/api/v1/sync", s.scope(store.ScopeRead, s.handleSync)},
 		{"GET", "/api/v1/live", s.scopeAny([]string{store.ScopeRead, store.ScopePropose, store.ScopeReview, store.ScopeAdmin}, s.handleLive)},
 		{"POST", "/api/v1/lookup", s.scope(store.ScopeRead, s.handleLookup)},
+		{"GET", "/api/v1/lifecycle", s.scope(store.ScopeRead, s.handleLifecycle)},
 
 		{"GET", "/api/v1/tokens", s.scope(store.ScopeAdmin, s.handleTokens)},
 		{"POST", "/api/v1/tokens", s.scope(store.ScopeAdmin, s.handleCreateToken)},

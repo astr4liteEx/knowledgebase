@@ -33,6 +33,9 @@ backup:
   keep: 14
   on_start: false
   after: ""          # optional command; receives the backup path
+lifecycle:
+  enabled: false     # true asks eol.network for hardware lifecycles
+  user_agent: lifecycle-lookup/1.0
 ```
 
 Application settings editable in the UI (backup schedule, check defaults,
@@ -77,6 +80,9 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 | `KB_AI_ENABLED` | Explicitly enable optional OpenAI drafting; off by default. |
 | `KB_AI_MODEL` | Operator-selected OpenAI model. |
 | `KB_AI_OPENAI_API_KEY` | Provider credential; environment only, not shown in settings. |
+| `KB_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network; off by default. |
+| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to eol.network. |
+| `KB_LIFECYCLE_API_KEY` | Optional eol.network key; environment only, not shown in settings. |
 | `THEMIS_BACKENDS` | Backend directory for the bundled themis, passed to its checks through `env_from`. |
 
 A token is never read from argv. The admin token is hashed on first use and
@@ -88,6 +94,12 @@ preflight is optional. Requests, output, concurrency and per-account use are
 bounded; no monetary budget is claimed. Review provider retention and egress
 before enabling it. Setup, receipt recovery and failure handling are in
 [`docs/deployment.md`](../docs/deployment.md#optional-ai-assisted-drafting).
+
+Lifecycle lookups need outbound HTTPS to `eol.network`. The server sends at
+most 10 requests a minute, or 60 with a key, one at a time, and waits as the
+source asks. Its cache is the `lifecycle_answers` table: at most 5,000 answers,
+in backups but never in sync or exports. See
+[the guide](../docs/lifecycle.md) and ADR 0023.
 
 ### First run
 

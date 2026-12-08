@@ -10,6 +10,7 @@ commands:
   entry      Read entries, propose changes and see their history
   help       List the commands, built in and on PATH, or show one command's help
   key        Read key definitions
+  lifecycle  Look up hardware end-of-sale and end-of-support dates
   log        Print the changelog of applied changes, newest first
   match      Turn scanner records or values into the entries their keys point at
   mcp        Serve the knowledge base to a local MCP client on stdin and stdout

@@ -35,6 +35,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
 | Entry picker | A built-in terminal menu selects one server or cached entry and emits its record; rpt-tui chains use it. [ADR 0021](../docs/adr/0021-entry-picker-and-rpt-tui-chains.md) |
 | Proxy cookies | Optional private cookie files supplement bearer authentication and are bound to the server URL at login. [ADR 0022](../docs/adr/0022-proxy-cookie-credentials.md) |
+| Lifecycle lookups | Optional: the server asks eol.network for hardware end-of-sale and end-of-support dates, caches the answers for seven days and serves them to clients as reference records, not entries. [ADR 0023](../docs/adr/0023-lifecycle-lookups-through-the-server.md) |
 | Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |
 | Tags | Freeform normalised tags plus a type `group` for UI. Rename/merge is v1.1. |
 | Deployment | One server process/container on a tailnet, bearer-token API and optional GitHub account login, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |

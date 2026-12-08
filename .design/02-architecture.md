@@ -57,6 +57,7 @@ A single static Go binary serving:
 - the change service (validation, diffing, approval, application, audit);
 - the check worker (staged external programs, builtin checks, timeouts);
 - the backup scheduler and export/import;
+- optional hardware lifecycle lookups, cached from eol.network (ADR 0023);
 - embedded migrations and static assets.
 
 It is a single process and a single writer. SQLite WAL allows concurrent
@@ -76,6 +77,7 @@ choose or alter them.
 | Client ↔ server | HTTPS JSON over `/api/v1`; bearer tokens and optional proxy cookies; no other access to the database. |
 | Admin ↔ server | HTML over `/admin`; session cookie and CSRF token; same service layer as the API. |
 | Server ↔ checker | A staged temporary directory and argv; rpt `problem` records on stdout; exit codes 0/1/3. |
+| Server ↔ lifecycle source | Off unless enabled. HTTPS GETs to eol.network carrying a product ID or model; bounded, rate-limited and cached; its answers are untrusted data. |
 | Server ↔ SQLite | One writer; embedded migrations; no second process. `serve` holds the data directory lock; offline writers (`init`, `seed`, `restore`, `import`, `token create` and `token revoke`) take it and refuse beside a server; read-only commands open the database read-only. |
 | KB ↔ other tools | JSON Lines records; rpt `problem`; exit codes; `--describe`; rendered Markdown/text where a renderer is the point. |
 | KB ↔ backup | SQLite `VACUUM INTO` snapshots and JSONL export; no live restore. |
@@ -90,7 +92,8 @@ There are two related but distinct shapes:
 2. **Records** — JSON Lines the CLI emits on stdout: `kb-entry`, `kb-type`,
    `kb-key`, `kb-change`, `kb-revision`, `kb-log`, `kb-status`, `kb-sync`,
    `kb-server-info`, `kb-config` (one client setting, from `kb config`),
-   `kb-cache` (the client cache, from `kb cache verify` and `clear`), plus
+   `kb-cache` (the client cache, from `kb cache verify` and `clear`),
+   `kb-lifecycle` (from `kb lifecycle get`), plus
    rpt's `problem`, `command` and `version` and, through emits, kinds owned
    by other tools such as `finding`.
 
@@ -131,6 +134,18 @@ schema-published.
 4. The client writes through to the cache, then prints records or tables.
 5. `kb render` or `kb match` uses the synced type definition and templates
    locally.
+
+### Lifecycle lookup
+
+1. `kb lifecycle get` sends one model to the server; it keeps no copy.
+2. The server refuses text that is an address or a host name, then looks in
+   its lifecycle cache. An answer less than seven days old ends here.
+3. Otherwise it waits its turn, looks again, and asks eol.network if the last
+   minute's requests and any pause the source asked for allow it.
+4. It reduces the answer to the members kb uses, marks each product exact or
+   similar, stores the answer and returns it.
+5. If the source cannot be asked, it returns an older answer marked stale, or
+   429 or 503 with `Retry-After`.
 
 ### Propose
 
@@ -198,6 +213,7 @@ database stays open.
 | Backup fails | Snapshot temp is removed; the failure is logged and shown in the UI; the server keeps serving. |
 | DB corrupt | Server refuses to start after an integrity check; restore the last good backup (documented). |
 | Client cache corrupt | `kb cache verify`/`kb sync --full` rebuilds; pending changes are reported before deletion. |
+| Lifecycle source down or limiting | Cached answers are served, marked stale past seven days; other queries get 503 or 429 with `Retry-After`. Nothing else in kb depends on it. |
 | Token revoked | API 401; UI session invalidated on its next request. |
 | Force with policy problems | Change applies; problems are attached afterwards, flagged; admin can revert. |
 

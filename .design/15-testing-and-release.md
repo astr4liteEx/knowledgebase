@@ -100,6 +100,9 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 - `render` formats, selection scope, output cap.
 - `sync`/offline/cache verify/clear; corrupted cache.
 - Completion candidates.
+- `lifecycle get` against a fake eol.network: exact, similar and missing
+  products, refused addresses and records, waiting out a limit, stale answers,
+  and a server without lookups. No test contacts the real service.
 - `kb mcp` with the SDK's in-process client against a test server: every
   tool, schema refusals, result and message bounds, concurrency and
   cancellation; read-only mode without write tools; proposals marked,

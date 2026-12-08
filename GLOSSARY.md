@@ -164,6 +164,20 @@ _Avoid_: changelog (that is the client-visible history of applied changes)
 The client-visible list of applied changes, served by `kb log`.
 _Avoid_: audit log, history (entry history is `kb entry history`)
 
+## Lifecycle lookups
+
+**Lifecycle record**:
+What the lifecycle source says about one hardware product: the dates its vendor published for the end of its sale and support, a status worked out from them, and a link to where they come from. A `kb-lifecycle` record. Its `match` is `exact` for the product asked for, or `similar` for another one the source's search found. It is reference data, not an entry: it is never reviewed, synced or exported.
+_Avoid_: EOL entry, finding, product (alone)
+
+**Lifecycle source**:
+eol.network, the community service kb-server asks for lifecycle records when an operator enables it. The vendor's own notice is the authority.
+_Avoid_: vendor, provider (that is AI drafting's), feed
+
+**Lifecycle cache**:
+The answers kb-server has had from the lifecycle source, kept in its database and shared by every client. An answer is fresh for seven days. One past that age is served, marked stale, only when the source cannot be asked.
+_Avoid_: cache (alone: that is the client's)
+
 ## Client and operations
 
 **Cache**:

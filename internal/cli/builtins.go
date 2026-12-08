@@ -23,6 +23,7 @@ func commands() *registry {
 		{Name: "config", Summary: "Read and change kb's settings"},
 		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
 		{Name: "key", Summary: "Read key definitions"},
+		{Name: "lifecycle", Summary: "Look up hardware end-of-sale and end-of-support dates"},
 		{Name: "server", Summary: "Log in to a kb-server and show it"},
 		{Name: "type", Summary: "Read type definitions"},
 	}}
@@ -34,7 +35,7 @@ func commands() *registry {
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		helpCommand(), keyGetCommand(), logCommand(), matchCommand(), mcpCommand(), renderCommand(),
+		helpCommand(), keyGetCommand(), lifecycleGetCommand(), logCommand(), matchCommand(), mcpCommand(), renderCommand(),
 		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
 		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), versionCommand(),
 	} {

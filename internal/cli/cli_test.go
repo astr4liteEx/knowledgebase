@@ -283,7 +283,7 @@ func TestCommandTableIsComplete(t *testing.T) {
 	sort.Strings(names)
 	want := "cache clear,cache verify,change approve,change force,change get,change recheck,change reject," +
 		"change withdraw,completion,config get,config set,config unset,entry add,entry get,entry history,entry pick," +
-		"entry remove,entry revert,entry set,entry unset,help,key get,log,match,mcp,render,server info," +
+		"entry remove,entry revert,entry set,entry unset,help,key get,lifecycle get,log,match,mcp,render,server info," +
 		"server login,server logout,status,sync,table,type get,version"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("commands = %v", names)

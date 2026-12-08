@@ -1,0 +1,3 @@
+kb: -:4: "192.0.2.10": the query holds an address or a host name, which kb does not send to eol.network; ask for a product ID or model
+kb: -:5: "sw01.example.test": the query holds an address or a host name, which kb does not send to eol.network; ask for a product ID or model
+kb: -:6: warning: eol.network has no record of "SW-900", which does not mean it is supported

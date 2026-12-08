@@ -23,6 +23,7 @@ publish a secret. This document states the threat model and the controls.
 | GitHub OAuth app | Used only to establish GitHub identity. OAuth authorization does not approve a kb account. |
 | Content from clients | Untrusted until reviewed; always validated, escaped and checked. |
 | Model provider and generated content | Outbound disclosure is explicit; model output is untrusted and does not publish. |
+| Lifecycle source | Off by default. Receives the models people ask for; its answers are untrusted data and a reference, not an authority. |
 | Custom checkers | Admin-configured code running as the server user. Trusted by configuration, contained by the runner. |
 | Server host | Trusted. |
 | Tailnet / proxy | Trusted for transport when TLS/WireGuard is used; not for identity beyond the token. |
@@ -188,6 +189,11 @@ Mitigations:
   results; its tool errors carry the server's error envelope, which never
   holds the request.
 
+- Lifecycle queries are not logged, by the request log or on a failure. The
+  query and its answer are kept in the database, and so in backups. The
+  optional eol.network key is read from the environment, sent only to
+  eol.network, and never in settings, logs or errors.
+
 ## Denial of service
 
 - Body, line, field, type, change, check-output, render-output and sync-batch
@@ -207,6 +213,12 @@ Mitigations:
   calls to four at once and two minutes each, and the entries, values and
   linked reads one call may ask for; its requests count against the token's
   rate limit like any other client's.
+
+- Lifecycle lookups send one request at a time, stay under the source's
+  limit, and pause after a failure, so many queries cost a failing source one
+  request. A query, an answer (16 MiB), its records (50) and the cache (5,000
+  answers) are bounded. A client can spend the shared request limit; cached
+  answers are still served.
 
 ## Supply chain
 
@@ -269,4 +281,6 @@ Mitigations:
 | Overprivileged token given to `kb mcp` | Tools use only read and propose; a token with review, force or admin is warned about at start; the guide recommends a dedicated read (and propose) token, whose authority outside MCP is unchanged. |
 | MCP proposal decided without a person | Proposal mode needs `agent-assistance-v1` and `propose` to start, rechecks the capability per submission, and withdraws an unmarked change; token decisions, force and apply-when-ready are refused for marked changes. |
 | Stale or revoked access through `kb mcp` | No cache: each call is an API request the server authorizes; updates and removals carry the revision the client read. |
+| Client data sent to the lifecycle source | Off by default; only the query, the vendor and an operator-chosen User-Agent are sent; addresses, URLs and host names are refused, and `kb` refuses JSON records. Serial numbers and bare machine names cannot be recognised; the guide says so. |
+| Wrong or hostile lifecycle data | Read into typed, bounded, printable members; dates parsed; redirects refused; similar products marked; the status follows the dates; each record links to its source. |
 | Knowledge-base content sent to the MCP client's model | Documented in the MCP guide; the operator chooses the client; results are bounded; read-only mode cannot write. |

@@ -19,6 +19,7 @@ const (
 	KindExport     = "kb-export"
 	KindConfig     = "kb-config"
 	KindCache      = "kb-cache"
+	KindLifecycle  = "kb-lifecycle"
 
 	// KindProblem is rpt's record kind; rpt owns its schema. kb reads and
 	// emits it but never publishes a second definition.
@@ -44,6 +45,7 @@ var schemaVersions = map[string]int{
 	KindExport:     SchemaVersion,
 	KindConfig:     SchemaVersion,
 	KindCache:      SchemaVersion,
+	KindLifecycle:  SchemaVersion,
 }
 
 // CurrentSchemaVersion returns the schema version this package reads and
@@ -108,6 +110,7 @@ func (ServerInfo) RecordKind() string { return KindServerInfo }
 func (Render) RecordKind() string     { return KindRender }
 func (CheckInput) RecordKind() string { return KindCheckInput }
 func (CacheInfo) RecordKind() string  { return KindCache }
+func (Lifecycle) RecordKind() string  { return KindLifecycle }
 func (Problem) RecordKind() string    { return KindProblem }
 
 func (Entry) RecordSchemaVersion() int      { return SchemaVersion }
@@ -122,3 +125,4 @@ func (ServerInfo) RecordSchemaVersion() int { return SchemaVersion }
 func (Render) RecordSchemaVersion() int     { return SchemaVersion }
 func (CheckInput) RecordSchemaVersion() int { return SchemaVersion }
 func (CacheInfo) RecordSchemaVersion() int  { return SchemaVersion }
+func (Lifecycle) RecordSchemaVersion() int  { return SchemaVersion }

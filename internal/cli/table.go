@@ -108,6 +108,11 @@ var kindTables = []kindTable{
 		col("NAME", "name"), cutCol("TITLE", "title"), cutCol2("INPUT", "input"),
 		col("NORMALIZE", "normalize"), cutCol2("PATTERN", "pattern"),
 	}},
+	{kind: "kb-lifecycle", cols: []column{
+		col("VENDOR", "vendor"), col("PRODUCT", "product_id"),
+		{header: "STATUS", value: field("status"), paint: paintStatus},
+		col("END OF SALE", "end_of_sale"), col("END OF SUPPORT", "end_of_support"),
+	}},
 	{kind: "kb-sync", cols: []column{
 		numCol("CURSOR", "cursor"), numCol("TYPES", "types"), numCol("KEYS", "keys"),
 		numCol("ENTRIES", "entries"), numCol("DELETED", "deleted"), col("FULL", "full"),
@@ -516,6 +521,8 @@ func noun(kind string) string {
 		return "log entry"
 	case "config":
 		return "setting"
+	case "lifecycle":
+		return "product"
 	}
 	return kind
 }

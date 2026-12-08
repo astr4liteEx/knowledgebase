@@ -149,6 +149,17 @@ type LookupResponse struct {
 	Matches []LookupMatch `json:"matches"`
 }
 
+// LifecycleResponse is the answer to one lifecycle query: the product named,
+// or up to 50 similar ones. No records means the source has none, not that
+// the product is supported.
+type LifecycleResponse struct {
+	Records []domain.Lifecycle `json:"records"`
+	// Total is how many products match at the source.
+	Total     int    `json:"total"`
+	FetchedAt string `json:"fetched_at"`
+	Stale     bool   `json:"stale,omitempty"`
+}
+
 // SyncType is a type record flattened with its sync sequence.
 type SyncType struct {
 	Record     *domain.Type

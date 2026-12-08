@@ -42,6 +42,10 @@ and static Linux client binaries.
 - **Optional drafting assistance.** An approved account can request an
   editable suggestion from an explicitly enabled provider; generation alone
   publishes nothing, and assisted changes require an account-session review.
+- **Hardware end-of-life dates.** `kb lifecycle get` says when a switch or
+  firewall stops being supported. The server, when its operator enables it,
+  gets the dates from [eol.network](https://eol.network) and caches them for
+  the team.
 - **A local MCP server.** `kb mcp` lets an AI assistant search, read and
   render entries with your token, read-only by default. With
   `--enable-proposals` it can propose changes, which wait for a person's
@@ -54,7 +58,8 @@ Guides: [type authoring](docs/type-authoring.md), [checks](docs/checks.md),
 [deployment](docs/deployment.md), [backup and restore](docs/backup-restore.md),
 [API](docs/api.md), the [scanner pipeline](docs/pipeline.md), the
 [rpt-tui chains](docs/rpt-tui.md), [proxy cookies](docs/proxy-cookies.md),
-the [MCP server](docs/mcp.md) and the [dependencies](docs/dependencies.md).
+[lifecycle lookups](docs/lifecycle.md), the [MCP server](docs/mcp.md) and the
+[dependencies](docs/dependencies.md).
 
 ## Install
 
@@ -207,6 +212,7 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `kb render [<id\|slug>...] [--format navi\|arsenal\|json] [--out <file>]` | Renders selected entries with a type's templates; entry scope concatenates documents, selection scope writes one document |
 | `kb entry history <id\|slug>` | Lists an entry's revisions |
 | `kb type get`, `kb key get` | Prints type and key definitions |
+| `kb lifecycle get [--vendor <vendor>] [<model>...]` | Looks up when hardware products stop being sold and supported, from the server's cache or eol.network; see [`docs/lifecycle.md`](docs/lifecycle.md) |
 | `kb log [--since 7d]` | Prints the changelog of applied changes |
 | `kb status` | Shows the server's health, the cache cursor and age, and pending changes |
 | `kb cache verify` / `kb cache clear` | Checks and empties the cache; never drops pending changes quietly |
@@ -345,6 +351,9 @@ backup:
   keep: 14
   on_start: false
   after: ""
+lifecycle:
+  enabled: false
+  user_agent: lifecycle-lookup/1.0
 ```
 
 | Environment variable | Meaning |
@@ -361,6 +370,9 @@ backup:
 | `KB_AI_ENABLED` | Explicitly enable optional OpenAI drafting |
 | `KB_AI_MODEL` | Operator-selected OpenAI model |
 | `KB_AI_OPENAI_API_KEY` | Provider credential, environment only |
+| `KB_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network |
+| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to eol.network |
+| `KB_LIFECYCLE_API_KEY` | Optional eol.network key, environment only |
 
 Application settings (backup schedule, check defaults) live in the database
 and are edited in the admin UI. Process settings (listen, data directory, log
@@ -423,6 +435,16 @@ one finding and carries each host and port into `targets`. The jq step avoids
 an rpt v0.2.0 crash on nested `x-kb` provenance by preserving it as JSON text
 in `x-kb-json`; `rpt scope match` maps the targets to the report's scope. See
 [the rpt-tui guide](docs/rpt-tui.md).
+
+**Find unsupported hardware in an inventory.**
+
+```sh
+jq .model inventory.jsonl | kb lifecycle get |
+  jq -c 'select(.status == "end_of_life" and .match == "exact") | {query, end_of_support, link: .source.url}'
+```
+
+A model with no record is a warning, not proof of support. Confirm a date in
+the vendor's notice before you report it.
 
 **Export cheat sheets.**
 
