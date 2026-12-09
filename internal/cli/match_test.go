@@ -308,12 +308,61 @@ func TestMatchUpstreamProblemsAndOwnFailures(t *testing.T) {
 		t.Fatalf("own input failure = %+v", r)
 	}
 
+	// --strict still applies to kb's own warnings.
+	te.stdin = strings.NewReader(good + "\n" + upstream + "\n" + `{"plugin_id":null}` + "\n")
+	r = te.run("--strict", "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
+	lines = strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
+	if r.code != ExitProblems || len(lines) != 3 || lines[1] != upstream ||
+		!hasProblem(records(t, lines[2]+"\n"), "key", "skipped") {
+		t.Fatalf("strict own warning = %+v", r)
+	}
+
 	// Problems already read must survive a later failure to look up values.
 	k.failWith(func(r *http.Request) bool { return r.URL.Path == "/api/v1/lookup" })
 	te.stdin = strings.NewReader(good + "\n" + upstream + "\n")
 	r = te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
 	if r.code == ExitOK || !strings.Contains(r.stdout, upstream+"\n") {
 		t.Fatalf("lookup failure lost upstream problem = %+v", r)
+	}
+}
+
+func TestMatchProblemsAcrossSourcesAndOffline(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	mustRun(t, te, ExitOK, "sync")
+
+	errorProblem := `{"kind":"problem","path":"first","rule":"upstream","level":"error","message":"truncated","command":"scanner"}`
+	warningProblem := `{"kind":"problem","path":"second","rule":"upstream","level":"warning","message":"careful","command":"scanner"}`
+	first := te.writeFile(filepath.Join(te.vars["HOME"], "values.txt"), errorProblem+"\n11219\n", 0o600)
+	second := te.writeFile(filepath.Join(te.vars["HOME"], "records.jsonl"),
+		`{"plugin_id":57608,"host":{"ip":"192.0.2.20"},"port":445,"protocol":"tcp"}`+"\n"+warningProblem+"\n", 0o600)
+	args := []string{"match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding",
+		"--quiet", first, second}
+	online := mustRun(t, te, ExitOK, args...)
+	offline := mustRun(t, te, ExitOK, append([]string{"--offline"}, args...)...)
+	if online.stdout != offline.stdout {
+		t.Fatalf("online and offline output differ\nonline:\n%s\noffline:\n%s", online.stdout, offline.stdout)
+	}
+	lines := strings.Split(strings.TrimSuffix(online.stdout, "\n"), "\n")
+	if len(lines) != 4 || lines[2] != errorProblem || lines[3] != warningProblem ||
+		len(matchFinding(t, lines[0]+"\n"+lines[1]+"\n")) != 2 {
+		t.Fatalf("source outputs = %s", online.stdout)
+	}
+}
+
+func TestMatchProblemBeforeMissingInputPath(t *testing.T) {
+	te := newTestEnv(t)
+	problem := `{"kind":"problem","rule":"upstream","level":"error","message":"truncated","command":"scanner"}`
+	te.env.Stdin = strings.NewReader(problem + "\n")
+	c := contextFor(te)
+	groups, failed, code := c.readMatchInputs("records", "", &domain.KeyDef{Name: "bare"})
+	if err := c.Out.finish(); err != nil {
+		t.Fatal(err)
+	}
+	if code != ExitOK || failed || len(groups) != 0 || te.stdout.String() != problem+"\n" || te.stderr.Len() != 0 {
+		t.Fatalf("problem without a key input path: code=%d failed=%t groups=%v stdout=%q stderr=%q",
+			code, failed, groups, te.stdout.String(), te.stderr.String())
 	}
 }
 

@@ -54,8 +54,9 @@ default and summarised once on stderr.
 ## Input
 
 Records are JSON Lines. A bare value is also accepted, one per line; the first
-non-blank byte decides (`{` means records). `--input records|values` overrides
-the detection, and `--input-field <path>` replaces the key's `input` path.
+non-blank data line decides (`{` means records). Upstream `problem` records
+do not determine the mode. `--input records|values` overrides the detection,
+and `--input-field <path>` replaces the key's `input` path.
 
 A Nessus result from nessie looks like:
 
@@ -101,7 +102,7 @@ Useful flags:
 | Flag | Effect |
 | --- | --- |
 | `--emit <name>` | Project with a type emit; the default is the `kb-entry` record plus a `matched` member |
-| `--dedupe` | Drop byte-identical input lines before grouping |
+| `--dedupe` | Drop byte-identical data lines before grouping; keep every upstream problem |
 | `--report-missing` | One warning per value with no entry |
 | `--require-all` | A missing value becomes an error and exit 1 |
 | `--quiet` | No missing-value summary or warnings; errors remain |
@@ -112,8 +113,12 @@ Pending entries are included by default and marked with one warning, so a
 proposal can be tested before approval. A bare-value input still matches, but
 the emit gets no host or port; pipe full records when the target matters.
 
-Exit 0 means the command ran, even when some values had no entry. Test the
-records with `jq`; use `--require-all` only when every value must be known.
+Upstream `problem` records pass through unchanged after the findings, including
+in values mode and under `--dedupe`, `--quiet` or `--strict`. They are not
+matched. `kb match` exits by its own result, so an upstream error alone does not
+make it exit 1; a downstream writer can still see the error and refuse to
+change the report. Exit 0 also permits values with no entry. Test the records
+with `jq`; use `--require-all` only when every value must be known.
 
 ## rpt
 

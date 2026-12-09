@@ -22,9 +22,15 @@ type Output struct {
 	tables bool
 	buf    bytes.Buffer
 	st     Style
-	queued []domain.Problem
+	queued []queuedProblem
 	detail func(map[string]any) string
 	broken bool
+}
+
+// queuedProblem is either a problem found by kb or an unchanged input line.
+type queuedProblem struct {
+	problem domain.Problem
+	raw     []byte
 }
 
 func newOutput(stdout io.Writer, st Style, tables bool) *Output {
@@ -66,7 +72,15 @@ func (o *Output) check(err error) error {
 
 func (o *Output) queue(p domain.Problem) {
 	if !o.tables {
-		o.queued = append(o.queued, p)
+		o.queued = append(o.queued, queuedProblem{problem: p})
+	}
+}
+
+// queueRaw passes an upstream problem on after the good records, without
+// changing its members or counting it as a problem found by kb.
+func (o *Output) queueRaw(raw []byte) {
+	if !o.tables {
+		o.queued = append(o.queued, queuedProblem{raw: bytes.Clone(raw)})
 	}
 }
 
@@ -77,7 +91,13 @@ func (o *Output) finish() error {
 	}
 	if !o.tables {
 		for _, p := range o.queued {
-			if err := o.Record(p); err != nil || o.broken {
+			var err error
+			if p.raw != nil {
+				err = o.Raw(p.raw)
+			} else {
+				err = o.Record(p.problem)
+			}
+			if err != nil || o.broken {
 				return err
 			}
 		}

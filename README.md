@@ -395,7 +395,8 @@ See [`docs/deployment.md`](docs/deployment.md).
 | 126 | An extension couldn't start |
 | 128+n | An extension was killed by signal `n` |
 
-`kb match` with missing entries exits 0 and prints a summary; `--require-all`
+`kb match` passes upstream `problem` records on unchanged and exits by its own
+result. With missing entries it exits 0 and prints a summary; `--require-all`
 makes it 1. `kb entry add --wait` exits 0 when checks pass and the change is
 `ready` or already `applied`; blocked, failed, rejected, withdrawn and stale
 exit 1. Without `--wait`, `kb change get` prints what it found and exits 0;

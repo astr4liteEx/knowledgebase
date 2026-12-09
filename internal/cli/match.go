@@ -41,7 +41,7 @@ func matchCommand() *Command {
 			{Name: "emit", Value: "<name>", Help: "kb-entry (the record and matched values), or a type emit", Complete: CompleteEmit},
 			{Name: "input", Value: "records|values", Help: "Read JSON records or bare values; detected when left out"},
 			{Name: "input-field", Value: "<path>", Help: "The record member holding the value, over the key's input path"},
-			{Name: "dedupe", Help: "Drop byte-identical input lines"},
+			{Name: "dedupe", Help: "Drop byte-identical data lines"},
 			{Name: "report-missing", Help: "Emit one warning per value with no entry"},
 			{Name: "require-all", Help: "Make a value with no entry an error"},
 			{Name: "quiet", Help: "No missing-value summary or warnings"},
@@ -49,8 +49,9 @@ func matchCommand() *Command {
 			{Name: "published-only", Help: "Leave your own pending entries out"},
 		},
 		Notes: "Reads kb-entry-like JSON records, or bare values, from the files named or stdin, and looks up the " +
-			"entries carrying the key. The first non-blank byte decides records (a JSON object) or values; " +
-			"--input overrides. A value line that is a JSON scalar is decoded, so `jq .plugin_id` works without -r. " +
+			"entries carrying the key. The first non-blank data line decides records (a JSON object) or values; " +
+			"--input overrides. Upstream problem records pass through unchanged after the results, without affecting " +
+			"this command's exit status. A value line that is a JSON scalar is decoded, so `jq .plugin_id` works without -r. " +
 			"Values are normalised and checked against the key's pattern; a non-scalar member is a key problem. One " +
 			"entry is emitted once, with every matching input in .inputs for an emit, in first-seen input order. " +
 			"--emit kb-entry (the default) prints the entry record with a matched member listing the key values; " +
@@ -229,8 +230,18 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 			records = firstLineIsRecord(lines)
 		}
 		for i, line := range lines {
-			if strings.TrimSpace(line) == "" {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" {
 				continue
+			}
+			var record map[string]any
+			var recordErr error
+			if records || strings.HasPrefix(trimmed, "{") {
+				record, recordErr = decodeMatchRecord(line)
+				if recordErr == nil && record["kind"] == domain.KindProblem {
+					c.Out.queueRaw([]byte(line))
+					continue
+				}
 			}
 			if c.Flags.Bool("dedupe") {
 				if seen[line] {
@@ -246,9 +257,8 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 						Message: fmt.Sprintf("key %q has no input path; pass --input-field for records", keyDef.Name)})
 					return nil, true, ExitProblems
 				}
-				record, err := decodeMatchRecord(line)
-				if err != nil {
-					c.Problem(domain.Problem{Path: name, Line: i + 1, Rule: domain.RuleInput, Level: domain.LevelError, Message: err.Error()})
+				if recordErr != nil {
+					c.Problem(domain.Problem{Path: name, Line: i + 1, Rule: domain.RuleInput, Level: domain.LevelError, Message: recordErr.Error()})
 					failed = true
 					continue
 				}
@@ -312,15 +322,23 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 	return groups, failed, ExitOK
 }
 
-// firstLineIsRecord applies the input rule: the first non-blank byte `{`
-// means JSON Lines records, anything else values.
+// firstLineIsRecord applies the input rule to the first non-blank data line:
+// `{` means JSON Lines records, anything else values. Problems pass through
+// and do not determine the data's input mode.
 func firstLineIsRecord(lines []string) bool {
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			continue
 		}
-		return strings.HasPrefix(trimmed, "{")
+		if strings.HasPrefix(trimmed, "{") {
+			record, err := decodeMatchRecord(line)
+			if err == nil && record["kind"] == domain.KindProblem {
+				continue
+			}
+			return true
+		}
+		return false
 	}
 	return false
 }

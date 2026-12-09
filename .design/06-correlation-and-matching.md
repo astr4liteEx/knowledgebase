@@ -58,7 +58,8 @@ deleted until those entries and types stop using it.
 
 `kb match` accepts files or stdin. Input is detected per the house rules:
 
-- The first non-blank byte of each source `{` means JSON Lines records.
+- The first non-blank byte of each source's first data line `{` means JSON
+  Lines records. Upstream `problem` records do not determine the input mode.
 - Otherwise each non-blank line is a value. Each file is detected on its own;
   `--input records|values` overrides it for every source.
 - A line that is a complete JSON scalar (a string, number or boolean) is
@@ -66,8 +67,10 @@ deleted until those entries and types stop using it.
 - A file name or extension does not change the detection.
 
 A malformed JSON line is a `problem` (rule `input`), skipped, and the run
-exits 1 at the end. Other records are read as data; kb does not require a
-particular `kind`, because scanner tools own their own kinds.
+exits 1 at the end. Upstream `problem` records are passed on unchanged after
+the results, not matched or counted as kb's own errors (ADR 0025). Other
+records are read as data; kb does not require a particular `kind`, because
+scanner tools own their own kinds.
 
 ## The algorithm
 
@@ -76,19 +79,20 @@ particular `kind`, because scanner tools own their own kinds.
 1. Parse flags and resolve the key definition and type (online or from the
    cache). `--key` and `--type` are required in v1; there is no guessing by
    key name alone.
-2. Read inputs. For each JSON record, extract the value at the key's `input`
-   path (or the member named by `--input-field`). For each bare value, use
-   the line (or the scalar a JSON scalar line decodes to) itself. The path
-   must resolve to a scalar in v1; an array is a `key` problem with a hint to
-   explode it with jq first, not a silent set of matches. A record with no
-   value at the path is skipped with an empty-value warning. A key with no
-   `input` used on records needs `--input-field`.
+2. Read inputs. Set upstream `problem` records aside unchanged, even in
+   values mode. For each other JSON record, extract the value at the key's
+   `input` path (or the member named by `--input-field`). For each bare value,
+   use the line (or the scalar a JSON scalar line decodes to) itself. The
+   path must resolve to a scalar in v1; an array is a `key` problem with a
+   hint to explode it with jq first, not a silent set of matches. A record
+   with no value at the path is skipped with an empty-value warning. A key
+   with no `input` used on records needs `--input-field`.
 3. Normalise with the key definition. An invalid value (pattern mismatch) is
    a `problem` with rule `key`, skipped, and makes the exit 1. Empty values
    are skipped with a warning problem, not an error.
 4. Group inputs by normalised value, preserving first-seen order. Identical
    records are kept (the emit may care about duplicates); use `--dedupe` to
-   collapse byte-identical records.
+   collapse byte-identical data lines, not upstream problems.
 5. Look up every distinct value in one batch:
    - online: `POST /api/v1/lookup` with the key, values and type; the server
      returns published entries only;
@@ -105,7 +109,8 @@ particular `kind`, because scanner tools own their own kinds.
      listing the key values and a `pending` flag where relevant.
    - `--emit <type emit>`: the emit template with `.entry`, `.inputs` and
      `.input`.
-9. Emit warnings/summary problems, then exit.
+9. Emit the upstream and kb-generated problems after the good records, then
+   exit according to kb's own result.
 
 The algorithm is deterministic for a given server state and input order.
 
@@ -119,9 +124,10 @@ The algorithm is deterministic for a given server state and input order.
   `.inputs` unless `--dedupe` collapses exact duplicates.
 - A type may have other keys; `kb match` only uses the requested key.
 
-`kb match` does not pass its input records through. It is a source/epic
-converter, not a filter: the output is entries, not the scanner stream. If a
-downstream tool needs both, run it separately.
+`kb match` does not pass its input data records through: it is a converter
+whose output is entries, not the scanner stream. Upstream `problem` records
+are the exception and pass through unchanged. If a downstream tool needs the
+data records as well, run it separately.
 
 ## Missing keys
 
@@ -217,6 +223,9 @@ per batch.
   with jq or fix the keys.
 - `.inputs` holds the raw JSON objects for records and strings for values;
   a value line that is a JSON scalar contributes its decoded text.
+- Upstream `problem` lines follow the good records in input order, with their
+  bytes unchanged apart from the line ending. `--dedupe` and `--quiet` do not
+  discard them.
 
 ## Errors and exit codes
 
@@ -226,6 +235,7 @@ per batch.
 | No entry for a value | Skip; summary; `--require-all` makes it an error. |
 | Invalid key value | `problem` rule `key`, skip, exit 1. |
 | Malformed input line | `problem` rule `input`, skip, exit 1. |
+| Upstream `problem` | Pass it on unchanged; the exit code reflects kb's own result, even with `--strict`. |
 | Emit template error / wrong kind | `problem` rule `render`, exit 1, no partial record. |
 | Server unreachable and no `--offline` | stderr line, exit 3. |
 | Bad flags | usage, exit 2. |

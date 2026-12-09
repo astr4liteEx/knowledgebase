@@ -238,17 +238,21 @@ kb match --key <name> --type <t> [--emit <name>] [--input-field <path>]
 
 - `--key` and `--type` are required; there is no guessing by key name alone.
 - Reads records or values from the files named or stdin. Each source is
-  detected on its own: the first non-blank byte `{` means JSON Lines
-  records, otherwise lines are values. A line that is a complete JSON scalar
-  is decoded, so `jq .plugin_id` works without `-r`; `--input` overrides the
-  detection. `--input-field` overrides the key's `input` path for records.
+  detected on its own: the first non-blank data line beginning with `{` means
+  JSON Lines records, otherwise lines are values. Upstream problems do not
+  determine the mode. A line that is a complete JSON scalar is decoded, so
+  `jq .plugin_id` works without `-r`; `--input` overrides the detection.
+  `--input-field` overrides the key's `input` path for records.
+- Passes upstream `problem` records through unchanged after the results,
+  including in values mode. They are not matched or deduplicated, and do not
+  change kb's exit status, even under `--strict` (ADR 0025).
 - Extracts the key value, normalises it with the key definition and checks
   its pattern. A non-scalar (an array or object) is a `key` problem with a
   hint to explode it with jq first; a missing or empty value is a warning.
   A malformed line is an `input` problem; both make the exit 1, and the
   other inputs still come out.
 - Groups by the normalised value in first-seen order; `--dedupe` collapses
-  byte-identical input lines. One entry is emitted once, with every matching
+  byte-identical data lines. One entry is emitted once, with every matching
   input in first-seen order.
 - Looks up every distinct value in batches of 10,000: online one
   `POST /lookup` per batch, offline the cache's indexed lookup. An entry
