@@ -122,6 +122,26 @@ func TestSoftwareMatching(t *testing.T) {
 	}
 }
 
+func TestSoftwareProductAliasQueries(t *testing.T) {
+	q, err := ParseSoftwareQuery("  Example   Reader  Suite ", "", "8.5.62")
+	if err != nil || q.Product != "Example Reader Suite" {
+		t.Fatalf("alias query = %#v, %v", q, err)
+	}
+	for _, tc := range []struct{ product, version string }{
+		{"192.0.2.19", "8.5"},
+		{"Example host.example.test", "8.5"},
+		{"Example\x00Reader", "8.5"},
+		{strings.Repeat("a", MaxQueryChars+1), "8.5"},
+	} {
+		if _, err := ParseSoftwareQuery(tc.product, "", tc.version); err == nil {
+			t.Errorf("accepted invalid product %q", tc.product)
+		}
+	}
+	if _, err := ParseSoftwareQuery("Example Reader", "cpe:/a:example:reader", "8.5"); err == nil {
+		t.Fatal("accepted both product and CPE")
+	}
+}
+
 func TestSoftwareSharedCacheAndStaleRefresh(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
 	if err != nil {

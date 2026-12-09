@@ -196,9 +196,12 @@ the remaining queries. Duplicate IDs across separate queries are allowed, but
 unique IDs make correlation unambiguous.
 
 A software query requires exactly one canonical endoflife.date `product`
-identifier (not an alias) or `cpe`, and a separate literal `version`. Product
-IDs use lower-case letters, digits and hyphens. Versions are at most 100 ASCII
-letters, digits or `._+-` and start with a letter or digit. CPEs support common
+identifier or a product alias kb knows, or one `cpe`, and a separate literal
+`version`. Product IDs use lower-case letters, digits and hyphens. Product
+aliases are matched case-insensitively after white space is collapsed; kb
+holds the aliases that map scanner names, such as a scanner's OS name, to the
+canonical product ID. Versions are at most 100 ASCII letters, digits or
+`._+-` and start with a letter or digit. CPEs support common
 unescaped CPE 2.2 URI and CPE 2.3 formatted-string forms with a specific part,
 vendor and product. Escaped/percent-encoded components and wildcards in these
 components are not supported. An embedded literal version must equal the
@@ -207,10 +210,11 @@ CPE qualifiers such as edition, update or language are not discarded: because
 the source's product mapping cannot establish them, a known product with such
 qualifiers is `ambiguous`.
 
-As a privacy precaution, software versions and CPE components that look like
-an IP/MAC address, URL, email or host name are rejected as well. This can
-also reject a legitimate version that resembles an IPv4 address; a caller
-must not substitute an asset identifier to work around the check.
+As a privacy precaution, software versions, product aliases and CPE
+components that look like an IP/MAC address, URL, email or host name are
+rejected as well. This can also reject a legitimate version that resembles an
+IPv4 address; a caller must not substitute an asset identifier to work around
+the check.
 
 An answer's `outcome` is:
 
@@ -226,9 +230,21 @@ Hardware answers use `match.product: "exact-model"` and put the unchanged
 records appear only under `candidates[].hardware`; those records may contain
 their own dates and status, which describe the candidates, not the query.
 
-For software, `match.product` is `exact-product` or `exact-cpe`; the latter
-means a single source product explicitly names the same CPE part, vendor and
-product. `match.release` is `exact-cycle`, `exact-latest`, or `cycle-prefix`.
+For software, `match.product` is `exact-product`, `exact-alias`,
+`exact-cpe` or `exact-cpe-alias`; `exact-cpe` and `exact-cpe-alias` mean a
+single source product explicitly names the same CPE part, vendor and product.
+`exact-alias` and `exact-cpe-alias` say that a local kb alias resolved the
+name; they are still exact answers about the dataset, not candidates. An
+unknown alias is `not-found`, never a guess. `match.release` is
+`exact-cycle`, `exact-latest`, or `cycle-prefix`.
+
+kb's aliases are server reference data, seeded from
+[`seed/lifecycle-aliases.yaml`](../seed/lifecycle-aliases.yaml) and stored
+beside the cached dataset. A product alias maps a scanner's product name to a
+canonical product ID; a CPE alias maps a CPE product key to one the dataset
+lists, while the version remains the caller's. An alias whose target is not in
+the current source dataset is ignored. Aliases do not replace a canonical
+product ID the source lists: an exact ID wins over an alias of the same text.
 The prefix is delimited by a dot, so `8.5.62` can match cycle `8.5` but `8.50`
 cannot. A version that is a prefix of one or more cycle names is too broad
 and is ambiguous. All plausible cycles and products are considered, rather
@@ -283,8 +299,8 @@ still apply. In particular it cannot reliably distinguish a serial number,
 asset tag or bare machine name from a model. Callers must choose the correct
 product-model field.
 
-For software, the CLI sends only the product ID or CPE and version to
-kb-server. The server fetches exactly
+For software, the CLI sends only the product ID or alias, or CPE, and the
+version to kb-server. The server fetches exactly
 `https://endoflife.date/api/v1/products/full`, with its User-Agent, on the
 first software lookup and after seven days. No product, version, query ID or
 other inventory data is sent to endoflife.date, although it sees the server's
@@ -298,8 +314,8 @@ redirects and backs off after failure or as `Retry-After` requests. When a
 refresh fails, the prior dataset continues to answer with `source.stale:
 true`; with no usable dataset, the answer is `error`, not `not-found`.
 `source.generated_at` is the dataset's own generation time and
-`source.fetched_at` is when kb-server fetched it. The complete dataset and
-fetch time live in the server SQLite database and its backups, not the
-client cache, sync or export. Software queries themselves are not cached
-individually. Hardware cache entries still contain the model and, if supplied
-in plain mode, vendor. Neither cache contains query IDs.
+`source.fetched_at` is when kb-server fetched it. The complete dataset,
+fetch time and local alias table live in the server SQLite database and its
+backups, not the client cache, sync or export. Software queries themselves
+are not cached individually. Hardware cache entries still contain the model
+and, if supplied in plain mode, vendor. Neither cache contains query IDs.

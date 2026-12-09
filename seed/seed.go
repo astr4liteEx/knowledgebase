@@ -18,7 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-//go:embed types/*.yaml keys.yaml checks.yaml demo.jsonl
+//go:embed types/*.yaml keys.yaml checks.yaml demo.jsonl lifecycle-aliases.yaml
 var files embed.FS
 
 type keyYAML struct {

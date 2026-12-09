@@ -154,6 +154,7 @@ func TestLifecycleQuerySchema(t *testing.T) {
 		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"hardware","model":"SW-100"}`, true},
 		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"software","cpe":"cpe:/a:apache:tomcat","version":"8.5.62"}`, true},
 		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"software","product":"tomcat","version":"8.5"}`, true},
+		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"software","product":"Example Reader Suite","version":"8.5"}`, true},
 		{`{"kind":"kb-lifecycle-query","schema_version":2,"id":"q","type":"hardware","model":"SW-100"}`, false},
 		{`{"kind":"other","schema_version":1,"id":"q","type":"hardware","model":"SW-100"}`, false},
 		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"hardware","model":"SW-100","host":"example.test"}`, false},

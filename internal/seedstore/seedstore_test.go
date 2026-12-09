@@ -35,6 +35,10 @@ func TestEnsureIsIdempotent(t *testing.T) {
 	if err != nil || len(sets) != 4 {
 		t.Fatalf("sets = %d, %v", len(sets), err)
 	}
+	aliases, err := st.LifecycleAliases(ctx)
+	if err != nil || len(aliases) != 8 {
+		t.Fatalf("aliases = %d, %v", len(aliases), err)
+	}
 	cursor, _ := st.Cursor(ctx)
 	if err := Ensure(ctx, st, actor); err != nil {
 		t.Fatal(err)

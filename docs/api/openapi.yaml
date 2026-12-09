@@ -296,7 +296,7 @@ paths:
         The server retrieves and validates the complete endoflife.date v1
         dataset, not an individual inventory query. See docs/lifecycle.md.
       parameters:
-        - { name: product, in: query, schema: { type: string }, description: Canonical endoflife.date product ID }
+        - { name: product, in: query, schema: { type: string }, description: Canonical endoflife.date product ID or a product alias kb knows }
         - { name: cpe, in: query, schema: { type: string }, description: CPE 2.2 URI or 2.3 formatted string }
         - { name: version, in: query, required: true, schema: { type: string } }
       responses:

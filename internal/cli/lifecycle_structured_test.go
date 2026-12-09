@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -157,6 +158,42 @@ func TestStructuredInputErrorsAndWarningExit(t *testing.T) {
 		if r.code != want || records(t, r.stdout)[0]["outcome"] != "not-found" {
 			t.Fatalf("strict %t: %+v", strict, r)
 		}
+	}
+}
+
+func TestStructuredAliasesResolveThroughTheClient(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "lifecycle", "testdata", "software-dataset.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(data)
+	}))
+	defer source.Close()
+	k := newKBServer(t, func(cfg *server.Config) {
+		cfg.Lifecycle.SoftwareEnabled = true
+		cfg.Lifecycle.SoftwareBaseURL = source.URL
+	})
+	if err := k.store.ReplaceLifecycleAliases(context.Background(), []domain.LifecycleAlias{
+		{Kind: domain.LifecycleAliasProduct, Alias: "example reader suite", Target: "tomcat"},
+		{Kind: domain.LifecycleAliasCPE, Alias: "cpe:/a:example:tomcat-old", Target: "cpe:/a:apache:tomcat"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	te := k.clientEnv(t)
+	te.stdin = strings.NewReader(strings.Join([]string{
+		`{"kind":"kb-lifecycle-query","schema_version":1,"id":"alias-product","type":"software","product":"Example Reader Suite","version":"8.5.62"}`,
+		`{"kind":"kb-lifecycle-query","schema_version":1,"id":"alias-cpe","type":"software","cpe":"cpe:/a:example:tomcat-old","version":"8.5.62"}`,
+	}, "\n") + "\n")
+	r := te.run("lifecycle", "get", "--queries-jsonl")
+	if r.code != ExitOK {
+		t.Fatalf("alias run: %+v", r)
+	}
+	recs := records(t, r.stdout)
+	if len(recs) != 2 ||
+		recs[0]["outcome"] != "matched" || recs[0]["match"].(map[string]any)["product"] != "exact-alias" ||
+		recs[1]["outcome"] != "matched" || recs[1]["match"].(map[string]any)["product"] != "exact-cpe-alias" {
+		t.Fatalf("alias answers = %#v", recs)
 	}
 }
 

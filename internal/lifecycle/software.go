@@ -27,17 +27,19 @@ const (
 // source never contain software queries. The gate serialises refresh and
 // protects the parsed in-memory copy and backoff.
 type SoftwareService struct {
-	Now       func() time.Time
-	store     *store.Store
-	log       *slog.Logger
-	http      *http.Client
-	baseURL   string
-	userAgent string
-	gate      chan struct{}
-	loaded    bool
-	dataset   *softwareDataset
-	fetched   time.Time
-	paused    time.Time
+	Now           func() time.Time
+	store         *store.Store
+	log           *slog.Logger
+	http          *http.Client
+	baseURL       string
+	userAgent     string
+	gate          chan struct{}
+	loaded        bool
+	aliasesLoaded bool
+	aliases       []domain.LifecycleAlias
+	dataset       *softwareDataset
+	fetched       time.Time
+	paused        time.Time
 }
 
 func NewSoftware(st *store.Store, opts Options) *SoftwareService {
@@ -78,6 +80,9 @@ type softwareProduct struct {
 type softwareIdentifier struct {
 	Type string `json:"type"`
 	ID   string `json:"id"`
+	// Local marks an identifier added from kb's alias table rather than one
+	// the source supplied. It lets an answer say that an alias resolved it.
+	Local bool `json:"-"`
 }
 
 type softwareRelease map[string]json.RawMessage
@@ -206,10 +211,17 @@ func (s *SoftwareService) Lookup(ctx context.Context, q SoftwareQuery) (*domain.
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+	if !s.aliasesLoaded {
+		aliases, err := s.store.LifecycleAliases(ctx)
+		if err != nil {
+			return nil, err
+		}
+		s.aliases, s.aliasesLoaded = aliases, true
+	}
 	if !s.loaded {
 		data, fetched, err := s.store.LifecycleDataset(ctx)
 		if err == nil {
-			if parsed, err := parseDataset(data); err == nil {
+			if parsed, err := s.prepare(data); err == nil {
 				s.dataset, s.fetched = parsed, fetched
 			}
 		} else if !errors.Is(err, store.ErrNotFound) {
@@ -283,8 +295,74 @@ func (s *SoftwareService) fetch(ctx context.Context) (*softwareDataset, []byte, 
 	if err != nil || len(data) > softwareMaxBody {
 		return nil, nil, failurePause, errUnexpected
 	}
-	d, err := parseDataset(data)
+	d, err := s.prepare(data)
 	return d, data, failurePause, err
+}
+
+// prepare parses one dataset and adds kb's local aliases. Source identifiers
+// stay as they came; aliases only add names, so a source rename never
+// removes one.
+func (s *SoftwareService) prepare(data []byte) (*softwareDataset, error) {
+	d, err := parseDataset(data)
+	if err != nil {
+		return nil, err
+	}
+	d.applyAliases(s.aliases)
+	return d, nil
+}
+
+// applyAliases adds the local names whose targets the dataset has. An alias
+// for a product or CPE the source no longer lists is ignored, not invented.
+func (d *softwareDataset) applyAliases(aliases []domain.LifecycleAlias) {
+	products := map[string]*softwareProduct{}
+	for i := range d.Products {
+		products[d.Products[i].Name] = &d.Products[i]
+	}
+	for _, a := range aliases {
+		switch a.Kind {
+		case domain.LifecycleAliasProduct:
+			p := products[a.Target]
+			if p == nil || hasIdentifier(p, "alias", a.Alias) {
+				continue
+			}
+			p.Identifiers = append(p.Identifiers, softwareIdentifier{Type: "alias", ID: a.Alias, Local: true})
+		case domain.LifecycleAliasCPE:
+			target, err := parseCPE(a.Target)
+			if err != nil {
+				continue
+			}
+			for i := range d.Products {
+				p := &d.Products[i]
+				if hasCPEKey(p, target.key) {
+					if !hasIdentifier(p, "cpe", a.Alias) {
+						p.Identifiers = append(p.Identifiers, softwareIdentifier{Type: "cpe", ID: a.Alias, Local: true})
+					}
+				}
+			}
+		}
+	}
+}
+
+func hasIdentifier(p *softwareProduct, typ, id string) bool {
+	for _, ident := range p.Identifiers {
+		if ident.Type == typ && strings.EqualFold(ident.ID, id) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasCPEKey(p *softwareProduct, key string) bool {
+	for _, ident := range p.Identifiers {
+		if ident.Type != "cpe" || ident.Local {
+			continue
+		}
+		source, err := parseCPE(ident.ID)
+		if err == nil && !source.qualified && source.version == "" && source.key == key {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *softwareDataset) match(q SoftwareQuery) domain.LifecycleLookup {
@@ -293,9 +371,22 @@ func (d *softwareDataset) match(q SoftwareQuery) domain.LifecycleLookup {
 	match := "exact-product"
 	qualified := false
 	if q.Product != "" {
+		product := strings.TrimSpace(q.Product)
 		for i := range d.Products {
-			if d.Products[i].Name == q.Product {
+			if strings.EqualFold(d.Products[i].Name, product) {
 				products = append(products, &d.Products[i])
+			}
+		}
+		if len(products) == 0 {
+			match = "exact-alias"
+			for i := range d.Products {
+				p := &d.Products[i]
+				for _, ident := range p.Identifiers {
+					if ident.Local && ident.Type == "alias" && strings.EqualFold(ident.ID, product) {
+						products = append(products, p)
+						break
+					}
+				}
 			}
 		}
 	} else {
@@ -311,6 +402,9 @@ func (d *softwareDataset) match(q SoftwareQuery) domain.LifecycleLookup {
 				source, err := parseCPE(ident.ID)
 				if err == nil && !source.qualified && source.version == "" && source.key == cpe.key {
 					products = append(products, p)
+					if ident.Local {
+						match = "exact-cpe-alias"
+					}
 					break
 				}
 			}

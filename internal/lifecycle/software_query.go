@@ -3,6 +3,8 @@ package lifecycle
 import (
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 var (
@@ -77,6 +79,34 @@ func parseCPE(value string) (parsedCPE, error) {
 	return out, nil
 }
 
+// parseProduct accepts a canonical endoflife.date product ID or a local
+// product alias. Both are checked before they leave the server: aliases can
+// hold spaces and capitals, but never an address or host name.
+func parseProduct(value string) (string, error) {
+	if !utf8.ValidString(value) {
+		return "", inputf("software product is not valid UTF-8")
+	}
+	product := strings.Join(strings.Fields(value), " ")
+	known := 0
+	for _, r := range product {
+		if !unicode.IsPrint(r) {
+			return "", inputf("software product has a control character")
+		}
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			known++
+		}
+	}
+	if utf8.RuneCountInString(product) > MaxQueryChars || (known < 2 && !productIDPattern.MatchString(product)) {
+		return "", inputf("software product must be a product ID or alias with two letters or digits and at most %d characters", MaxQueryChars)
+	}
+	for _, word := range strings.Fields(product) {
+		if isAddress(word) {
+			return "", inputf("software product cannot contain an address or host name")
+		}
+	}
+	return product, nil
+}
+
 // ParseSoftwareQuery checks identifiers before any request. It rejects
 // conflicting embedded and separate versions instead of choosing one.
 func ParseSoftwareQuery(product, cpe, version string) (SoftwareQuery, error) {
@@ -89,8 +119,12 @@ func ParseSoftwareQuery(product, cpe, version string) (SoftwareQuery, error) {
 	if isAddress(version) {
 		return SoftwareQuery{}, inputf("software version cannot be an address or host name")
 	}
-	if product != "" && !productIDPattern.MatchString(product) {
-		return SoftwareQuery{}, inputf("software product must be a canonical lower-case endoflife.date ID")
+	if product != "" {
+		normalized, err := parseProduct(product)
+		if err != nil {
+			return SoftwareQuery{}, err
+		}
+		product = normalized
 	}
 	if cpe != "" {
 		if len(cpe) > 512 {

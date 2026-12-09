@@ -17,7 +17,7 @@
     "match": {
       "type": "object",
       "properties": {
-        "product": { "enum": ["exact-model", "exact-product", "exact-cpe"] },
+        "product": { "enum": ["exact-model", "exact-product", "exact-alias", "exact-cpe", "exact-cpe-alias"] },
         "release": { "enum": ["exact-cycle", "exact-latest", "cycle-prefix"] }
       },
       "required": ["product"],

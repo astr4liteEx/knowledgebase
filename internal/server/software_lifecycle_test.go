@@ -84,6 +84,47 @@ func TestSoftwareLifecycleEndpoint(t *testing.T) {
 	}
 }
 
+func TestSoftwareLifecycleResolvesLocalAliases(t *testing.T) {
+	ts := newTestServer(t)
+	data, err := os.ReadFile(filepath.Join("..", "lifecycle", "testdata", "software-dataset.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(data)
+	}))
+	defer source.Close()
+	if err := ts.store.ReplaceLifecycleAliases(context.Background(), []domain.LifecycleAlias{
+		{Kind: domain.LifecycleAliasProduct, Alias: "example reader suite", Target: "tomcat"},
+		{Kind: domain.LifecycleAliasCPE, Alias: "cpe:/a:example:tomcat-old", Target: "cpe:/a:apache:tomcat"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ts.server.softwareLifecycle = lifecycle.NewSoftware(ts.store, lifecycle.Options{BaseURL: source.URL})
+	ts.server.WithClock(func() time.Time { return testClock })
+	for _, tc := range []struct {
+		path, match, product string
+	}{
+		{"/api/v1/lifecycle/software?product=" + url.QueryEscape("Example Reader Suite") + "&version=8.5.62", "exact-alias", "tomcat"},
+		{"/api/v1/lifecycle/software?cpe=" + url.QueryEscape("cpe:/a:example:tomcat-old") + "&version=8.5.62", "exact-cpe-alias", "tomcat"},
+	} {
+		rec := ts.call(t, "GET", tc.path, ts.client, nil)
+		answer := decode[domain.LifecycleLookup](t, rec)
+		if rec.Code != 200 || answer.Outcome != "matched" || answer.Match["product"] != tc.match ||
+			answer.Product == nil || answer.Product.ID != tc.product {
+			t.Errorf("%s: %d %+v", tc.path, rec.Code, answer)
+		}
+	}
+	rec := ts.call(t, "GET", "/api/v1/lifecycle/software?product="+url.QueryEscape("Example Other Suite")+"&version=8.5.62", ts.client, nil)
+	if answer := decode[domain.LifecycleLookup](t, rec); rec.Code != 200 || answer.Outcome != "not-found" {
+		t.Fatalf("unknown alias = %d %+v", rec.Code, answer)
+	}
+	rec = ts.call(t, "GET", "/api/v1/lifecycle/software?product="+url.QueryEscape("Example 192.0.2.19")+"&version=8.5.62", ts.client, nil)
+	if rec.Code != 400 || decode[api.ErrorResponse](t, rec).Error.Code != api.CodeInput {
+		t.Fatalf("address in alias = %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestSoftwareLifecycleNoCacheIsUnavailable(t *testing.T) {
 	ts := newTestServer(t)
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

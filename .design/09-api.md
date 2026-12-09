@@ -217,12 +217,14 @@ POST /api/v1/lookup
   [the guide](../docs/lifecycle.md).
 
 `GET /api/v1/lifecycle/software?product=tomcat&version=8.5.62` accepts
-exactly one `product` or `cpe`, plus `version`; extra or repeated parameters
-are refused. It returns the ID-free lookup fields of a
+exactly one `product` or `cpe`, plus `version`; `product` may be a canonical
+endoflife.date ID or a local alias kb knows. Extra or repeated parameters are
+refused. It returns the ID-free lookup fields of a
 `kb-lifecycle-answer`. This endpoint is independently enabled and advertises
 `lifecycle-software-v1`; disabled is 404, unavailable with no dataset is 503.
-The provider sees only the complete dataset request. See ADR 0024 and the
-guide for CPE/version matching, evidence and stale-cache semantics.
+The provider sees only the complete dataset request. See ADR 0024, ADR 0027
+and the guide for CPE/version matching, alias resolution, evidence and
+stale-cache semantics.
 
 ### Sync
 
