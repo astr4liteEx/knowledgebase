@@ -39,12 +39,14 @@ var lifecyclePause = func(ctx context.Context, d time.Duration) error {
 func lifecycleGetCommand() *Command {
 	return &Command{
 		Name:    "lifecycle get",
-		Summary: "Look up when hardware products stop being sold and supported",
-		Usage:   "lifecycle get [--vendor <vendor>] [<model>...]",
+		Summary: "Look up hardware and software lifecycle evidence",
+		Usage:   "lifecycle get [--vendor <vendor>] [<model>...] | kb lifecycle get --queries-jsonl",
+		Input:   "records",
 		Output:  "records",
 		Roles:   []string{"source"},
 		Flags: []Flag{
 			{Name: "vendor", Value: "<vendor>", Help: "Only this vendor's products, such as cisco or \"Palo Alto\""},
+			{Name: "queries-jsonl", Help: "Read structured hardware and software queries as JSON Lines"},
 		},
 		Notes: "Prints a kb-lifecycle record per product: its status, the dates its vendor published, and where they " +
 			"come from. Name product IDs or models, quoting one with spaces, or pipe them in, one per line; a line " +
@@ -58,7 +60,10 @@ func lifecycleGetCommand() *Command {
 			"--strict makes both exit 1. eol.network is a community service; confirm a date in the vendor's notice, " +
 			"which the page at the record's source.url links to, before you rely on it.\n\n" +
 			"When the limit on requests to eol.network is reached, kb says so, waits and goes on. There is no " +
-			"--offline mode: the cache is the server's.",
+			"--offline mode: the cache is the server's.\n\n" +
+			"With --queries-jsonl, read kb-lifecycle-query records from stdin and emit one kb-lifecycle-answer per line, " +
+			"including duplicates and failures. IDs stay in the client. Software uses the separately enabled " +
+			"endoflife.date dataset; see docs/lifecycle.md for the schemas, matching limits and privacy contract.",
 		Run: runLifecycleGet,
 	}
 }
@@ -71,6 +76,9 @@ type lifecycleQuery struct {
 }
 
 func runLifecycleGet(c *Context) int {
+	if c.Flags.Bool("queries-jsonl") {
+		return runLifecycleStructured(c)
+	}
 	if len(c.Args) == 0 && c.Env.StdinTTY {
 		return c.Usage("no model: name one, or pipe them in, one per line")
 	}

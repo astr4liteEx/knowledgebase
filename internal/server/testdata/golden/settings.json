@@ -281,8 +281,21 @@
       "value": "false"
     },
     {
+      "default": "false",
+      "description": "Download and cache the endoflife.date dataset for software lookups; no individual queries are sent to that source.",
+      "editable": false,
+      "group": "lifecycle",
+      "key": "lifecycle.software_enabled",
+      "kind": "bool",
+      "restart": true,
+      "scope": "process",
+      "source": "default",
+      "title": "Software lifecycle lookups",
+      "value": "false"
+    },
+    {
       "default": "lifecycle-lookup/1.0",
-      "description": "How the server names itself to eol.network, which asks for a project name and a contact.",
+      "description": "How the server names itself to both lifecycle sources; eol.network asks for a project name and a contact.",
       "editable": false,
       "group": "lifecycle",
       "key": "lifecycle.user_agent",
@@ -312,6 +325,7 @@
     "data_dir": "@data",
     "github.client_id": "",
     "lifecycle.enabled": "false",
+    "lifecycle.software_enabled": "false",
     "lifecycle.user_agent": "lifecycle-lookup/1.0",
     "limits.request_body": "33554432",
     "listen": "127.0.0.1:0",

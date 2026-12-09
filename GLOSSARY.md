@@ -171,12 +171,20 @@ What the lifecycle source says about one hardware product: the dates its vendor 
 _Avoid_: EOL entry, finding, product (alone)
 
 **Lifecycle source**:
-eol.network, the community service kb-server asks for lifecycle records when an operator enables it. The vendor's own notice is the authority.
+eol.network for hardware or endoflife.date for software and operating systems, each independently enabled by the operator. The vendor's own notice is the authority.
 _Avoid_: vendor, provider (that is AI drafting's), feed
 
 **Lifecycle cache**:
-The answers kb-server has had from the lifecycle source, kept in its database and shared by every client. An answer is fresh for seven days. One past that age is served, marked stale, only when the source cannot be asked.
+The hardware answers and the complete software dataset kb-server has had from lifecycle sources, kept in its database and shared by every client. Data is fresh for seven days. Older data is served, marked stale, only when the source cannot be asked.
 _Avoid_: cache (alone: that is the client's)
+
+**Lifecycle query**:
+An opt-in `kb-lifecycle-query` record containing a local correlation ID and only a hardware model or software product identifier and installed version.
+_Avoid_: scan record, asset
+
+**Lifecycle answer**:
+A `kb-lifecycle-answer` record, correlated locally to one lifecycle query, with a matched, ambiguous, not-found or error outcome. It is reference data, not an entry.
+_Avoid_: support verdict, finding
 
 ## Client and operations
 

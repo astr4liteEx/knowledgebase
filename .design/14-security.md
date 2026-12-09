@@ -282,5 +282,6 @@ Mitigations:
 | MCP proposal decided without a person | Proposal mode needs `agent-assistance-v1` and `propose` to start, rechecks the capability per submission, and withdraws an unmarked change; token decisions, force and apply-when-ready are refused for marked changes. |
 | Stale or revoked access through `kb mcp` | No cache: each call is an API request the server authorizes; updates and removals carry the revision the client read. |
 | Client data sent to the lifecycle source | Off by default; only the query, the vendor and an operator-chosen User-Agent are sent; addresses, URLs and host names are refused, and `kb` refuses JSON records. Serial numbers and bare machine names cannot be recognised; the guide says so. |
+| Structured lifecycle queries | Only allowlisted identifiers reach kb-server; correlation IDs remain in kb. Software fetches the whole endoflife.date dataset, never individual inventory queries. Both sources are independently off by default. |
 | Wrong or hostile lifecycle data | Read into typed, bounded, printable members; dates parsed; redirects refused; similar products marked; the status follows the dates; each record links to its source. |
 | Knowledge-base content sent to the MCP client's model | Documented in the MCP guide; the operator chooses the client; results are bounded; read-only mode cannot write. |

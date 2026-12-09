@@ -140,6 +140,7 @@ not at the token.
 | GET | `/api/v1/live` | read, propose, review or admin | Live invalidations as Server-Sent Events; see [Live updates](#live-updates). |
 | POST | `/api/v1/lookup` | read | Batch key lookup for `kb match`. |
 | GET | `/api/v1/lifecycle` | read | One hardware product's lifecycle records; see [Lifecycle](#lifecycle). |
+| GET | `/api/v1/lifecycle/software` | read | One software identifier and version, without a local correlation ID. |
 
 `GET /entries` query parameters: `type`, `tag` (repeatable; OR), `all_tags`
 (repeatable; AND), `key` + `value`, `q` (FTS), `sort` (`type`, `title`,
@@ -214,6 +215,14 @@ POST /api/v1/lookup
 - The status is worked out from the dates at each read. See
   [ADR 0023](../docs/adr/0023-lifecycle-lookups-through-the-server.md) and
   [the guide](../docs/lifecycle.md).
+
+`GET /api/v1/lifecycle/software?product=tomcat&version=8.5.62` accepts
+exactly one `product` or `cpe`, plus `version`; extra or repeated parameters
+are refused. It returns the ID-free lookup fields of a
+`kb-lifecycle-answer`. This endpoint is independently enabled and advertises
+`lifecycle-software-v1`; disabled is 404, unavailable with no dataset is 503.
+The provider sees only the complete dataset request. See ADR 0024 and the
+guide for CPE/version matching, evidence and stale-cache semantics.
 
 ### Sync
 
@@ -428,6 +437,8 @@ directly:
 - `kb-log` (1)
 - `kb-server-info` (1)
 - `kb-lifecycle` (1)
+- `kb-lifecycle-query` and `kb-lifecycle-answer` (1) are CLI records; the
+  software API returns the ID-free answer fields.
 - `kb-sync` is a CLI record; the API response is `{cursor,more,types,keys,entries,deleted}`.
 
 See `schema/` (build step 02) for the JSON Schemas. Unknown members are

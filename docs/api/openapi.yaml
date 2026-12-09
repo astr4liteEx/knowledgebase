@@ -287,6 +287,23 @@ paths:
         "404": { description: Lifecycle lookups are not enabled on this server }
         "429": { description: The limit on requests to eol.network is reached and nothing is cached; see Retry-After }
         "503": { description: eol.network did not answer and nothing is cached; see Retry-After }
+  /api/v1/lifecycle/software:
+    get:
+      summary: Look up software lifecycle evidence
+      description: |
+        Available with the `lifecycle-software-v1` capability. Accepts exactly
+        one product or CPE and a version; no correlation ID or other metadata.
+        The server retrieves and validates the complete endoflife.date v1
+        dataset, not an individual inventory query. See docs/lifecycle.md.
+      parameters:
+        - { name: product, in: query, schema: { type: string }, description: Canonical endoflife.date product ID }
+        - { name: cpe, in: query, schema: { type: string }, description: CPE 2.2 URI or 2.3 formatted string }
+        - { name: version, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ID-free matched, ambiguous or not-found lookup with provenance }
+        "400": { description: Invalid identifier, conflicting version or unexpected parameter }
+        "404": { description: Software lifecycle lookups are not enabled }
+        "503": { description: The source is unavailable and no dataset is cached; see Retry-After }
   /api/v1/tokens:
     get:
       summary: List tokens

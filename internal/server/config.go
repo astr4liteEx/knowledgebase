@@ -116,11 +116,13 @@ type AIConfig struct {
 // key is optional, read only from the environment and never exposed through
 // settings.
 type LifecycleConfig struct {
-	Enabled   bool   `yaml:"enabled"`
-	UserAgent string `yaml:"user_agent"`
-	APIKey    string `yaml:"-"`
+	Enabled         bool   `yaml:"enabled"`
+	SoftwareEnabled bool   `yaml:"software_enabled"`
+	UserAgent       string `yaml:"user_agent"`
+	APIKey          string `yaml:"-"`
 	// BaseURL replaces the source's origin; only tests set it.
-	BaseURL string `yaml:"-"`
+	BaseURL         string `yaml:"-"`
+	SoftwareBaseURL string `yaml:"-"`
 }
 
 // Config is the process configuration. Application settings editable in the
@@ -239,6 +241,14 @@ func LoadConfig(path string) (Config, error) {
 		}
 		cfg.Lifecycle.Enabled = enabled
 		cfg.SetSource("lifecycle.enabled", settings.SourceEnv)
+	}
+	if value := os.Getenv("KB_LIFECYCLE_SOFTWARE_ENABLED"); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return cfg, fmt.Errorf("KB_LIFECYCLE_SOFTWARE_ENABLED: invalid boolean")
+		}
+		cfg.Lifecycle.SoftwareEnabled = enabled
+		cfg.SetSource("lifecycle.software_enabled", settings.SourceEnv)
 	}
 	if value := os.Getenv("KB_CHECKS_DISABLED"); value != "" {
 		disabled, err := strconv.ParseBool(value)
@@ -367,14 +377,14 @@ func (c Config) Validate() error {
 			return fmt.Errorf("AI drafting needs ai.model and KB_AI_OPENAI_API_KEY")
 		}
 	}
-	if c.Lifecycle.Enabled {
+	if c.Lifecycle.Enabled || c.Lifecycle.SoftwareEnabled {
 		// Both go in a request header.
 		if !regexp.MustCompile(`^[\x21-\x7e]([\x20-\x7e]{0,198}[\x21-\x7e])?$`).MatchString(c.Lifecycle.UserAgent) {
 			return fmt.Errorf("lifecycle.user_agent must be 1 to 200 printable ASCII characters")
 		}
-		if !regexp.MustCompile(`^[\x21-\x7e]{0,200}$`).MatchString(c.Lifecycle.APIKey) {
-			return fmt.Errorf("KB_LIFECYCLE_API_KEY is not an API key: it has spaces, control characters or more than 200 characters")
-		}
+	}
+	if c.Lifecycle.Enabled && !regexp.MustCompile(`^[\x21-\x7e]{0,200}$`).MatchString(c.Lifecycle.APIKey) {
+		return fmt.Errorf("KB_LIFECYCLE_API_KEY is not an API key: it has spaces, control characters or more than 200 characters")
 	}
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":
@@ -452,8 +462,11 @@ func (c Config) ProcessItems() []settings.Item {
 	lifecycleEnabled := item("lifecycle.enabled", "Lifecycle lookups", strconv.FormatBool(c.Lifecycle.Enabled), "false",
 		settings.KindBool, "Ask eol.network for hardware end-of-sale and end-of-support dates, and cache the answers. It receives the product IDs and models people ask for.")
 	lifecycleEnabled.Group = "lifecycle"
+	lifecycleSoftware := item("lifecycle.software_enabled", "Software lifecycle lookups", strconv.FormatBool(c.Lifecycle.SoftwareEnabled), "false",
+		settings.KindBool, "Download and cache the endoflife.date dataset for software lookups; no individual queries are sent to that source.")
+	lifecycleSoftware.Group = "lifecycle"
 	lifecycleUserAgent := item("lifecycle.user_agent", "Lifecycle user agent", c.Lifecycle.UserAgent, defaults.Lifecycle.UserAgent,
-		settings.KindString, "How the server names itself to eol.network, which asks for a project name and a contact.")
+		settings.KindString, "How the server names itself to both lifecycle sources; eol.network asks for a project name and a contact.")
 	lifecycleUserAgent.Group = "lifecycle"
 	return []settings.Item{
 		item("listen", "Listen address", c.Listen, defaults.Listen, settings.KindString, ""),
@@ -469,6 +482,7 @@ func (c Config) ProcessItems() []settings.Item {
 		aiEnabled,
 		aiModel,
 		lifecycleEnabled,
+		lifecycleSoftware,
 		lifecycleUserAgent,
 	}
 }

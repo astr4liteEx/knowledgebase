@@ -56,7 +56,8 @@ type Server struct {
 	assistLimiter *limiter
 	assistGate    chan struct{}
 	// lifecycle is nil unless the operator enabled lifecycle lookups.
-	lifecycle *lifecycle.Service
+	lifecycle         *lifecycle.Service
+	softwareLifecycle *lifecycle.SoftwareService
 }
 
 // New builds a server. The configuration must already be validated.
@@ -83,6 +84,11 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 	if cfg.Lifecycle.Enabled {
 		s.lifecycle = lifecycle.New(st, lifecycle.Options{
 			UserAgent: cfg.Lifecycle.UserAgent, APIKey: cfg.Lifecycle.APIKey, BaseURL: cfg.Lifecycle.BaseURL, Logger: logger,
+		})
+	}
+	if cfg.Lifecycle.SoftwareEnabled {
+		s.softwareLifecycle = lifecycle.NewSoftware(st, lifecycle.Options{
+			UserAgent: cfg.Lifecycle.UserAgent, BaseURL: cfg.Lifecycle.SoftwareBaseURL, Logger: logger,
 		})
 	}
 	s.renderer = render.New()
@@ -122,6 +128,9 @@ func (s *Server) WithClock(now func() time.Time) *Server {
 		s.backups.Now = now
 		if s.lifecycle != nil {
 			s.lifecycle.Now = now
+		}
+		if s.softwareLifecycle != nil {
+			s.softwareLifecycle.Now = now
 		}
 	}
 	return s
@@ -223,6 +232,7 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/api/v1/live", s.scopeAny([]string{store.ScopeRead, store.ScopePropose, store.ScopeReview, store.ScopeAdmin}, s.handleLive)},
 		{"POST", "/api/v1/lookup", s.scope(store.ScopeRead, s.handleLookup)},
 		{"GET", "/api/v1/lifecycle", s.scope(store.ScopeRead, s.handleLifecycle)},
+		{"GET", "/api/v1/lifecycle/software", s.scope(store.ScopeRead, s.handleSoftwareLifecycle)},
 
 		{"GET", "/api/v1/tokens", s.scope(store.ScopeAdmin, s.handleTokens)},
 		{"POST", "/api/v1/tokens", s.scope(store.ScopeAdmin, s.handleCreateToken)},

@@ -42,10 +42,11 @@ and static Linux client binaries.
 - **Optional drafting assistance.** An approved account can request an
   editable suggestion from an explicitly enabled provider; generation alone
   publishes nothing, and assisted changes require an account-session review.
-- **Hardware end-of-life dates.** `kb lifecycle get` says when a switch or
+- **Lifecycle evidence.** `kb lifecycle get` says when a switch or
   firewall stops being supported. The server, when its operator enables it,
   gets the dates from [eol.network](https://eol.network) and caches them for
-  the team.
+  the team. An independently enabled software dataset provides release
+  lifecycle evidence through structured, locally correlated queries.
 - **A local MCP server.** `kb mcp` lets an AI assistant search, read and
   render entries with your token, read-only by default. With
   `--enable-proposals` it can propose changes, which wait for a person's
@@ -213,6 +214,7 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `kb entry history <id\|slug>` | Lists an entry's revisions |
 | `kb type get`, `kb key get` | Prints type and key definitions |
 | `kb lifecycle get [--vendor <vendor>] [<model>...]` | Looks up when hardware products stop being sold and supported, from the server's cache or eol.network; see [`docs/lifecycle.md`](docs/lifecycle.md) |
+| `kb lifecycle get --queries-jsonl` | Answers structured hardware and software lifecycle queries, keeping correlation IDs local |
 | `kb log [--since 7d]` | Prints the changelog of applied changes |
 | `kb status` | Shows the server's health, the cache cursor and age, and pending changes |
 | `kb cache verify` / `kb cache clear` | Checks and empties the cache; never drops pending changes quietly |
@@ -353,6 +355,7 @@ backup:
   after: ""
 lifecycle:
   enabled: false
+  software_enabled: false
   user_agent: lifecycle-lookup/1.0
 ```
 
@@ -371,7 +374,8 @@ lifecycle:
 | `KB_AI_MODEL` | Operator-selected OpenAI model |
 | `KB_AI_OPENAI_API_KEY` | Provider credential, environment only |
 | `KB_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network |
-| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to eol.network |
+| `KB_LIFECYCLE_SOFTWARE_ENABLED` | Independently enable the endoflife.date software dataset |
+| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to lifecycle sources |
 | `KB_LIFECYCLE_API_KEY` | Optional eol.network key, environment only |
 
 Application settings (backup schedule, check defaults) live in the database

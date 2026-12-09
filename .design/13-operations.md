@@ -35,6 +35,7 @@ backup:
   after: ""          # optional command; receives the backup path
 lifecycle:
   enabled: false     # true asks eol.network for hardware lifecycles
+  software_enabled: false # true fetches endoflife.date's complete dataset
   user_agent: lifecycle-lookup/1.0
 ```
 
@@ -81,7 +82,8 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 | `KB_AI_MODEL` | Operator-selected OpenAI model. |
 | `KB_AI_OPENAI_API_KEY` | Provider credential; environment only, not shown in settings. |
 | `KB_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network; off by default. |
-| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to eol.network. |
+| `KB_LIFECYCLE_SOFTWARE_ENABLED` | Independently enable the endoflife.date software dataset; off by default. |
+| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to the lifecycle sources. |
 | `KB_LIFECYCLE_API_KEY` | Optional eol.network key; environment only, not shown in settings. |
 | `THEMIS_BACKENDS` | Backend directory for the bundled themis, passed to its checks through `env_from`. |
 
@@ -100,6 +102,11 @@ most 10 requests a minute, or 60 with a key, one at a time, and waits as the
 source asks. Its cache is the `lifecycle_answers` table: at most 5,000 answers,
 in backups but never in sync or exports. See
 [the guide](../docs/lifecycle.md) and ADR 0023.
+
+Software lookups need outbound HTTPS to `endoflife.date`; only the complete
+dataset is fetched, with no inventory query. Its validated dataset is kept in
+the `lifecycle_dataset` table, including in backups but not sync or exports.
+See the guide and ADR 0024.
 
 ### First run
 

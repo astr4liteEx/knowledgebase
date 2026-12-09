@@ -43,6 +43,7 @@ func TestFTSMigrationAndVacuum(t *testing.T) {
 				"DROP TABLE entry_search_ids",
 				"DROP TABLE definition_tombstones",
 				"DROP TABLE lifecycle_answers",
+				"DROP TABLE lifecycle_dataset",
 				"DELETE FROM meta WHERE key = 'fts_rebuild_required'",
 				"DELETE FROM entries_fts",
 			} {

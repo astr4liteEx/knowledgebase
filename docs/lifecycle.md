@@ -1,6 +1,6 @@
-# Hardware lifecycle lookups
+# Lifecycle lookups
 
-`kb lifecycle get` says when a hardware product stops being sold and
+In its plain-model mode, `kb lifecycle get` says when a hardware product stops being sold and
 supported. `kb-server` gets the dates from
 [eol.network](https://eol.network), a free community service that compiles
 vendors' public notices, and caches every answer for the whole team.
@@ -145,3 +145,161 @@ the last day to extend a support contract.
 If you use a date in a report, cite the vendor's notice. eol.network asks to be
 credited too; the record's `source.url` is enough. Send it corrections at
 [eol.network/contribute](https://eol.network/contribute).
+
+## Structured hardware and software queries
+
+Use `--queries-jsonl` for inventory integration. This is a separate input
+mode; the plain-model behavior and `kb-lifecycle` schema above do not change.
+Its schemas are
+[`kb-lifecycle-query`](../schema/kb-lifecycle-query.schema.json) and
+[`kb-lifecycle-answer`](../schema/kb-lifecycle-answer.schema.json), both
+`schema_version: 1`. `kb version --json` lists their supported versions;
+`kb lifecycle get --describe` describes the command. Unknown kinds, schema
+versions, fields and duplicate fields are rejected.
+
+Software lookups use [endoflife.date's API v1](https://endoflife.date/docs/api/v1/),
+independently of the hardware source. Both sources default to off. To enable
+software without enabling hardware, set the following server process setting
+and restart:
+
+```yaml
+lifecycle:
+  software_enabled: true
+  user_agent: "Example inventory (+https://ops.example.test/contact)"
+```
+
+Or set `KB_LIFECYCLE_SOFTWARE_ENABLED=1`; compose passes it from `.env`.
+The existing `lifecycle.enabled` / `KB_LIFECYCLE_ENABLED` controls hardware.
+Both use `lifecycle.user_agent` / `KB_LIFECYCLE_USER_AGENT`; the optional
+`KB_LIFECYCLE_API_KEY` is sent only to eol.network. `kb server info` advertises
+`lifecycle` for hardware and `lifecycle-software-v1` for software, independently.
+Each endpoint requires `read` scope.
+
+For example, with both sources enabled:
+
+```sh
+cat <<'JSONL' | kb lifecycle get --queries-jsonl > answers.jsonl
+{"kind":"kb-lifecycle-query","schema_version":1,"id":"q1","type":"software","cpe":"cpe:/a:apache:tomcat","version":"8.5.62"}
+{"kind":"kb-lifecycle-query","schema_version":1,"id":"q2","type":"software","product":"tomcat","version":"8.5.62"}
+{"kind":"kb-lifecycle-query","schema_version":1,"id":"q3","type":"hardware","model":"WS-C2960X-48FPD-L"}
+JSONL
+```
+
+The caller supplies an opaque, nonempty string `id` of up to 256 Unicode characters.
+Each nonblank input line produces one answer with the same ID, even if two
+queries are identical or one fails. kb writes JSON Lines even to a terminal.
+Malformed JSON, a missing or invalid ID, a duplicate ID field in one object, or
+an oversized line has no reliably recoverable ID: its error answer has
+`"id":null`. Other invalid records with an unambiguous ID retain it. Lines up
+to 16 MiB are accepted; longer lines are drained, reported and followed by
+the remaining queries. Duplicate IDs across separate queries are allowed, but
+unique IDs make correlation unambiguous.
+
+A software query requires exactly one canonical endoflife.date `product`
+identifier (not an alias) or `cpe`, and a separate literal `version`. Product
+IDs use lower-case letters, digits and hyphens. Versions are at most 100 ASCII
+letters, digits or `._+-` and start with a letter or digit. CPEs support common
+unescaped CPE 2.2 URI and CPE 2.3 formatted-string forms with a specific part,
+vendor and product. Escaped/percent-encoded components and wildcards in these
+components are not supported. An embedded literal version must equal the
+separate version, ignoring case, or the query is an input error. Additional
+CPE qualifiers such as edition, update or language are not discarded: because
+the source's product mapping cannot establish them, a known product with such
+qualifiers is `ambiguous`.
+
+As a privacy precaution, software versions and CPE components that look like
+an IP/MAC address, URL, email or host name are rejected as well. This can
+also reject a legitimate version that resembles an IPv4 address; a caller
+must not substitute an asset identifier to work around the check.
+
+An answer's `outcome` is:
+
+| Outcome | Meaning |
+| --- | --- |
+| `matched` | One sufficiently specific product and, for software, one release matched. |
+| `ambiguous` | More than one plausible product/release, an overly broad version, an unverified CPE qualifier, or a hardware `similar` result. `candidates` are possibilities, **not** dates asserted for the asset. |
+| `not-found` | No applicable product or release was found in the dataset. It does not imply support. |
+| `error` | Invalid input, a disabled/unreachable server or an unavailable source. It does not imply support. |
+
+Hardware answers use `match.product: "exact-model"` and put the unchanged
+`kb-lifecycle` record in `hardware`. Similar records and multiple exact
+records appear only under `candidates[].hardware`; those records may contain
+their own dates and status, which describe the candidates, not the query.
+
+For software, `match.product` is `exact-product` or `exact-cpe`; the latter
+means a single source product explicitly names the same CPE part, vendor and
+product. `match.release` is `exact-cycle`, `exact-latest`, or `cycle-prefix`.
+The prefix is delimited by a dot, so `8.5.62` can match cycle `8.5` but `8.50`
+cannot. A version that is a prefix of one or more cycle names is too broad
+and is ambiguous. All plausible cycles and products are considered, rather
+than silently picking the longest prefix, one edition, or one vendor.
+Candidates have product IDs/names and, where applicable, release IDs/labels,
+but no software dates.
+
+A matched software answer has `product.id`, `product.name`, `release.id`,
+`release.label`, `release.supplied_version`, `release.evidence`, `labels`
+and `source`. For example, these dates are **invented fixture values**, not
+an authoritative lifecycle statement:
+
+```json
+{"kind":"kb-lifecycle-answer","schema_version":1,"id":"q1","outcome":"matched","match":{"product":"exact-cpe","release":"cycle-prefix"},"product":{"id":"tomcat","name":"Apache Tomcat"},"release":{"id":"8.5","label":"8.5","supplied_version":"8.5.62","evidence":{"releaseDate":"2016-01-01","isLts":false,"ltsFrom":null,"isEol":true,"eolFrom":"2024-03-31","isEoes":null,"eoesFrom":null,"isMaintained":false,"latest":{"name":"8.5.100","date":"2024-03-19","link":null}}},"labels":{"eoas":null,"eol":"Security Support","eoes":"Extended Security Updates","discontinued":null},"source":{"name":"endoflife.date","url":"https://endoflife.date/tomcat","generated_at":"2026-12-01T00:00:00Z","fetched_at":"2026-12-08T12:00:00Z","stale":false}}
+```
+
+`evidence` retains the API v1 names `releaseDate`, `isLts`, `ltsFrom`,
+`isEoas`, `eoasFrom`, `isEol`, `eolFrom`, `isDiscontinued`,
+`discontinuedFrom`, `isEoes`, `eoesFrom`, `isMaintained` and `latest`
+when the source supplies them. `latest` contains `name`, `date` and `link`,
+or is null; an empty name means no latest version is known. The `labels`
+object gives the source's product-specific meanings for `eoas`, `eol`,
+`eoes` and `discontinued`: a generic `eolFrom` is **not** automatically
+security support. A field absent from the source stays absent; JSON null,
+false and a date remain distinct. Booleans describe the source's state when
+it generated the dataset; they do not automatically change as time passes
+and do not establish historical state. There is no `--as-of` mode.
+
+The source is reference material, not a support or vulnerability verdict.
+Confirm dates and editions in the vendor's notice. A newer upstream version
+does not prove a distribution package is vulnerable or unpatched: vendors
+can backport fixes. Do not infer support from a missing record, cycle, date,
+or a failed source.
+
+### Structured exits, privacy and cache
+
+Problems are emitted on stdout after answers and on stderr. `not-found`,
+`ambiguous` and stale data warn and exit 0, or 1 with `--strict`. Invalid
+inputs exit 1. An unavailable backend, disabled endpoint, unreachable server
+or `--offline` exits 3; if a batch has both backend and input failures, 3 wins.
+Other queries are still processed and their answers preserved. Conflicting
+flags or positional models with `--queries-jsonl` are usage errors (2).
+Broken-pipe handling follows the rest of kb.
+
+The CLI validates an allowlist before each request. Query IDs are used only
+in the local answer: they are not sent to kb-server or a provider, used in
+a cache key, or logged. No hostnames, addresses, scan paths, plugin output or
+other extra fields are forwarded. For a hardware lookup, the CLI sends the
+model to kb-server and, on a cache miss or refresh, the server sends the model
+to eol.network; the hardware validation and its limitations described above
+still apply. In particular it cannot reliably distinguish a serial number,
+asset tag or bare machine name from a model. Callers must choose the correct
+product-model field.
+
+For software, the CLI sends only the product ID or CPE and version to
+kb-server. The server fetches exactly
+`https://endoflife.date/api/v1/products/full`, with its User-Agent, on the
+first software lookup and after seven days. No product, version, query ID or
+other inventory data is sent to endoflife.date, although it sees the server's
+network address and User-Agent. There is no HTML scraping and no software
+request to eol.network.
+
+kb-server validates the dataset's v1 major version, envelope, identifiers,
+release fields and dates before atomically replacing the working cache. One
+refresh runs at a time, is limited to 32 MiB and 25 seconds, does not follow
+redirects and backs off after failure or as `Retry-After` requests. When a
+refresh fails, the prior dataset continues to answer with `source.stale:
+true`; with no usable dataset, the answer is `error`, not `not-found`.
+`source.generated_at` is the dataset's own generation time and
+`source.fetched_at` is when kb-server fetched it. The complete dataset and
+fetch time live in the server SQLite database and its backups, not the
+client cache, sync or export. Software queries themselves are not cached
+individually. Hardware cache entries still contain the model and, if supplied
+in plain mode, vendor. Neither cache contains query IDs.

@@ -122,6 +122,50 @@ func goldenRecords() []Record {
 			},
 			FetchedAt: fixtureTime, Stale: true,
 		},
+		LifecycleQuery{
+			Kind: KindLifecycleQuery, SchemaVersion: SchemaVersion,
+			ID: "q1", Type: "software", Product: "example-app", Version: "8.5.62",
+		},
+		LifecycleAnswer{
+			Kind: KindLifecycleAnswer, SchemaVersion: SchemaVersion, ID: ptrString("q1"),
+			LifecycleLookup: LifecycleLookup{
+				Outcome: "matched", Match: map[string]string{"product": "exact-product", "release": "cycle-prefix"},
+				Product: &LifecycleProduct{ID: "example-app", Name: "Example App"},
+				Release: &LifecycleRelease{ID: "8.5", Label: "8.5", SuppliedVersion: "8.5.62", Evidence: map[string]json.RawMessage{
+					"releaseDate": json.RawMessage(`"2020-01-01"`), "isLts": json.RawMessage(`false`), "ltsFrom": json.RawMessage(`null`),
+					"isEol": json.RawMessage(`true`), "eolFrom": json.RawMessage(`"2024-03-31"`),
+					"isMaintained": json.RawMessage(`false`), "latest": json.RawMessage(`null`),
+				}},
+				Labels: map[string]json.RawMessage{"eol": json.RawMessage(`"Security Support"`)},
+				Source: &LifecycleProvenance{Name: "endoflife.date", URL: "https://endoflife.date/example-app", GeneratedAt: fixtureTime, FetchedAt: fixtureTime},
+			},
+		},
+	}
+}
+
+func ptrString(s string) *string { return &s }
+
+func TestLifecycleQuerySchema(t *testing.T) {
+	schema := loadSchemas(t)[KindLifecycleQuery]
+	for _, tc := range []struct {
+		input string
+		valid bool
+	}{
+		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"hardware","model":"SW-100"}`, true},
+		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"software","cpe":"cpe:/a:apache:tomcat","version":"8.5.62"}`, true},
+		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"software","product":"tomcat","version":"8.5"}`, true},
+		{`{"kind":"kb-lifecycle-query","schema_version":2,"id":"q","type":"hardware","model":"SW-100"}`, false},
+		{`{"kind":"other","schema_version":1,"id":"q","type":"hardware","model":"SW-100"}`, false},
+		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"hardware","model":"SW-100","host":"example.test"}`, false},
+		{`{"kind":"kb-lifecycle-query","schema_version":1,"id":"q","type":"software","product":"tomcat","cpe":"cpe:/a:apache:tomcat","version":"8.5"}`, false},
+	} {
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(tc.input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := schema.Validate(doc); (err == nil) != tc.valid {
+			t.Errorf("valid=%t, got %v for %s", tc.valid, err, tc.input)
+		}
 	}
 }
 

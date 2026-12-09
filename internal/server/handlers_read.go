@@ -41,6 +41,9 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	if s.lifecycle != nil {
 		capabilities = append(capabilities, "lifecycle")
 	}
+	if s.softwareLifecycle != nil {
+		capabilities = append(capabilities, "lifecycle-software-v1")
+	}
 	writeJSON(w, http.StatusOK, domain.ServerInfo{
 		Kind: domain.KindServerInfo, SchemaVersion: domain.SchemaVersion,
 		Name: "kb", Version: version.Get(), API: 1, Cursor: cursor,

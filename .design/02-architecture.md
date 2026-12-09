@@ -57,7 +57,8 @@ A single static Go binary serving:
 - the change service (validation, diffing, approval, application, audit);
 - the check worker (staged external programs, builtin checks, timeouts);
 - the backup scheduler and export/import;
-- optional hardware lifecycle lookups, cached from eol.network (ADR 0023);
+- optional lifecycle lookups, cached from eol.network for hardware and from
+  endoflife.date for software (ADRs 0023–0024);
 - embedded migrations and static assets.
 
 It is a single process and a single writer. SQLite WAL allows concurrent
@@ -78,6 +79,7 @@ choose or alter them.
 | Admin ↔ server | HTML over `/admin`; session cookie and CSRF token; same service layer as the API. |
 | Server ↔ checker | A staged temporary directory and argv; rpt `problem` records on stdout; exit codes 0/1/3. |
 | Server ↔ lifecycle source | Off unless enabled. HTTPS GETs to eol.network carrying a product ID or model; bounded, rate-limited and cached; its answers are untrusted data. |
+| Server ↔ software lifecycle source | Independently off by default. Bounded HTTPS GET of the complete endoflife.date dataset; no inventory query or correlation ID goes to the source. |
 | Server ↔ SQLite | One writer; embedded migrations; no second process. `serve` holds the data directory lock; offline writers (`init`, `seed`, `restore`, `import`, `token create` and `token revoke`) take it and refuse beside a server; read-only commands open the database read-only. |
 | KB ↔ other tools | JSON Lines records; rpt `problem`; exit codes; `--describe`; rendered Markdown/text where a renderer is the point. |
 | KB ↔ backup | SQLite `VACUUM INTO` snapshots and JSONL export; no live restore. |
@@ -93,7 +95,7 @@ There are two related but distinct shapes:
    `kb-key`, `kb-change`, `kb-revision`, `kb-log`, `kb-status`, `kb-sync`,
    `kb-server-info`, `kb-config` (one client setting, from `kb config`),
    `kb-cache` (the client cache, from `kb cache verify` and `clear`),
-   `kb-lifecycle` (from `kb lifecycle get`), plus
+   `kb-lifecycle` and `kb-lifecycle-answer` (from `kb lifecycle get`), plus
    rpt's `problem`, `command` and `version` and, through emits, kinds owned
    by other tools such as `finding`.
 
@@ -146,6 +148,11 @@ schema-published.
    similar, stores the answer and returns it.
 5. If the source cannot be asked, it returns an older answer marked stale, or
    429 or 503 with `Retry-After`.
+
+Structured lifecycle queries retain their opaque IDs in kb. For software, the
+server validates and caches one complete endoflife.date dataset, matches
+identifiers and releases locally, and returns evidence or ambiguity; it never
+sends individual software queries to the provider (ADR 0024).
 
 ### Propose
 

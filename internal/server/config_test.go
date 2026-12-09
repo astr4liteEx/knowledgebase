@@ -271,7 +271,7 @@ func TestChecksDisabledFromEnv(t *testing.T) {
 }
 
 func TestLifecycleConfiguration(t *testing.T) {
-	for _, name := range []string{"KB_LIFECYCLE_ENABLED", "KB_LIFECYCLE_USER_AGENT", "KB_LIFECYCLE_API_KEY"} {
+	for _, name := range []string{"KB_LIFECYCLE_ENABLED", "KB_LIFECYCLE_SOFTWARE_ENABLED", "KB_LIFECYCLE_USER_AGENT", "KB_LIFECYCLE_API_KEY"} {
 		t.Setenv(name, "")
 	}
 	path := filepath.Join(t.TempDir(), "config.yaml")
@@ -282,7 +282,7 @@ func TestLifecycleConfiguration(t *testing.T) {
 		}
 	}
 	write("")
-	if cfg, err := LoadConfig(path); err != nil || cfg.Lifecycle.Enabled {
+	if cfg, err := LoadConfig(path); err != nil || cfg.Lifecycle.Enabled || cfg.Lifecycle.SoftwareEnabled {
 		t.Fatalf("lifecycle lookups are on without being asked for: %v", err)
 	}
 	// Enabling is enough: no key is needed.
@@ -307,10 +307,16 @@ func TestLifecycleConfiguration(t *testing.T) {
 		t.Fatalf("the environment did not disable lifecycle lookups: %v", err)
 	}
 	t.Setenv("KB_LIFECYCLE_ENABLED", "")
+	t.Setenv("KB_LIFECYCLE_SOFTWARE_ENABLED", "true")
+	if cfg, err := LoadConfig(path); err != nil || !cfg.Lifecycle.SoftwareEnabled || cfg.Source("lifecycle.software_enabled") != "env" {
+		t.Fatalf("could not enable software lifecycle independently: %v", err)
+	}
+	t.Setenv("KB_LIFECYCLE_SOFTWARE_ENABLED", "")
 	for name, value := range map[string]string{
-		"KB_LIFECYCLE_ENABLED":    "perhaps",
-		"KB_LIFECYCLE_USER_AGENT": "two\nlines",
-		"KB_LIFECYCLE_API_KEY":    "fake-lifecycle-credential with a space",
+		"KB_LIFECYCLE_ENABLED":          "perhaps",
+		"KB_LIFECYCLE_SOFTWARE_ENABLED": "perhaps",
+		"KB_LIFECYCLE_USER_AGENT":       "two\nlines",
+		"KB_LIFECYCLE_API_KEY":          "fake-lifecycle-credential with a space",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, value)

@@ -59,3 +59,36 @@ func (s *Server) handleLifecycle(w http.ResponseWriter, r *http.Request) {
 		FetchedAt: answer.FetchedAt.UTC().Format(time.RFC3339), Stale: answer.Stale,
 	})
 }
+
+// handleSoftwareLifecycle accepts only identifiers, never a pipeline ID or
+// arbitrary input records. The source receives no individual lookup at all.
+func (s *Server) handleSoftwareLifecycle(w http.ResponseWriter, r *http.Request) {
+	if s.softwareLifecycle == nil {
+		writeError(w, r, http.StatusNotFound, api.CodeExists, "software lifecycle lookups are not enabled on this server", nil)
+		return
+	}
+	params := r.URL.Query()
+	for key, values := range params {
+		if (key != "product" && key != "cpe" && key != "version") || len(values) != 1 {
+			s.inputError(w, r, errors.New("only product, cpe and version parameters are allowed, at most once"))
+			return
+		}
+	}
+	query, err := lifecycle.ParseSoftwareQuery(params.Get("product"), params.Get("cpe"), params.Get("version"))
+	if err != nil {
+		s.inputError(w, r, err)
+		return
+	}
+	answer, err := s.softwareLifecycle.Lookup(r.Context(), query)
+	var unavailable *lifecycle.UnavailableError
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, answer)
+	case errors.As(err, &unavailable):
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(unavailable.RetryAfter.Seconds())))))
+		writeError(w, r, http.StatusServiceUnavailable, api.CodeUnavailable, unavailable.Message, nil)
+	case errors.Is(err, context.Canceled):
+	default:
+		s.writeStoreError(w, r, err)
+	}
+}

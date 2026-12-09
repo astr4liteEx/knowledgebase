@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/kb/schema/kb-lifecycle-answer.schema.json",
+  "title": "kb structured lifecycle answer",
+  "description": "One outcome per input query. An ambiguous candidate is not evidence about the queried asset.",
+  "type": "object",
+  "properties": {
+    "kind": { "const": "kb-lifecycle-answer" },
+    "schema_version": { "const": 1 },
+    "id": {
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 256 },
+        { "type": "null", "description": "Only when an invalid input has no recoverable unique ID." }
+      ]
+    },
+    "outcome": { "enum": ["matched", "ambiguous", "not-found", "error"] },
+    "match": {
+      "type": "object",
+      "properties": {
+        "product": { "enum": ["exact-model", "exact-product", "exact-cpe"] },
+        "release": { "enum": ["exact-cycle", "exact-latest", "cycle-prefix"] }
+      },
+      "required": ["product"],
+      "additionalProperties": false
+    },
+    "product": { "$ref": "#/$defs/product" },
+    "release": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "supplied_version": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "object",
+          "description": "Original endoflife.date v1 members. Absent, null and false are distinct.",
+          "properties": {
+            "releaseDate": { "$ref": "#/$defs/dateOrNull" },
+            "isLts": { "$ref": "#/$defs/boolOrNull" },
+            "ltsFrom": { "$ref": "#/$defs/dateOrNull" },
+            "isEoas": { "$ref": "#/$defs/boolOrNull" },
+            "eoasFrom": { "$ref": "#/$defs/dateOrNull" },
+            "isEol": { "$ref": "#/$defs/boolOrNull" },
+            "eolFrom": { "$ref": "#/$defs/dateOrNull" },
+            "isDiscontinued": { "$ref": "#/$defs/boolOrNull" },
+            "discontinuedFrom": { "$ref": "#/$defs/dateOrNull" },
+            "isEoes": { "$ref": "#/$defs/boolOrNull" },
+            "eoesFrom": { "$ref": "#/$defs/dateOrNull" },
+            "isMaintained": { "$ref": "#/$defs/boolOrNull" },
+            "latest": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "description": "Empty when the source has no known latest version." },
+                    "date": { "$ref": "#/$defs/dateOrNull" },
+                    "link": { "type": ["string", "null"] }
+                  },
+                  "required": ["name", "date", "link"]
+                }
+              ]
+            }
+          },
+          "required": ["releaseDate", "isLts", "ltsFrom", "isEol", "eolFrom", "isMaintained", "latest"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["id", "label", "supplied_version", "evidence"],
+      "additionalProperties": false
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] },
+      "description": "Source labels for eoas, eol, eoes and discontinued phases."
+    },
+    "hardware": { "$ref": "kb-lifecycle.schema.json" },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "product": { "$ref": "#/$defs/product" },
+          "release": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "hardware": { "$ref": "kb-lifecycle.schema.json" }
+        },
+        "additionalProperties": false,
+        "anyOf": [{ "required": ["product"] }, { "required": ["hardware"] }]
+      }
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "name": { "enum": ["eol.network", "endoflife.date"] },
+        "url": { "type": "string", "format": "uri" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "fetched_at": { "type": "string", "format": "date-time" },
+        "stale": { "type": "boolean" }
+      },
+      "required": ["name", "fetched_at", "stale"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["kind", "schema_version", "id", "outcome"],
+  "allOf": [
+    {
+      "if": { "properties": { "outcome": { "const": "matched" } } },
+      "then": {
+        "required": ["match", "source"],
+        "oneOf": [
+          { "required": ["hardware"] },
+          { "required": ["product", "release", "labels"] }
+        ]
+      }
+    },
+    {
+      "if": { "properties": { "outcome": { "const": "ambiguous" } } },
+      "then": { "required": ["candidates", "source"], "not": { "anyOf": [{ "required": ["release"] }, { "required": ["hardware"] }] } }
+    }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "product": {
+      "type": "object",
+      "properties": { "id": { "type": "string", "minLength": 1 }, "name": { "type": "string", "minLength": 1 } },
+      "required": ["id", "name"],
+      "additionalProperties": false
+    },
+    "dateOrNull": { "oneOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+    "boolOrNull": { "type": ["boolean", "null"] }
+  }
+}

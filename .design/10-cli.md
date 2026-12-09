@@ -313,6 +313,7 @@ edit in the client: types and keys are admin configuration.
 
 ```text
 kb lifecycle get [--vendor <vendor>] [<model>...]
+kb lifecycle get --queries-jsonl
 ```
 
 Looks up when hardware products stop being sold and supported
@@ -338,6 +339,11 @@ guide is [`docs/lifecycle.md`](../docs/lifecycle.md)).
   records it has, saying how many models it got through.
 - The cache is the server's. `--offline` exits 3 and the client cache is not
   touched. A server that does not offer lookups is exit 3.
+- In opt-in structured mode, stdin carries `kb-lifecycle-query` and stdout
+  carries one `kb-lifecycle-answer` per query even on a terminal, plus standard
+  problems. IDs never leave kb; invalid input and backend failures do not
+  prevent later answers. See ADR 0024 and the guide for the schemas, ambiguity,
+  partial-failure exit codes and privacy boundaries.
 
 ### `kb change`
 
