@@ -197,27 +197,33 @@ echo "== client/server end-to-end"
 KB_BIN="$tmp/kb" KB_SERVER_BIN="$tmp/kb-server" scripts/e2e.sh
 
 echo "== release snapshot"
-scripts/release.sh --snapshot >/dev/null
+# A fresh output directory: release.sh refuses to replace existing archives.
+scripts/release.sh --snapshot --output "$tmp/dist" >/dev/null
 for arch in amd64 arm64; do
-	archive="dist/kb_snapshot_linux_${arch}.tar.gz"
+	archive="$tmp/dist/kb_snapshot_linux_${arch}.tar.gz"
 	[ -f "$archive" ] || { echo "release: $archive is missing" >&2; exit 1; }
-	tar -tzf "$archive" | grep -x "kb_snapshot_linux_${arch}/bin/kb" >/dev/null || {
-		echo "release: $archive lacks bin/kb" >&2
-		exit 1
-	}
-	tar -tzf "$archive" | grep -x "kb_snapshot_linux_${arch}/integrations/rpt-tui/kb.yaml" >/dev/null || {
-		echo "release: $archive lacks the rpt-tui chains" >&2
-		exit 1
-	}
+	name="kb_snapshot_linux_${arch}"
+	tar -tzf "$archive" >"$tmp/contents-$arch"
+	for entry in bin/kb bin/kb-server bin/kb-stats schema/kb-entry.schema.json \
+		seed/checks.yaml integrations/rpt-tui/kb.yaml compose.yaml config.yaml \
+		.env.example install.sh .chainkit/package.sh README.md LICENSE SHA256SUMS; do
+		grep -Fx "$name/$entry" "$tmp/contents-$arch" >/dev/null || {
+			echo "release: $archive lacks $entry" >&2
+			exit 1
+		}
+	done
+	# The inner checksums cover the three shipped executables.
+	tar -xzf "$archive" -C "$tmp/release" "$name/SHA256SUMS" || exit 1
+	(cd "$tmp/release/$name" && sha256sum --check SHA256SUMS >/dev/null)
 done
-(cd dist && sha256sum --check SHA256SUMS >/dev/null)
+(cd "$tmp/dist" && sha256sum --check SHA256SUMS >/dev/null)
 
 echo "== selective release installation"
 host_arch=$(go env GOARCH)
 case $host_arch in
 amd64 | arm64)
 	mkdir -p "$tmp/release" "$tmp/install-home"
-	tar -xzf "dist/kb_snapshot_linux_${host_arch}.tar.gz" -C "$tmp/release"
+	tar -xzf "$tmp/dist/kb_snapshot_linux_${host_arch}.tar.gz" -C "$tmp/release"
 	installer="$tmp/release/kb_snapshot_linux_${host_arch}/install.sh"
 	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
 		bash "$installer" --prefix "$tmp/client" --client-only --rpt-tui
@@ -231,6 +237,18 @@ amd64 | arm64)
 	if [ ! -x "$tmp/server/bin/kb-server" ] || [ -e "$tmp/server/bin/kb" ] ||
 		[ -e "$tmp/server/bin/kb-stats" ]; then
 		echo "release: server-only install did not install only the server" >&2
+		exit 1
+	fi
+	# The source installer keeps the same selection without an archive.
+	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
+		bash scripts/install.sh --prefix "$tmp/source-client" --client-only
+	if [ ! -x "$tmp/source-client/bin/kb" ] || [ ! -x "$tmp/source-client/bin/kb-stats" ] ||
+		[ -e "$tmp/source-client/bin/kb-server" ]; then
+		echo "release: source client-only install did not install only the client" >&2
+		exit 1
+	fi
+	if [ -d "$tmp/source-client/share/kb" ]; then
+		echo "release: source install installed archive reference assets" >&2
 		exit 1
 	fi
 	;;
