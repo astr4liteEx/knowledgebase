@@ -58,28 +58,30 @@ func NewReader(r io.Reader) *Reader { return &Reader{r: bufio.NewReaderSize(r, 6
 // returned as a *LineError; call NextRaw again to continue. On a read error,
 // the returned Line's Number identifies the line being read.
 func (r *Reader) NextRaw() (Line, error) {
-	for !r.done {
-		raw, tooLong, err := r.readLine()
-		if err != nil && !errors.Is(err, io.EOF) {
-			r.done = true
-			return Line{Number: r.line + 1}, err
-		}
-		if errors.Is(err, io.EOF) {
-			r.done = true
-			if len(raw) == 0 && !tooLong {
-				break
-			}
-		}
-		r.line++
-		raw = bytes.TrimSuffix(raw, []byte("\n"))
-		raw = bytes.TrimSuffix(raw, []byte("\r"))
-		if tooLong || len(raw) > MaxLine {
-			r.failed = true
-			return Line{}, &LineError{Line: r.line, Err: ErrTooLong}
-		}
-		return Line{Number: r.line, Raw: raw}, nil
+	if r.done {
+		return Line{}, io.EOF
 	}
-	return Line{}, io.EOF
+	raw, tooLong, err := r.readLine()
+	if err != nil && !errors.Is(err, io.EOF) {
+		r.done = true
+		return Line{Number: r.line + 1}, err
+	}
+	if errors.Is(err, io.EOF) {
+		r.done = true
+		if len(raw) == 0 && !tooLong {
+			return Line{}, io.EOF
+		}
+	}
+	r.line++
+	if bytes.HasSuffix(raw, []byte("\n")) {
+		raw = raw[:len(raw)-1]
+		raw = bytes.TrimSuffix(raw, []byte("\r"))
+	}
+	if tooLong || len(raw) > MaxLine {
+		r.failed = true
+		return Line{}, &LineError{Line: r.line, Err: ErrTooLong}
+	}
+	return Line{Number: r.line, Raw: raw}, nil
 }
 
 // Next returns the next JSON object, skipping blank lines. It returns io.EOF

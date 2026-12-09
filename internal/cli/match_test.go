@@ -391,6 +391,17 @@ func TestMatchReadErrorPreservesPreviousProblems(t *testing.T) {
 	}
 }
 
+func TestMatchProblemWithoutFinalNewline(t *testing.T) {
+	k := newKBServer(t)
+	te := k.clientEnv(t)
+	problem := `{"kind":"problem","rule":"scan","level":"error","message":"truncated"} ` + "\r"
+	te.stdin = strings.NewReader(problem)
+	r := te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
+	if r.code != ExitOK || r.stdout != problem+"\n" || r.stderr != "" {
+		t.Fatalf("final problem lost bytes: code=%d stdout=%q stderr=%q", r.code, r.stdout, r.stderr)
+	}
+}
+
 func TestMatchRetainsOnlyNeededInputFields(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

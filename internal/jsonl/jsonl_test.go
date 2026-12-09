@@ -94,6 +94,15 @@ func TestReaderExactLineLimit(t *testing.T) {
 	}
 }
 
+func TestReaderPreservesCarriageReturnWithoutLineFeed(t *testing.T) {
+	raw := "{\"kind\":\"problem\"} \r"
+	r := NewReader(strings.NewReader(raw))
+	line, err := r.Next()
+	if err != nil || string(line.Raw) != raw {
+		t.Fatalf("raw line = %q, error %v; want %q", line.Raw, err, raw)
+	}
+}
+
 type failingWriter struct{ n int }
 
 func (w *failingWriter) Write(p []byte) (int, error) {
