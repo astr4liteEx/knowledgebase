@@ -21,7 +21,7 @@ compiling stubs and a green `scripts/check.sh`. No feature implementation.
 - [x] `.github/workflows/ci.yml` calling `scripts/check.sh`.
 - [x] `.design/` (decision register and 18 documents).
 - [x] `.build/` (this plan).
-- [x] `docs/adr/0001`–`0010`, `GLOSSARY.md`, `CLAUDE.md`,
+- [x] `docs/adr/0001`–`0010`, `GLOSSARY.md`, `AGENTS.md`,
       `docs/agents/issue-tracker.md`, `docs/agents/domain.md`.
 - [x] Commits: scaffold, design, build plan.
 
@@ -38,9 +38,10 @@ compiling stubs and a green `scripts/check.sh`. No feature implementation.
 
 ## Notes
 
-- The sibling repositories ignore `CLAUDE.md`, `docs/adr/` and `.scratch/`.
-  This repository deliberately tracks `CLAUDE.md`, `docs/adr/`, `.design/`
-  and `.build/`; the design is meant to be reviewed and carried forward.
+- At the time, sibling repositories ignored their local agent instructions,
+  `docs/adr/` and `.scratch/`. This repository deliberately tracks `AGENTS.md`,
+  `docs/adr/`, `.design/` and `.build/`; the design is meant to be reviewed
+  and carried forward.
 - staticcheck and govulncheck are added with the first real packages in step
   02/13; the scaffold check is deliberately dependency-free.
 
