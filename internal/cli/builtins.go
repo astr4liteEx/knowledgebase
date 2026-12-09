@@ -182,6 +182,12 @@ func runVersion(c *Context) int {
 		return ExitOK
 	}
 	kinds := domain.SchemaVersions()
+	// kb also newly produces the shared command and version records, and
+	// the problems it finds itself. Advertise their schema versions too;
+	// version's own is fixed at 1 by the chainkit schema.
+	for kind, v := range map[string]int{"command": 1, "problem": 1, "version": 1} {
+		kinds[kind] = v
+	}
 	names := make([]string, 0, len(kinds))
 	for kind := range kinds {
 		names = append(names, kind)

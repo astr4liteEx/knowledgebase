@@ -566,7 +566,8 @@ never set through `config set`; use `server login`, `--token-file` or
 - `kb version [--json]` prints the version, API and record schema versions,
   and the pinned checker (themis) if bundled. `--json` prints rpt's
   `version` record with `format` set to the API version, plus `name`, `api`
-  and `schema_versions` (each kind kb owns and its version).
+  and `schema_versions` (each kind kb newly produces and its version,
+  including kb's own kinds and the shared `command`, `problem` and `version`).
 - `kb completion bash|zsh|fish` prints the shell script that calls
   `kb __complete` on each tab. The installer does not install the script; the
   README shows loading it from the user's shell profile. `--describe` and
