@@ -70,7 +70,7 @@ _Avoid_: category, section, folder
 ## Output
 
 kb represents entries, types and changes as records. When writing records, it
-emits its own problems on stdout and diagnostics on stderr.
+emits its own problems as records on stdout and diagnostics on stderr.
 
 **Renderer**:
 A named output format a type defines with a template, such as `markdown`, `text`, `navi` or `arsenal`.
