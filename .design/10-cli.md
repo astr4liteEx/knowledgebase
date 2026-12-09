@@ -2,8 +2,9 @@
 
 `kb` follows the house CLI conventions
 ([cli-tools](../../../conventions/cli-tools.md)). This document is the command
-and behaviour contract; the help text, `--describe` and completion are
-generated from one command table.
+and behaviour contract; chainkit's shared cli generates the help text,
+`--describe` and completion from the cobra entries built from one command
+table.
 
 ## Grammar
 
@@ -558,28 +559,30 @@ never set through `config set`; use `server login`, `--token-file` or
   exit status, even under `--strict`, but malformed input and other failures
   found by `kb table` do. On a terminal, upstream problems are shown on stderr
   and included in the displayed totals, not counted as kb's own findings.
-- `kb help [command]` lists built-ins, then extensions on `PATH`, from their
-  `--describe`; `--json` emits `command` records. Each built-in action is
-  its own record (`config get`); an extension's `source` is `extension`, as
-  nessie's is. A noun's `--describe` usage lists its actions' usages joined
+- `kb help [command]` draws fang's help, built-ins first and then extensions
+  on `PATH` from their `--describe`; `--json` emits `command` records for
+  every built-in entry, including a noun and each of its actions (`config`
+  and `config get`), then the extensions. An extension's `source` is
+  `extension`. A noun's `--describe` usage lists its actions' usages joined
   by ` | `, as rpt's do.
 - `kb version [--json]` prints the version, API and record schema versions,
   and the pinned checker (themis) if bundled. `--json` prints rpt's
   `version` record with `format` set to the API version, plus `name`, `api`
   and `schema_versions` (each kind kb newly produces and its version,
   including kb's own kinds and the shared `command`, `problem` and `version`).
-- `kb completion bash|zsh|fish` prints the shell script that calls
-  `kb __complete` on each tab. The installer does not install the script; the
-  README shows loading it from the user's shell profile. `--describe` and
-  help describe the command like any other.
-- `kb __complete` implements bash/zsh/fish completion. It completes nouns,
+  `kb --version` prints the shared `version` record, with the same
+  `schema_versions` and `format`, even on a terminal.
+- `kb completion bash|zsh|fish|powershell` prints cobra's completion script,
+  which calls `kb __complete` on each tab. The installer does not install the
+  script; the README shows loading it from the user's shell profile.
+  `--describe` and help describe the command like any other.
+- `kb __complete` is cobra's completion protocol. It completes nouns,
   actions, flags, type names, tags, entry slugs (IDs once the word starts
   with `kb_`), change IDs, formats and emits from the cache, read-only and
   within 300 ms: it never creates the cache or asks the server, and a
   missing or locked cache completes nothing. An extension completes its
-  own words through rpt's protocol: stdin from `/dev/null` and the
-  `--describe` time limit; a failed, late or malformed answer completes file
-  names.
+  own words through the shared extension protocol; its answer is passed on
+  as the shell's candidates.
 
 ## Settings
 
@@ -667,11 +670,12 @@ scripts test the `status` member with jq.
 ## Extensions
 
 `kb <name>` runs the first `kb-<name>` on `PATH` when no builtin matches.
-Builtins win. Arguments pass unchanged; stdin/out/err and exit code are the
+Builtins win. Arguments after the name pass unchanged; kb's own global flags
+before the name are handled by kb. stdin/out/err and exit code are the
 extension's. `KB_BIN` is set to the running binary. Every extension answers
-`--describe` and `--help`. On a terminal, an extension declaring
-`"output":"records"` has its output drawn as kb tables, unless `--json`,
-`--help`, `--describe` or a non-terminal stdout is in play.
+`--describe`, which draws its help and `help --json` record. Its records are
+passed through as JSON Lines, even on a terminal, as chainkit dispatches the
+extension untouched.
 
 A starter `kb-stats` ships as the template. It reads `kb-entry` records from
 the files named or stdin (usually `kb entry get --json`), refuses a terminal

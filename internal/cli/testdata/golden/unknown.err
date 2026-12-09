@@ -1,1 +1,2 @@
-kb: unknown command nonsense: not built in, and no kb-nonsense on PATH (see kb help)
+kb: unknown command "nonsense" for "kb"
+Run 'kb --help' for usage.

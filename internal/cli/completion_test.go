@@ -10,8 +10,8 @@ import (
 func TestCompletionScripts(t *testing.T) {
 	te := newTestEnv(t)
 	for shell, want := range map[string]string{
-		"bash": "complete -o default -F _kb_complete kb",
-		"zsh":  "compdef _kb kb",
+		"bash": "complete -o default -F __start_kb kb",
+		"zsh":  "#compdef kb",
 		"fish": "complete -c kb",
 	} {
 		r := mustRun(t, te, ExitOK, "completion", shell)
@@ -27,12 +27,12 @@ func TestCompletionScripts(t *testing.T) {
 	if r := te.run("completion"); r.code != ExitUsage {
 		t.Fatalf("completion without a shell = %+v", r)
 	}
-	if r := te.run("completion", "nope"); r.code != ExitUsage || !strings.Contains(r.stderr, "bash, zsh or fish") {
+	if r := te.run("completion", "nope"); r.code != ExitUsage || !strings.Contains(r.stderr, "bash, zsh, fish, powershell") {
 		t.Fatalf("completion nope = %+v", r)
 	}
 	// The shell names complete.
 	r := mustRun(t, te, ExitOK, "__complete", "completion", "")
-	for _, shell := range []string{"bash", "zsh", "fish"} {
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
 		if !strings.Contains(r.stdout, shell) {
 			t.Fatalf("shell completion lacks %s: %q", shell, r.stdout)
 		}

@@ -1,0 +1,41 @@
+
+  Query, sync and propose changes to a knowledge base.                                                                  
+                                                                                                                        
+  Records go to stdout as JSON Lines when it is a pipe, and as tables on a terminal. Run chains with set -o pipefail. kb
+  help --json lists the built-in commands and the extensions on PATH; kb <command> --help gives a command's flags.      
+         
+  USAGE  
+         
+    kb [command] [--flags]  
+            
+  COMMANDS  
+            
+    cache [command]                                                                                                                                                                                                     Check and empty the local cache
+    change [command]                                                                                                                                                                                                    Read changes and decide on them
+    completion bash|zsh|fish|powershell                                                                                                                                                                                 Print the shell completion script
+    config [command]                                                                                                                                                                                                    Read and change kb's settings
+    entry [command]                                                                                                                                                                                                     Read entries, propose changes and see their history
+    help [command [action]] [--flags]                                                                                                                                                                                   List the built-in commands and extensions, or show one command's help
+    key [command]                                                                                                                                                                                                       Read key definitions
+    lifecycle [command]                                                                                                                                                                                                 Look up hardware and software lifecycle evidence
+    log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <type>] [--limit <n>] [--flags]                                                                                                               Print the changelog of applied changes, newest first
+    match --key <key> --type <type> [--emit <name>] [--input records|values] [--input-field <path>] [--dedupe] [--report-missing] [--require-all] [--quiet] [--include-pending|--published-only] [<file>...] [--flags]  Turn scanner records or values into the entries their keys point at
+    mcp [--enable-proposals] [--flags]                                                                                                                                                                                  Serve the knowledge base to a local MCP client on stdin and stdout
+    render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--format <name>] [--out <file>] [--include-pending|--published-only] [--flags]                   Render selected entries as a document, or as records with --json
+    server [command]                                                                                                                                                                                                    Log in to a kb-server and show it
+    status                                                                                                                                                                                                              Show the server's health, the cache and the pending changes
+    sync [--full] [--quiet] [--watch] [--flags]                                                                                                                                                                         Bring the cache up to date with the server
+    table [<file>...]                                                                                                                                                                                                   Draw records as tables on a terminal, and pass them on unchanged elsewhere
+    type [command]                                                                                                                                                                                                      Read type definitions
+    version [--json]                                                                                                                                                                                                    Print kb's version, its API version and its record schema versions
+         
+  FLAGS  
+         
+    --config                                                                                                                                                                                                            Settings file laid over the user's
+    --cookie-file                                                                                                                                                                                                       Cookie header file, over the configured one (mode 0600)
+    --json                                                                                                                                                                                                              Write JSON Lines even on a terminal
+    --offline                                                                                                                                                                                                           Read from the cache only; never contact the server
+    --server                                                                                                                                                                                                            Server URL, over the configured one
+    --strict                                                                                                                                                                                                            Warnings make the exit code 1
+    --token-file                                                                                                                                                                                                        Token file, over the configured one
+

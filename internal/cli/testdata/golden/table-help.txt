@@ -1,22 +1,22 @@
-Draw records as tables on a terminal, and pass them on unchanged elsewhere.
 
-usage: kb table [<file>...]
+  Reads records from the files named, or from stdin. On a terminal each kind kb knows becomes a table, other records    
+  follow as lines, and problem records are shown on stderr. Anywhere else every record passes through byte for byte.    
+  Upstream problems do not change this command's exit status, even with --strict. A malformed line is reported with its 
+  line number and makes the exit code 1; the other records still come out. Example: kb entry get --json | jq -c         
+  'select(.type=="command")' | kb table                                                                                 
+         
+  USAGE  
+         
+    kb table [<file>...] [--flags]  
+         
+  FLAGS  
+         
+    --config       Settings file laid over the user's
+    --cookie-file  Cookie header file, over the configured one (mode 0600)
+    -h --help      Help for table
+    --json         Write JSON Lines even on a terminal
+    --offline      Read from the cache only; never contact the server
+    --server       Server URL, over the configured one
+    --strict       Warnings make the exit code 1
+    --token-file   Token file, over the configured one
 
-global flags:
-  --config <file>          Settings file laid over the user's
-  --server <url>           Server URL, over the configured one
-  --token-file <file>      Token file, over the configured one
-  --cookie-file <file>     Cookie header file, over the configured one (mode 0600)
-  --offline                Read from the cache only; never contact the server
-  --json                   JSON Lines on stdout even on a terminal
-  --strict                 Warnings make the exit code 1
-  -h, --help               Usage on stdout
-  --describe               One JSON line describing the command
-
-Reads records from the files named, or from stdin. On a terminal each kind kb
-knows becomes a table, other records follow as lines, and problem records are
-shown on stderr. Anywhere else every record passes through byte for byte.
-Upstream problems do not change this command's exit status, even with --strict.
-A malformed line is reported with its line number and makes the exit code 1; the
-other records still come out. Example: kb entry get --json | jq -c
-'select(.type=="command")' | kb table

@@ -37,7 +37,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	}}
 	te.env = &Env{
 		Stdin: strings.NewReader(""), Stdout: &te.stdout, Stderr: &te.stderr,
-		Getenv: func(k string) string { return te.vars[k] },
+		RunExtension: runTestExtension,
+		Getenv:       func(k string) string { return te.vars[k] },
 		Environ: func() []string {
 			out := []string{"PATH=" + os.Getenv("PATH")}
 			for k, v := range te.vars {
@@ -102,17 +103,17 @@ func records(t *testing.T, out string) []map[string]any {
 func TestBareUsageHelpAndNouns(t *testing.T) {
 	te := newTestEnv(t)
 	r := te.run()
-	if r.code != ExitUsage || r.stdout != "" || !strings.Contains(r.stderr, "usage: kb <command>") {
+	if r.code != ExitUsage || r.stdout != "" || !strings.Contains(r.stderr, "Usage:") {
 		t.Fatalf("bare kb = %+v", r)
 	}
 	for _, args := range [][]string{{"--help"}, {"-h"}, {"help", "table"}, {"table", "--help"}, {"config", "get", "-h"}} {
 		r = te.run(args...)
-		if r.code != ExitOK || r.stderr != "" || !strings.Contains(r.stdout, "usage: kb") {
+		if r.code != ExitOK || r.stderr != "" || !strings.Contains(r.stdout, "kb") {
 			t.Fatalf("%v = %+v", args, r)
 		}
 	}
 	r = te.run("config")
-	if r.code != ExitUsage || r.stdout != "" || !strings.Contains(r.stderr, "actions:") {
+	if r.code != ExitUsage || r.stdout != "" || !strings.Contains(r.stderr, "config") {
 		t.Fatalf("bare noun = %+v", r)
 	}
 	r = te.run("config", "--help")
@@ -121,7 +122,7 @@ func TestBareUsageHelpAndNouns(t *testing.T) {
 	}
 	// The help text is generated from the command table: every flag shows.
 	r = te.run("table", "--help")
-	for _, want := range []string{"usage: kb table [<file>...]", "--json", "--strict", "--offline", "--token-file <file>"} {
+	for _, want := range []string{"kb table [<file>...]", "--json", "--strict", "--offline", "--token-file"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Fatalf("table help lacks %q:\n%s", want, r.stdout)
 		}
@@ -164,7 +165,7 @@ func TestDescribeEveryCommand(t *testing.T) {
 func TestUnknownCommandsAndFlags(t *testing.T) {
 	te := newTestEnv(t)
 	r := te.run("nonsense")
-	if r.code != ExitUsage || !strings.Contains(r.stderr, "unknown command nonsense: not built in, and no kb-nonsense on PATH (see kb help)") {
+	if r.code != ExitUsage || !strings.Contains(r.stderr, `unknown command "nonsense"`) {
 		t.Fatalf("unknown command = %+v", r)
 	}
 	r = te.run("config", "bogus")
@@ -172,11 +173,11 @@ func TestUnknownCommandsAndFlags(t *testing.T) {
 		t.Fatalf("unknown action = %+v", r)
 	}
 	r = te.run("version", "--bogus")
-	if r.code != ExitUsage || !strings.Contains(r.stderr, "unknown flag --bogus") || !strings.Contains(r.stderr, "usage: kb version") {
+	if r.code != ExitUsage || !strings.Contains(r.stderr, "unknown flag") || !strings.Contains(r.stderr, "kb --help") {
 		t.Fatalf("unknown flag = %+v", r)
 	}
 	r = te.run("--bogus", "version")
-	if r.code != ExitUsage || !strings.Contains(r.stderr, "unknown flag --bogus") {
+	if r.code != ExitUsage || !strings.Contains(r.stderr, "unknown flag") {
 		t.Fatalf("unknown leading flag = %+v", r)
 	}
 	r = te.run("version", "-x")
@@ -190,7 +191,7 @@ func TestUnknownCommandsAndFlags(t *testing.T) {
 		t.Fatalf("value echoed: %+v", r)
 	}
 	r = te.run("config", "get", "--server")
-	if r.code != ExitUsage || !strings.Contains(r.stderr, "--server needs a value") {
+	if r.code != ExitUsage || !strings.Contains(r.stderr, "flag needs an argument") {
 		t.Fatalf("missing value = %+v", r)
 	}
 	r = te.run("version", "--json=maybe")
@@ -205,7 +206,11 @@ func TestVersion(t *testing.T) {
 	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "kb 0.0.0-dev\napi 1, record schemas 1\n") {
 		t.Fatalf("version = %+v", r)
 	}
-	if r2 := te.run("--version"); r2.stdout != r.stdout {
+	// --version is chainkit's advertisement: the same version record as
+	// `version --json`, even when stdout is not a terminal.
+	r2 := te.run("--version")
+	advert := records(t, r2.stdout)
+	if r2.code != ExitOK || len(advert) != 1 || advert[0]["kind"] != "version" || advert[0]["version"] != "0.0.0-dev" {
 		t.Fatalf("--version = %+v", r2)
 	}
 	for _, args := range [][]string{{"version", "--json"}, {"--json", "version"}} {
@@ -282,8 +287,8 @@ func TestCommandTableIsComplete(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := "cache clear,cache verify,change approve,change force,change get,change recheck,change reject," +
-		"change withdraw,completion,config get,config set,config unset,entry add,entry get,entry history,entry pick," +
-		"entry remove,entry revert,entry set,entry unset,help,key get,lifecycle get,log,match,mcp,render,server info," +
+		"change withdraw,config get,config set,config unset,entry add,entry get,entry history,entry pick," +
+		"entry remove,entry revert,entry set,entry unset,key get,lifecycle get,log,match,mcp,render,server info," +
 		"server login,server logout,status,sync,table,type get,version"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("commands = %v", names)

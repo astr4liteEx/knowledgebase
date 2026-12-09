@@ -70,7 +70,8 @@ func goldenRuns() []goldenRun {
 	return []goldenRun{
 		{name: "usage", code: ExitUsage},
 		{name: "unknown", args: []string{"nonsense"}, code: ExitUsage},
-		{name: "help", args: []string{"help"}},
+		{name: "help", args: []string{"help"}, text: true},
+		{name: "help-json", args: []string{"help", "--json"}},
 		{name: "help-tty", args: []string{"help"}, tty: true},
 		{name: "table-help", args: []string{"table", "--help"}, text: true},
 		{name: "version", args: []string{"version"}, text: true},

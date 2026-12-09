@@ -28,14 +28,14 @@ func commands() *registry {
 		{Name: "type", Summary: "Read type definitions"},
 	}}
 	for _, c := range []*Command{
-		cacheClearCommand(), cacheVerifyCommand(), completionCommand(),
+		cacheClearCommand(), cacheVerifyCommand(),
 		changeApproveCommand(), changeForceCommand(), changeGetCommand(),
 		changeRecheckCommand(), changeRejectCommand(), changeWithdrawCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		helpCommand(), keyGetCommand(), lifecycleGetCommand(), logCommand(), matchCommand(), mcpCommand(), renderCommand(),
+		keyGetCommand(), lifecycleGetCommand(), logCommand(), matchCommand(), mcpCommand(), renderCommand(),
 		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
 		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), versionCommand(),
 	} {

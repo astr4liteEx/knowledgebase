@@ -2,223 +2,62 @@ package cli
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"strings"
 	"time"
+
+	"github.com/spf13/cobra"
 
 	"github.com/astr4liteEx/kb/internal/cache"
 )
 
-// cobra's completion directives, as rpt and nessie use them.
-const (
-	directiveDefault = 0 // complete file names too
-	directiveNoFiles = 4
-)
-
 type candidate struct{ name, help string }
 
-// complete answers `kb __complete <words...> <word>` in cobra's format:
-// one candidate per line ("name\thelp" unless noDesc), then ":<directive>".
-// The last word is the one being completed. An extension's own words are
-// completed by asking it. Data candidates (types, tags, entries, changes,
-// formats) come from the cache once it exists.
-func complete(ctx context.Context, env *Env, reg *registry, words []string, desc bool) int {
-	cur := ""
-	if len(words) > 0 {
-		cur = words[len(words)-1]
-		words = words[:len(words)-1]
+// completionFor turns one completion kind into a cobra completion function.
+func completionFor(kind Complete) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		cands, directive := valueCandidates(cmd.Context(), envFrom(cmd.Context()), kind, toComplete)
+		return candidateLines(cands, toComplete), directive
 	}
-	var cands []candidate
-	directive := directiveNoFiles
-	var command []string
-	first, after := -1, len(words)
-	for i := 0; i < len(words); i++ {
-		w := words[i]
-		if len(command) == 2 || (len(command) == 1 && reg.noun(command[0]) == nil) {
-			after = i
-			break
-		}
-		if strings.HasPrefix(w, "-") && w != "-" {
-			if isValueOf(w) {
-				i++
-			}
-			continue
-		}
-		if first < 0 {
-			first = i
-		}
-		command = append(command, w)
-	}
-	prev := ""
-	if len(words) > 0 {
-		prev = words[len(words)-1]
-	}
-	switch {
-	case len(command) > 0 && !reg.builtin(command[0]):
-		path, ok := lookupExtension(env, command[0])
-		if !ok {
-			break
-		}
-		verb := "__completeNoDesc"
-		if desc {
-			verb = "__complete"
-		}
-		return completeExtension(ctx, env, path, append(append([]string{verb}, without(words, first)...), cur))
-	case len(command) == 0:
-		if strings.HasPrefix(cur, "-") {
-			cands = flagCandidates(nil)
-			break
-		}
-		if f, ok := flagNeedingValue(nil, prev); ok {
-			cands, directive = valueCandidates(ctx, env, f.Complete, cur)
-			break
-		}
-		for _, t := range reg.topLevel() {
-			cands = append(cands, candidate{t.name, t.summary})
-		}
-		for _, ext := range discoverExtensions(env) {
-			if !reg.builtin(ext.name) {
-				cands = append(cands, candidate{ext.name, "extension"})
-			}
-		}
-	case len(command) == 1 && reg.noun(command[0]) != nil:
-		for _, c := range reg.actions(command[0]) {
-			cands = append(cands, candidate{strings.TrimPrefix(c.Name, command[0]+" "), c.Summary})
-		}
-	default:
-		cmd := reg.find(strings.Join(command, " "))
-		if cmd == nil {
-			break
-		}
-		if f, ok := flagNeedingValue(cmd, prev); ok {
-			cands, directive = valueCandidates(ctx, env, f.Complete, cur)
-			break
-		}
-		if strings.HasPrefix(cur, "-") {
-			cands = flagCandidates(cmd)
-			break
-		}
-		if cmd.Args == CompleteCommands {
-			cands = commandCandidates(env, reg, positionals(words[after:]))
-			break
-		}
-		cands, directive = valueCandidates(ctx, env, cmd.Args, cur)
-	}
-	var b strings.Builder
+}
+
+// candidateLines formats candidates as cobra wants them, filtered by the
+// word being completed.
+func candidateLines(cands []candidate, cur string) []string {
+	out := make([]string, 0, len(cands))
 	for _, c := range cands {
 		if !strings.HasPrefix(c.name, cur) {
 			continue
 		}
-		if desc && c.help != "" {
-			fmt.Fprintf(&b, "%s\t%s\n", c.name, c.help)
+		if c.help != "" {
+			out = append(out, c.name+"\t"+c.help)
 		} else {
-			fmt.Fprintf(&b, "%s\n", c.name)
-		}
-	}
-	fmt.Fprintf(&b, ":%d\n", directive)
-	io.WriteString(env.Stdout, b.String())
-	return ExitOK
-}
-
-// isValueOf reports whether word is a global flag that takes the next word
-// as its value.
-func isValueOf(word string) bool {
-	if !strings.HasPrefix(word, "--") || strings.Contains(word, "=") {
-		return false
-	}
-	f, ok := globalFlag(strings.TrimLeft(word, "-"))
-	return ok && f.Value != ""
-}
-
-func flagNeedingValue(cmd *Command, word string) (Flag, bool) {
-	if !strings.HasPrefix(word, "--") || strings.Contains(word, "=") {
-		return Flag{}, false
-	}
-	name := strings.TrimPrefix(word, "--")
-	var f Flag
-	var ok bool
-	if cmd != nil {
-		f, ok = cmd.flag(name)
-	} else {
-		f, ok = globalFlag(name)
-	}
-	return f, ok && f.Value != ""
-}
-
-func flagCandidates(cmd *Command) []candidate {
-	var out []candidate
-	if cmd != nil {
-		for _, f := range cmd.Flags {
-			out = append(out, candidate{"--" + f.Name, f.Help})
-		}
-	}
-	for _, f := range globalFlags {
-		out = append(out, candidate{"--" + f.Name, f.Help})
-	}
-	return out
-}
-
-// positionals are the words that are not flags or global flag values.
-func positionals(words []string) []string {
-	var out []string
-	for i := 0; i < len(words); i++ {
-		if strings.HasPrefix(words[i], "-") && words[i] != "-" {
-			if isValueOf(words[i]) {
-				i++
-			}
-			continue
-		}
-		out = append(out, words[i])
-	}
-	return out
-}
-
-// commandCandidates completes kb help: the commands, nouns and extensions,
-// or after a noun, its actions.
-func commandCandidates(env *Env, reg *registry, given []string) []candidate {
-	var out []candidate
-	switch {
-	case len(given) == 0:
-		for _, t := range reg.topLevel() {
-			out = append(out, candidate{t.name, t.summary})
-		}
-		for _, ext := range discoverExtensions(env) {
-			if !reg.builtin(ext.name) {
-				out = append(out, candidate{ext.name, "extension"})
-			}
-		}
-	case len(given) == 1 && reg.noun(given[0]) != nil:
-		for _, c := range reg.actions(given[0]) {
-			out = append(out, candidate{strings.TrimPrefix(c.Name, given[0]+" "), c.Summary})
+			out = append(out, c.name)
 		}
 	}
 	return out
 }
 
 // valueCandidates offers the candidates of one kind and the directive.
-func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) ([]candidate, int) {
+func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) ([]candidate, cobra.ShellCompDirective) {
 	switch kind {
 	case CompleteFiles:
-		return nil, directiveDefault
+		return nil, cobra.ShellCompDirectiveDefault
 	case CompleteConfig:
 		var out []candidate
 		for _, k := range configKeys {
 			out = append(out, candidate{k.path, k.help})
 		}
-		return out, directiveNoFiles
+		return out, cobra.ShellCompDirectiveNoFileComp
 	case CompleteType, CompleteKey, CompleteTag, CompleteEntry, CompleteChange, CompleteFormat, CompleteEmit:
-		return cacheCandidates(ctx, env, kind, cur), directiveNoFiles
+		return cacheCandidates(ctx, env, kind, cur), cobra.ShellCompDirectiveNoFileComp
 	case CompleteStatus:
 		var out []candidate
 		for _, status := range changeStatuses {
 			out = append(out, candidate{status, ""})
 		}
-		return out, directiveNoFiles
-	case CompleteShell:
-		return []candidate{{"bash", ""}, {"zsh", ""}, {"fish", ""}}, directiveNoFiles
+		return out, cobra.ShellCompDirectiveNoFileComp
 	}
-	return nil, directiveNoFiles
+	return nil, cobra.ShellCompDirectiveNoFileComp
 }
 
 // changeStatuses are the review states a change filter accepts, in the

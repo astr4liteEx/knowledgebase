@@ -43,7 +43,7 @@ func TestVersionAndDescribe(t *testing.T) {
 	cmd := kb(t)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err == nil || cmd.ProcessState.ExitCode() != 2 || !strings.Contains(stderr.String(), "usage:") {
+	if err := cmd.Run(); err == nil || cmd.ProcessState.ExitCode() != 2 || !strings.Contains(strings.ToLower(stderr.String()), "usage:") {
 		t.Fatalf("bare kb = %v %q", err, stderr.String())
 	}
 }

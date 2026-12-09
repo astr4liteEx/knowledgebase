@@ -2,7 +2,6 @@ package cli
 
 import (
 	"sort"
-	"strings"
 )
 
 // Command is one entry of the command table. Help, --describe, the help
@@ -103,17 +102,7 @@ type registry struct {
 
 func (r *registry) add(c *Command) { r.commands = append(r.commands, c) }
 
-// find returns the command named by words: one word, or a noun and an
-// action.
-func (r *registry) find(name string) *Command {
-	for _, c := range r.commands {
-		if c.Name == name {
-			return c
-		}
-	}
-	return nil
-}
-
+// noun returns the noun with this name.
 func (r *registry) noun(name string) *Noun {
 	for i := range r.nouns {
 		if r.nouns[i].Name == name {
@@ -123,17 +112,6 @@ func (r *registry) noun(name string) *Noun {
 	return nil
 }
 
-// actions lists a noun's commands in name order.
-func (r *registry) actions(noun string) []*Command {
-	var out []*Command
-	for _, c := range r.commands {
-		if strings.HasPrefix(c.Name, noun+" ") {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 // sorted lists every command in name order.
 func (r *registry) sorted() []*Command {
 	out := append([]*Command(nil), r.commands...)
@@ -141,9 +119,15 @@ func (r *registry) sorted() []*Command {
 	return out
 }
 
-// builtin reports whether name is a command or a noun, for extension
-// lookup: builtins always win.
-func (r *registry) builtin(name string) bool { return r.find(name) != nil || r.noun(name) != nil }
+// globalFlag returns the global flag with this long or short name.
+func globalFlag(name string) (Flag, bool) {
+	for _, f := range globalFlags {
+		if f.Name == name || f.Short == name {
+			return f, true
+		}
+	}
+	return Flag{}, false
+}
 
 // flag finds a flag among the command's and the globals, by long or short
 // name.
