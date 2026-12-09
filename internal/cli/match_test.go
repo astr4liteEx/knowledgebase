@@ -2,7 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/jsonl"
 )
 
 // matchInput is hand-written nessus-result records: two hosts for one
@@ -323,6 +326,68 @@ func TestMatchUpstreamProblemsAndOwnFailures(t *testing.T) {
 	r = te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
 	if r.code == ExitOK || !strings.Contains(r.stdout, upstream+"\n") {
 		t.Fatalf("lookup failure lost upstream problem = %+v", r)
+	}
+}
+
+func TestMatchLargeStream(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	problem := ` {"kind":"problem","rule":"scan","level":"error","message":"truncated","x-info":1} `
+	line := `{"plugin_id":11219,"host":{"fqdn":"app.example.test"},"unused":"` + strings.Repeat("x", 2000) + `"}` + "\n"
+	const n = 9000
+	if len(line)*n <= jsonl.MaxLine {
+		t.Fatal("test input is not larger than the old total limit")
+	}
+	te.stdin = io.MultiReader(strings.NewReader(problem+"\n"), strings.NewReader(strings.Repeat(line, n)), strings.NewReader(problem+"\n"))
+	r := te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding", "--quiet")
+	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
+	if r.code != ExitOK || len(lines) != 3 || lines[1] != problem || lines[2] != problem {
+		t.Fatalf("large stream: code=%d output lines=%d stderr=%q", r.code, len(lines), r.stderr)
+	}
+	findings := matchFinding(t, lines[0]+"\n")
+	if len(findings) != 1 || len(findingTargets(t, findings[0])) != n {
+		t.Fatalf("large stream lost input contexts")
+	}
+}
+
+func TestMatchOversizedLinePreservesProblemsAndContinues(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	problem := ` {"kind":"problem","rule":"scan","level":"error","message":"truncated"} `
+	good := `{"plugin_id":11219,"host":{"fqdn":"app.example.test"}}`
+	atLimit := good + strings.Repeat(" ", jsonl.MaxLine-len(good))
+	tooLong := strings.Repeat("x", jsonl.MaxLine+1)
+	te.stdin = io.MultiReader(strings.NewReader(problem+"\n"+atLimit+"\r\n"+problem+"\n"),
+		strings.NewReader(tooLong+"\n"), strings.NewReader(problem+"\n"+good))
+	r := te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding", "--dedupe", "--quiet")
+	recs := records(t, r.stdout)
+	if r.code != ExitProblems || len(recs) != 5 || recs[0]["kind"] != "finding" ||
+		recs[1]["rule"] != "scan" || recs[2]["rule"] != "scan" ||
+		recs[3]["rule"] != "limit" || recs[3]["line"] != float64(4) || recs[4]["rule"] != "scan" {
+		t.Fatalf("oversized line: code=%d records=%v stderr=%q", r.code, recs, r.stderr)
+	}
+	if n := len(findingTargets(t, recs[0])); n != 2 {
+		t.Fatalf("got %d targets, want records before and after the oversized line", n)
+	}
+}
+
+type matchReadError struct{}
+
+func (matchReadError) Read([]byte) (int, error) { return 0, errors.New("test read failure") }
+
+func TestMatchReadErrorPreservesPreviousProblems(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	problem := `{"kind":"problem","rule":"scan","level":"error","message":"truncated"}`
+	te.stdin = io.MultiReader(strings.NewReader(problem+"\n11219\n"+problem+"\n"), matchReadError{})
+	r := te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--dedupe", "--quiet")
+	recs := records(t, r.stdout)
+	if r.code != ExitProblems || len(recs) != 4 || recs[0]["kind"] != "kb-entry" ||
+		recs[1]["rule"] != "scan" || recs[2]["rule"] != "scan" || recs[3]["rule"] != "input" {
+		t.Fatalf("read failure lost buffered records: %+v", r)
 	}
 }
 

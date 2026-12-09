@@ -3,6 +3,7 @@ package jsonl
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"syscall"
@@ -71,6 +72,25 @@ func TestReaderLongLineCarriesOn(t *testing.T) {
 	}
 	if _, err := r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("end = %v", err)
+	}
+}
+
+func TestReaderExactLineLimit(t *testing.T) {
+	for _, ending := range []string{"", "\n", "\r\n"} {
+		for _, size := range []int{MaxLine, MaxLine + 1} {
+			t.Run(fmt.Sprintf("%d-%q", size, ending), func(t *testing.T) {
+				raw := "{}" + strings.Repeat(" ", size-2)
+				r := NewReader(strings.NewReader(raw + ending))
+				line, err := r.Next()
+				if size == MaxLine {
+					if err != nil || len(line.Raw) != size {
+						t.Fatalf("at limit: length=%d error=%v", len(line.Raw), err)
+					}
+				} else if !errors.Is(err, ErrTooLong) {
+					t.Fatalf("over limit: error=%v", err)
+				}
+			})
+		}
 	}
 }
 
