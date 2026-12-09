@@ -29,7 +29,7 @@ func TestMatchReportTable(t *testing.T) {
 	te := k.clientEnv(t)
 	te.stdin = strings.NewReader(reportTableInput)
 
-	r := mustRun(t, te, ExitOK, "match", "--key", "finding", "--type", "report-finding", "--emit", "table")
+	r := mustRun(t, te, ExitOK, "match", "--type", "report-finding", "--emit", "table")
 	findings := matchFinding(t, r.stdout)
 	if len(findings) != 4 {
 		t.Fatalf("findings = %d, want one per category\n%s", len(findings), r.stdout)
@@ -123,7 +123,7 @@ func TestMatchReportTableInvalidInputIsQuiet(t *testing.T) {
 	// A matched row whose targets are not a list makes the table emit fail
 	// as a whole: no partial finding is written.
 	te.stdin = strings.NewReader(`{"kind":"inventory-summary","finding":"software","product":"Example Reader","version":"1.4.0","targets":"app.example.test"}` + "\n")
-	r = te.run("match", "--key", "finding", "--type", "report-finding", "--emit", "table")
+	r = te.run("match", "--type", "report-finding", "--emit", "table")
 	if r.code != ExitProblems || len(matchFinding(t, r.stdout)) != 0 {
 		t.Fatalf("unreadable targets = %+v", r)
 	}
@@ -264,5 +264,46 @@ Hand-written remediation.
 	}
 	if string(afterSecond) != string(afterFirst) {
 		t.Fatalf("a second refresh changed the file:\nfirst:\n%s\nsecond:\n%s", afterFirst, afterSecond)
+	}
+}
+
+func TestMatchInventorySummaryChoosesFindingKey(t *testing.T) {
+	k := newKBServer(t)
+	demo, err := seed.Demo()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.add(demo...)
+	te := k.clientEnv(t)
+	row := `{"kind":"inventory-summary","finding":"software","product":"Example Reader","version":"1.4.0","cves":{"total":0},"unsupported":"no","targets":[{"asset_id":"A-1","hostname":"app.example.test","id":"SW-1"}]}`
+
+	// No --key: the summary record's finding member chooses the key.
+	te.stdin = strings.NewReader(row + "\n")
+	r := mustRun(t, te, ExitOK, "match", "--type", "report-finding", "--emit", "table", "--quiet")
+	if findings := matchFinding(t, r.stdout); len(findings) != 1 || findings[0]["kind"] != "finding" {
+		t.Fatalf("implicit key = %+v", r)
+	}
+
+	// An explicit key may agree, but forcing another key is an error.
+	te.stdin = strings.NewReader(row + "\n")
+	mustRun(t, te, ExitOK, "match", "--key", "finding", "--type", "report-finding", "--emit", "table", "--quiet")
+	te.stdin = strings.NewReader(row + "\n")
+	r = te.run("match", "--key", "cve", "--type", "report-finding", "--emit", "table")
+	if r.code != ExitProblems || !hasProblem(records(t, r.stdout), "key", "uses key") {
+		t.Fatalf("mismatched key = %+v", r)
+	}
+
+	// A summary without finding is a key warning and no finding.
+	te.stdin = strings.NewReader(`{"kind":"inventory-summary","product":"Example Reader","version":"1.4.0"}` + "\n")
+	r = mustRun(t, te, ExitOK, "match", "--type", "report-finding", "--emit", "table")
+	if recs := records(t, r.stdout); len(recs) != 1 || !hasProblem(recs, "key", "finding") {
+		t.Fatalf("missing finding = %v", recs)
+	}
+
+	// Another kind still names its key explicitly.
+	te.stdin = strings.NewReader(`{"kind":"inventory-thing","finding":"software"}` + "\n")
+	r = te.run("match", "--type", "report-finding", "--emit", "table")
+	if r.code != ExitProblems || !hasProblem(records(t, r.stdout), "key", "--key") {
+		t.Fatalf("unknown kind = %+v", r)
 	}
 }

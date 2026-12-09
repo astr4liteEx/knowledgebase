@@ -201,10 +201,14 @@ affected assets into rpt targets:
 
 ```sh
 inventory summary |
-  kb match --key finding --type report-finding --emit table --require-all |
+  kb match --type report-finding --emit table --require-all |
   rpt scope match |
   rpt finding add
 ```
+
+An `inventory-summary` record chooses the `finding` key itself, so `--key`
+is optional and must name `finding` if given. It is an error to force another
+key on one.
 
 The table is the user's six columns: Software, Version, CVEs, Unsupported,
 EoL Date and Affected assets. It sits in its own rpt section, **Outdated and
@@ -214,7 +218,7 @@ other sections alone:
 
 ```sh
 inventory summary |
-  kb match --key finding --type report-finding --emit table --require-all |
+  kb match --type report-finding --emit table --require-all |
   jq -r 'select(.title == "Outdated or unsupported software") |
     .sections["Outdated and unsupported"]' > table.md
 rpt finding set F-001 "sections.Outdated and unsupported" < table.md

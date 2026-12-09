@@ -115,7 +115,7 @@ emit:
             {{- with .known_exploited -}}
               {{- if . -}}
                 {{- if $cves }}{{ $cves = printf "%s; " $cves }}{{ end -}}
-                {{- $cves = printf "%sknown exploited" $cves -}}
+                {{- $cves = printf "%sknown exploited: %s" $cves (join . ", ") -}}
               {{- end -}}
             {{- end -}}
             {{- $list = .top -}}

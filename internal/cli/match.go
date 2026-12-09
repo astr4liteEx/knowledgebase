@@ -26,6 +26,13 @@ var observationKeys = map[string]string{
 	"nuclei": "nuclei.template_id",
 }
 
+// recordKeys maps a non-observation record kind with an implicit key to the
+// key definition carrying its value. An inventory summary names its report
+// finding directly, so callers need no --key.
+var recordKeys = map[string]string{
+	"inventory-summary": "finding",
+}
+
 // matchKeyLookup reads one key definition, used when an observation chooses
 // its own key. A test with an explicit key passes nil.
 type matchKeyLookup func(name string) (*domain.KeyDef, *domain.Problem, error)
@@ -61,7 +68,8 @@ func matchCommand() *Command {
 		Notes: "Reads kb-entry-like JSON records, or bare values, from the files named or stdin, and looks up the " +
 			"entries carrying the key. The first non-blank data line decides records (a JSON object) or values; " +
 			"--input overrides. An observation record chooses its key from scanner (nessus to nessus.plugin_id, " +
-			"nuclei to nuclei.template_id) and reads check_id, so --key may be left out; other records still need it. " +
+			"nuclei to nuclei.template_id) and reads check_id, so --key may be left out. An inventory-summary " +
+			"record uses the finding key and reads finding, so --key may be left out there too; other records still need it. " +
 			"Upstream problem records pass through unchanged after the results, without affecting " +
 			"this command's exit status. A value line that is a JSON scalar is decoded, so `jq .plugin_id` works without -r. " +
 			"Values are normalised and checked against the key's pattern; a non-scalar member is a key problem. One " +
@@ -376,9 +384,34 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, l
 						activeField = field
 					}
 				}
+				if derived, known := recordKeys[fmt.Sprint(record["kind"])]; known {
+					if activeKey != nil && activeKey.Name != derived {
+						c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
+							Message: fmt.Sprintf("record kind %q uses key %q, not %q", record["kind"], derived, activeKey.Name)})
+						failed = true
+						continue
+					}
+					if activeKey == nil {
+						if lookup == nil {
+							return nil, false, c.Usage("record kind %q needs key %q", record["kind"], derived)
+						}
+						var p *domain.Problem
+						var err error
+						activeKey, p, err = lookup(derived)
+						if err != nil {
+							return nil, true, c.Report(err)
+						}
+						if p != nil {
+							p.Path, p.Line = name, lineNo
+							c.Problem(*p)
+							failed = true
+							continue
+						}
+					}
+				}
 				if activeKey == nil {
 					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
-						Message: fmt.Sprintf("record kind %q is not an observation; pass --key", fmt.Sprint(record["kind"]))})
+						Message: fmt.Sprintf("record kind %q is not an observation or inventory summary; pass --key", fmt.Sprint(record["kind"]))})
 					failed = true
 					continue
 				}
