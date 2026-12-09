@@ -23,6 +23,17 @@
       "title": "CWE"
     },
     {
+      "description": "The finding category an inventory summary row belongs to.",
+      "input": "finding",
+      "kind": "kb-key",
+      "name": "finding",
+      "normalize": "trim",
+      "pattern": "^(network-device|operating-system|hardware|software)$",
+      "rev": "sha256:ec70e99604ca78e31f3566e972579ded26f326d6166ce8417ba528d104b4761d",
+      "schema_version": 1,
+      "title": "Report finding"
+    },
+    {
       "description": "A MITRE ATT\u0026CK technique identifier.",
       "input": "technique_id",
       "kind": "kb-key",

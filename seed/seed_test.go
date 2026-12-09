@@ -14,8 +14,8 @@ func TestKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(keys) != 5 {
-		t.Fatalf("got %d keys, want 5", len(keys))
+	if len(keys) != 6 {
+		t.Fatalf("got %d keys, want 6", len(keys))
 	}
 	var names []string
 	for _, key := range keys {
@@ -25,7 +25,7 @@ func TestKeys(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := []string{"cve", "cwe", "mitre.attack_id", "nessus.plugin_id", "nuclei.template_id"}
+	want := []string{"cve", "cwe", "finding", "mitre.attack_id", "nessus.plugin_id", "nuclei.template_id"}
 	if !equalStrings(names, want) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
@@ -86,8 +86,8 @@ func TestDemoEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 7 {
-		t.Fatalf("got %d demo entries, want 7", len(entries))
+	if len(entries) != 11 {
+		t.Fatalf("got %d demo entries, want 11", len(entries))
 	}
 	bySlug := map[string]*domain.Entry{}
 	for _, entry := range entries {
@@ -100,6 +100,20 @@ func TestDemoEntries(t *testing.T) {
 	}
 	if got := bySlug["reflected-xss"].Keys["nessus.plugin_id"]; len(got) != 1 || got[0] != "11219" {
 		t.Fatalf("reflected-xss keys = %v", got)
+	}
+	for slug, want := range map[string]string{
+		"outdated-unsupported-software":          "software",
+		"outdated-unsupported-operating-systems": "operating-system",
+		"outdated-unsupported-network-devices":   "network-device",
+		"outdated-unsupported-hardware":          "hardware",
+	} {
+		entry := bySlug[slug]
+		if entry == nil {
+			t.Fatalf("demo lacks %s", slug)
+		}
+		if got := entry.Keys["finding"]; len(got) != 1 || got[0] != want {
+			t.Fatalf("%s finding keys = %v", slug, got)
+		}
 	}
 	if bySlug["executive-summary"].Type != "report-page" {
 		t.Fatalf("page type = %s", bySlug["executive-summary"].Type)

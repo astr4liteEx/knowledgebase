@@ -122,9 +122,10 @@ func yamlEOF(dec *yaml.Decoder) error {
 }
 
 // Demo returns the hand-written sample entries `kb-server seed --demo` and
-// `kb-server init --demo` add: two commands, three findings, a report page and
-// a note, over the seeded types and keys. They use documentation names only
-// and are validated against the seeded world before they are returned.
+// `kb-server init --demo` add: two commands, three scanner findings, the four
+// report-table findings, a report page and a note, over the seeded types and
+// keys. They use documentation names only and are validated against the
+// seeded world before they are returned.
 func Demo() ([]*domain.Entry, error) {
 	data, err := files.ReadFile("demo.jsonl")
 	if err != nil {

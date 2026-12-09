@@ -28,3 +28,9 @@
   input: technique_id
   normalize: upper
   pattern: '^T[0-9]{4}(\.[0-9]{3})?$'
+- name: finding
+  title: Report finding
+  description: The finding category an inventory summary row belongs to.
+  input: finding
+  normalize: trim
+  pattern: '^(network-device|operating-system|hardware|software)$'

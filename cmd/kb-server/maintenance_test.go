@@ -433,7 +433,7 @@ func TestSeedDemo(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init --demo = %d: %s", code, stderr)
 	}
-	if !strings.Contains(stderr, "added 7 demo entries") {
+	if !strings.Contains(stderr, "added 11 demo entries") {
 		t.Fatalf("init --demo stderr = %q", stderr)
 	}
 	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
@@ -461,7 +461,7 @@ func TestSeedDemo(t *testing.T) {
 	// an admin token.
 	dir2 := t.TempDir()
 	code, stdout, stderr = call("seed", "--data", dir2, "--demo")
-	if code != 0 || !strings.Contains(stdout, "added 7 demo entries") {
+	if code != 0 || !strings.Contains(stdout, "added 11 demo entries") {
 		t.Fatalf("seed --demo = %d: %q / %q", code, stdout, stderr)
 	}
 	st2, err := store.Open(filepath.Join(dir2, "kb.sqlite"))

@@ -1,3 +1,3 @@
 server   @server · ok · 0.0.0-dev · api 1 · schema 1
-cache    ~/.local/share/kb/cache.sqlite · cursor 14 · synced less than a minute ago
+cache    ~/.local/share/kb/cache.sqlite · cursor 15 · synced less than a minute ago
 pending  0 changes

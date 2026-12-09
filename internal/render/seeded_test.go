@@ -140,6 +140,31 @@ func goldenCases() []goldenCase {
 				},
 			},
 		},
+		{
+			name: "finding-table.json", typeName: "report-finding", entries: []string{"finding"}, emit: "table",
+			inputs: []any{
+				map[string]any{
+					"kind": "inventory-summary", "finding": "software",
+					"product": "Example Reader", "version": "1.4.0",
+					"cves": map[string]any{"total": json.Number("2"), "top": []any{
+						map[string]any{"id": "CVE-2099-0001"}, map[string]any{"id": "CVE-2099-0002"},
+					}},
+					"unsupported": "yes",
+					"support":     map[string]any{"phase": "eol", "ends": "2099-01-31"},
+					"targets": []any{
+						map[string]any{"asset_id": "A-001", "hostname": "app.example.test", "ips": []any{"192.0.2.10"}, "id": "SW-001"},
+						map[string]any{"asset_id": "A-002", "hostname": "db.example.test", "ips": []any{"192.0.2.11"}, "id": "SW-002"},
+					},
+				},
+				map[string]any{
+					"kind": "inventory-summary", "finding": "software",
+					"software": "Example Tool | Alt", "version": "2.0",
+					"cves":        []any{"CVE-2099-0003"},
+					"unsupported": "no", "eol_date": "2099-12-31",
+					"affected_assets": []any{"app.example.test", map[string]any{"name": "db.example.test"}},
+				},
+			},
+		},
 		{name: "report-page.md", typeName: "report-page", entries: []string{"page"}, format: "markdown"},
 		{name: "report-page.txt", typeName: "report-page", entries: []string{"page"}, format: "text"},
 		{name: "page.json", typeName: "report-page", entries: []string{"page"}, emit: "page"},
@@ -234,6 +259,11 @@ func TestFindingEmitMatchesRptSchema(t *testing.T) {
 	if p.HasErrors() {
 		t.Fatal(p)
 	}
+	validateRptFinding(t, out)
+}
+
+func validateRptFinding(t *testing.T, out string) {
+	t.Helper()
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
 	base := "https://github.com/astr4liteEx/rpt/schema/"
@@ -261,6 +291,58 @@ func TestFindingEmitMatchesRptSchema(t *testing.T) {
 	}
 	if err := schema.Validate(doc); err != nil {
 		t.Fatalf("finding emit does not validate: %v\n%s", err, out)
+	}
+}
+
+func TestTableEmitMatchesRptSchemaAndColumns(t *testing.T) {
+	types := seededTypes(t)
+	w, entries := seededWorld(t)
+	out, p := render.New().WithClock(func() time.Time { return fixed }).
+		Emit(t.Context(), w, types["report-finding"], entries["finding"], "table", []any{
+			map[string]any{
+				"finding": "software", "product": "Example Reader", "version": "1.4.0",
+				"cves":        map[string]any{"total": json.Number("1"), "top": []any{map[string]any{"id": "CVE-2099-0001"}}},
+				"unsupported": "yes", "support": map[string]any{"ends": "2099-01-31"},
+				"targets": []any{
+					map[string]any{"hostname": "app.example.test"},
+					map[string]any{"hostname": "app.example.test"},
+				},
+			},
+		})
+	if p.HasErrors() {
+		t.Fatal(p)
+	}
+	validateRptFinding(t, out)
+
+	var finding map[string]any
+	if err := json.Unmarshal([]byte(out), &finding); err != nil {
+		t.Fatal(err)
+	}
+	sections, _ := finding["sections"].(map[string]any)
+	table, _ := sections["Outdated and unsupported"].(string)
+	for _, want := range []string{
+		"| Software | Version | CVEs | Unsupported | EoL Date | Affected assets |",
+		"| Example Reader | 1.4.0 | 1 total: CVE-2099-0001 | Yes | 2099-01-31 | app.example.test |",
+	} {
+		if !strings.Contains(table, want) {
+			t.Fatalf("table lacks %q:\n%s", want, table)
+		}
+	}
+	if strings.Contains(table, "app.example.test, app.example.test") {
+		t.Fatalf("table repeats an affected asset:\n%s", table)
+	}
+	targets, _ := finding["targets"].([]any)
+	if len(targets) != 1 {
+		t.Fatalf("targets repeat an asset: %#v", finding["targets"])
+	}
+}
+
+func TestTableEmitInvalidInputIsAtomic(t *testing.T) {
+	types := seededTypes(t)
+	w, entries := seededWorld(t)
+	out, p := render.New().Emit(t.Context(), w, types["report-finding"], entries["finding"], "table", []any{"not a summary record"})
+	if out != "" || !p.HasErrors() {
+		t.Fatalf("invalid input produced output %q and problems %v", out, p)
 	}
 }
 

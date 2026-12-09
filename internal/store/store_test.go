@@ -369,7 +369,7 @@ func TestSyncFullDeltaAndTombstone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(full.Types) != 4 || len(full.Keys) != 5 {
+	if len(full.Types) != 4 || len(full.Keys) != 6 {
 		t.Fatalf("full sync types=%d keys=%d", len(full.Types), len(full.Keys))
 	}
 	since := full.Cursor

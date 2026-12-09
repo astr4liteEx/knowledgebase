@@ -96,7 +96,7 @@ func TestSyncDeltasTombstonesAndResume(t *testing.T) {
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
 	first := syncRecord(t, mustRun(t, te, ExitOK, "sync").stdout)
-	if counts(first) != [4]float64{4, 5, 5, 0} {
+	if counts(first) != [4]float64{4, 6, 5, 0} {
 		t.Fatalf("first sync = %v", first)
 	}
 	if again := syncRecord(t, mustRun(t, te, ExitOK, "sync").stdout); counts(again) != [4]float64{} || again["cursor"] != first["cursor"] {
@@ -527,7 +527,7 @@ func TestCacheClearKeepsPendingChanges(t *testing.T) {
 	}
 	te.stdin = strings.NewReader("y\n")
 	r = mustRun(t, te, ExitOK, "cache", "clear")
-	if !strings.Contains(r.stderr, "cleared 5 entries, 4 types, 5 key definitions and 0 revisions; deleted 1 local change") {
+	if !strings.Contains(r.stderr, "cleared 5 entries, 4 types, 6 key definitions and 0 revisions; deleted 1 local change") {
 		t.Fatalf("confirmed clear = %q", r.stderr)
 	}
 	rec := records(t, r.stdout)[0]
@@ -819,7 +819,7 @@ func TestCompletionFromTheCache(t *testing.T) {
 		"entry get kb_01jd": strings.Join([]string{entryID(1), entryID(2), entryID(3), entryID(4), entryID(5)}, ","),
 		"entry get --type ": "command,note,report-finding,report-page",
 		"entry get --tag w": "web,windows",
-		"entry get --emit ": "finding,kb-entry,page",
+		"entry get --emit ": "finding,kb-entry,page,table",
 		"log --type rep":    "report-finding,report-page",
 		"entry history smb": "smb-signing-disabled",
 		"type get ":         "command,note,report-finding,report-page",

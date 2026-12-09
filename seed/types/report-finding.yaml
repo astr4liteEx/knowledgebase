@@ -37,6 +37,7 @@ keys:
   - name: nuclei.template_id
   - name: cve
   - name: cwe
+  - name: finding
 
 relations:
   - name: related
@@ -85,6 +86,148 @@ emit:
             {{- end }}
           {{- end }}
         ],
+        "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+      }
+  - name: table
+    kind: finding
+    description: An rpt finding with one inventory summary row per input, in its own table section.
+    template: |
+      {{- $table := "| Software | Version | CVEs | Unsupported | EoL Date | Affected assets |\n| --- | --- | --- | --- | --- | --- |" -}}
+      {{- $targetJSON := "" -}}
+      {{- $firstTarget := true -}}
+      {{- $seenTargets := "|" -}}
+      {{- range $in := .inputs -}}
+        {{- $software := "" -}}
+        {{- with $in.product }}{{ $software = printf "%v" . }}{{ end -}}
+        {{- if not $software }}{{ with $in.software }}{{ $software = printf "%v" . }}{{ end }}{{ end -}}
+        {{- if not $software }}{{ with $in.name }}{{ $software = printf "%v" . }}{{ end }}{{ end -}}
+        {{- if not $software }}{{ $software = "—" }}{{ end -}}
+        {{- $version := "" -}}
+        {{- with $in.version }}{{ $version = printf "%v" . }}{{ end -}}
+        {{- if not $version }}{{ $version = "—" }}{{ end -}}
+        {{- $cves := "" -}}
+        {{- $list := "" -}}
+        {{- with $in.cves -}}
+          {{- if eq (printf "%T" .) "map[string]interface {}" -}}
+            {{- with .total -}}
+              {{- if ne (printf "%v" .) "0" }}{{ $cves = printf "%v total" . }}{{ end -}}
+            {{- end -}}
+            {{- with .known_exploited -}}
+              {{- if . -}}
+                {{- if $cves }}{{ $cves = printf "%s; " $cves }}{{ end -}}
+                {{- $cves = printf "%sknown exploited" $cves -}}
+              {{- end -}}
+            {{- end -}}
+            {{- $list = .top -}}
+            {{- if not $list }}{{ $list = .ids }}{{ end -}}
+            {{- if not $list }}{{ $list = .id }}{{ end -}}
+          {{- else -}}
+            {{- $list = . -}}
+          {{- end -}}
+          {{- if and $list (ne (printf "%T" $list) "[]interface {}") (ne (printf "%T" $list) "string") }}{{ $invalid := join $list "," }}{{ end -}}
+          {{- if eq (printf "%T" $list) "[]interface {}" -}}
+            {{- $ids := "" -}}
+            {{- $firstCVE := true -}}
+            {{- range $c := $list -}}
+              {{- if eq (printf "%T" $c) "map[string]interface {}" -}}
+                {{- with $c.id -}}
+                  {{- if not $firstCVE }}{{ $ids = printf "%s, " $ids }}{{ end -}}
+                  {{- $firstCVE = false -}}
+                  {{- $ids = printf "%s%v" $ids . -}}
+                {{- end -}}
+              {{- else -}}
+                {{- if not $firstCVE }}{{ $ids = printf "%s, " $ids }}{{ end -}}
+                {{- $firstCVE = false -}}
+                {{- $ids = printf "%s%v" $ids $c -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if $ids -}}
+              {{- if $cves }}{{ $cves = printf "%s: " $cves }}{{ end -}}
+              {{- $cves = printf "%s%s" $cves $ids -}}
+            {{- end -}}
+          {{- else -}}
+            {{- if eq (printf "%T" $list) "string" }}{{ $cves = printf "%s%v" $cves $list }}{{ end -}}
+            {{- if not $cves }}{{ with $in.cves.id }}{{ $cves = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $cves }}{{ with $in.cves.error }}{{ $cves = "Unknown" }}{{ end }}{{ end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if not $cves }}{{ $cves = "None" }}{{ end -}}
+        {{- $unsupported := "" -}}
+        {{- with $in.unsupported }}{{ $unsupported = printf "%v" . }}{{ end -}}
+        {{- if eq $unsupported "yes" }}{{ $unsupported = "Yes" }}{{ else if eq $unsupported "true" }}{{ $unsupported = "Yes" }}{{ else if eq $unsupported "no" }}{{ $unsupported = "No" }}{{ else if eq $unsupported "false" }}{{ $unsupported = "No" }}{{ else if eq $unsupported "unless-extended" }}{{ $unsupported = "Yes, unless extended" }}{{ else if eq $unsupported "unknown" }}{{ $unsupported = "Unknown" }}{{ end -}}
+        {{- if not $unsupported }}{{ $unsupported = "Unknown" }}{{ end -}}
+        {{- $eol := "" -}}
+        {{- if eq (printf "%T" $in.support) "map[string]interface {}" -}}
+          {{- with $in.support.ends }}{{ $eol = printf "%v" . }}{{ end -}}
+          {{- if not $eol }}{{ with $in.support.extended_ends }}{{ $eol = printf "%v" . }}{{ end }}{{ end -}}
+        {{- end -}}
+        {{- if not $eol }}{{ with $in.eol }}{{ $eol = printf "%v" . }}{{ end }}{{ end -}}
+        {{- if not $eol }}{{ with $in.eol_date }}{{ $eol = printf "%v" . }}{{ end }}{{ end -}}
+        {{- if not $eol }}{{ with $in.ends }}{{ $eol = printf "%v" . }}{{ end }}{{ end -}}
+        {{- if not $eol }}{{ with $in.support_end }}{{ $eol = printf "%v" . }}{{ end }}{{ end -}}
+        {{- if not $eol }}{{ $eol = "—" }}{{ end -}}
+        {{- $assets := "" -}}
+        {{- $rowSeen := "|" -}}
+        {{- $list := $in.targets -}}
+        {{- if not $list }}{{ $list = $in.assets }}{{ end -}}
+        {{- if not $list }}{{ $list = $in.affected_assets }}{{ end -}}
+        {{- if and $list (ne (printf "%T" $list) "[]interface {}") }}{{ $invalid := join $list "," }}{{ end -}}
+        {{- range $item := $list -}}
+          {{- $host := "" -}}
+          {{- $port := "" -}}
+          {{- $protocol := "" -}}
+          {{- if eq (printf "%T" $item) "string" -}}
+            {{- $host = printf "%v" $item -}}
+          {{- else if eq (printf "%T" $item) "map[string]interface {}" -}}
+            {{- with $item.hostname }}{{ $host = printf "%v" . }}{{ end -}}
+            {{- if not $host }}{{ with $item.host }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ with $item.fqdn }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ with $item.name }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ with $item.ip }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ with $item.address }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ if eq (printf "%T" $item.ips) "[]interface {}" }}{{ with $item.ips }}{{ if . }}{{ $host = printf "%v" (index . 0) }}{{ end }}{{ end }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ with $item.asset_id }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- if not $host }}{{ with $item.id }}{{ $host = printf "%v" . }}{{ end }}{{ end -}}
+            {{- with $item.port -}}
+              {{- if or (ne (printf "%T" .) "json.Number") (ne .Float64 0.0) }}{{ $port = printf "%v" . }}{{ end -}}
+            {{- end -}}
+            {{- with $item.protocol -}}
+              {{- if eq (printf "%T" .) "string" -}}
+                {{- if or (eq . "tcp") (eq . "udp") }}{{ $protocol = printf "%v" . }}{{ end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if $host -}}
+            {{- $rowProbe := printf "|%s|" $host -}}
+            {{- if eq (len (replace $rowProbe "" $rowSeen)) (len $rowSeen) -}}
+              {{- $rowSeen = printf "%s%s" $rowSeen $rowProbe -}}
+              {{- if $assets }}{{ $assets = printf "%s, %s" $assets $host }}{{ else }}{{ $assets = $host }}{{ end -}}
+            {{- end -}}
+            {{- $probe := printf "|%s|%s|%s|" $host $port $protocol -}}
+            {{- if eq (len (replace $probe "" $seenTargets)) (len $seenTargets) -}}
+              {{- $seenTargets = printf "%s%s" $seenTargets $probe -}}
+              {{- if not $firstTarget }}{{ $targetJSON = printf "%s," $targetJSON }}{{ end -}}
+              {{- $firstTarget = false -}}
+              {{- $targetJSON = printf "%s{\"host\":%s" $targetJSON (toJSON $host) -}}
+              {{- if $port }}{{ $targetJSON = printf "%s,\"port\":%s" $targetJSON $port }}{{ end -}}
+              {{- if $protocol }}{{ $targetJSON = printf "%s,\"protocol\":%s" $targetJSON (toJSON $protocol) }}{{ end -}}
+              {{- $targetJSON = printf "%s}" $targetJSON -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if not $assets }}{{ $assets = "—" }}{{ end -}}
+        {{- $table = printf "%s\n| %s | %s | %s | %s | %s | %s |" $table (replace "|" "\\|" $software) (replace "|" "\\|" $version) (replace "|" "\\|" $cves) (replace "|" "\\|" $unsupported) (replace "|" "\\|" $eol) (replace "|" "\\|" $assets) -}}
+      {{- end -}}
+      {
+        "kind": "finding",
+        "title": {{ toJSON .entry.title }},
+        "severity": {{ toJSON (default "info" .entry.content.severity) }},
+        "sections": {
+          "description": {{ toJSON (default "" .entry.content.description) }},
+          "remediation": {{ toJSON (default "" .entry.content.remediation) }},
+          "Outdated and unsupported": {{ toJSON $table }}
+        },
+        "targets": [{{ $targetJSON }}],
         "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
       }
 

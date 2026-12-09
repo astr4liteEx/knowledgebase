@@ -8,7 +8,7 @@
     "sync-definition-tombstones",
     "fts5"
   ],
-  "cursor": 11,
+  "cursor": 12,
   "kind": "kb-server-info",
   "name": "kb",
   "schema_version": 1,

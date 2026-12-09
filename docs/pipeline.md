@@ -30,8 +30,8 @@ normalize: trim
 pattern: '^[0-9]+$'
 ```
 
-The seeded keys are `nessus.plugin_id`, `nuclei.template_id`, `cve`, `cwe`
-and `mitre.attack_id`. An entry lists the values it carries:
+The seeded keys are `nessus.plugin_id`, `nuclei.template_id`, `cve`, `cwe`,
+`mitre.attack_id` and `finding`. An entry lists the values it carries:
 
 ```json
 {"kind":"kb-entry","type":"report-finding","slug":"reflected-xss",
@@ -170,15 +170,74 @@ The seeded `report-finding` emit maps `description`, `remediation` and `poc`
 into rpt's sections and builds targets from each input's host and port. It
 omits port zero and protocols other than `tcp` and `udp`. Seeding only adds
 missing types: an existing server keeps its saved `report-finding` definition.
-An admin must update its finding emit in **Admin → Types** using
+An admin must update its finding and table emits and its `finding` key in
+**Admin → Types** using
 [`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml), preserving
-any local customisations, and clients using the cache must sync afterwards.
+any local customisations, add the `finding` key from
+[`seed/keys.yaml`](../seed/keys.yaml), and clients using the cache must sync
+afterwards.
 A type can define other emits, for example `page` for report-level prose:
 
 ```sh
 kb entry get --type report-page --emit page > pages.jsonl &&
   rpt page add < pages.jsonl
 ```
+
+### Report table
+
+`inventory summary` prints one `inventory-summary` record per verified table
+row. The `finding` key selects one of four seeded `report-finding` entries,
+one per report finding:
+
+| Value | Entry |
+| --- | --- |
+| `software` | Outdated or unsupported software |
+| `operating-system` | Outdated or unsupported operating systems |
+| `network-device` | Outdated or unsupported network devices |
+| `hardware` | Other outdated or unsupported hardware |
+
+The `table` emit writes each summary record as one table row and collects its
+affected assets into rpt targets:
+
+```sh
+inventory summary |
+  kb match --key finding --type report-finding --emit table --require-all |
+  rpt scope match |
+  rpt finding add
+```
+
+The table is the user's six columns: Software, Version, CVEs, Unsupported,
+EoL Date and Affected assets. It sits in its own rpt section, **Outdated and
+unsupported**; the entry's description and remediation hold the standing
+text. A rerun can replace only that section, leaving hand-written text in
+other sections alone:
+
+```sh
+inventory summary |
+  kb match --key finding --type report-finding --emit table --require-all |
+  jq -r 'select(.title == "Outdated or unsupported software") |
+    .sections["Outdated and unsupported"]' > table.md
+rpt finding set F-001 "sections.Outdated and unsupported" < table.md
+```
+
+The emit reads the summary row's `product` (or `software` or `name`),
+`version`, `cves`, `unsupported`, `support.ends` (or `eol`, `eol_date` or
+`ends`), and `targets` (or `assets` or `affected_assets`). A target may be a
+host string or an object with `hostname`, `host`, `fqdn`, `name`, `ip`,
+`address`, `ips`, `asset_id` or `id`, plus optional `port` and `protocol`.
+An unknown `finding` value is a key problem. `--require-all` makes a missing
+entry an error. `kb match` passes upstream `problem` records through
+unchanged, and `rpt finding add` refuses the whole batch when one is present.
+A summary row whose `targets` is not a list fails its emit as a whole; no
+partial finding is written.
+
+CVEs match the product and version. Verifying a version does not verify its
+CVEs, and the seeded standing text says so. `--offline` matches the cache
+after `kb sync`; the summary itself needs no network.
+
+`kb-server init --demo` adds one invented entry per category to try the flow.
+Replace their titles and standing text with the project's wording before the
+report is used for real work.
 
 ## Rendering
 

@@ -1,10 +1,10 @@
 ╭─────┬───────────────────┬────────┬────────┬───────────────────┬──────────────╮
 │ SEQ │ WHEN              │ AUTHOR │ ACTION │ ENTRY             │ MESSAGE      │
 ├─────┼───────────────────┼────────┼────────┼───────────────────┼──────────────┤
-│  14 │ 2026-11-28T12:05… │ tester │ add    │ git-log-graph     │ Add git-log… │
-│  13 │ 2026-11-28T12:04… │ tester │ add    │ git-branch-show   │ Add git-bra… │
-│  12 │ 2026-11-28T12:03… │ tester │ add    │ tls-weak-protoco… │ Add tls-wea… │
-│  11 │ 2026-11-28T12:02… │ tester │ add    │ smb-signing-disa… │ Add smb-sig… │
-│  10 │ 2026-11-28T12:01… │ tester │ add    │ reflected-xss     │ Add reflect… │
+│  15 │ 2026-11-28T12:05… │ tester │ add    │ git-log-graph     │ Add git-log… │
+│  14 │ 2026-11-28T12:04… │ tester │ add    │ git-branch-show   │ Add git-bra… │
+│  13 │ 2026-11-28T12:03… │ tester │ add    │ tls-weak-protoco… │ Add tls-wea… │
+│  12 │ 2026-11-28T12:02… │ tester │ add    │ smb-signing-disa… │ Add smb-sig… │
+│  11 │ 2026-11-28T12:01… │ tester │ add    │ reflected-xss     │ Add reflect… │
 ╰─────┴───────────────────┴────────┴────────┴───────────────────┴──────────────╯
 5 log entries

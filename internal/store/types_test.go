@@ -16,7 +16,7 @@ func TestTypeAndKeyCRUD(t *testing.T) {
 		t.Fatalf("types = %#v, %v", types, err)
 	}
 	keys, err := s.Keys(ctx)
-	if err != nil || len(keys) != 5 {
+	if err != nil || len(keys) != 6 {
 		t.Fatalf("keys = %#v, %v", keys, err)
 	}
 

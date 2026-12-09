@@ -20,7 +20,7 @@ func TestEnsureIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys, err := st.Keys(ctx)
-	if err != nil || len(keys) != 5 {
+	if err != nil || len(keys) != 6 {
 		t.Fatalf("keys = %d, %v", len(keys), err)
 	}
 	types, err := st.Types(ctx)
