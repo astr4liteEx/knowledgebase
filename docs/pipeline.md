@@ -173,9 +173,8 @@ missing types: an existing server keeps its saved `report-finding` definition.
 An admin must update its finding and table emits and its `finding` key in
 **Admin → Types** using
 [`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml), preserving
-any local customisations, add the `finding` key from
-[`seed/keys.yaml`](../seed/keys.yaml), and clients using the cache must sync
-afterwards.
+any local customisations. The server seeds the missing `finding` key itself,
+and clients using the cache must sync afterwards.
 A type can define other emits, for example `page` for report-level prose:
 
 ```sh
