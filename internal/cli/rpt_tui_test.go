@@ -114,7 +114,7 @@ func TestRPTTUIOptInInstaller(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	copyFile(filepath.Join("..", "..", "scripts", "install.sh"), filepath.Join(archive, "install.sh"), 0o644)
+	installTestPackage(t, archive)
 	copyFile(filepath.Join("..", "..", "integrations", "rpt-tui", "kb.yaml"), filepath.Join(archive, "integrations", "rpt-tui", "kb.yaml"), 0o644)
 	if err := os.MkdirAll(filepath.Join(archive, "bin"), 0o755); err != nil {
 		t.Fatal(err)
