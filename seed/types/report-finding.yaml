@@ -107,17 +107,13 @@ emit:
         {{- if not $version }}{{ $version = "—" }}{{ end -}}
         {{- $cves := "" -}}
         {{- $list := "" -}}
+        {{- $known := "" -}}
         {{- with $in.cves -}}
           {{- if eq (printf "%T" .) "map[string]interface {}" -}}
             {{- with .total -}}
               {{- if ne (printf "%v" .) "0" }}{{ $cves = printf "%v total" . }}{{ end -}}
             {{- end -}}
-            {{- with .known_exploited -}}
-              {{- if . -}}
-                {{- if $cves }}{{ $cves = printf "%s; " $cves }}{{ end -}}
-                {{- $cves = printf "%sknown exploited: %s" $cves (join . ", ") -}}
-              {{- end -}}
-            {{- end -}}
+            {{- with .known_exploited }}{{ if . }}{{ $known = join . ", " }}{{ end }}{{ end -}}
             {{- $list = .top -}}
             {{- if not $list }}{{ $list = .ids }}{{ end -}}
             {{- if not $list }}{{ $list = .id }}{{ end -}}
@@ -150,6 +146,10 @@ emit:
             {{- if not $cves }}{{ with $in.cves.id }}{{ $cves = printf "%v" . }}{{ end }}{{ end -}}
             {{- if not $cves }}{{ with $in.cves.error }}{{ $cves = "Unknown" }}{{ end }}{{ end -}}
           {{- end -}}
+        {{- end -}}
+        {{- if $known -}}
+          {{- if $cves }}{{ $cves = printf "%s; " $cves }}{{ end -}}
+          {{- $cves = printf "%sknown exploited: %s" $cves $known -}}
         {{- end -}}
         {{- if not $cves }}{{ $cves = "None" }}{{ end -}}
         {{- $unsupported := "" -}}
