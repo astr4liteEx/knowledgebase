@@ -55,8 +55,9 @@ func tableCommand() *Command {
 		Args:    CompleteFiles,
 		Notes: "Reads records from the files named, or from stdin. On a terminal each kind kb knows becomes a table, " +
 			"other records follow as lines, and problem records are shown on stderr. Anywhere else every record passes " +
-			"through byte for byte. A malformed line is reported with its line number and makes the exit code 1; the " +
-			"other records still come out. Example: kb entry get --json | jq -c 'select(.type==\"command\")' | kb table",
+			"through byte for byte. Upstream problems do not change this command's exit status, even with --strict. " +
+			"A malformed line is reported with its line number and makes the exit code 1; the other records still come out. " +
+			"Example: kb entry get --json | jq -c 'select(.type==\"command\")' | kb table",
 		Run: runTable,
 	}
 }
@@ -108,8 +109,7 @@ func countOf(list []string, s string) int {
 	return n
 }
 
-// tableStream shows one stream's records and reports whether it had an
-// error: a malformed line or an error-level problem record.
+// tableStream shows one stream's records and reports errors it found itself.
 func (c *Context) tableStream(name string, r io.Reader) bool {
 	failed := false
 	reader := jsonl.NewReader(r)
@@ -131,12 +131,9 @@ func (c *Context) tableStream(name string, r io.Reader) bool {
 		if line.Kind == domain.KindProblem {
 			var p domain.Problem
 			if json.Unmarshal(line.Raw, &p) == nil {
-				if p.Level != domain.LevelWarning {
-					failed = true
-				}
 				if c.Out.Tables() {
 					// On a terminal a problem is stderr text, as kb's own are.
-					c.Diag.Problem(p)
+					c.Diag.forwardedProblem(p)
 					continue
 				}
 			}

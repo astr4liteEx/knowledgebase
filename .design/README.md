@@ -35,6 +35,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Client cache | Always-on SQLite cache, online reads by default, explicit `kb sync`, local pending overlay. [ADR 0008](../docs/adr/0008-client-cache.md) |
 | Entry picker | A built-in terminal menu selects one server or cached entry and emits its record; rpt-tui chains use it. [ADR 0021](../docs/adr/0021-entry-picker-and-rpt-tui-chains.md) |
 | Match problems | `kb match` passes upstream problems unchanged and exits by its own result. [ADR 0025](../docs/adr/0025-match-passes-upstream-problems.md) |
+| Table problems | `kb table` is a filter and exits by its own result, including on a terminal. [ADR 0026](../docs/adr/0026-table-is-a-filter.md) |
 | Proxy cookies | Optional private cookie files supplement bearer authentication and are bound to the server URL at login. [ADR 0022](../docs/adr/0022-proxy-cookie-credentials.md) |
 | Lifecycle lookups | Optional independent hardware and software sources, cached for seven days and served as reference records, not entries. Structured queries keep asset correlation IDs in the client. [ADR 0023](../docs/adr/0023-lifecycle-lookups-through-the-server.md), [ADR 0024](../docs/adr/0024-software-lifecycle-dataset-and-structured-queries.md) |
 | Identity | Client-generated `kb_<ulid>` IDs; globally unique immutable slugs. [ADR 0010](../docs/adr/0010-identifiers-and-slugs.md) |

@@ -554,7 +554,10 @@ never set through `config set`; use `server login`, `--token-file` or
 ### `kb table`, `help`, `version`, completion
 
 - `kb table` draws the records on stdin as tables on a terminal, passes them
-  unchanged otherwise.
+  unchanged otherwise. It is a filter: upstream problems do not change its
+  exit status, even under `--strict`, but malformed input and other failures
+  found by `kb table` do. On a terminal, upstream problems are shown on stderr
+  and included in the displayed totals, not counted as kb's own findings.
 - `kb help [command]` lists built-ins, then extensions on `PATH`, from their
   `--describe`; `--json` emits `command` records. Each built-in action is
   its own record (`config get`); an extension's `source` is `extension`, as

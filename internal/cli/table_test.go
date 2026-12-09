@@ -101,10 +101,10 @@ func TestTableFilesAndTerminalStdin(t *testing.T) {
 	if r.code != ExitProblems || !strings.HasPrefix(r.stdout, `{"kind":"kb-key","name":"cve"}`) || !strings.Contains(r.stderr, "missing.jsonl") {
 		t.Fatalf("files = %+v", r)
 	}
-	// An upstream error-level problem passes through and makes the exit 1.
+	// An upstream error-level problem passes through without changing our exit.
 	te.env.StdinTTY = false
 	te.stdin = strings.NewReader(`{"kind":"problem","path":"-","rule":"x","level":"error","message":"bad"}` + "\n")
-	if r := te.run("table"); r.code != ExitProblems || !strings.Contains(r.stdout, `"message":"bad"`) || r.stderr != "" {
+	if r := te.run("table"); r.code != ExitOK || !strings.Contains(r.stdout, `"message":"bad"`) || r.stderr != "" {
 		t.Fatalf("upstream error = %+v", r)
 	}
 }

@@ -28,6 +28,10 @@ type Diag struct {
 	errors   int
 	warnings int
 	shown    int
+	// Forwarded problems still appear in terminal totals, but are not kb's
+	// own findings and must not change a filter's exit status.
+	forwardedErrors   int
+	forwardedWarnings int
 }
 
 func newDiag(w io.Writer, st Style, terminal bool) *Diag {
@@ -71,6 +75,16 @@ func (d *Diag) Problem(p domain.Problem) {
 	io.WriteString(d.w, b.String())
 }
 
+// forwardedProblem displays an upstream problem without counting it as kb's.
+func (d *Diag) forwardedProblem(p domain.Problem) {
+	d.Problem(p)
+	if p.Level == domain.LevelWarning {
+		d.forwardedWarnings++
+	} else {
+		d.forwardedErrors++
+	}
+}
+
 // location is a problem's place: path, line and column as far as known.
 func location(p domain.Problem) string {
 	if p.Path == "" {
@@ -108,9 +122,9 @@ func (d *Diag) Notef(format string, args ...any) {
 	fmt.Fprintln(d.w, "kb: "+Clean(fmt.Sprintf(format, args...)))
 }
 
-// Errors and Warnings are the counts so far.
-func (d *Diag) Errors() int   { return d.errors }
-func (d *Diag) Warnings() int { return d.warnings }
+// Errors and Warnings count kb's own findings for its exit status.
+func (d *Diag) Errors() int   { return d.errors - d.forwardedErrors }
+func (d *Diag) Warnings() int { return d.warnings - d.forwardedWarnings }
 
 // totals ends a terminal's compiler-style problems with their counts.
 func (d *Diag) totals() {
