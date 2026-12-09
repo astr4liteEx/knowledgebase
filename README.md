@@ -502,6 +502,9 @@ scripts/release.sh              # archives for the v* tag on HEAD
 scripts/release.sh --images     # the same, plus local full and slim images
 ```
 
+Archives default to `dist/`; `--output DIR` writes to a fresh directory. The
+release script refuses existing archive files rather than replacing them.
+
 The container jobs in `.github/workflows/ci.yml` build both images, run the
 compose smoke test, and check that the slim image reports disabled checks.
 The release workflow builds the archives and the multi-arch full and slim

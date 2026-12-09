@@ -19,13 +19,42 @@ func installTestFile(t *testing.T, path, content string, mode os.FileMode) {
 	}
 }
 
-func installTestScript(t *testing.T, path string) {
+func chainkitDir(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "scripts", "install.sh"))
-	if err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{
+		os.Getenv("CHAINKIT_DIR"),
+		filepath.Join("..", "..", "..", "chainkit"),
+	} {
+		if dir == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, "scripts", "install.sh")); err == nil {
+			abs, err := filepath.Abs(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return abs
+		}
 	}
-	installTestFile(t, path, string(data), 0o644)
+	t.Fatal("chainkit not found; set CHAINKIT_DIR or check it out beside kb")
+	return ""
+}
+
+// installTestPackage lays out the shared installer and package definition as
+// an archive (or a source root invoking them directly) carries them.
+func installTestPackage(t *testing.T, root string) {
+	t.Helper()
+	chainkit := chainkitDir(t)
+	for src, dest := range map[string]string{
+		filepath.Join(chainkit, "scripts", "install.sh"):     filepath.Join(root, "install.sh"),
+		filepath.Join("..", "..", ".chainkit", "package.sh"): filepath.Join(root, ".chainkit", "package.sh"),
+	} {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		installTestFile(t, dest, string(data), 0o644)
+	}
 }
 
 func runInstaller(t *testing.T, script, home, prefix, path string, extraEnv []string, args ...string) (string, error) {
@@ -69,7 +98,7 @@ func TestInstallerSelectsReleaseBinaries(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			archive, home := t.TempDir(), t.TempDir()
 			script := filepath.Join(archive, "install.sh")
-			installTestScript(t, script)
+			installTestPackage(t, archive)
 			if tc.archiveClient {
 				installTestFile(t, filepath.Join(archive, "bin", "kb"), "#!/bin/sh\nprintf 'kb 1.2.3\\n'\n", 0o755)
 			}
@@ -126,8 +155,8 @@ func TestInstallerBuildsOnlySelectedSourceBinaries(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, home := t.TempDir(), t.TempDir()
-			script := filepath.Join(root, "scripts", "install.sh")
-			installTestScript(t, script)
+			script := filepath.Join(root, "install.sh")
+			installTestPackage(t, root)
 			installTestFile(t, filepath.Join(root, "go.mod"), "module example.test/kb\n", 0o644)
 			installTestFile(t, filepath.Join(root, "extensions", "kb-stats"), "#!/bin/sh\nVERSION=0.0.0-dev # stamped\n", 0o755)
 			fakeBin := filepath.Join(home, "fake-bin")
@@ -180,7 +209,7 @@ func boolCount(b bool) int {
 func TestInstallerRejectsConflictingSelectionsBeforeWriting(t *testing.T) {
 	archive, home := t.TempDir(), t.TempDir()
 	script := filepath.Join(archive, "install.sh")
-	installTestScript(t, script)
+	installTestPackage(t, archive)
 	for _, args := range [][]string{
 		{"--client-only", "--server-only"},
 		{"--server-only", "--client-only"},
@@ -202,7 +231,7 @@ func TestInstallerRejectsConflictingSelectionsBeforeWriting(t *testing.T) {
 func TestInstallerRejectsMissingRequestedArchiveBinary(t *testing.T) {
 	archive, home := t.TempDir(), t.TempDir()
 	script := filepath.Join(archive, "install.sh")
-	installTestScript(t, script)
+	installTestPackage(t, archive)
 	installTestFile(t, filepath.Join(archive, "bin", "kb"), "#!/bin/sh\n", 0o755)
 	prefix := filepath.Join(home, "prefix")
 	out, err := runInstaller(t, script, home, prefix, "/usr/bin:/bin", nil)
