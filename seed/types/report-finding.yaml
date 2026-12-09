@@ -70,7 +70,16 @@ emit:
                 {{- with $host }}
                   {{- if not $first }},{{ end }}
                   {{- $first = false }}
-                  {"host": {{ toJSON . }}{{ with $in.port }},"port": {{ . }}{{ end }}{{ with $in.protocol }},"protocol": {{ toJSON . }}{{ end }}}
+                  {"host": {{ toJSON . }}
+                    {{- with $in.port }}
+                      {{- if or (ne (printf "%T" .) "json.Number") (ne .Float64 0.0) }},"port": {{ . }}{{ end }}
+                    {{- end }}
+                    {{- with $in.protocol }}
+                      {{- if eq (printf "%T" .) "string" }}
+                        {{- if or (eq . "tcp") (eq . "udp") }},"protocol": {{ toJSON . }}{{ end }}
+                      {{- end }}
+                    {{- end }}
+                  }
                 {{- end }}
               {{- end }}
             {{- end }}

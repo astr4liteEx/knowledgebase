@@ -9,7 +9,7 @@
       "description": "An rpt finding record.",
       "kind": "finding",
       "name": "finding",
-      "template": "{\n  \"kind\": \"finding\",\n  \"title\": {{ toJSON .entry.title }},\n  \"severity\": {{ toJSON (default \"\" .entry.content.severity) }},\n  \"sections\": {\n    \"description\": {{ toJSON (default \"\" .entry.content.description) }},\n    \"remediation\": {{ toJSON (default \"\" .entry.content.remediation) }},\n    \"poc\": {{ toJSON (default \"\" .entry.content.poc) }}\n  },\n  \"targets\": [\n    {{- $first := true }}\n    {{- range $in := .inputs }}\n      {{- if eq (printf \"%T\" $in) \"map[string]interface {}\" }}\n        {{- with $in.host }}\n          {{- $host := \"\" }}\n          {{- with .ip }}{{ $host = . }}{{ end }}\n          {{- with .fqdn }}{{ $host = . }}{{ end }}\n          {{- if not $host }}{{ with .name }}{{ $host = . }}{{ end }}{{ end }}\n          {{- with $host }}\n            {{- if not $first }},{{ end }}\n            {{- $first = false }}\n            {\"host\": {{ toJSON . }}{{ with $in.port }},\"port\": {{ . }}{{ end }}{{ with $in.protocol }},\"protocol\": {{ toJSON . }}{{ end }}}\n          {{- end }}\n        {{- end }}\n      {{- end }}\n    {{- end }}\n  ],\n  \"x-kb\": {\"id\": {{ toJSON .entry.id }}, \"slug\": {{ toJSON .entry.slug }}}\n}\n"
+      "template": "{\n  \"kind\": \"finding\",\n  \"title\": {{ toJSON .entry.title }},\n  \"severity\": {{ toJSON (default \"\" .entry.content.severity) }},\n  \"sections\": {\n    \"description\": {{ toJSON (default \"\" .entry.content.description) }},\n    \"remediation\": {{ toJSON (default \"\" .entry.content.remediation) }},\n    \"poc\": {{ toJSON (default \"\" .entry.content.poc) }}\n  },\n  \"targets\": [\n    {{- $first := true }}\n    {{- range $in := .inputs }}\n      {{- if eq (printf \"%T\" $in) \"map[string]interface {}\" }}\n        {{- with $in.host }}\n          {{- $host := \"\" }}\n          {{- with .ip }}{{ $host = . }}{{ end }}\n          {{- with .fqdn }}{{ $host = . }}{{ end }}\n          {{- if not $host }}{{ with .name }}{{ $host = . }}{{ end }}{{ end }}\n          {{- with $host }}\n            {{- if not $first }},{{ end }}\n            {{- $first = false }}\n            {\"host\": {{ toJSON . }}\n              {{- with $in.port }}\n                {{- if or (ne (printf \"%T\" .) \"json.Number\") (ne .Float64 0.0) }},\"port\": {{ . }}{{ end }}\n              {{- end }}\n              {{- with $in.protocol }}\n                {{- if eq (printf \"%T\" .) \"string\" }}\n                  {{- if or (eq . \"tcp\") (eq . \"udp\") }},\"protocol\": {{ toJSON . }}{{ end }}\n                {{- end }}\n              {{- end }}\n            }\n          {{- end }}\n        {{- end }}\n      {{- end }}\n    {{- end }}\n  ],\n  \"x-kb\": {\"id\": {{ toJSON .entry.id }}, \"slug\": {{ toJSON .entry.slug }}}\n}\n"
     }
   ],
   "fields": [
@@ -82,7 +82,7 @@
       "name": "related"
     }
   ],
-  "rev": "sha256:f94f4580803a912243d2963874bf30f1b618985ab54019054a38e2bafef4728c",
+  "rev": "sha256:ce323a11b9ce759b4a90992613dda91701bb02ff8b27b2cba3efcb8ab86fe37a",
   "schema_version": 1,
   "title": "Report finding",
   "updated_at": "2026-11-28T12:00:00Z"

@@ -218,7 +218,16 @@ emit:
               {{- with $host }}
                 {{- if not $first }},{{ end }}
                 {{- $first = false }}
-                {"host": {{ toJSON . }}{{ with $in.port }},"port": {{ . }}{{ end }}{{ with $in.protocol }},"protocol": {{ toJSON . }}{{ end }}}
+                {"host": {{ toJSON . }}
+                  {{- with $in.port }}
+                    {{- if or (ne (printf "%T" .) "json.Number") (ne .Float64 0.0) }},"port": {{ . }}{{ end }}
+                  {{- end }}
+                  {{- with $in.protocol }}
+                    {{- if eq (printf "%T" .) "string" }}
+                      {{- if or (eq . "tcp") (eq . "udp") }},"protocol": {{ toJSON . }}{{ end }}
+                    {{- end }}
+                  {{- end }}
+                }
               {{- end }}
             {{- end }}
           {{- end }}
@@ -234,6 +243,9 @@ must produce exactly one JSON object. Its `kind` must equal the declared
 it. Emits receive `.inputs`, the records matched to the entry; with no inputs
 (for example `kb entry get`) the array is empty. See
 [05 — Rendering and projections](05-rendering-and-projections.md).
+The example omits zero ports and protocols other than `tcp` and `udp`; a
+`json.Number` needs an explicit zero check because its underlying string is
+not empty.
 
 ## Check binding
 

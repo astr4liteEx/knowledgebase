@@ -222,7 +222,11 @@ emit:
             {{- with $in.host }}
               {{- if not $first }},{{ end }}
               {{- $first = false }}
-              {"host": {{ toJSON (default .fqdn .ip) }}{{ with $in.port }},"port": {{ . }}{{ end }}}
+              {"host": {{ toJSON (default .fqdn .ip) }}
+                {{- with $in.port }}
+                  {{- if or (ne (printf "%T" .) "json.Number") (ne .Float64 0.0) }},"port": {{ . }}{{ end }}
+                {{- end }}
+              }
             {{- end }}
           {{- end }}
         ]
@@ -237,6 +241,9 @@ emit:
   They default to `kb-entry`, never to the first emit.
 - A failed template produces an error-level `problem` and exits 1; no partial
   record is written.
+- The port guard omits zero, including numbers decoded as `json.Number`,
+  whose underlying string makes `with` alone insufficient. The seeded finding
+  emit also omits protocols other than `tcp` and `udp`.
 
 ## Checks
 
