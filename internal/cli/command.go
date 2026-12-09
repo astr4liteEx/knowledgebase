@@ -4,9 +4,10 @@ import (
 	"sort"
 )
 
-// Command is one entry of the command table. Help, --describe, the help
-// listing and completion are all generated from it, so they cannot drift
-// apart (cli-tools §2); nothing else holds a usage string.
+// Command is one entry of the command table. It is the only place that
+// holds an entry's metadata: newtool.go makes one cobra command per entry and
+// chainkit's shared cli generates help, --describe, the listing and completion
+// from that tree, so they cannot drift apart (cli-tools §2).
 type Command struct {
 	// Name is the command as typed after kb: "table", or "config get" for a
 	// noun's action.
