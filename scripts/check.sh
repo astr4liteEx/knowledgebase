@@ -198,6 +198,7 @@ KB_BIN="$tmp/kb" KB_SERVER_BIN="$tmp/kb-server" scripts/e2e.sh
 
 echo "== release snapshot"
 # A fresh output directory: release.sh refuses to replace existing archives.
+mkdir -p "$tmp/release"
 scripts/release.sh --snapshot --output "$tmp/dist" >/dev/null
 for arch in amd64 arm64; do
 	archive="$tmp/dist/kb_snapshot_linux_${arch}.tar.gz"
@@ -213,7 +214,7 @@ for arch in amd64 arm64; do
 		}
 	done
 	# The inner checksums cover the three shipped executables.
-	tar -xzf "$archive" -C "$tmp/release" "$name/SHA256SUMS" || exit 1
+	tar -xzf "$archive" -C "$tmp/release" || exit 1
 	(cd "$tmp/release/$name" && sha256sum --check SHA256SUMS >/dev/null)
 done
 (cd "$tmp/dist" && sha256sum --check SHA256SUMS >/dev/null)

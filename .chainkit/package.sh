@@ -75,7 +75,7 @@ KB_LIFECYCLE_USER_AGENT=
 KB_LIFECYCLE_API_KEY=
 EOF
 	(
-		cd "$stage"
+		cd "$stage" || return
 		sha256sum bin/kb bin/kb-server bin/kb-stats >SHA256SUMS
 	)
 	# The built binaries report the stamped version. An archive for another
@@ -135,6 +135,8 @@ client; an existing different chains file is never overwritten.
 EOF
 }
 
+# The shared installer sets root before calling this hook.
+# shellcheck disable=SC2154
 package_install() {
 	local prefix=${PREFIX:-$HOME/.local} rpt_tui=0 mode=both
 	local want_client want_server components bindir chains binaries=() binary version_binary version tmp target config_home jq_version
@@ -263,8 +265,9 @@ package_install() {
 	fi
 
 	# The schema and seed files are reference material for type authoring; the
-	# binaries embed the seed they need. Install them when the archive has them.
-	if [ -d "$root/schema" ] && [ -d "$root/seed" ]; then
+	# binaries embed the seed they need. Only a release archive carries them,
+	# as the old installer did.
+	if [ ! -f "$root/go.mod" ] && [ -d "$root/schema" ] && [ -d "$root/seed" ]; then
 		mkdir -p "$prefix/share/kb"
 		cp -R "$root/schema" "$root/seed" "$prefix/share/kb/"
 	fi
