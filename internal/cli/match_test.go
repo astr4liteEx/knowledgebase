@@ -230,6 +230,93 @@ func TestMatchProblems(t *testing.T) {
 	}
 }
 
+func TestMatchPassesUpstreamProblems(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+
+	// Keep the original bytes, including whitespace, escapes and extensions.
+	// The plugin_id must not turn the problem into another matched input.
+	errorProblem := `  {"kind":"problem","path":"scan.nessus","line":7,"rule":"xml","level":"error","message":"truncated","command":"nessie","plugin_id":57608,"x-detail":{"n":1e4,"text":"\u003c"}}  `
+	warningProblem := `{"kind":"problem","path":"scan.nessus","rule":"upstream","level":"warning","message":"careful","command":"nessie","x-unknown":[1,2]}`
+	record := `{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test"},"port":443,"protocol":"tcp"}`
+
+	tests := []struct {
+		name, input, mode string
+		target            string
+	}{
+		{"records detected", record + "\n" + errorProblem + "\n", "", "app.example.test:443"},
+		{"records forced, problem first", errorProblem + "\n" + record + "\n", "records", "app.example.test:443"},
+		{"values detected", "11219\n" + errorProblem + "\n", "", ""},
+		{"values detected, problem first", errorProblem + "\n11219\n", "", ""},
+		{"values forced", errorProblem + "\n11219\n", "values", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Identical problems must not be lost to --dedupe; --quiet and
+			// --strict must not change what is passed through or the exit.
+			te.stdin = strings.NewReader(tc.input + warningProblem + "\n" + errorProblem + "\n")
+			args := []string{"--strict", "match", "--key", "nessus.plugin_id", "--type", "report-finding",
+				"--emit", "finding", "--dedupe", "--quiet"}
+			if tc.mode != "" {
+				args = append(args, "--input", tc.mode)
+			}
+			r := mustRun(t, te, ExitOK, args...)
+			lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
+			if len(lines) != 4 {
+				t.Fatalf("want one finding and three problems, got %d lines:\n%s", len(lines), r.stdout)
+			}
+			finding := matchFinding(t, lines[0]+"\n")
+			if len(finding) != 1 || finding[0]["title"] != "Reflected cross-site scripting" {
+				t.Fatalf("first output is not the matched finding: %s", lines[0])
+			}
+			if got := strings.Join(findingTargets(t, finding[0]), ","); got != tc.target {
+				t.Fatalf("finding targets = %q, want %q", got, tc.target)
+			}
+			want := []string{errorProblem, warningProblem, errorProblem}
+			for i := range want {
+				if lines[i+1] != want[i] {
+					t.Errorf("problem %d = %q, want %q", i, lines[i+1], want[i])
+				}
+			}
+			if r.stderr != "" {
+				t.Fatalf("upstream problems produced kb diagnostics: %q", r.stderr)
+			}
+		})
+	}
+
+	te.stdin = strings.NewReader(errorProblem + "\n" + warningProblem + "\n")
+	r := mustRun(t, te, ExitOK, "--strict", "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
+	if want := errorProblem + "\n" + warningProblem + "\n"; r.stdout != want || r.stderr != "" {
+		t.Fatalf("problems-only output = %+v, want %q and no diagnostics", r, want)
+	}
+}
+
+func TestMatchUpstreamProblemsAndOwnFailures(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	upstream := `{"kind":"problem","path":"scan.nessus","rule":"xml","level":"error","message":"truncated","command":"nessie","x-detail":{"offset":123}}`
+	good := `{"plugin_id":11219,"host":{"fqdn":"app.example.test"},"port":443,"protocol":"tcp"}`
+
+	// An upstream error does not hide a genuine malformed-input failure.
+	te.stdin = strings.NewReader(good + "\n" + upstream + "\nnot a record\n")
+	r := te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding", "--quiet")
+	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
+	if r.code != ExitProblems || len(lines) != 3 || lines[1] != upstream ||
+		!hasProblem(records(t, lines[2]+"\n"), "input", "not a JSON object") {
+		t.Fatalf("own input failure = %+v", r)
+	}
+
+	// Problems already read must survive a later failure to look up values.
+	k.failWith(func(r *http.Request) bool { return r.URL.Path == "/api/v1/lookup" })
+	te.stdin = strings.NewReader(good + "\n" + upstream + "\n")
+	r = te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
+	if r.code == ExitOK || !strings.Contains(r.stdout, upstream+"\n") {
+		t.Fatalf("lookup failure lost upstream problem = %+v", r)
+	}
+}
+
 func TestMatchChunksLookups(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
