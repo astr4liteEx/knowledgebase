@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -320,6 +321,52 @@ func TestFindingEmitTargets(t *testing.T) {
 	second, _ := targets[1].(map[string]any)
 	if second["host"] != "192.0.2.11" || second["protocol"] != "tcp" {
 		t.Fatalf("second target = %#v", second)
+	}
+}
+
+func TestFindingEmitTargetPortAndProtocol(t *testing.T) {
+	tests := []struct {
+		name     string
+		fields   string
+		expected map[string]any
+	}{
+		{"zero and icmp", `"port":0,"protocol":"icmp"`, map[string]any{}},
+		{"negative zero", `"port":-0,"protocol":"sctp"`, map[string]any{}},
+		{"decimal zero", `"port":0.0,"protocol":"ICMP"`, map[string]any{}},
+		{"exponent zero", `"port":0e10,"protocol":null`, map[string]any{}},
+		{"tcp", `"port":443,"protocol":"tcp"`, map[string]any{"port": float64(443), "protocol": "tcp"}},
+		{"udp", `"port":53,"protocol":"udp"`, map[string]any{"port": float64(53), "protocol": "udp"}},
+		{"port without supported protocol", `"port":1,"protocol":"sctp"`, map[string]any{"port": float64(1)}},
+		{"protocol without port", `"port":0,"protocol":"udp"`, map[string]any{"protocol": "udp"}},
+		{"uppercase protocol", `"port":65535,"protocol":"TCP"`, map[string]any{"port": float64(65535)}},
+		{"non-string protocol", `"port":null,"protocol":{"name":"tcp"}`, map[string]any{}},
+		{"missing", `"other":true`, map[string]any{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dec := json.NewDecoder(strings.NewReader(`{"host":{"fqdn":"app.example.test"},` + tt.fields + `}`))
+			dec.UseNumber()
+			var input any
+			if err := dec.Decode(&input); err != nil {
+				t.Fatal(err)
+			}
+			out := runGolden(t, goldenCase{
+				name: tt.name, typeName: "report-finding", entries: []string{"finding"},
+				emit: "finding", inputs: []any{input},
+			})
+			var finding map[string]any
+			if err := json.Unmarshal([]byte(out), &finding); err != nil {
+				t.Fatal(err)
+			}
+			targets := finding["targets"].([]any)
+			if len(targets) != 1 {
+				t.Fatalf("targets = %#v", targets)
+			}
+			tt.expected["host"] = "app.example.test"
+			if got := targets[0]; !reflect.DeepEqual(got, tt.expected) {
+				t.Fatalf("target = %#v, want %#v", got, tt.expected)
+			}
+		})
 	}
 }
 

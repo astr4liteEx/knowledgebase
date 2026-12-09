@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,12 +23,19 @@ func TestMatchFindingPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	data = append(data, []byte(`{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"no-port.example.test"},"port":0,"protocol":"icmp"}`+"\n")...)
 	te.stdin = bytes.NewReader(data)
 	r := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding",
 		"--emit", "finding", "--dedupe")
 	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
 	if len(lines) != 3 {
 		t.Fatalf("findings = %d\n%s", len(lines), r.stdout)
+	}
+	first := matchFinding(t, r.stdout)[0]
+	targets := first["targets"].([]any)
+	last := targets[len(targets)-1].(map[string]any)
+	if len(last) != 1 || last["host"] != "no-port.example.test" {
+		t.Fatalf("port zero or unsupported protocol retained: %v", last)
 	}
 
 	// The finding schema, independent of rpt being installed.
@@ -56,28 +62,17 @@ func TestMatchFindingPipeline(t *testing.T) {
 			"S-1,app.example.test,443,tcp\n"+
 			"S-2,app2.example.test,443,tcp\n"+
 			"S-3,192.0.2.20,445,tcp\n"+
-			"S-4,web.example.test,443,tcp\n")
-	// rpt v0.2.0 panics on a nested x-kb extra (its own json decoder bug);
-	// the schema check above covers that member, and the report does not
-	// need it, so the temp import gets the same findings without it.
-	var importable []string
-	for _, line := range lines {
-		var finding map[string]any
-		if err := json.Unmarshal([]byte(line), &finding); err != nil {
-			t.Fatal(err)
-		}
-		delete(finding, "x-kb")
-		data, err := json.Marshal(finding)
-		if err != nil {
-			t.Fatal(err)
-		}
-		importable = append(importable, string(data))
-	}
-	scoped := runRPT(t, rpt, strings.Join(importable, "\n")+"\n", "scope", "match", "--report", dir)
+			"S-4,web.example.test,443,tcp\n"+
+			"S-5,no-port.example.test,,\n")
+	scoped := runRPT(t, rpt, r.stdout, "scope", "match", "--report", dir)
 	if strings.TrimSpace(scoped) == "" {
 		t.Fatalf("scope match produced nothing")
 	}
 	runRPT(t, rpt, scoped, "finding", "add", "--report", dir)
+	findings := runRPT(t, rpt, "", "finding", "get", "--report", dir)
+	if !strings.Contains(findings, `"x-kb":{"id":"`+entryID(1)+`","slug":"reflected-xss"}`) {
+		t.Fatalf("nested provenance lost: %s", findings)
+	}
 	// runRPT fails on a non-zero exit, which is how validate reports a
 	// problem it considers an error.
 	_ = runRPT(t, rpt, "", "validate", "--report", dir)

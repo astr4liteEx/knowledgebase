@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -54,9 +53,8 @@ func TestRPTTUIChainDefinitions(t *testing.T) {
 	}
 	for _, name := range []string{"kb-add-finding", "kb-add-page", "kb-match-nessus"} {
 		steps := strings.Join(chains[name].Steps, "\n")
-		if !strings.Contains(steps, "--published-only") || !strings.Contains(steps, `"$RUN_TMP/`) ||
-			!strings.Contains(steps, `x-kb-id`) || !strings.Contains(steps, `x-kb-slug`) || !strings.Contains(steps, `x-kb-json`) {
-			t.Errorf("%s does not stage published entries with compatible provenance: %s", name, steps)
+		if !strings.Contains(steps, "--published-only") || !strings.Contains(steps, `"$RUN_TMP/`) || strings.Contains(steps, "jq ") {
+			t.Errorf("%s does not stage published entries without rewriting them: %s", name, steps)
 		}
 	}
 	if len(chains) != 4 || chains["kb-match-nessus"].Params["RESULTS"].Kind != "file" {
@@ -64,45 +62,40 @@ func TestRPTTUIChainDefinitions(t *testing.T) {
 	}
 }
 
-func TestRPTTUIProvenanceConversion(t *testing.T) {
-	if _, err := exec.LookPath("jq"); err != nil {
-		t.Skip("jq is not on PATH")
-	}
+func TestRPTTUIProvenancePassesThrough(t *testing.T) {
 	tmp := t.TempDir()
-	input := filepath.Join(tmp, "kb-finding.jsonl")
-	step := tuiChains(t)["kb-add-finding"].Steps[1]
-	convert := func(content string) (string, error) {
-		t.Helper()
-		if err := os.WriteFile(input, []byte(content+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command("bash", "-o", "pipefail", "-c", step)
-		cmd.Env = append(os.Environ(), "RUN_TMP="+tmp)
-		output, err := cmd.CombinedOutput()
-		return string(output), err
-	}
-	line := `{"kind":"finding","x-kb":{"id":"kb-example","slug":"example","custom":{"keep":true}},"x-other":"retained"}`
-	if output, err := convert(line); err != nil {
-		t.Fatalf("conversion failed: %s: %v", output, err)
-	}
-	data, err := os.ReadFile(filepath.Join(tmp, "kb-rpt.jsonl"))
-	if err != nil {
+	rpt := filepath.Join(tmp, "rpt")
+	script := "#!/bin/sh\ncase \"$1 $2\" in\n" +
+		"  'scope match') cat ;;\n  'finding add'|'page add') cat > \"$CAPTURE\" ;;\n" +
+		"  *) exit 1 ;;\nesac\n"
+	if err := os.WriteFile(rpt, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	rec := records(t, string(data))[0]
-	var original map[string]any
-	if err := json.Unmarshal([]byte(rec["x-kb-json"].(string)), &original); err != nil {
-		t.Fatal(err)
-	}
-	if rec["x-kb-id"] != "kb-example" || rec["x-kb-slug"] != "example" || rec["x-other"] != "retained" ||
-		original["custom"].(map[string]any)["keep"] != true {
-		t.Fatalf("lost provenance or unknown members: %v", rec)
-	}
-	for _, conflict := range []string{"x-kb-id", "x-kb-slug", "x-kb-json"} {
-		line := `{"kind":"finding","x-kb":{"id":"kb-example"},"` + conflict + `":"already here"}`
-		if output, err := convert(line); err == nil || !strings.Contains(output, "conflicting kb provenance") {
-			t.Fatalf("%s was overwritten: %v: %s", conflict, err, output)
-		}
+	for _, test := range []struct {
+		chain, file, kind string
+	}{
+		{"kb-add-finding", "kb-finding.jsonl", "finding"},
+		{"kb-add-page", "kb-page.jsonl", "page"},
+		{"kb-match-nessus", "kb-findings.jsonl", "finding"},
+	} {
+		t.Run(test.chain, func(t *testing.T) {
+			input := `{"kind":"` + test.kind + `","x-kb":{"id":"kb-example","custom":{"keep":true}},"x-kb-id":"existing","x-other":"retained"}` + "\n"
+			if err := os.WriteFile(filepath.Join(tmp, test.file), []byte(input), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			capture := filepath.Join(tmp, test.chain+".jsonl")
+			for _, step := range tuiChains(t)[test.chain].Steps[1:] {
+				cmd := exec.Command("bash", "-o", "pipefail", "-c", step)
+				cmd.Env = append(os.Environ(), "PATH="+tmp+":"+os.Getenv("PATH"), "RUN_TMP="+tmp, "CAPTURE="+capture)
+				if output, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("step failed: %s: %v", output, err)
+				}
+			}
+			got, err := os.ReadFile(capture)
+			if err != nil || string(got) != input {
+				t.Fatalf("input was changed: %q, %v", got, err)
+			}
+		})
 	}
 }
 

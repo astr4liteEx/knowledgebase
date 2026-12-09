@@ -103,10 +103,6 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 	if err != nil {
 		t.Skip("rpt is not on PATH")
 	}
-	jq, err := exec.LookPath("jq")
-	if err != nil {
-		t.Skip("jq is not on PATH")
-	}
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	k.add(&domain.Entry{
@@ -144,7 +140,7 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{
-		"PATH=" + strings.Join([]string{bin, filepath.Dir(rpt), filepath.Dir(jq), "/usr/bin", "/bin"}, ":"),
+		"PATH=" + strings.Join([]string{bin, filepath.Dir(rpt), "/usr/bin", "/bin"}, ":"),
 		"HOME=" + te.vars["HOME"], "XDG_CONFIG_HOME=" + te.vars["XDG_CONFIG_HOME"],
 		"XDG_DATA_HOME=" + te.vars["XDG_DATA_HOME"], "RPT_REPORT_DIR=" + dir,
 		"KB_PICK_HELPER=1", "KB_TEST_EXE=" + exe, "RUN_TMP=" + t.TempDir(),
@@ -159,12 +155,11 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		t.Fatalf("finding import: exit %d\n%s", code, output)
 	}
 	findings := runRPT(t, rpt, "", "finding", "get", "--report", dir)
-	if !strings.Contains(findings, `"x-kb-id":"`+entryID(1)+`"`) || !strings.Contains(findings, `"x-kb-slug":"reflected-xss"`) ||
-		!strings.Contains(findings, `"x-kb-json":`) {
+	if !strings.Contains(findings, `"x-kb":{"id":"`+entryID(1)+`","slug":"reflected-xss"}`) {
 		t.Fatalf("finding provenance lost: %s", findings)
 	}
 
-	// Choosing q must stop before jq and rpt, not create an empty finding.
+	// Choosing q must stop before rpt, not create an empty finding.
 	if code, output := runTUISteps(t, chains["kb-add-finding"], dir, env, "q\n"); code != ExitProblems {
 		t.Fatalf("cancel: exit %d\n%s", code, output)
 	}
@@ -177,8 +172,7 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		t.Fatalf("offline page import: exit %d\n%s", code, output)
 	}
 	pages := runRPT(t, rpt, "", "page", "get", "--report", dir)
-	if !strings.Contains(pages, `"x-kb-id":"`+entryID(6)+`"`) || !strings.Contains(pages, `"x-kb-slug":"executive-summary"`) ||
-		!strings.Contains(pages, `"x-kb-json":`) {
+	if !strings.Contains(pages, `"x-kb":{"id":"`+entryID(6)+`","slug":"executive-summary"}`) {
 		t.Fatalf("page provenance lost: %s", pages)
 	}
 
