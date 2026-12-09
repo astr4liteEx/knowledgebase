@@ -1,6 +1,8 @@
 # kb glossary
 
-The vocabulary this repository uses in code, docs, records and tests. Where a word belongs to another tool, it is qualified.
+The vocabulary this repository uses in code, docs, records and tests. Words
+shared with other tools are in the [shared glossary](../chainkit/docs/glossary.md).
+Where a word belongs to another tool, it is qualified.
 
 ## The product
 
@@ -34,6 +36,9 @@ _Avoid_: body (only a `body` field is a body), payload, data
 
 ## Identity and linking
 
+In kb a revision can describe an entry; a client supplies the revision it
+read as the base revision for a change.
+
 **Key definition**:
 A server-wide name for an external identifier, such as `nessus.plugin_id` or `cve`, with the input path that extracts it from scanner records, its normalisation and its pattern.
 _Avoid_: key (alone), matcher, correlation rule
@@ -45,10 +50,6 @@ _Avoid_: key, tag, identifier
 **Slug**:
 The human-readable, globally unique and immutable name of an entry, such as `reflected-xss`.
 _Avoid_: name (the title is the name people read), permalink
-
-**Revision** (rev):
-An opaque value over one entry at one point, compared only for equality. Writes pass it back as a base.
-_Avoid_: version (a change has versions of a type; an entry has revisions), hash
 
 **Relation**:
 A named kind of link a source type allows, such as `related` or `supersedes`.
@@ -68,6 +69,9 @@ _Avoid_: category, section, folder
 
 ## Output
 
+kb represents entries, types and changes as records. When writing records, it
+emits its own problems as records on stdout and diagnostics on stderr.
+
 **Renderer**:
 A named output format a type defines with a template, such as `markdown`, `text`, `navi` or `arsenal`.
 _Avoid_: formatter, view, template (the template is the implementation)
@@ -79,14 +83,6 @@ _Avoid_: output type, encoding
 **Emit** (projection):
 A named transformation of an entry, plus the inputs matched for it, into a record of another kind. `finding` and `page` are seeded emits.
 _Avoid_: export, converter, mapping, transform
-
-**Record**:
-One JSON object in a JSON Lines stream, with a `kind` and usually a `schema_version`. The wire form of an entry, type, change or problem.
-_Avoid_: object, row, message
-
-**Problem**:
-rpt's `problem` record, which kb emits and also uses for its own diagnostics. Problems go to stdout and stderr.
-_Avoid_: error (a problem has a level), warning, issue
 
 ## Changes and review
 
