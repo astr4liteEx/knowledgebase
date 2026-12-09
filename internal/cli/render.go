@@ -22,9 +22,10 @@ func renderCommand() *Command {
 		Summary: "Render selected entries as a document, or as records with --json",
 		Usage: "render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... " +
 			"[--query <text>] [--format <name>] [--out <file>] [--include-pending|--published-only]",
-		Output: "<format>",
-		Roles:  []string{"source"},
-		Args:   CompleteEntry,
+		// The type or flags select a document format or records; there is no
+		// single output format to advertise.
+		Roles: []string{"source"},
+		Args:  CompleteEntry,
 		Flags: []Flag{
 			{Name: "type", Value: "<type>", Help: "Entries of this type; several OR together", Repeat: true, Complete: CompleteType},
 			{Name: "tag", Value: "<tag>", Help: "Entries with this tag; several OR together", Repeat: true, Complete: CompleteTag},

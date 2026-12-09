@@ -9,6 +9,41 @@ import (
 	"testing"
 )
 
+func TestCommandMetadataForPipelineStages(t *testing.T) {
+	te := newTestEnv(t)
+	for _, tc := range []struct {
+		name   string
+		input  string
+		output string
+		roles  []string
+	}{
+		{name: "table", input: "records", output: "records", roles: []string{"filter"}},
+		{name: "completion", output: "text", roles: []string{"source"}},
+		// Render's output is selected at runtime: documents, or records with
+		// --json/--format json. A scalar description cannot name both.
+		{name: "render", roles: []string{"source"}},
+		{name: "match", input: "records", output: "records", roles: []string{"source", "converter"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := te.run(tc.name, "--describe")
+			if r.code != ExitOK || r.stderr != "" {
+				t.Fatalf("describe = %+v", r)
+			}
+			var desc struct {
+				Input  string   `json:"input"`
+				Output string   `json:"output"`
+				Roles  []string `json:"roles"`
+			}
+			if err := json.Unmarshal([]byte(r.stdout), &desc); err != nil {
+				t.Fatal(err)
+			}
+			if desc.Input != tc.input || desc.Output != tc.output || !reflect.DeepEqual(desc.Roles, tc.roles) {
+				t.Fatalf("describe = %+v; want input=%q output=%q roles=%v", desc, tc.input, tc.output, tc.roles)
+			}
+		})
+	}
+}
+
 // Metadata and help must describe the same built-in commands after the CLI
 // moves to a new command implementation. No registry internals are used.
 func TestCommandMetadataAndHelpAgree(t *testing.T) {

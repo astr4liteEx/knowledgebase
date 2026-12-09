@@ -9,7 +9,7 @@ func completionCommand() *Command {
 		Name:    "completion",
 		Summary: "Print a shell completion script for kb",
 		Usage:   "completion bash|zsh|fish",
-		Output:  "<text>",
+		Output:  "text",
 		Roles:   []string{"source"},
 		Args:    CompleteShell,
 		Notes: "Prints a completion script that calls kb __complete on each tab; it completes commands, flags, " +

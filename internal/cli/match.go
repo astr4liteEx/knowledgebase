@@ -28,8 +28,9 @@ func matchCommand() *Command {
 		Summary: "Turn scanner records or values into the entries their keys point at",
 		Usage: "match --key <key> --type <type> [--emit <name>] [--input records|values] [--input-field <path>] " +
 			"[--dedupe] [--report-missing] [--require-all] [--quiet] [--include-pending|--published-only] [<file>...]",
+		Input:    "records",
 		Output:   "records",
-		Roles:    []string{"source"},
+		Roles:    []string{"source", "converter"},
 		Args:     CompleteFiles,
 		NoTables: true,
 		Flags: []Flag{
