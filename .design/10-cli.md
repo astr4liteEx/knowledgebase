@@ -231,19 +231,22 @@ The correlation command; see
 [06 — Correlation and matching](06-correlation-and-matching.md).
 
 ```text
-kb match --key <name> --type <t> [--emit <name>] [--input-field <path>]
+kb match [--key <name>] --type <t> [--emit <name>] [--input-field <path>]
          [--input records|values] [--dedupe] [--include-pending|--published-only]
          [--report-missing] [--require-all] [--quiet] [--offline] [--strict]
          [<file>...]
 ```
 
-- `--key` and `--type` are required; there is no guessing by key name alone.
+- `--type` is required. `--key` is required for bare values and for records
+  that are not observations; there is no guessing a key from its name alone.
+  An `observation` chooses its key from `scanner` and reads `check_id`.
 - Reads records or values from the files named or stdin. Each source is
   detected on its own: the first non-blank data line beginning with `{` means
   JSON Lines records, otherwise lines are values. Upstream problems do not
   determine the mode. A line that is a complete JSON scalar is decoded, so
   `jq .plugin_id` works without `-r`; `--input` overrides the detection.
-  `--input-field` overrides the key's `input` path for records.
+  `--input-field` overrides the key's `input` path for records, and
+  `check_id` for observations.
 - Passes upstream `problem` records through unchanged after the results,
   including in values mode. They are not matched or deduplicated, and do not
   change kb's exit status, even under `--strict` (ADR 0025).

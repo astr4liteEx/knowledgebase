@@ -72,18 +72,36 @@ the results, not matched or counted as kb's own errors (ADR 0025). Other
 records are read as data; kb does not require a particular `kind`, because
 scanner tools own their own kinds.
 
+An `observation` record chooses its own key from `scanner`; see the shared
+`observation` kind in `chainkit/docs/protocol.md`. The mapping is fixed in kb:
+
+| `scanner` | Key | Value member |
+| --- | --- | --- |
+| `nessus` | `nessus.plugin_id` | `check_id` |
+| `nuclei` | `nuclei.template_id` | `check_id` |
+
+For an observation, `--key` may be left out; if given, it must name the key
+the scanner uses, or the record is a `key` problem. `--input-field` still
+overrides `check_id`, as an escape hatch for a hand-written stream. A record
+of another kind needs `--key`, and so do bare values. Records from several
+scanners may be mixed in one run: each key is looked up separately and an
+entry matches only through its own key. An unknown scanner is a `key` problem
+and exit 1; a missing or empty `scanner` is skipped with a warning.
+
 ## The algorithm
 
-`kb match --key <key> --type <type> [--emit <name>]`:
+`kb match [--key <key>] --type <type> [--emit <name>]`:
 
-1. Parse flags and resolve the key definition and type (online or from the
-   cache). `--key` and `--type` are required in v1; there is no guessing by
-   key name alone.
+1. Parse flags and resolve the type, and the key definition when `--key` is
+   given (online or from the cache). `--type` is always required. There is no
+   guessing a key from its name; an observation's key comes from its
+   `scanner`.
 2. Read inputs. Set upstream `problem` records aside unchanged, even in
-   values mode. For each other JSON record, extract the value at the key's
-   `input` path (or the member named by `--input-field`). For each bare value,
-   use the line (or the scalar a JSON scalar line decodes to) itself. The
-   path must resolve to a scalar in v1; an array is a `key` problem with a
+   values mode. For each `observation`, choose the key as in Input forms and
+   extract `check_id`; for each other JSON record, extract the value at the
+   key's `input` path (or the member named by `--input-field`). For each bare
+   value, use the line (or the scalar a JSON scalar line decodes to) itself.
+   The path must resolve to a scalar in v1; an array is a `key` problem with a
    hint to explode it with jq first, not a silent set of matches. A record
    with no value at the path is skipped with an empty-value warning. A key
    with no `input` used on records needs `--input-field`.
@@ -93,10 +111,10 @@ scanner tools own their own kinds.
 4. Group inputs by normalised value, preserving first-seen order. Identical
    records are kept (the emit may care about duplicates); use `--dedupe` to
    collapse byte-identical data lines, not upstream problems.
-5. Look up every distinct value in one batch:
+5. Look up every distinct value in one batch per key:
    - online: `POST /api/v1/lookup` with the key, values and type; the server
      returns published entries only;
-   - offline: one SQLite query over the cache.
+   - offline: one SQLite query per key over the cache.
 6. Filter to entries of the requested type. In both modes, merge the client's
    own pending overlay from the local cache (unless `--published-only`).
    Pending entries are marked in the record they produce
@@ -266,3 +284,6 @@ per batch.
 - One entry with two keys matching two input groups.
 - A type with two entries for one key; both emitted once.
 - A 10,001-value stream is chunked without dropping matches.
+- Observation records from two scanners with the same `check_id` reach
+  different keys and entries; a mismatched explicit key, an unknown scanner
+  and a missing `check_id` each produce their documented problem.

@@ -415,7 +415,7 @@ func TestMatchRetainsOnlyNeededInputFields(t *testing.T) {
 			te := newTestEnv(t)
 			te.env.Stdin = strings.NewReader(`{"plugin_id":"1","host":{"ip":"192.0.2.1"},"extra":"preserve if dynamic"}` + "\n")
 			c := contextFor(te)
-			groups, failed, code := c.readMatchInputs("", "plugin_id", &domain.KeyDef{Name: "plugin"}, true, tc.fields)
+			groups, failed, code := c.readMatchInputs("", "plugin_id", &domain.KeyDef{Name: "plugin"}, nil, true, tc.fields)
 			if failed || code != ExitOK || len(groups) != 1 || len(groups[0].inputs) != 1 {
 				t.Fatalf("groups=%v failed=%t code=%d", groups, failed, code)
 			}
@@ -437,7 +437,7 @@ func TestMatchDistinctValueLimit(t *testing.T) {
 	input.WriteString(problem + "\n" + problem + "\n")
 	te.env.Stdin = strings.NewReader(input.String())
 	c := contextFor(te)
-	_, failed, code := c.readMatchInputs("values", "", &domain.KeyDef{Name: "id"}, false, nil)
+	_, failed, code := c.readMatchInputs("values", "", &domain.KeyDef{Name: "id"}, nil, false, nil)
 	if err := c.Out.finish(); err != nil {
 		t.Fatal(err)
 	}
@@ -479,7 +479,7 @@ func TestMatchProblemBeforeMissingInputPath(t *testing.T) {
 	problem := `{"kind":"problem","rule":"upstream","level":"error","message":"truncated","command":"scanner"}`
 	te.env.Stdin = strings.NewReader(problem + "\n")
 	c := contextFor(te)
-	groups, failed, code := c.readMatchInputs("records", "", &domain.KeyDef{Name: "bare"}, false, nil)
+	groups, failed, code := c.readMatchInputs("records", "", &domain.KeyDef{Name: "bare"}, nil, false, nil)
 	if err := c.Out.finish(); err != nil {
 		t.Fatal(err)
 	}
@@ -685,6 +685,133 @@ func TestLargeNessusKeyList(t *testing.T) {
 	matched := entries[0]["matched"].([]any)
 	if len(matched) != len(values) || matched[0] != values[0] || matched[len(matched)-1] != values[len(values)-1] {
 		t.Fatalf("matched %d values, want all %d in input order", len(matched), len(values))
+	}
+}
+
+// observationRecord is one shared observation as scanparse emits it. The
+// check_id is the only value match may read; extra members are ignored.
+func observationRecord(scanner, checkID, host string) string {
+	return fmt.Sprintf(`{"kind":"observation","schema_version":1,"scanner":%q,"check_id":%q,"title":"Invented check","target":{"host":%q,"ip":"192.0.2.10","port":443,"protocol":"tcp"}}`,
+		scanner, checkID, host)
+}
+
+func TestMatchObservationPicksKeyFromScanner(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	// The same value under each scanner's key must reach its own entry:
+	// choosing the key by name alone would mix them up.
+	k.add(finding(6, "nuclei-template", "Invented nuclei template", "medium", []string{"web"},
+		map[string][]string{"nuclei.template_id": {"11219"}}))
+	te := k.clientEnv(t)
+
+	te.stdin = strings.NewReader(
+		observationRecord("nessus", "11219", "app.example.test") + "\n" +
+			observationRecord("nuclei", "11219", "web.example.test") + "\n")
+	r := mustRun(t, te, ExitOK, "match", "--type", "report-finding")
+	entries := records(t, r.stdout)
+	if len(entries) != 2 || entries[0]["slug"] != "reflected-xss" || entries[1]["slug"] != "nuclei-template" {
+		t.Fatalf("scanner-selected keys = %v", entries)
+	}
+	for _, entry := range entries {
+		matched, _ := entry["matched"].([]any)
+		if len(matched) != 1 || matched[0] != "11219" {
+			t.Fatalf("%v matched = %v", entry["slug"], matched)
+		}
+	}
+
+	// An explicit --key that agrees with the scanner is still accepted, so
+	// existing pipelines keep working.
+	te.stdin = strings.NewReader(observationRecord("nessus", "11219", "app.example.test") + "\n")
+	r = mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding")
+	if entries := records(t, r.stdout); len(entries) != 1 || entries[0]["slug"] != "reflected-xss" {
+		t.Fatalf("explicit key = %v", entries)
+	}
+
+	// Online and offline choose the same keys and values.
+	mustRun(t, te, ExitOK, "sync")
+	te.stdin = strings.NewReader(
+		observationRecord("nessus", "11219", "app.example.test") + "\n" +
+			observationRecord("nuclei", "11219", "web.example.test") + "\n")
+	online := mustRun(t, te, ExitOK, "match", "--type", "report-finding")
+	te.stdin = strings.NewReader(
+		observationRecord("nessus", "11219", "app.example.test") + "\n" +
+			observationRecord("nuclei", "11219", "web.example.test") + "\n")
+	offline := mustRun(t, te, ExitOK, "--offline", "match", "--type", "report-finding")
+	if online.stdout != offline.stdout {
+		t.Fatalf("online and offline differ\nonline:\n%s\noffline:\n%s", online.stdout, offline.stdout)
+	}
+}
+
+func TestMatchObservationReadsCheckID(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+
+	// plugin_id belongs to the scanner's lossless kind and must not win.
+	te.stdin = strings.NewReader(`{"kind":"observation","scanner":"nessus","check_id":"11219","plugin_id":99999,"title":"Invented check","target":{"host":"app.example.test"}}` + "\n")
+	r := mustRun(t, te, ExitOK, "match", "--type", "report-finding")
+	if entries := records(t, r.stdout); len(entries) != 1 || entries[0]["slug"] != "reflected-xss" {
+		t.Fatalf("check_id = %v", entries)
+	}
+
+	// A missing check_id is the usual empty-value warning, not a match on
+	// another member.
+	te.stdin = strings.NewReader(`{"kind":"observation","scanner":"nessus","plugin_id":11219,"target":{"host":"app.example.test"}}` + "\n")
+	r = mustRun(t, te, ExitOK, "match", "--type", "report-finding")
+	if recs := records(t, r.stdout); len(recs) != 1 || !hasProblem(recs, "key", "check_id") {
+		t.Fatalf("missing check_id = %v", recs)
+	}
+
+	// A record that is not an observation cannot choose a key; --key is
+	// still how a raw scanner kind says which key it carries.
+	te.stdin = strings.NewReader(`{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test"}}` + "\n")
+	r = te.run("match", "--type", "report-finding")
+	if r.code != ExitProblems || !hasProblem(records(t, r.stdout), "key", "--key") {
+		t.Fatalf("raw record without --key = %+v", r)
+	}
+	te.stdin = strings.NewReader(`{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test"}}` + "\n")
+	r = mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding")
+	if entries := records(t, r.stdout); len(entries) != 1 || entries[0]["slug"] != "reflected-xss" {
+		t.Fatalf("raw record with --key = %v", entries)
+	}
+
+	// A value has no scanner to choose from either.
+	te.stdin = strings.NewReader("11219\n")
+	if r := te.run("match", "--type", "report-finding"); r.code != ExitUsage {
+		t.Fatalf("values without --key = %+v", r)
+	}
+}
+
+func TestMatchObservationScannerProblems(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+
+	// An explicit key that disagrees with the scanner is an error, not a
+	// silent fallback to the key's input path.
+	te.stdin = strings.NewReader(observationRecord("nuclei", "11219", "web.example.test") + "\n")
+	r := te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding")
+	if r.code != ExitProblems || !hasProblem(records(t, r.stdout), "key", "scanner") {
+		t.Fatalf("mismatched key = %+v", r)
+	}
+	if records(t, r.stdout)[0]["kind"] == "kb-entry" {
+		t.Fatalf("mismatched key emitted an entry: %s", r.stdout)
+	}
+
+	// An unknown scanner cannot choose a key.
+	te.stdin = strings.NewReader(observationRecord("invented", "11219", "web.example.test") + "\n")
+	r = te.run("match", "--type", "report-finding")
+	if r.code != ExitProblems || !hasProblem(records(t, r.stdout), "key", "invented") {
+		t.Fatalf("unknown scanner = %+v", r)
+	}
+
+	// A missing or empty scanner is skipped with a warning, like an empty
+	// key value; nothing is looked up for it.
+	te.stdin = strings.NewReader(`{"kind":"observation","check_id":"11219","target":{"host":"app.example.test"}}` + "\n")
+	r = mustRun(t, te, ExitOK, "match", "--type", "report-finding")
+	recs := records(t, r.stdout)
+	if len(recs) != 1 || !hasProblem(recs, "key", "scanner") {
+		t.Fatalf("missing scanner = %v", recs)
 	}
 }
 

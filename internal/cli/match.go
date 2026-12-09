@@ -18,6 +18,18 @@ import (
 // matchMaxValues is the per-run distinct-value limit.
 const matchMaxValues = 100000
 
+// observationKeys maps a shared observation's scanner to the key definition
+// carrying its check_id. It is the C3 mapping, not a general scanner API:
+// other scanners need an entry here before match can read them.
+var observationKeys = map[string]string{
+	"nessus": "nessus.plugin_id",
+	"nuclei": "nuclei.template_id",
+}
+
+// matchKeyLookup reads one key definition, used when an observation chooses
+// its own key. A test with an explicit key passes nil.
+type matchKeyLookup func(name string) (*domain.KeyDef, *domain.Problem, error)
+
 // lookupBatch is how many values one /lookup request carries; the server's
 // cap is 10,000. Tests lower it.
 var lookupBatch = 10000
@@ -26,7 +38,7 @@ func matchCommand() *Command {
 	return &Command{
 		Name:    "match",
 		Summary: "Turn scanner records or values into the entries their keys point at",
-		Usage: "match --key <key> --type <type> [--emit <name>] [--input records|values] [--input-field <path>] " +
+		Usage: "match [--key <key>] --type <type> [--emit <name>] [--input records|values] [--input-field <path>] " +
 			"[--dedupe] [--report-missing] [--require-all] [--quiet] [--include-pending|--published-only] [<file>...]",
 		Input:    "records",
 		Output:   "records",
@@ -34,11 +46,11 @@ func matchCommand() *Command {
 		Args:     CompleteFiles,
 		NoTables: true,
 		Flags: []Flag{
-			{Name: "key", Value: "<key>", Help: "The key definition to match on", Complete: CompleteKey},
+			{Name: "key", Value: "<key>", Help: "The key definition to match on; observations choose it from scanner", Complete: CompleteKey},
 			{Name: "type", Value: "<type>", Help: "Only entries of this type", Complete: CompleteType},
 			{Name: "emit", Value: "<name>", Help: "kb-entry (the record and matched values), or a type emit", Complete: CompleteEmit},
 			{Name: "input", Value: "records|values", Help: "Read JSON records or bare values; detected when left out"},
-			{Name: "input-field", Value: "<path>", Help: "The record member holding the value, over the key's input path"},
+			{Name: "input-field", Value: "<path>", Help: "The record member holding the value, over the key's input path or check_id"},
 			{Name: "dedupe", Help: "Drop byte-identical data lines"},
 			{Name: "report-missing", Help: "Emit one warning per value with no entry"},
 			{Name: "require-all", Help: "Make a value with no entry an error"},
@@ -48,7 +60,9 @@ func matchCommand() *Command {
 		},
 		Notes: "Reads kb-entry-like JSON records, or bare values, from the files named or stdin, and looks up the " +
 			"entries carrying the key. The first non-blank data line decides records (a JSON object) or values; " +
-			"--input overrides. Upstream problem records pass through unchanged after the results, without affecting " +
+			"--input overrides. An observation record chooses its key from scanner (nessus to nessus.plugin_id, " +
+			"nuclei to nuclei.template_id) and reads check_id, so --key may be left out; other records still need it. " +
+			"Upstream problem records pass through unchanged after the results, without affecting " +
 			"this command's exit status. A value line that is a JSON scalar is decoded, so `jq .plugin_id` works without -r. " +
 			"Values are normalised and checked against the key's pattern; a non-scalar member is a key problem. One " +
 			"entry is emitted once, with every matching input in .inputs for an emit, in first-seen input order. " +
@@ -68,8 +82,8 @@ func runMatch(c *Context) int {
 	}
 	keyName := strings.TrimSpace(c.Flags.String("key"))
 	typeName := strings.TrimSpace(c.Flags.String("type"))
-	if keyName == "" || typeName == "" {
-		return c.Usage("--key and --type are required: there is no guessing by key name alone")
+	if typeName == "" {
+		return c.Usage("--type is required")
 	}
 	mode := c.Flags.String("input")
 	switch mode {
@@ -80,6 +94,9 @@ func runMatch(c *Context) int {
 	inputField := strings.TrimSpace(c.Flags.String("input-field"))
 	if inputField != "" && mode == "values" {
 		return c.Usage("--input-field needs records; bare values are their own value")
+	}
+	if mode == "values" && keyName == "" {
+		return c.Usage("--key is required for bare values: they have no scanner to choose from")
 	}
 	emitName := c.Flags.String("emit")
 	if emitName == "" {
@@ -97,13 +114,18 @@ func runMatch(c *Context) int {
 	}
 	s.publishedOnly = c.Flags.Bool("published-only")
 
-	keyDef, p, err := s.keyDef(keyName)
-	if err != nil {
-		return c.Report(err)
-	}
-	if p != nil {
-		c.Problem(*p)
-		return ExitProblems
+	var keyDef *domain.KeyDef
+	if keyName != "" {
+		var p *domain.Problem
+		var err error
+		keyDef, p, err = s.keyDef(keyName)
+		if err != nil {
+			return c.Report(err)
+		}
+		if p != nil {
+			c.Problem(*p)
+			return ExitProblems
+		}
 	}
 	typ, p, err := s.typeDef(typeName)
 	if err != nil {
@@ -132,35 +154,40 @@ func runMatch(c *Context) int {
 		emitUsesInputs = strings.Contains(emit.Template, ".input")
 		inputFields, retainInputs = kbrender.InputFields(emit.Template)
 	}
-	if inputField == "" {
-		inputField = keyDef.Input
-	}
-
-	groups, failed, code := c.readMatchInputs(mode, inputField, keyDef, retainInputs, inputFields)
+	groups, failed, code := c.readMatchInputs(mode, inputField, keyDef, s.keyDef, retainInputs, inputFields)
 	if code != ExitOK {
 		return code
 	}
-	values := make([]string, 0, len(groups))
-	for _, group := range groups {
-		values = append(values, group.value)
-	}
 
-	var matches map[string][]*domain.Entry
-	if s.offline {
-		if matches, err = s.cache.Lookup(c.Ctx, keyName, values, typeName); err != nil {
-			return c.Fail(err)
-		}
-	} else {
-		if matches, err = c.matchLookup(s, keyName, typeName, values); err != nil {
-			return c.Report(err)
-		}
-		s.keepLookup(matches)
-	}
+	keyNames, values := matchGroupsByKey(groups)
+	matches := make(map[string]map[string][]*domain.Entry, len(keyNames))
 	var pending []*domain.Entry
-	if !s.publishedOnly {
-		matches, pending = c.mergeMatchOverlay(s, keyName, typeName, values, matches)
+	pendingSeen := map[string]bool{}
+	for _, name := range keyNames {
+		var found map[string][]*domain.Entry
+		if s.offline {
+			if found, err = s.cache.Lookup(c.Ctx, name, values[name], typeName); err != nil {
+				return c.Fail(err)
+			}
+		} else {
+			if found, err = c.matchLookup(s, name, typeName, values[name]); err != nil {
+				return c.Report(err)
+			}
+			s.keepLookup(found)
+		}
+		if !s.publishedOnly {
+			var own []*domain.Entry
+			found, own = c.mergeMatchOverlay(s, name, typeName, values[name], found)
+			for _, entry := range own {
+				if !pendingSeen[entry.ID] {
+					pendingSeen[entry.ID] = true
+					pending = append(pending, entry)
+				}
+			}
+		}
+		matches[name] = found
 	}
-	entries := buildEntryMatches(groups, matches, keyName)
+	entries := buildEntryMatches(groups, matches)
 
 	emitFailed, bareInputs := c.emitMatch(s, typ, emit, emitName, entries)
 	if emitUsesInputs && bareInputs && !quiet {
@@ -169,7 +196,7 @@ func runMatch(c *Context) int {
 	if !quiet && len(pending) > 0 {
 		c.warnPending(pending)
 	}
-	missingFailed := c.reportMatchMissing(groups, matches, typeName, keyName, quiet)
+	missingFailed := c.reportMatchMissing(groups, matches, typeName, quiet)
 	if failed || emitFailed || missingFailed {
 		return ExitProblems
 	}
@@ -178,16 +205,40 @@ func runMatch(c *Context) int {
 
 // matchGroup is one normalised key value and every input that carried it.
 type matchGroup struct {
-	value  string
-	inputs []any
-	path   string
-	line   int
+	keyName string
+	value   string
+	inputs  []any
+	path    string
+	line    int
+}
+
+// matchGroupID identifies one group across keys: the same text can be a
+// value of two scanners' keys and must not collapse into one group.
+func matchGroupID(keyName, value string) string { return keyName + "\x00" + value }
+
+// matchGroupsByKey returns the keys in first-seen order and each key's values
+// in the same order.
+func matchGroupsByKey(groups []*matchGroup) ([]string, map[string][]string) {
+	var names []string
+	values := map[string][]string{}
+	seen := map[string]bool{}
+	for _, group := range groups {
+		if !seen[group.keyName] {
+			seen[group.keyName] = true
+			names = append(names, group.keyName)
+		}
+		values[group.keyName] = append(values[group.keyName], group.value)
+	}
+	return names, values
 }
 
 // readMatchInputs reads every input source, extracts and normalises the key
-// values, and groups them in first-seen order. failed means some inputs were
-// skipped with an error; code is non-zero when the run cannot go on.
-func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, retainInputs bool, inputFields map[string]bool) ([]*matchGroup, bool, int) {
+// values, and groups them in first-seen order. An observation picks its key
+// definition from scanner and reads check_id; every other record uses keyDef.
+// failed means some inputs were skipped with an error; code is non-zero when
+// the run cannot go on. lookup reads an observation's key definition and may
+// be nil when keyDef is set.
+func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, lookup matchKeyLookup, retainInputs bool, inputFields map[string]bool) ([]*matchGroup, bool, int) {
 	inputs := c.Args
 	if len(inputs) == 0 {
 		if c.Env.StdinTTY {
@@ -257,6 +308,9 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, r
 				records = strings.HasPrefix(trimmed, "{")
 				determined = true
 			}
+			if !records && keyDef == nil {
+				return nil, false, c.Usage("--key is required for bare values: they have no scanner to choose from")
+			}
 			if c.Flags.Bool("dedupe") {
 				if seen[line] {
 					continue
@@ -265,31 +319,91 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, r
 			}
 			var value string
 			var input any
+			activeKey, activeField := keyDef, field
 			if records {
-				if field == "" {
-					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
-						Message: fmt.Sprintf("key %q has no input path; pass --input-field for records", keyDef.Name)})
-					failed, fatal = true, true
-					continue
-				}
 				if recordErr != nil {
 					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleInput, Level: domain.LevelError, Message: recordErr.Error()})
 					failed = true
 					continue
 				}
-				raw, ok := lookupPath(record, field)
+				if record["kind"] == "observation" {
+					rawScanner, ok := record["scanner"]
+					if !ok || rawScanner == nil {
+						c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelWarning,
+							Message: "no scanner value; skipped"})
+						continue
+					}
+					scanner, nonScalar := matchScalar(rawScanner)
+					if nonScalar {
+						c.matchNonScalar(name, lineNo, "scanner", rawScanner)
+						failed = true
+						continue
+					}
+					if scanner == "" {
+						c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelWarning,
+							Message: "the scanner value is empty; skipped"})
+						continue
+					}
+					derived, known := observationKeys[scanner]
+					if !known {
+						c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
+							Message: fmt.Sprintf("scanner %q has no key; skipped", scanner)})
+						failed = true
+						continue
+					}
+					if keyDef != nil && keyDef.Name != derived {
+						c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
+							Message: fmt.Sprintf("scanner %q uses key %q, not %q", scanner, derived, keyDef.Name)})
+						failed = true
+						continue
+					}
+					if activeKey == nil {
+						var p *domain.Problem
+						var err error
+						activeKey, p, err = lookup(derived)
+						if err != nil {
+							return nil, true, c.Report(err)
+						}
+						if p != nil {
+							p.Path, p.Line = name, lineNo
+							c.Problem(*p)
+							failed = true
+							continue
+						}
+					}
+					activeField = "check_id"
+					if field != "" {
+						activeField = field
+					}
+				}
+				if activeKey == nil {
+					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
+						Message: fmt.Sprintf("record kind %q is not an observation; pass --key", fmt.Sprint(record["kind"]))})
+					failed = true
+					continue
+				}
+				if activeField == "" {
+					activeField = activeKey.Input
+				}
+				if activeField == "" {
+					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
+						Message: fmt.Sprintf("key %q has no input path; pass --input-field for records", activeKey.Name)})
+					failed, fatal = true, true
+					continue
+				}
+				raw, ok := lookupPath(record, activeField)
 				if !ok || raw == nil {
-					c.matchEmpty(name, lineNo, field, keyDef)
+					c.matchEmpty(name, lineNo, activeField, activeKey)
 					continue
 				}
 				text, nonScalar := matchScalar(raw)
 				if nonScalar {
-					c.matchNonScalar(name, lineNo, field, raw)
+					c.matchNonScalar(name, lineNo, activeField, raw)
 					failed = true
 					continue
 				}
 				if text == "" {
-					c.matchEmpty(name, lineNo, field, keyDef)
+					c.matchEmpty(name, lineNo, activeField, activeKey)
 					continue
 				}
 				value, input = text, record
@@ -301,17 +415,17 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, r
 					continue
 				}
 				if text == "" {
-					c.matchEmpty(name, lineNo, "", keyDef)
+					c.matchEmpty(name, lineNo, "", activeKey)
 					continue
 				}
 				value, input = text, text
 			}
-			normal := domain.NormalizeKeyValue(keyDef, value)
+			normal := domain.NormalizeKeyValue(activeKey, value)
 			if normal == "" {
-				c.matchEmpty(name, lineNo, field, keyDef)
+				c.matchEmpty(name, lineNo, activeField, activeKey)
 				continue
 			}
-			normal, problems := domain.ValidateKeyValue(keyDef, value)
+			normal, problems := domain.ValidateKeyValue(activeKey, value)
 			if problems.HasErrors() {
 				for _, problem := range problems {
 					problem.Path, problem.Line = name, lineNo
@@ -320,7 +434,8 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, r
 				failed = true
 				continue
 			}
-			group := byValue[normal]
+			id := matchGroupID(activeKey.Name, normal)
+			group := byValue[id]
 			if group == nil {
 				if len(groups) >= matchMaxValues {
 					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleLimit, Level: domain.LevelError,
@@ -328,8 +443,8 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, r
 					failed, fatal = true, true
 					continue
 				}
-				group = &matchGroup{value: normal, path: name, line: lineNo}
-				byValue[normal] = group
+				group = &matchGroup{keyName: activeKey.Name, value: normal, path: name, line: lineNo}
+				byValue[id] = group
 				groups = append(groups, group)
 			}
 			if retainInputs {
@@ -595,14 +710,16 @@ type matchEntry struct {
 }
 
 // buildEntryMatches orders entries by the first group they appear in, then
-// slug, and gives each every matching group's inputs.
-func buildEntryMatches(groups []*matchGroup, matches map[string][]*domain.Entry, keyName string) []*matchEntry {
+// slug, and gives each every matching group's inputs. A group matches through
+// its own key, so the same value under two scanners stays distinct.
+func buildEntryMatches(groups []*matchGroup, matches map[string]map[string][]*domain.Entry) []*matchEntry {
 	emitted := map[string]bool{}
 	order := make(map[string]int, len(groups))
-	byValue := make(map[string]*matchGroup, len(groups))
+	byID := make(map[string]*matchGroup, len(groups))
 	for i, group := range groups {
-		order[group.value] = i
-		byValue[group.value] = group
+		id := matchGroupID(group.keyName, group.value)
+		order[id] = i
+		byID[id] = group
 	}
 	type matchedGroup struct {
 		order int
@@ -610,19 +727,25 @@ func buildEntryMatches(groups []*matchGroup, matches map[string][]*domain.Entry,
 	}
 	var out []*matchEntry
 	for _, group := range groups {
-		for _, entry := range matches[group.value] {
+		for _, entry := range matches[group.keyName][group.value] {
 			if emitted[entry.ID] {
 				continue
 			}
 			emitted[entry.ID] = true
 			match := &matchEntry{entry: entry}
 			var matched []matchedGroup
-			for _, value := range entry.Keys[keyName] {
-				g, ok := byValue[value]
-				if !ok {
+			for keyName, values := range entry.Keys {
+				if matches[keyName] == nil {
 					continue
 				}
-				matched = append(matched, matchedGroup{order: order[value], group: g})
+				for _, value := range values {
+					id := matchGroupID(keyName, value)
+					g, ok := byID[id]
+					if !ok {
+						continue
+					}
+					matched = append(matched, matchedGroup{order: order[id], group: g})
+				}
 			}
 			sort.Slice(matched, func(i, j int) bool { return matched[i].order < matched[j].order })
 			for _, item := range matched {
@@ -720,10 +843,10 @@ func matchEntryRecord(match *matchEntry) *domain.Entry {
 // reportMatchMissing prints the quiet summary or the requested problems for
 // values that matched nothing. It returns true when --require-all makes them
 // errors.
-func (c *Context) reportMatchMissing(groups []*matchGroup, matches map[string][]*domain.Entry, typeName, keyName string, quiet bool) bool {
+func (c *Context) reportMatchMissing(groups []*matchGroup, matches map[string]map[string][]*domain.Entry, typeName string, quiet bool) bool {
 	var missing []*matchGroup
 	for _, group := range groups {
-		if len(matches[group.value]) == 0 {
+		if len(matches[group.keyName][group.value]) == 0 {
 			missing = append(missing, group)
 		}
 	}
@@ -733,7 +856,7 @@ func (c *Context) reportMatchMissing(groups []*matchGroup, matches map[string][]
 	if c.Flags.Bool("require-all") {
 		for _, group := range missing {
 			c.Problem(domain.Problem{Path: group.path, Line: group.line, Rule: "no-entry", Level: domain.LevelError,
-				Message: fmt.Sprintf("no %s for %s %s", typeName, keyName, group.value)})
+				Message: fmt.Sprintf("no %s for %s %s", typeName, group.keyName, group.value)})
 		}
 		return true
 	}
@@ -743,7 +866,7 @@ func (c *Context) reportMatchMissing(groups []*matchGroup, matches map[string][]
 	if c.Flags.Bool("report-missing") {
 		for _, group := range missing {
 			c.Problem(domain.Problem{Path: group.path, Line: group.line, Rule: "no-entry", Level: domain.LevelWarning,
-				Message: fmt.Sprintf("no %s for %s %s", typeName, keyName, group.value)})
+				Message: fmt.Sprintf("no %s for %s %s", typeName, group.keyName, group.value)})
 		}
 		return false
 	}

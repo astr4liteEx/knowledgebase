@@ -51,6 +51,19 @@ batch emits its own finding.
 every published entry carrying that value. A value with no entry is quiet by
 default and summarised once on stderr.
 
+A shared `observation` record carries its key implicitly. `kb match` chooses
+the key from `scanner` and reads `check_id`, so `--key` is left out:
+
+| `scanner` | Key |
+| --- | --- |
+| `nessus` | `nessus.plugin_id` |
+| `nuclei` | `nuclei.template_id` |
+
+This keeps the pipeline scanner-neutral: one invocation reads observations
+from several scanners and matches each through its own key. A record of
+another kind still needs `--key`; if `--key` is given with observations it
+must agree with the scanner.
+
 ## Input
 
 Records are JSON Lines. A bare value is also accepted, one per line; the first
@@ -75,11 +88,23 @@ documentation addresses only:
 {"kind":"nessus-result","plugin_id":99999,"host":{"fqdn":"stale.example.test","ip":"192.0.2.99"},"port":443,"protocol":"tcp"}
 ```
 
+A scanner-neutral observation for the same finding looks like this:
+
+```json
+{"kind":"observation","schema_version":1,"scanner":"nessus","check_id":"11219","title":"Invented check","target":{"host":"app.example.test","ip":"192.0.2.10","port":443,"protocol":"tcp"}}
+```
+
+See chainkit's `docs/protocol.md` for the shared kind. The `check_id` is
+always a string. `--input-field` overrides it for a hand-written stream.
+
 ## Matching
 
 ```sh
 kb match --key nessus.plugin_id --type report-finding \
   --emit finding docs/demo/nessus-results.jsonl
+
+# Observations choose their own key; no --key is needed.
+kb match --type report-finding --emit finding observations.jsonl
 ```
 
 The command groups the input by normalised value, then emits each matching
@@ -101,6 +126,7 @@ Useful flags:
 
 | Flag | Effect |
 | --- | --- |
+| `--key <key>` | Match this key; required for records other than observations and for bare values |
 | `--emit <name>` | Project with a type emit; the default is the `kb-entry` record plus a `matched` member |
 | `--dedupe` | Drop byte-identical data lines before grouping; keep every upstream problem |
 | `--report-missing` | One warning per value with no entry |
