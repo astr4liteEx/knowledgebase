@@ -14,8 +14,7 @@ chains:
       OFFLINE: { kind: flag }
     steps:
       - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; kb entry pick "${args[@]}" --type report-finding --published-only --emit finding > "$RUN_TMP/kb-finding.jsonl"'
-      - 'jq -c ''if (."x-kb" | type) == "object" then if (has("x-kb-id") or has("x-kb-slug") or has("x-kb-json")) then error("conflicting kb provenance") else ."x-kb" as $kb | .["x-kb-json"] = ($kb | tojson) | (if ($kb.id | type) == "string" then .["x-kb-id"] = $kb.id else . end) | (if ($kb.slug | type) == "string" then .["x-kb-slug"] = $kb.slug else . end) | del(."x-kb") end else . end'' < "$RUN_TMP/kb-finding.jsonl" > "$RUN_TMP/kb-rpt.jsonl"'
-      - 'rpt finding add < "$RUN_TMP/kb-rpt.jsonl"'
+      - 'rpt finding add < "$RUN_TMP/kb-finding.jsonl"'
 
   kb-add-page:
     description: Choose a published knowledge base page and add it to the report
@@ -24,8 +23,7 @@ chains:
       OFFLINE: { kind: flag }
     steps:
       - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; kb entry pick "${args[@]}" --type report-page --published-only --emit page > "$RUN_TMP/kb-page.jsonl"'
-      - 'jq -c ''if (."x-kb" | type) == "object" then if (has("x-kb-id") or has("x-kb-slug") or has("x-kb-json")) then error("conflicting kb provenance") else ."x-kb" as $kb | .["x-kb-json"] = ($kb | tojson) | (if ($kb.id | type) == "string" then .["x-kb-id"] = $kb.id else . end) | (if ($kb.slug | type) == "string" then .["x-kb-slug"] = $kb.slug else . end) | del(."x-kb") end else . end'' < "$RUN_TMP/kb-page.jsonl" > "$RUN_TMP/kb-rpt.jsonl"'
-      - 'rpt page add < "$RUN_TMP/kb-rpt.jsonl"'
+      - 'rpt page add < "$RUN_TMP/kb-page.jsonl"'
 
   kb-match-nessus:
     description: Match Nessus result records to published findings and add them to the report
@@ -34,6 +32,5 @@ chains:
       OFFLINE: { kind: flag }
     steps:
       - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; kb match "${args[@]}" --key nessus.plugin_id --type report-finding --published-only --emit finding --dedupe "$RESULTS" > "$RUN_TMP/kb-findings.jsonl"'
-      - 'jq -c ''if (."x-kb" | type) == "object" then if (has("x-kb-id") or has("x-kb-slug") or has("x-kb-json")) then error("conflicting kb provenance") else ."x-kb" as $kb | .["x-kb-json"] = ($kb | tojson) | (if ($kb.id | type) == "string" then .["x-kb-id"] = $kb.id else . end) | (if ($kb.slug | type) == "string" then .["x-kb-slug"] = $kb.slug else . end) | del(."x-kb") end else . end'' < "$RUN_TMP/kb-findings.jsonl" > "$RUN_TMP/kb-rpt.jsonl"'
-      - 'rpt scope match < "$RUN_TMP/kb-rpt.jsonl" > "$RUN_TMP/kb-scoped.jsonl"'
+      - 'rpt scope match < "$RUN_TMP/kb-findings.jsonl" > "$RUN_TMP/kb-scoped.jsonl"'
       - 'rpt finding add < "$RUN_TMP/kb-scoped.jsonl"'

@@ -117,9 +117,8 @@ end-to-end Nessus-to-rpt test using fixtures.
   missing plugin and a repeated record. `TestMatchFindingPipeline` validates
   the three findings against the copied rpt finding schema, then, when `rpt`
   is on `PATH`, creates a temporary report, runs `rpt scope match` and
-  `rpt finding add`, and `rpt validate`. rpt v0.2.0 panics on the nested
-  `x-kb` extra (its own json decoder bug), so the temp import drops that
-  member; the schema check still covers it.
+  `rpt finding add`, and `rpt validate`. The test imports the nested `x-kb`
+  member unchanged; this requires an rpt version that accepts nested extras.
 - Goldens: match finding, entry, dedupe, the three missing modes, bare
   values, a non-scalar and a malformed line; render navi, arsenal, default
   markdown, json, the `kb-render` records for navi and arsenal, a mixed-type

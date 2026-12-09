@@ -1,6 +1,6 @@
 # 0021 — Pick entries in kb and ship rpt-tui chains
 
-Status: accepted (2026-12-03)
+Status: accepted (2026-12-03), amended 2026-12-09
 
 ## Context
 
@@ -16,10 +16,9 @@ Interaction uses terminal stdin and stderr; the chosen record goes to stdout,
 so it works in a pipeline or a rpt-tui chain. Cancellation is non-zero.
 
 Ship opt-in rpt-tui chains alongside kb. The import chains stage each step,
-use published entries and preserve the seeded emit's ID and slug as flat
-`x-kb-id` and `x-kb-slug` fields, alongside the complete original object as
-JSON text in `x-kb-json`. The conversion avoids an rpt v0.2.0 crash when it
-imports nested `x-kb` objects.
+use published entries and pass the seeded emit's nested `x-kb` object through
+unchanged. They require an rpt version that accepts nested extra members;
+rpt v0.2.0 does not.
 
 ## Alternatives and consequences
 
@@ -28,6 +27,5 @@ imports nested `x-kb` objects.
   without it; `kb entry get --json` still supports custom external pickers.
 - The picker loads the selected entries before prompting, as `entry get`
   does; it is not a streaming search interface.
-- rpt-tui chains require jq for compatibility conversion. A conflicting
-  flat provenance field is refused rather than overwritten. Installing the
-  chains is opt-in and does not overwrite an existing file.
+- The chains no longer need jq. Installing them is opt-in and does not
+  overwrite an existing file.

@@ -428,17 +428,16 @@ kb entry get --type report-finding --tag web --json |
 ```sh
 kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
   results.jsonl > findings.jsonl &&
-  jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
-    < findings.jsonl > findings-rpt.jsonl &&
-  rpt scope match < findings-rpt.jsonl > findings-scoped.jsonl &&
+  rpt scope match < findings.jsonl > findings-scoped.jsonl &&
   rpt finding add < findings-scoped.jsonl
 ```
 
 The fixture in [`docs/demo/nessus-results.jsonl`](docs/demo/nessus-results.jsonl)
 uses documentation addresses only. `kb match` groups repeated plugin IDs into
-one finding and carries each host and port into `targets`. The jq step avoids
-an rpt v0.2.0 crash on nested `x-kb` provenance by preserving it as JSON text
-in `x-kb-json`; `rpt scope match` maps the targets to the report's scope. See
+one finding and carries targets and nested `x-kb` provenance. Port zero and
+protocols other than `tcp` and `udp` are omitted; `rpt scope match` maps targets
+to the report's scope. This requires an rpt version that accepts nested extra
+members, not rpt v0.2.0. See [the pipeline guide](docs/pipeline.md) and
 [the rpt-tui guide](docs/rpt-tui.md).
 
 **Find unsupported hardware in an inventory.**

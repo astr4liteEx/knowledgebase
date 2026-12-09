@@ -2,8 +2,9 @@
 
 The optional chains add kb actions to the
 [rpt-tui](https://github.com/astr4liteEx/rpt-tui) command palette. They need
-`kb`, `rpt` and `jq` on `PATH`; selection uses kb's built-in menu, not fzf.
-Log in with `kb server login` first. Run `kb sync` before choosing offline.
+`kb` and an `rpt` version that accepts nested extra members on `PATH`;
+rpt v0.2.0 does not. Selection uses kb's built-in menu, not fzf. Log in with
+`kb server login` first. Run `kb sync` before choosing offline.
 
 ## Install
 
@@ -58,11 +59,7 @@ summarised by kb. Each step is staged in rpt-tui's private `RUN_TMP`; a failed
 step stops the chain before the report write.
 
 The seeded finding and page emits include a nested `x-kb` object with an ID
-and slug. rpt v0.2.0 crashes when importing that object, so the import chains
-use jq to replace it with string fields: `x-kb-id`, `x-kb-slug`, and
-`x-kb-json`, which contains the complete original object as JSON text.
-Other record members pass through. If a record already contains any of
-those flat names, the chain refuses it rather than overwriting a member.
+and slug. The chains pass it and other record members through unchanged.
 
 rpt-tui may retain run transcripts in its history, including menu labels and
 output. Its history settings are documented by rpt-tui; avoid opening

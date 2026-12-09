@@ -128,30 +128,30 @@ finding, inside a report folder created by `rpt new`:
 ```sh
 kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
   results.jsonl > findings.jsonl &&
-  jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
-    < findings.jsonl > findings-rpt.jsonl &&
-  rpt scope match < findings-rpt.jsonl > findings-scoped.jsonl &&
+  rpt scope match < findings.jsonl > findings-scoped.jsonl &&
   rpt finding add < findings-scoped.jsonl
 ```
 
 Staging each step prevents a failed match from importing a partial stream.
-rpt v0.2.0 crashes on the seeded emit's nested `x-kb` object, so jq preserves
-the complete object as JSON text in `x-kb-json` before import. It refuses an
-existing `x-kb-json` rather than overwriting it. Protect these files as
-report content. If using a shell pipeline instead, set `set -o pipefail` to
-make failures visible; it does not undo a partial import.
+The seeded emit's nested `x-kb` provenance is passed through unchanged. Use
+an rpt version that accepts nested extra members; rpt v0.2.0 does not. Protect
+these files as report content. If using a shell pipeline instead, set
+`set -o pipefail` to make failures visible; it does not undo a partial import.
 `rpt scope match` maps hosts to the report's scope; unresolved targets can
 cause the final import to be refused.
 
 The seeded `report-finding` emit maps `description`, `remediation` and `poc`
-into rpt's sections and builds targets from each input's host and port. A type
-can define other emits, for example `page` for report-level prose:
+into rpt's sections and builds targets from each input's host and port. It
+omits port zero and protocols other than `tcp` and `udp`. Seeding only adds
+missing types: an existing server keeps its saved `report-finding` definition.
+An admin must update its finding emit in **Admin → Types** using
+[`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml), preserving
+any local customisations, and clients using the cache must sync afterwards.
+A type can define other emits, for example `page` for report-level prose:
 
 ```sh
 kb entry get --type report-page --emit page > pages.jsonl &&
-  jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
-    < pages.jsonl > pages-rpt.jsonl &&
-  rpt page add < pages-rpt.jsonl
+  rpt page add < pages.jsonl
 ```
 
 ## Rendering
@@ -198,9 +198,7 @@ kb sync
 # Scanner results to findings, in a report folder.
 kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
   docs/demo/nessus-results.jsonl > findings.jsonl
-jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
-  < findings.jsonl > findings-rpt.jsonl
-rpt scope match < findings-rpt.jsonl > findings-scoped.jsonl
+rpt scope match < findings.jsonl > findings-scoped.jsonl
 rpt finding add < findings-scoped.jsonl
 
 # Reusable cheat sheets.
@@ -209,9 +207,7 @@ kb render --type command --format arsenal --out commands.yml
 
 # Report prose.
 kb entry get --type report-page --emit page > pages.jsonl
-jq -c 'if (."x-kb" | type) != "object" then . elif has("x-kb-json") then error("conflicting kb provenance") else .["x-kb-json"] = (."x-kb" | tojson) | del(."x-kb") end' \
-  < pages.jsonl > pages-rpt.jsonl
-rpt page add < pages-rpt.jsonl
+rpt page add < pages.jsonl
 ```
 
 The demo tapes in [`docs/demo/`](demo/) record the same steps against a local
