@@ -31,6 +31,8 @@ and static Linux client binaries.
 - **Scanner-agnostic correlation.** Global keys such as `nessus.plugin_id`
   and `cve` map scanner records to entries. `kb match` groups a stream of
   results and emits report findings with hosts and ports carried into targets.
+  Shared `observation` records choose their key from `scanner` and read
+  `check_id`, so a scanner-neutral stream needs no `--key`.
 - **Review before publication.** Every entry change is an atomic proposal
   with a diff, staged checks, approval and an audit history. Force exists,
   but structural validity never bends.
@@ -209,7 +211,7 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `kb entry add`, `set`, `unset`, `remove`, `revert` | Proposes changes: new entries from records or flags, one value, cleared fields, removals with `--cleanup`, and a revert to a revision |
 | `kb change get` | Lists your changes, the review queue (`--review`) or every author's (`--all`); one change in detail with its diff and checks |
 | `kb change withdraw`, `recheck`, `approve`, `reject`, `force` | Stops, re-runs, approves, rejects or forces a change; force needs the scope and a reason |
-| `kb match --key <name> --type <t> [--emit finding]` | Turns scanner records or bare values into the entries their keys point at, with every matching input for an emit |
+| `kb match [--key <name>] --type <t> [--emit finding]` | Turns scanner records or bare values into the entries their keys point at, with every matching input for an emit; observations choose their key from `scanner` |
 | `kb render [<id\|slug>...] [--format navi\|arsenal\|json] [--out <file>]` | Renders selected entries with a type's templates; entry scope concatenates documents, selection scope writes one document |
 | `kb entry history <id\|slug>` | Lists an entry's revisions |
 | `kb type get`, `kb key get` | Prints type and key definitions |
