@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/jsonl"
 	"github.com/astr4liteEx/kb/internal/server"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -163,7 +164,7 @@ func TestStructuredOversizedLineDoesNotStopBatch(t *testing.T) {
 	k, _ := lifecycleServer(t)
 	te := k.clientEnv(t)
 	valid := `{"kind":"kb-lifecycle-query","schema_version":1,"id":"later","type":"hardware","model":"SW-100"}`
-	te.stdin = strings.NewReader(strings.Repeat("x", matchMaxInput+1) + "\n" + valid + "\n")
+	te.stdin = strings.NewReader(strings.Repeat("x", jsonl.MaxLine+1) + "\n" + valid + "\n")
 	r := te.run("lifecycle", "get", "--queries-jsonl")
 	recs := records(t, r.stdout)
 	if r.code != ExitProblems || len(recs) != 3 || recs[0]["outcome"] != "error" ||

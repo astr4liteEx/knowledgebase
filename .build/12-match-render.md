@@ -77,7 +77,7 @@ end-to-end Nessus-to-rpt test using fixtures.
   key's input path). It keeps raw input lines, decodes JSON with `UseNumber`,
   decodes JSON scalar value lines, normalises and checks every value against
   the key's pattern, and groups by normalised value in first-seen order.
-  `--dedupe` drops byte-identical lines. The 16 MiB input and 100,000-value
+  `--dedupe` drops byte-identical lines. The 16 MiB line and 100,000-value
   caps abort with a `limit` problem.
 - Lookup is one `POST /lookup` per 10,000 values online (tests lower the
   batch), or the cache's new `Lookup` over `entry_keys`, also in batches of

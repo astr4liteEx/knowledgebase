@@ -222,8 +222,9 @@ server with invented data.
 - Fixtures use documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`,
   `2001:db8::/32`) and `example.test` names. Never commit a real scan or a
   client report.
-- `kb` treats scanner records as untrusted data. It caps input at 16 MiB and
-  a line at the same limit, validates key values against the registry, and
-  never executes a scanner.
+- `kb` treats scanner records as untrusted data. `match` accepts any total
+  input size, caps each line at 16 MiB and each run at 100,000 distinct
+  values, validates key values against the registry, and never executes a
+  scanner. An oversized line is reported and skipped; later lines are read.
 - A record's unknown members are preserved, so an upstream scanner field is
   not lost between `kb` and the next tool.

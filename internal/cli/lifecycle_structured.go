@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -13,6 +12,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/client"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/jsonl"
 	"github.com/astr4liteEx/kb/internal/lifecycle"
 )
 
@@ -114,24 +114,19 @@ func runLifecycleStructured(c *Context) int {
 	}
 	// Structured mode is always JSONL, including when stdout is a terminal.
 	c.Out = newOutput(c.Env.Stdout, c.Env.stdoutStyle(), false)
-	reader := bufio.NewReader(c.Env.Stdin)
+	reader := jsonl.NewReader(c.Env.Stdin)
 	var cl *client.Client
 	var clientErr error
 	initialized := false
-	failed, inputFailed, lineNo := false, false, 0
+	failed, inputFailed := false, false
 	for {
-		line, tooLong, readErr := readLifecycleLine(reader)
-		if readErr == io.EOF {
+		next, readErr := reader.NextRaw()
+		if errors.Is(readErr, io.EOF) {
 			break
 		}
-		lineNo++
-		if readErr != nil {
-			c.Problem(domain.Problem{Path: "-", Line: lineNo, Rule: domain.RuleInput, Level: domain.LevelError, Message: "cannot read query input"})
-			inputFailed = true
-			break
-		}
-		if tooLong {
-			c.Problem(domain.Problem{Path: "-", Line: lineNo, Rule: domain.RuleLimit, Level: domain.LevelError, Message: "query line exceeds 16 MiB"})
+		var malformed *jsonl.LineError
+		if errors.As(readErr, &malformed) {
+			c.Problem(domain.Problem{Path: "-", Line: malformed.Line, Rule: domain.RuleLimit, Level: domain.LevelError, Message: "query line exceeds 16 MiB"})
 			inputFailed = true
 			answer := domain.LifecycleAnswer{Kind: domain.KindLifecycleAnswer, SchemaVersion: domain.SchemaVersion,
 				LifecycleLookup: domain.LifecycleLookup{Outcome: "error"}}
@@ -143,6 +138,12 @@ func runLifecycleStructured(c *Context) int {
 			}
 			continue
 		}
+		if readErr != nil {
+			c.Problem(domain.Problem{Path: "-", Line: next.Number, Rule: domain.RuleInput, Level: domain.LevelError, Message: "cannot read query input"})
+			inputFailed = true
+			break
+		}
+		line, lineNo := next.Raw, next.Number
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
@@ -222,38 +223,6 @@ func runLifecycleStructured(c *Context) int {
 		return ExitProblems
 	}
 	return ExitOK
-}
-
-// readLifecycleLine bounds each line independently and drains an oversized
-// one, so later queries still get their outcomes.
-func readLifecycleLine(r *bufio.Reader) ([]byte, bool, error) {
-	var line []byte
-	tooLong := false
-	for {
-		part, err := r.ReadSlice('\n')
-		if !tooLong {
-			if len(line)+len(part) > matchMaxInput+1 {
-				tooLong = true
-				line = nil
-			} else {
-				line = append(line, part...)
-			}
-		}
-		switch err {
-		case nil:
-			line = bytes.TrimSuffix(line, []byte("\n"))
-			return line, tooLong || len(line) > matchMaxInput, nil
-		case bufio.ErrBufferFull:
-			continue
-		case io.EOF:
-			if len(part) != 0 || len(line) != 0 || tooLong {
-				return line, tooLong || len(line) > matchMaxInput, nil
-			}
-			return nil, false, io.EOF
-		default:
-			return nil, false, err
-		}
-	}
 }
 
 func structuredHardware(resp *api.LifecycleResponse) domain.LifecycleLookup {

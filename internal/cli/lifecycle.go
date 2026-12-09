@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/client"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/jsonl"
 )
 
 // A long list of models outruns the source's rate limit, so kb waits as the
@@ -143,31 +145,59 @@ func (c *Context) lifecycleQueries(server string) ([]lifecycleQuery, int) {
 	}
 	failed := false
 	if len(c.Args) == 0 {
-		total := 0
-		lines, err := readMatchLines(c.Env.Stdin, &total)
-		if errors.Is(err, errMatchInputTooLarge) || errors.Is(err, errMatchLineTooLong) {
-			c.Problem(domain.Problem{Path: "-", Rule: domain.RuleLimit, Level: domain.LevelError, Message: "the input is larger than 16 MiB"})
-			return nil, ExitProblems
+		reader := jsonl.NewReader(c.Env.Stdin)
+		determined := false
+		var leadingProblems []int
+		reportLeading := func() {
+			for _, lineNo := range leadingProblems {
+				c.matchNonScalar("-", lineNo, "", map[string]any{})
+				failed = true
+			}
+			leadingProblems = nil
 		}
-		if err != nil {
-			return nil, c.Fail(fmt.Errorf("read stdin: %w", err))
-		}
-		// Records hold more than a model, and nothing of them may be sent on.
-		// matchValueLine refuses each one; said once, it says what to do.
-		if firstLineIsRecord(lines) {
-			c.Problem(domain.Problem{Path: "-", Line: 1, Rule: domain.RuleInput, Level: domain.LevelError,
-				Message: "the input is JSON records; pick the model out with jq first, such as jq .model"})
-			return nil, ExitProblems
-		}
-		for i, line := range lines {
-			text, value, nonScalar := c.matchValueLine(line)
+		for {
+			line, err := reader.NextRaw()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			var malformed *jsonl.LineError
+			if errors.As(err, &malformed) {
+				c.Problem(domain.Problem{Path: "-", Line: malformed.Line, Rule: domain.RuleLimit, Level: domain.LevelError,
+					Message: "the input line exceeds 16 MiB"})
+				return nil, ExitProblems
+			}
+			if err != nil {
+				return nil, c.Fail(fmt.Errorf("read stdin: %w", err))
+			}
+			raw := string(line.Raw)
+			trimmed := strings.TrimSpace(raw)
+			if trimmed == "" {
+				continue
+			}
+			if !determined {
+				if strings.HasPrefix(trimmed, "{") {
+					record, err := decodeMatchRecord(raw)
+					if err == nil && record["kind"] == domain.KindProblem {
+						leadingProblems = append(leadingProblems, line.Number)
+						continue
+					}
+					// Never send a record's extra members to the source.
+					c.Problem(domain.Problem{Path: "-", Line: 1, Rule: domain.RuleInput, Level: domain.LevelError,
+						Message: "the input is JSON records; pick the model out with jq first, such as jq .model"})
+					return nil, ExitProblems
+				}
+				determined = true
+				reportLeading()
+			}
+			text, value, nonScalar := c.matchValueLine(raw)
 			if nonScalar {
-				c.matchNonScalar("-", i+1, "", value)
+				c.matchNonScalar("-", line.Number, "", value)
 				failed = true
 				continue
 			}
-			all = append(all, lifecycleQuery{text: text, path: "-", line: i + 1})
+			all = append(all, lifecycleQuery{text: text, path: "-", line: line.Number})
 		}
+		reportLeading()
 	}
 	if failed {
 		return nil, ExitProblems

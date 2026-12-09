@@ -391,6 +391,53 @@ func TestMatchReadErrorPreservesPreviousProblems(t *testing.T) {
 	}
 }
 
+func TestMatchRetainsOnlyNeededInputFields(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fields map[string]bool
+		want   int
+	}{
+		{"selected", map[string]bool{"host": true}, 1},
+		{"dynamic", nil, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			te := newTestEnv(t)
+			te.env.Stdin = strings.NewReader(`{"plugin_id":"1","host":{"ip":"192.0.2.1"},"extra":"preserve if dynamic"}` + "\n")
+			c := contextFor(te)
+			groups, failed, code := c.readMatchInputs("", "plugin_id", &domain.KeyDef{Name: "plugin"}, true, tc.fields)
+			if failed || code != ExitOK || len(groups) != 1 || len(groups[0].inputs) != 1 {
+				t.Fatalf("groups=%v failed=%t code=%d", groups, failed, code)
+			}
+			object := groups[0].inputs[0].(map[string]any)
+			if len(object) != tc.want || object["host"] == nil {
+				t.Fatalf("retained members = %v", object)
+			}
+		})
+	}
+}
+
+func TestMatchDistinctValueLimit(t *testing.T) {
+	te := newTestEnv(t)
+	var input strings.Builder
+	for i := 0; i <= matchMaxValues; i++ {
+		fmt.Fprintf(&input, "%d\n", i)
+	}
+	problem := `{"kind":"problem","rule":"scan","level":"error","message":"truncated"}`
+	input.WriteString(problem + "\n" + problem + "\n")
+	te.env.Stdin = strings.NewReader(input.String())
+	c := contextFor(te)
+	_, failed, code := c.readMatchInputs("values", "", &domain.KeyDef{Name: "id"}, false, nil)
+	if err := c.Out.finish(); err != nil {
+		t.Fatal(err)
+	}
+	recs := records(t, te.stdout.String())
+	if !failed || code != ExitProblems || len(recs) != 3 ||
+		recs[0]["rule"] != "limit" || recs[0]["line"] != float64(matchMaxValues+1) ||
+		recs[1]["rule"] != "scan" || recs[2]["rule"] != "scan" {
+		t.Fatalf("distinct limit: failed=%t code=%d output=%s", failed, code, te.stdout.String())
+	}
+}
+
 func TestMatchProblemsAcrossSourcesAndOffline(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
@@ -421,7 +468,7 @@ func TestMatchProblemBeforeMissingInputPath(t *testing.T) {
 	problem := `{"kind":"problem","rule":"upstream","level":"error","message":"truncated","command":"scanner"}`
 	te.env.Stdin = strings.NewReader(problem + "\n")
 	c := contextFor(te)
-	groups, failed, code := c.readMatchInputs("records", "", &domain.KeyDef{Name: "bare"})
+	groups, failed, code := c.readMatchInputs("records", "", &domain.KeyDef{Name: "bare"}, false, nil)
 	if err := c.Out.finish(); err != nil {
 		t.Fatal(err)
 	}

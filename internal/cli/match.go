@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,14 +11,12 @@ import (
 
 	"github.com/astr4liteEx/kb/internal/api"
 	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/kb/internal/jsonl"
+	kbrender "github.com/astr4liteEx/kb/internal/render"
 )
 
-// matchMaxInput and matchMaxValues are the input limits from
-// .design/06-correlation-and-matching.md.
-const (
-	matchMaxInput  = 16 << 20
-	matchMaxValues = 100000
-)
+// matchMaxValues is the per-run distinct-value limit.
+const matchMaxValues = 100000
 
 // lookupBatch is how many values one /lookup request carries; the server's
 // cap is 10,000. Tests lower it.
@@ -117,6 +114,8 @@ func runMatch(c *Context) int {
 	}
 	var emit *domain.Emit
 	emitUsesInputs := false
+	var inputFields map[string]bool
+	retainInputs := false
 	if emitName != domain.KindEntry {
 		for i := range typ.Emits {
 			if typ.Emits[i].Name == emitName {
@@ -130,12 +129,13 @@ func runMatch(c *Context) int {
 			return ExitProblems
 		}
 		emitUsesInputs = strings.Contains(emit.Template, ".input")
+		inputFields, retainInputs = kbrender.InputFields(emit.Template)
 	}
 	if inputField == "" {
 		inputField = keyDef.Input
 	}
 
-	groups, failed, code := c.readMatchInputs(mode, inputField, keyDef)
+	groups, failed, code := c.readMatchInputs(mode, inputField, keyDef, retainInputs, inputFields)
 	if code != ExitOK {
 		return code
 	}
@@ -186,7 +186,7 @@ type matchGroup struct {
 // readMatchInputs reads every input source, extracts and normalises the key
 // values, and groups them in first-seen order. failed means some inputs were
 // skipped with an error; code is non-zero when the run cannot go on.
-func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) ([]*matchGroup, bool, int) {
+func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, retainInputs bool, inputFields map[string]bool) ([]*matchGroup, bool, int) {
 	inputs := c.Args
 	if len(inputs) == 0 {
 		if c.Env.StdinTTY {
@@ -200,8 +200,7 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 	var groups []*matchGroup
 	byValue := map[string]*matchGroup{}
 	seen := map[string]bool{}
-	failed := false
-	total := 0
+	failed, fatal := false, false
 	for _, name := range inputs {
 		var reader io.Reader = c.Env.Stdin
 		if name != "-" {
@@ -214,22 +213,27 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 			defer f.Close()
 			reader = f
 		}
-		lines, err := readMatchLines(reader, &total)
-		if err != nil {
-			if errors.Is(err, errMatchInputTooLarge) || errors.Is(err, errMatchLineTooLong) {
-				c.Problem(domain.Problem{Path: name, Rule: domain.RuleLimit, Level: domain.LevelError,
-					Message: "the input is larger than 16 MiB"})
-				return nil, true, ExitProblems
-			}
-			c.Problem(domain.Problem{Path: name, Rule: domain.RuleInput, Level: domain.LevelError, Message: err.Error()})
-			failed = true
-			continue
-		}
 		records := forced == "records"
-		if forced == "" {
-			records = firstLineIsRecord(lines)
-		}
-		for i, line := range lines {
+		determined := forced != ""
+		lines := jsonl.NewReader(reader)
+		for {
+			next, err := lines.NextRaw()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			var malformed *jsonl.LineError
+			if errors.As(err, &malformed) {
+				c.Problem(domain.Problem{Path: name, Line: malformed.Line, Rule: domain.RuleLimit, Level: domain.LevelError,
+					Message: "the input line exceeds 16 MiB"})
+				failed = true
+				continue
+			}
+			if err != nil {
+				c.Problem(domain.Problem{Path: name, Line: next.Number, Rule: domain.RuleInput, Level: domain.LevelError, Message: err.Error()})
+				failed = true
+				break
+			}
+			line, lineNo := string(next.Raw), next.Number
 			trimmed := strings.TrimSpace(line)
 			if trimmed == "" {
 				continue
@@ -243,6 +247,15 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 					continue
 				}
 			}
+			// Keep reading for upstream problems even when a prior limit or
+			// missing input path means matching itself cannot continue.
+			if fatal {
+				continue
+			}
+			if !determined {
+				records = strings.HasPrefix(trimmed, "{")
+				determined = true
+			}
 			if c.Flags.Bool("dedupe") {
 				if seen[line] {
 					continue
@@ -253,53 +266,54 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 			var input any
 			if records {
 				if field == "" {
-					c.Problem(domain.Problem{Path: name, Line: i + 1, Rule: domain.RuleKey, Level: domain.LevelError,
+					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleKey, Level: domain.LevelError,
 						Message: fmt.Sprintf("key %q has no input path; pass --input-field for records", keyDef.Name)})
-					return nil, true, ExitProblems
+					failed, fatal = true, true
+					continue
 				}
 				if recordErr != nil {
-					c.Problem(domain.Problem{Path: name, Line: i + 1, Rule: domain.RuleInput, Level: domain.LevelError, Message: recordErr.Error()})
+					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleInput, Level: domain.LevelError, Message: recordErr.Error()})
 					failed = true
 					continue
 				}
 				raw, ok := lookupPath(record, field)
 				if !ok || raw == nil {
-					c.matchEmpty(name, i+1, field, keyDef)
+					c.matchEmpty(name, lineNo, field, keyDef)
 					continue
 				}
 				text, nonScalar := matchScalar(raw)
 				if nonScalar {
-					c.matchNonScalar(name, i+1, field, raw)
+					c.matchNonScalar(name, lineNo, field, raw)
 					failed = true
 					continue
 				}
 				if text == "" {
-					c.matchEmpty(name, i+1, field, keyDef)
+					c.matchEmpty(name, lineNo, field, keyDef)
 					continue
 				}
 				value, input = text, record
 			} else {
 				text, inputValue, nonScalar := c.matchValueLine(line)
 				if nonScalar {
-					c.matchNonScalar(name, i+1, "", inputValue)
+					c.matchNonScalar(name, lineNo, "", inputValue)
 					failed = true
 					continue
 				}
 				if text == "" {
-					c.matchEmpty(name, i+1, "", keyDef)
+					c.matchEmpty(name, lineNo, "", keyDef)
 					continue
 				}
 				value, input = text, text
 			}
 			normal := domain.NormalizeKeyValue(keyDef, value)
 			if normal == "" {
-				c.matchEmpty(name, i+1, field, keyDef)
+				c.matchEmpty(name, lineNo, field, keyDef)
 				continue
 			}
 			normal, problems := domain.ValidateKeyValue(keyDef, value)
 			if problems.HasErrors() {
 				for _, problem := range problems {
-					problem.Path, problem.Line = name, i+1
+					problem.Path, problem.Line = name, lineNo
 					c.Problem(problem)
 				}
 				failed = true
@@ -308,39 +322,31 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef) (
 			group := byValue[normal]
 			if group == nil {
 				if len(groups) >= matchMaxValues {
-					c.Problem(domain.Problem{Path: name, Line: i + 1, Rule: domain.RuleLimit, Level: domain.LevelError,
+					c.Problem(domain.Problem{Path: name, Line: lineNo, Rule: domain.RuleLimit, Level: domain.LevelError,
 						Message: fmt.Sprintf("more than %d distinct values", matchMaxValues)})
-					return nil, true, ExitProblems
+					failed, fatal = true, true
+					continue
 				}
-				group = &matchGroup{value: normal, path: name, line: i + 1}
+				group = &matchGroup{value: normal, path: name, line: lineNo}
 				byValue[normal] = group
 				groups = append(groups, group)
 			}
-			group.inputs = append(group.inputs, input)
+			if retainInputs {
+				if object, ok := input.(map[string]any); ok && inputFields != nil {
+					for member := range object {
+						if !inputFields[member] {
+							delete(object, member)
+						}
+					}
+				}
+				group.inputs = append(group.inputs, input)
+			}
 		}
+	}
+	if fatal {
+		return nil, true, ExitProblems
 	}
 	return groups, failed, ExitOK
-}
-
-// firstLineIsRecord applies the input rule to the first non-blank data line:
-// `{` means JSON Lines records, anything else values. Problems pass through
-// and do not determine the data's input mode.
-func firstLineIsRecord(lines []string) bool {
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		if strings.HasPrefix(trimmed, "{") {
-			record, err := decodeMatchRecord(line)
-			if err == nil && record["kind"] == domain.KindProblem {
-				continue
-			}
-			return true
-		}
-		return false
-	}
-	return false
 }
 
 // matchValueLine turns one bare-values line into its text and .inputs value.
@@ -439,34 +445,6 @@ func lookupPath(value any, path string) (any, bool) {
 		}
 	}
 	return current, true
-}
-
-var (
-	errMatchInputTooLarge = errors.New("match input is too large")
-	errMatchLineTooLong   = errors.New("match input line is too long")
-)
-
-// readMatchLines reads a source's lines and counts them against the 16 MiB
-// input cap. A line over the cap stops the read.
-func readMatchLines(r io.Reader, total *int) ([]string, error) {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 64*1024), matchMaxInput)
-	var lines []string
-	for scanner.Scan() {
-		line := scanner.Text()
-		*total += len(line) + 1
-		if *total > matchMaxInput {
-			return nil, errMatchInputTooLarge
-		}
-		lines = append(lines, line)
-	}
-	if err := scanner.Err(); err != nil {
-		if errors.Is(err, bufio.ErrTooLong) {
-			return nil, errMatchLineTooLong
-		}
-		return nil, err
-	}
-	return lines, nil
 }
 
 // matchLookup asks the server for the entries carrying each value, in

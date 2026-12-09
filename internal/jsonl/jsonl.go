@@ -42,7 +42,7 @@ type LineError struct {
 func (e *LineError) Error() string { return fmt.Sprintf("line %d: %v", e.Line, e.Err) }
 func (e *LineError) Unwrap() error { return e.Err }
 
-// Reader reads records one line at a time, at flat memory.
+// Reader reads lines one at a time, at flat memory.
 type Reader struct {
 	r      *bufio.Reader
 	line   int
@@ -53,14 +53,16 @@ type Reader struct {
 // NewReader reads records from r.
 func NewReader(r io.Reader) *Reader { return &Reader{r: bufio.NewReaderSize(r, 64*1024)} }
 
-// Next returns the next record. It returns io.EOF at the end, a *LineError
-// for a malformed line (call Next again to go on), and any other error when
-// the stream cannot be read.
-func (r *Reader) Next() (Line, error) {
+// NextRaw returns the next physical line, including blank lines, without its
+// LF or CRLF ending. It does not validate JSON. A too-long line is drained and
+// returned as a *LineError; call NextRaw again to continue. On a read error,
+// the returned Line's Number identifies the line being read.
+func (r *Reader) NextRaw() (Line, error) {
 	for !r.done {
 		raw, tooLong, err := r.readLine()
 		if err != nil && !errors.Is(err, io.EOF) {
-			return Line{}, err
+			r.done = true
+			return Line{Number: r.line + 1}, err
 		}
 		if errors.Is(err, io.EOF) {
 			r.done = true
@@ -69,13 +71,27 @@ func (r *Reader) Next() (Line, error) {
 			}
 		}
 		r.line++
-		if tooLong {
+		raw = bytes.TrimSuffix(raw, []byte("\n"))
+		raw = bytes.TrimSuffix(raw, []byte("\r"))
+		if tooLong || len(raw) > MaxLine {
 			r.failed = true
 			return Line{}, &LineError{Line: r.line, Err: ErrTooLong}
 		}
-		raw = bytes.TrimSuffix(raw, []byte("\n"))
-		raw = bytes.TrimSuffix(raw, []byte("\r"))
-		trimmed := bytes.TrimSpace(raw)
+		return Line{Number: r.line, Raw: raw}, nil
+	}
+	return Line{}, io.EOF
+}
+
+// Next returns the next JSON object, skipping blank lines. It returns io.EOF
+// at the end, a *LineError for a malformed line (call Next again to go on),
+// and any other error when the stream cannot be read.
+func (r *Reader) Next() (Line, error) {
+	for {
+		line, err := r.NextRaw()
+		if err != nil {
+			return line, err
+		}
+		trimmed := bytes.TrimSpace(line.Raw)
 		if len(trimmed) == 0 {
 			continue
 		}
@@ -84,13 +100,11 @@ func (r *Reader) Next() (Line, error) {
 		}
 		if trimmed[0] != '{' || json.Unmarshal(trimmed, &probe) != nil {
 			r.failed = true
-			return Line{}, &LineError{Line: r.line, Err: ErrNotObject}
+			return Line{}, &LineError{Line: line.Number, Err: ErrNotObject}
 		}
-		var kind string
-		_ = json.Unmarshal(probe.Kind, &kind)
-		return Line{Number: r.line, Raw: raw, Kind: kind}, nil
+		_ = json.Unmarshal(probe.Kind, &line.Kind)
+		return line, nil
 	}
-	return Line{}, io.EOF
 }
 
 // Failed reports whether any line so far was malformed.

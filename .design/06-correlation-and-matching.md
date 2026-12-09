@@ -243,8 +243,12 @@ per batch.
 ## Performance
 
 - Lookup is batched; never one HTTP request per scanner record.
-- Grouping is O(n) in input records; values are capped at 16 MiB of input and
-  100,000 distinct values per run.
+- Grouping is O(n) in input records; lines are capped at 16 MiB and there
+  can be at most 100,000 distinct values per run. There is no total input
+  size cap.
+- Matching without an emit does not retain the input records. For an emit,
+  kb retains only members it can prove the template needs; templates that
+  inspect whole inputs or use dynamic access retain complete records.
 - The cache path uses an index on `(key_name, value, entry_id)`.
 - Emitting is O(entries × inputs for that entry); the template sees only its
   own inputs, not the whole stream.
