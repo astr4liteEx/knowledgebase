@@ -25,10 +25,10 @@ if (!base || !cookie) {
   console.error("usage: browser.mjs <base-url> <session-cookie>");
   process.exit(2);
 }
-const browserPath = process.env.KB_BROWSER || "chromium";
-const timeout = Number(process.env.KB_BROWSER_TIMEOUT_MS || 30000);
+const browserPath = process.env.KNOWLEDGEBASE_BROWSER || "chromium";
+const timeout = Number(process.env.KNOWLEDGEBASE_BROWSER_TIMEOUT_MS || 30000);
 // A browser starting beside a full test run needs longer than a page does.
-const startTimeout = Number(process.env.KB_BROWSER_START_TIMEOUT_MS || 90000);
+const startTimeout = Number(process.env.KNOWLEDGEBASE_BROWSER_START_TIMEOUT_MS || 90000);
 const children = [];
 
 // Chromium puts its process-singleton socket under TMPDIR, and a UNIX

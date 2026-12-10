@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Snapshot loads the current published state into a domain world for

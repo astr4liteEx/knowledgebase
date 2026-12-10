@@ -3,8 +3,8 @@ package server
 import (
 	"net/http"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func (s *Server) handleCreateType(w http.ResponseWriter, r *http.Request) {

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/term"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/term"
 )
 
 func entryPickCommand() *Command {

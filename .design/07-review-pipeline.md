@@ -118,7 +118,7 @@ exception, not independent review.
 ### Assisted changes
 
 An AI-assisted proposal records `assistance`: either a client's `agent`
-declaration or `provider` provenance from kb's drafting action. A provider
+declaration or `provider` provenance from knowledgebase's drafting action. A provider
 receipt binds the new-entry editor and principal to an account session.
 Assistance is immutable once stored, including on idempotent retries.
 Approval or rejection requires an explicit decision by an approved account
@@ -162,7 +162,7 @@ Policy checks are configured by admins in check sets and stages
    timeout (default 2 minutes) and a per-change cap (default 10 minutes).
 3. Stops later stages when the set's `stop_on_error` is true and a stage has
    an error; otherwise runs all.
-4. Records `problems` (rpt schema), exit code, a truncated stdout/stderr log,
+4. Records `problems` (report schema), exit code, a truncated stdout/stderr log,
    start/finish times.
 5. Sets the change to `ready` when no required check has an error-level
    problem (warnings pass unless the set is `strict`), else `blocked`.
@@ -176,7 +176,7 @@ missing, the change is `failed` with a configuration problem.
 
 ### Rechecks
 
-An admin can re-run checks for a change (`kb change recheck` or the UI
+An admin can re-run checks for a change (`knowledgebase change recheck` or the UI
 button). This is useful after fixing a checker or adding a missing binary.
 Rechecks replace the previous runs of the same checks and recompute the
 status. A change whose type changed since submission revalidates against the
@@ -210,7 +210,7 @@ change.
 ### Reject
 
 Requires a reason. Sets `rejected`; nothing is written. The author sees the
-reason in `kb change get` and may submit a new change. Rejected changes stay
+reason in `knowledgebase change get` and may submit a new change. Rejected changes stay
 in the audit/changelog for traceability.
 
 ### Withdraw
@@ -263,13 +263,13 @@ nothing is published.
 
 ## Imports
 
-An import (`kb-server import`, `POST /api/v1/import`, the admin UI) is an
+An import (`knowledgebase-server import`, `POST /api/v1/import`, the admin UI) is an
 admin operation, like a type import, and does not enter the review queue. Its
 entries still go through changes: add ops in changes of at most 500, applied
 in one transaction, each with the importing admin as author and reviewer and
 an `x-kb-import` member naming the import. Structural validation runs on
 every change against the import's final state; policy checks do not run,
-because the records come from an admin and usually from another kb-server
+because the records come from an admin and usually from another knowledgebase-server
 whose checks passed. A conflict or an invalid record refuses the whole import.
 See [13 — Operations](13-operations.md) and ADR 0003.
 
@@ -277,7 +277,7 @@ See [13 — Operations](13-operations.md) and ADR 0003.
 
 ### Entry history
 
-Every applied revision is stored. `kb entry history <id>` lists revisions with
+Every applied revision is stored. `knowledgebase entry history <id>` lists revisions with
 their change, author, time and a summary. The admin UI shows the diff between
 any two revisions.
 
@@ -323,12 +323,12 @@ The server computes a deterministic diff from the before/after snapshots:
 - link and key additions/removals separately, so a relation change is legible.
 
 The change record carries a structured diff; the API also returns a rendered
-unified diff for terminals and the UI. The client can print both. `kb entry
+unified diff for terminals and the UI. The client can print both. `knowledgebase entry
 set --dry-run` computes the same diff locally for the preview.
 
 ## Audit and changelog
 
-- **Changelog**: applied changes, visible to clients with `kb log`. Each row
+- **Changelog**: applied changes, visible to clients with `knowledgebase log`. Each row
   has sequence, time, author, action, entry ID/slug/title and message.
 - **Audit**: admin-only security/configuration events, including reviews,
   force reasons, token and session events, type/key/check/settings changes,

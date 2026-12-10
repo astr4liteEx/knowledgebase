@@ -1,4 +1,4 @@
-// Package cli is the kb client's command line: the command table that help,
+// Package cli is the knowledgebase client's command line: the command table that help,
 // --describe, the help listing and completion are generated from, GNU flag
 // parsing, settings, the record writer and reader, problems on stdout and
 // stderr, terminal tables and detail views, and extension dispatch. It
@@ -40,7 +40,7 @@ type Style struct {
 }
 
 // SGR codes from the terminal's own 16 colours, so output follows the
-// user's theme. High severity is the one exception rpt and nessie make: a
+// user's theme. High severity is the one exception report and scanparse make: a
 // 256-colour orange, because ANSI has none.
 const (
 	sgrBold   = "1"
@@ -50,7 +50,7 @@ const (
 	sgrYellow = "33"
 	sgrBlue   = "34"
 	sgrGrey   = "90"
-	// Problem levels are bold, as rpt and themis show them.
+	// Problem levels are bold, as report and prosecheck show them.
 	sgrBoldRed    = "1;31"
 	sgrBoldYellow = "1;33"
 )
@@ -113,7 +113,7 @@ func (s Style) Status(state string) string {
 }
 
 // Clean makes text from data safe to show on one line of a terminal, as
-// rpt's Clean does: newlines, carriage returns and tabs become spaces, and
+// report's Clean does: newlines, carriage returns and tabs become spaces, and
 // control characters, the bidirectional controls that reorder a line, line
 // and paragraph separators, and bytes that are not UTF-8 are written as
 // visible escapes (\x1b, \u202e, \xff). Input can never drive the terminal,

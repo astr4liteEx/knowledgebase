@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func TestSearchFallback(t *testing.T) {

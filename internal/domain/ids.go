@@ -17,7 +17,7 @@ import (
 const ulidAlphabet = "0123456789abcdefghjkmnpqrstvwxyz"
 
 const (
-	// EntryIDPrefix and ChangeIDPrefix are the only prefixes kb generates.
+	// EntryIDPrefix and ChangeIDPrefix are the only prefixes knowledgebase generates.
 	EntryIDPrefix  = "kb_"
 	ChangeIDPrefix = "chg_"
 

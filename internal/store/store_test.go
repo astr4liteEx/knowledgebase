@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/seed"
 )
 
 var storeFixed = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 
 func testStore(t testing.TB) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	s, err := Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ const (
 )
 
 func TestOpenMigrateAndHealth(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "kb.sqlite")
+	path := filepath.Join(t.TempDir(), "knowledgebase.sqlite")
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -511,15 +511,15 @@ func rows0Time(t *testing.T, s *Store) string {
 func TestSettingsAndAudit(t *testing.T) {
 	s := seedStore(t)
 	ctx := context.Background()
-	if err := s.SetSetting(ctx, "site_name", "kb", Actor{ID: "admin", Name: "Admin"}); err != nil {
+	if err := s.SetSetting(ctx, "site_name", "knowledgebase", Actor{ID: "admin", Name: "Admin"}); err != nil {
 		t.Fatal(err)
 	}
 	value, ok, err := s.Setting(ctx, "site_name")
-	if err != nil || !ok || value != "kb" {
+	if err != nil || !ok || value != "knowledgebase" {
 		t.Fatalf("setting = %q %v %v", value, ok, err)
 	}
 	settings, err := s.Settings(ctx)
-	if err != nil || settings["site_name"] != "kb" {
+	if err != nil || settings["site_name"] != "knowledgebase" {
 		t.Fatalf("settings = %#v %v", settings, err)
 	}
 	audit, err := s.AuditList(ctx, 100, 0)

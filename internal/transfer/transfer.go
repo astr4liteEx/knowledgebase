@@ -1,4 +1,4 @@
-// Package transfer writes and reads kb exports: a JSON Lines stream of one
+// Package transfer writes and reads knowledgebase exports: a JSON Lines stream of one
 // kb-export header, then kb-type, kb-key and published kb-entry records. An
 // export is for portability and review, not a backup: it has no history,
 // changes, check runs, audit, settings, sessions or tokens. Reading follows
@@ -17,9 +17,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // MaxLine is the longest record line an export may carry.
@@ -36,7 +36,7 @@ func Export(ctx context.Context, st *store.Store, w io.Writer, now time.Time, se
 	s := &sink{w: bw, header: domain.ExportHeader{
 		Kind: domain.KindExport, SchemaVersion: domain.SchemaVersion, Format: domain.ExportFormat,
 		ExportedAt: now.UTC().Truncate(time.Second).Format(time.RFC3339),
-		Server:     domain.ExportServer{Name: "kb", Version: serverVersion},
+		Server:     domain.ExportServer{Name: "knowledgebase", Version: serverVersion},
 		API:        API,
 	}}
 	if err := st.Export(ctx, s); err != nil {

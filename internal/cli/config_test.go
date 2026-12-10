@@ -37,21 +37,21 @@ func TestConfigPrecedence(t *testing.T) {
 	if v = configValue(t, te, "server.url", "--config", overlay); v["value"] != "https://overlay.example.test" || v["from"] != overlay+":2" {
 		t.Fatalf("--config overlay = %v", v)
 	}
-	te.vars["KB_URL"] = "https://env.example.test"
-	if v = configValue(t, te, "server.url", "--config", overlay); v["value"] != "https://env.example.test" || v["source"] != "env" || v["from"] != "KB_URL" {
+	te.vars["KNOWLEDGEBASE_URL"] = "https://env.example.test"
+	if v = configValue(t, te, "server.url", "--config", overlay); v["value"] != "https://env.example.test" || v["source"] != "env" || v["from"] != "KNOWLEDGEBASE_URL" {
 		t.Fatalf("env = %v", v)
 	}
 	if v = configValue(t, te, "--server", "https://flag.example.test", "server.url", "--config", overlay); v["value"] != "https://flag.example.test" || v["source"] != "flag" {
 		t.Fatalf("flag = %v", v)
 	}
-	// KB_CONFIG names another user file.
+	// KNOWLEDGEBASE_CONFIG names another user file.
 	other := te.writeFile(filepath.Join(t.TempDir(), "other.yaml"), "cache:\n  path: ~/kb-cache.sqlite\n", 0o600)
-	te.vars["KB_CONFIG"] = other
+	te.vars["KNOWLEDGEBASE_CONFIG"] = other
 	if v = configValue(t, te, "cache.path"); v["value"] != filepath.Join(te.vars["HOME"], "kb-cache.sqlite") {
-		t.Fatalf("KB_CONFIG and ~ = %v", v)
+		t.Fatalf("KNOWLEDGEBASE_CONFIG and ~ = %v", v)
 	}
 	// Defaults follow XDG.
-	delete(te.vars, "KB_CONFIG")
+	delete(te.vars, "KNOWLEDGEBASE_CONFIG")
 	if v = configValue(t, te, "server.token_file"); v["value"] != filepath.Join(te.configDir(), "token") {
 		t.Fatalf("default token file = %v", v)
 	}
@@ -102,7 +102,7 @@ func TestConfigRefusesUnknownKeysAndBadValues(t *testing.T) {
 
 func TestConfigSetAndUnsetKeepComments(t *testing.T) {
 	te := newTestEnv(t)
-	path := te.writeFile(filepath.Join(te.configDir(), "config.yaml"), `# kb settings, kept by hand
+	path := te.writeFile(filepath.Join(te.configDir(), "config.yaml"), `# knowledgebase settings, kept by hand
 server:
   # where the server lives
   url: https://old.example.test # the old one
@@ -116,7 +116,7 @@ x-mine:
 	}
 	data, _ := os.ReadFile(path)
 	text := string(data)
-	for _, want := range []string{"# kb settings, kept by hand", "# where the server lives", "url: https://kb.example.test # the old one", "x-mine:", "keep: [1, 2]"} {
+	for _, want := range []string{"# knowledgebase settings, kept by hand", "# where the server lives", "url: https://kb.example.test # the old one", "x-mine:", "keep: [1, 2]"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("file lost %q:\n%s", want, text)
 		}
@@ -164,10 +164,10 @@ x-mine:
 		t.Fatalf("unset = %+v", r)
 	}
 	data, _ = os.ReadFile(path)
-	if strings.Contains(string(data), "kb.example.test") || strings.Contains(string(data), "retry_reads") || strings.Contains(string(data), "x-mine") {
+	if strings.Contains(string(data), "knowledgebase.example.test") || strings.Contains(string(data), "retry_reads") || strings.Contains(string(data), "x-mine") {
 		t.Fatalf("unset left values:\n%s", data)
 	}
-	if !strings.Contains(string(data), "# kb settings, kept by hand") || !strings.Contains(string(data), "path: ~/elsewhere/cache.sqlite") {
+	if !strings.Contains(string(data), "# knowledgebase settings, kept by hand") || !strings.Contains(string(data), "path: ~/elsewhere/cache.sqlite") {
 		t.Fatalf("unset lost other content:\n%s", data)
 	}
 	if v := configValue(t, te, "server.url"); v["source"] != "default" || v["value"] != "" {
@@ -186,7 +186,7 @@ x-mine:
 func TestConfigSetWritesThroughALink(t *testing.T) {
 	te := newTestEnv(t)
 	// A settings file kept in a dotfiles folder and linked in.
-	real := te.writeFile(filepath.Join(t.TempDir(), "dotfiles", "kb.yaml"), "# mine\nserver:\n  url: https://old.example.test\n", 0o600)
+	real := te.writeFile(filepath.Join(t.TempDir(), "dotfiles", "knowledgebase.yaml"), "# mine\nserver:\n  url: https://old.example.test\n", 0o600)
 	link := filepath.Join(te.configDir(), "config.yaml")
 	if err := os.MkdirAll(te.configDir(), 0o700); err != nil {
 		t.Fatal(err)
@@ -225,15 +225,15 @@ func TestTokenRules(t *testing.T) {
 	if got, err := load(nil).Token(); err != nil || got != token {
 		t.Fatalf("default token file = %q %v", got, err)
 	}
-	te.vars["KB_TOKEN"] = "kb_fromenv_x"
+	te.vars["KNOWLEDGEBASE_TOKEN"] = "kb_fromenv_x"
 	if got, _ := load(nil).Token(); got != "kb_fromenv_x" {
-		t.Fatalf("KB_TOKEN should win over the token file, got %q", got)
+		t.Fatalf("KNOWLEDGEBASE_TOKEN should win over the token file, got %q", got)
 	}
 	other := te.writeFile(filepath.Join(t.TempDir(), "flag-token"), "kb_fromflag_y", 0o600)
 	if got, _ := load(map[string]string{"token-file": other}).Token(); got != "kb_fromflag_y" {
-		t.Fatalf("--token-file should win over KB_TOKEN, got %q", got)
+		t.Fatalf("--token-file should win over KNOWLEDGEBASE_TOKEN, got %q", got)
 	}
-	delete(te.vars, "KB_TOKEN")
+	delete(te.vars, "KNOWLEDGEBASE_TOKEN")
 	os.Chmod(tokenFile, 0o644)
 	_, err := load(nil).Token()
 	if err == nil || !strings.Contains(err.Error(), "readable by others") || strings.Contains(err.Error(), token) {
@@ -243,7 +243,7 @@ func TestTokenRules(t *testing.T) {
 	if _, err := load(nil).Token(); !errors.Is(err, ErrNoToken) {
 		t.Fatalf("no token = %v", err)
 	}
-	te.vars["KB_TOKEN_FILE"] = filepath.Join(t.TempDir(), "named-but-missing")
+	te.vars["KNOWLEDGEBASE_TOKEN_FILE"] = filepath.Join(t.TempDir(), "named-but-missing")
 	if _, err := load(nil).Token(); err == nil || errors.Is(err, ErrNoToken) {
 		t.Fatalf("a named missing token file should be an error of its own: %v", err)
 	}
@@ -251,7 +251,7 @@ func TestTokenRules(t *testing.T) {
 		t.Fatalf("preview = %q", got)
 	}
 	// config get never prints a token, from a file or the environment.
-	te.vars["KB_TOKEN"] = token
+	te.vars["KNOWLEDGEBASE_TOKEN"] = token
 	if r := te.run("config", "get"); strings.Contains(r.stdout+r.stderr, token) || strings.Contains(r.stdout, "supersecret") {
 		t.Fatal("config get printed the token")
 	}
@@ -268,7 +268,7 @@ func TestServerURLValidation(t *testing.T) {
 			t.Errorf("%q = %q %v", in, got, err)
 		}
 	}
-	for _, bad := range []string{"kb.example.test", "ftp://kb.example.test", "https://user:pw@kb.example.test", "https://kb.example.test/?a=1", "https://kb.example.test/#x", "https://"} {
+	for _, bad := range []string{"knowledgebase.example.test", "ftp://kb.example.test", "https://user:pw@knowledgebase.example.test", "https://kb.example.test/?a=1", "https://kb.example.test/#x", "https://"} {
 		if _, err := normalizeServerURL(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}

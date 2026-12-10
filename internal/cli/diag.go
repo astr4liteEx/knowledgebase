@@ -6,19 +6,19 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Diag writes messages and problems to stderr and counts them for the exit
-// code. Off a terminal each is one line, `kb: <path>:<line>:<column>:
+// code. Off a terminal each is one line, `knowledgebase: <path>:<line>:<column>:
 // [warning: ]<message>`, leaving out what is not known (chainable-tools §3).
-// On a terminal a problem is shown compiler-style, as rpt and themis show
+// On a terminal a problem is shown compiler-style, as report and prosecheck show
 // theirs (cli-tools §4):
 //
 //	error[input] line is not a JSON object
 //	  --> scan.jsonl:3
 //
-// with a blank line after each and totals at the end. kb has no source line
+// with a blank line after each and totals at the end. knowledgebase has no source line
 // to show under a problem: its input lines are records, which may be long or
 // hold what a check would mask.
 type Diag struct {
@@ -28,7 +28,7 @@ type Diag struct {
 	errors   int
 	warnings int
 	shown    int
-	// Forwarded problems still appear in terminal totals, but are not kb's
+	// Forwarded problems still appear in terminal totals, but are not knowledgebase's
 	// own findings and must not change a filter's exit status.
 	forwardedErrors   int
 	forwardedWarnings int
@@ -49,7 +49,7 @@ func (d *Diag) Problem(p domain.Problem) {
 	d.shown++
 	where := location(p)
 	if !d.terminal {
-		prefix := "kb: "
+		prefix := "knowledgebase: "
 		if where != "" {
 			prefix += where + ": "
 		}
@@ -75,7 +75,7 @@ func (d *Diag) Problem(p domain.Problem) {
 	io.WriteString(d.w, b.String())
 }
 
-// forwardedProblem displays an upstream problem without counting it as kb's.
+// forwardedProblem displays an upstream problem without counting it as knowledgebase's.
 func (d *Diag) forwardedProblem(p domain.Problem) {
 	d.Problem(p)
 	if p.Level == domain.LevelWarning {
@@ -102,27 +102,27 @@ func location(p domain.Problem) string {
 }
 
 // Errorf reports a failure that is not about the data, such as an
-// unreachable server: one line, `kb: <message>`. The message is cleaned,
+// unreachable server: one line, `knowledgebase: <message>`. The message is cleaned,
 // since it may quote a server's answer or a file name.
 func (d *Diag) Errorf(format string, args ...any) {
-	fmt.Fprintln(d.w, "kb: "+Clean(fmt.Sprintf(format, args...)))
+	fmt.Fprintln(d.w, "knowledgebase: "+Clean(fmt.Sprintf(format, args...)))
 }
 
 // Warnf reports a warning that is not a problem record, such as an old
 // cache. It counts for --strict.
 func (d *Diag) Warnf(format string, args ...any) {
 	d.warnings++
-	fmt.Fprintln(d.w, "kb: warning: "+Clean(fmt.Sprintf(format, args...)))
+	fmt.Fprintln(d.w, "knowledgebase: warning: "+Clean(fmt.Sprintf(format, args...)))
 }
 
 // Notef is a line for the person at the terminal that is neither a warning
-// nor an error, such as how old an offline read's cache is: `kb: <message>`.
+// nor an error, such as how old an offline read's cache is: `knowledgebase: <message>`.
 // It does not count for --strict.
 func (d *Diag) Notef(format string, args ...any) {
-	fmt.Fprintln(d.w, "kb: "+Clean(fmt.Sprintf(format, args...)))
+	fmt.Fprintln(d.w, "knowledgebase: "+Clean(fmt.Sprintf(format, args...)))
 }
 
-// Errors and Warnings count kb's own findings for its exit status.
+// Errors and Warnings count knowledgebase's own findings for its exit status.
 func (d *Diag) Errors() int   { return d.errors - d.forwardedErrors }
 func (d *Diag) Warnings() int { return d.warnings - d.forwardedWarnings }
 

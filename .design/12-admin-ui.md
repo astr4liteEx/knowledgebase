@@ -1,6 +1,6 @@
 # 12 — Admin UI
 
-The admin UI is served by `kb-server` at `/admin`, rendered with Go
+The admin UI is served by `knowledgebase-server` at `/admin`, rendered with Go
 `html/template` and enhanced with vendored htmx. No SPA, no Node build chain,
 no external assets. See ADR 0005. It looks like the Glance dashboard: see
 ADR 0013 and [Visual design](#visual-design).
@@ -192,7 +192,7 @@ entries is refused. A key in use cannot be deleted.
 ### Changelog and audit
 
 - Changelog: applied changes with sequence, time, author, entry and message;
-  links to entry history and change. This is what `kb log` shows.
+  links to entry history and change. This is what `knowledgebase log` shows.
 - Audit: admin-only, filterable by actor, action, subject and time. Shows token
   events, reviews, force reasons, type/key/check/settings changes, backups and
   restores. Append-only; no delete.
@@ -282,7 +282,7 @@ structure result), an entry (only when its revision moved, checked with
 
 ## Visual design
 
-The look is Glance's (ADR 0013), written for kb; no Glance code is copied.
+The look is Glance's (ADR 0013), written for knowledgebase; no Glance code is copied.
 
 - One stylesheet, `web/static/app.css`, built on CSS custom properties.
 - **Type**: JetBrains Mono everywhere, vendored as Regular and Bold woff2
@@ -299,7 +299,7 @@ The look is Glance's (ADR 0013), written for kb; no Glance code is copied.
   and a darker amber accent. The header toggle switches themes and the
   browser remembers the choice; `static/theme.js` applies it before the first
   paint. Without JavaScript the page is dark.
-- **Header**: one bordered bar: the `kb` mark behind a divider, the
+- **Header**: one bordered bar: the `knowledgebase` mark behind a divider, the
   navigation as tabs with an accent underline on the current page, then the
   entry search, the live updates status, the theme toggle, the user and log
   out. Below 1340 px the

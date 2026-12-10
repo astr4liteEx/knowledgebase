@@ -1,7 +1,7 @@
 # Lifecycle lookups
 
-In its plain-model mode, `kb lifecycle get` says when a hardware product stops being sold and
-supported. `kb-server` gets the dates from
+In its plain-model mode, `knowledgebase lifecycle get` says when a hardware product stops being sold and
+supported. `knowledgebase-server` gets the dates from
 [eol.network](https://eol.network), a free community service that compiles
 vendors' public notices, and caches every answer for the whole team.
 
@@ -22,28 +22,28 @@ lifecycle:
 
 | Setting | Environment variable | Meaning |
 | --- | --- | --- |
-| `lifecycle.enabled` | `KB_LIFECYCLE_ENABLED` | Off unless true |
-| `lifecycle.user_agent` | `KB_LIFECYCLE_USER_AGENT` | How the server names itself to eol.network; the default, `lifecycle-lookup/1.0`, identifies nobody |
-| — | `KB_LIFECYCLE_API_KEY` | Optional eol.network API key; environment only |
+| `lifecycle.enabled` | `KNOWLEDGEBASE_LIFECYCLE_ENABLED` | Off unless true |
+| `lifecycle.user_agent` | `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT` | How the server names itself to eol.network; the default, `lifecycle-lookup/1.0`, identifies nobody |
+| — | `KNOWLEDGEBASE_LIFECYCLE_API_KEY` | Optional eol.network API key; environment only |
 
 eol.network [asks](https://eol.network/aup) automated clients for a User-Agent
 with a project name and a contact, so that it can reach you before it blocks
-you. What you disclose is your choice, so kb does not fill it in.
+you. What you disclose is your choice, so knowledgebase does not fill it in.
 
 No key is needed. Without one, eol.network allows 10 requests a minute from
 one address; a [free key](https://eol.network/register) raises that to 60. Only
 queries that are not cached count.
 
-With compose, set the variables in `.env`. `kb server info` lists the
+With compose, set the variables in `.env`. `knowledgebase server info` lists the
 `lifecycle` capability once lookups are on. Any token with `read` can use them.
 
 ## Look something up
 
 ```sh
-kb lifecycle get WS-C2960X-48FPD-L
-kb lifecycle get "FortiGate 60E" "Cisco ISR4331/K9"
-kb lifecycle get --vendor "Palo Alto" PA-220
-jq .model inventory.jsonl | kb lifecycle get
+knowledgebase lifecycle get WS-C2960X-48FPD-L
+knowledgebase lifecycle get "FortiGate 60E" "Cisco ISR4331/K9"
+knowledgebase lifecycle get --vendor "Palo Alto" PA-220
+jq .model inventory.jsonl | knowledgebase lifecycle get
 ```
 
 Name a product ID where you can. Case, spaces, hyphens and a leading vendor
@@ -57,13 +57,13 @@ full on a terminal and several as a table; a pipe gets one record each:
 ## Read the answer
 
 **Check `match` first.** `exact` is the product you named. `similar` is a
-product the search found instead, and kb warns about it. Its dates may not be
+product the search found instead, and knowledgebase warns about it. Its dates may not be
 your product's dates: asking for a `UAP-AC-PRO` finds only the
 `UAP-AC-IW-PRO`.
 
 **No record does not mean supported.** eol.network mostly lists products whose
 end has been announced. It has few servers, and its API leaves software out.
-kb warns, and prints a `problem` record with the rule `exists`.
+knowledgebase warns, and prints a `problem` record with the rule `exists`.
 
 `status` is worked out from the dates each time the record is read:
 
@@ -87,7 +87,7 @@ With `--strict`, a similar product or a missing one makes the exit code 1.
 ## Find unsupported devices in an inventory
 
 ```sh
-jq .model inventory.jsonl | kb lifecycle get > lifecycle.jsonl
+jq .model inventory.jsonl | knowledgebase lifecycle get > lifecycle.jsonl
 jq -c 'select(.status == "end_of_life" and .match == "exact")
   | {query, end_of_support, link: .source.url}' lifecycle.jsonl
 ```
@@ -99,7 +99,7 @@ jq -r 'select(.match == "similar") | .query' lifecycle.jsonl | sort -u
 jq -r 'select(.kind == "problem") | .message' lifecycle.jsonl
 ```
 
-A long list of new models reaches the limit on requests. kb says so, waits and
+A long list of new models reaches the limit on requests. knowledgebase says so, waits and
 goes on, so 100 new models take about ten minutes without a key. The next run
 answers from the cache at once.
 
@@ -124,7 +124,7 @@ answers, and so in its backups.
 | The answer is less than seven days old | It comes from the cache |
 | It is older | The server asks again |
 | It is older and eol.network cannot be asked | The old answer, with `stale` true and a warning |
-| Nothing is cached and the request limit is reached | 429 with `Retry-After`; `kb` waits when that is two minutes or less, and otherwise exits 3 |
+| Nothing is cached and the request limit is reached | 429 with `Retry-After`; `knowledgebase` waits when that is two minutes or less, and otherwise exits 3 |
 | Nothing is cached and eol.network is down or refuses the server | 503 with `Retry-After`; exit 3. The server log has the status and eol.network's error code |
 | More than 50 similar products | The first 50 and the total; name the model more fully |
 | More than 5,000 cached answers | The ones fetched longest ago are dropped |
@@ -134,10 +134,10 @@ answers, and so in its backups.
 Before adding it, we compared 212 products with three vendors' own tables and
 16 milestones with two Cisco notices. Every date agreed. That is four vendors
 of the 244 it covers, so a date from another may still be wrong. The check, the
-weaknesses it found and what kb does about them are in
+weaknesses it found and what knowledgebase does about them are in
 [ADR 0023](adr/0023-lifecycle-lookups-through-the-server.md).
 
-kb leaves out two things eol.network sends. Its known exploited CVEs are
+knowledgebase leaves out two things eol.network sends. Its known exploited CVEs are
 attached by vendor rather than by product, so a firewall can carry a CVE that
 only affects switches. For Fortinet, its end of software maintenance is really
 the last day to extend a support contract.
@@ -153,8 +153,8 @@ mode; the plain-model behavior and `kb-lifecycle` schema above do not change.
 Its schemas are
 [`kb-lifecycle-query`](../schema/kb-lifecycle-query.schema.json) and
 [`kb-lifecycle-answer`](../schema/kb-lifecycle-answer.schema.json), both
-`schema_version: 1`. `kb version --json` lists their supported versions;
-`kb lifecycle get --describe` describes the command. Unknown kinds, schema
+`schema_version: 1`. `knowledgebase version --json` lists their supported versions;
+`knowledgebase lifecycle get --describe` describes the command. Unknown kinds, schema
 versions, fields and duplicate fields are rejected.
 
 Software lookups use [endoflife.date's API v1](https://endoflife.date/docs/api/v1/),
@@ -168,17 +168,17 @@ lifecycle:
   user_agent: "Example inventory (+https://ops.example.test/contact)"
 ```
 
-Or set `KB_LIFECYCLE_SOFTWARE_ENABLED=1`; compose passes it from `.env`.
-The existing `lifecycle.enabled` / `KB_LIFECYCLE_ENABLED` controls hardware.
-Both use `lifecycle.user_agent` / `KB_LIFECYCLE_USER_AGENT`; the optional
-`KB_LIFECYCLE_API_KEY` is sent only to eol.network. `kb server info` advertises
+Or set `KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED=1`; compose passes it from `.env`.
+The existing `lifecycle.enabled` / `KNOWLEDGEBASE_LIFECYCLE_ENABLED` controls hardware.
+Both use `lifecycle.user_agent` / `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT`; the optional
+`KNOWLEDGEBASE_LIFECYCLE_API_KEY` is sent only to eol.network. `knowledgebase server info` advertises
 `lifecycle` for hardware and `lifecycle-software-v1` for software, independently.
 Each endpoint requires `read` scope.
 
 For example, with both sources enabled:
 
 ```sh
-cat <<'JSONL' | kb lifecycle get --queries-jsonl > answers.jsonl
+cat <<'JSONL' | knowledgebase lifecycle get --queries-jsonl > answers.jsonl
 {"kind":"kb-lifecycle-query","schema_version":1,"id":"q1","type":"software","cpe":"cpe:/a:apache:tomcat","version":"8.5.62"}
 {"kind":"kb-lifecycle-query","schema_version":1,"id":"q2","type":"software","product":"tomcat","version":"8.5.62"}
 {"kind":"kb-lifecycle-query","schema_version":1,"id":"q3","type":"hardware","model":"WS-C2960X-48FPD-L"}
@@ -187,7 +187,7 @@ JSONL
 
 The caller supplies an opaque, nonempty string `id` of up to 256 Unicode characters.
 Each nonblank input line produces one answer with the same ID, even if two
-queries are identical or one fails. kb writes JSON Lines even to a terminal.
+queries are identical or one fails. knowledgebase writes JSON Lines even to a terminal.
 Malformed JSON, a missing or invalid ID, a duplicate ID field in one object, or
 an oversized line has no reliably recoverable ID: its error answer has
 `"id":null`. Other invalid records with an unambiguous ID retain it. Lines up
@@ -196,9 +196,9 @@ the remaining queries. Duplicate IDs across separate queries are allowed, but
 unique IDs make correlation unambiguous.
 
 A software query requires exactly one canonical endoflife.date `product`
-identifier or a product alias kb knows, or one `cpe`, and a separate literal
+identifier or a product alias knowledgebase knows, or one `cpe`, and a separate literal
 `version`. Product IDs use lower-case letters, digits and hyphens. Product
-aliases are matched case-insensitively after white space is collapsed; kb
+aliases are matched case-insensitively after white space is collapsed; knowledgebase
 holds the aliases that map scanner names, such as a scanner's OS name, to the
 canonical product ID. Versions are at most 100 ASCII letters, digits or
 `._+-` and start with a letter or digit. CPEs support common
@@ -233,12 +233,12 @@ their own dates and status, which describe the candidates, not the query.
 For software, `match.product` is `exact-product`, `exact-alias`,
 `exact-cpe` or `exact-cpe-alias`; `exact-cpe` and `exact-cpe-alias` mean a
 single source product explicitly names the same CPE part, vendor and product.
-`exact-alias` and `exact-cpe-alias` say that a local kb alias resolved the
+`exact-alias` and `exact-cpe-alias` say that a local knowledgebase alias resolved the
 name; they are still exact answers about the dataset, not candidates. An
 unknown alias is `not-found`, never a guess. `match.release` is
 `exact-cycle`, `exact-latest`, or `cycle-prefix`.
 
-kb's aliases are server reference data, seeded from
+knowledgebase's aliases are server reference data, seeded from
 [`seed/lifecycle-aliases.yaml`](../seed/lifecycle-aliases.yaml) and stored
 beside the cached dataset. A product alias maps a scanner's product name to a
 canonical product ID; a CPE alias maps a CPE product key to one the dataset
@@ -287,34 +287,34 @@ inputs exit 1. An unavailable backend, disabled endpoint, unreachable server
 or `--offline` exits 3; if a batch has both backend and input failures, 3 wins.
 Other queries are still processed and their answers preserved. Conflicting
 flags or positional models with `--queries-jsonl` are usage errors (2).
-Broken-pipe handling follows the rest of kb.
+Broken-pipe handling follows the rest of knowledgebase.
 
 The CLI validates an allowlist before each request. Query IDs are used only
-in the local answer: they are not sent to kb-server or a provider, used in
+in the local answer: they are not sent to knowledgebase-server or a provider, used in
 a cache key, or logged. No hostnames, addresses, scan paths, plugin output or
 other extra fields are forwarded. For a hardware lookup, the CLI sends the
-model to kb-server and, on a cache miss or refresh, the server sends the model
+model to knowledgebase-server and, on a cache miss or refresh, the server sends the model
 to eol.network; the hardware validation and its limitations described above
 still apply. In particular it cannot reliably distinguish a serial number,
 asset tag or bare machine name from a model. Callers must choose the correct
 product-model field.
 
 For software, the CLI sends only the product ID or alias, or CPE, and the
-version to kb-server. The server fetches exactly
+version to knowledgebase-server. The server fetches exactly
 `https://endoflife.date/api/v1/products/full`, with its User-Agent, on the
 first software lookup and after seven days. No product, version, query ID or
 other inventory data is sent to endoflife.date, although it sees the server's
 network address and User-Agent. There is no HTML scraping and no software
 request to eol.network.
 
-kb-server validates the dataset's v1 major version, envelope, identifiers,
+knowledgebase-server validates the dataset's v1 major version, envelope, identifiers,
 release fields and dates before atomically replacing the working cache. One
 refresh runs at a time, is limited to 32 MiB and 25 seconds, does not follow
 redirects and backs off after failure or as `Retry-After` requests. When a
 refresh fails, the prior dataset continues to answer with `source.stale:
 true`; with no usable dataset, the answer is `error`, not `not-found`.
 `source.generated_at` is the dataset's own generation time and
-`source.fetched_at` is when kb-server fetched it. The complete dataset,
+`source.fetched_at` is when knowledgebase-server fetched it. The complete dataset,
 fetch time and local alias table live in the server SQLite database and its
 backups, not the client cache, sync or export. Software queries themselves
 are not cached individually. Hardware cache entries still contain the model

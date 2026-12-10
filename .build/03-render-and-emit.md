@@ -34,9 +34,9 @@ the report and command use cases.
 - [x] Seed key definitions: `nessus.plugin_id`, `nuclei.template_id`, `cve`,
       `cwe`, `mitre.attack_id`.
 - [x] Golden tests for every seeded format and emit; fixed clock.
-- [x] Validate the seeded `finding` emit against rpt's finding schema in a
+- [x] Validate the seeded `finding` emit against report's finding schema in a
       test fixture (copy the needed schema into `testdata/` with attribution,
-      or run `rpt validate -` when rpt is installed and skip locally with a
+      or run `report validate -` when report is installed and skip locally with a
       clear note; CI must not silently skip).
 - [x] Fuzz the default renderer and finding emit with arbitrary content;
       no panic, bounded output.
@@ -45,7 +45,7 @@ the report and command use cases.
 
 - [x] A sample `report-finding` entry renders Markdown and text that match
       their goldens byte for byte.
-- [x] The `finding` emit produces a valid rpt `finding` record, with `targets`
+- [x] The `finding` emit produces a valid report `finding` record, with `targets`
       built from one or more input records.
 - [x] A `command` selection renders a valid navi cheat file and Arsenal YAML.
 - [x] A template that misses a field, produces invalid JSON, the wrong
@@ -58,9 +58,9 @@ the report and command use cases.
 
 ## Notes
 
-- The emit owns the whole record. kb never merges extra members into it; the
+- The emit owns the whole record. knowledgebase never merges extra members into it; the
   template decides.
-- `x-kb` on the finding emit is deliberate: rpt preserves it and a later tool
+- `x-kb` on the finding emit is deliberate: report preserves it and a later tool
   can trace a report finding to its template.
 - Keep the function set small. Add a named function only with a test and a
   design note; do not expose `env`, `readFile` or `exec`.
@@ -72,14 +72,14 @@ the report and command use cases.
   cannot address a `Title` field directly.
 - The seeded `finding` emit prefers `host.fqdn`, then `host.ip`, then
   `host.name`, and guards non-object inputs with `printf "%T"`, so bare
-  values and `kb entry get` produce an empty `targets` array.
+  values and `knowledgebase entry get` produce an empty `targets` array.
 - `seed/` is a package plus embedded authoring YAML. `seed.Types` validates
   every definition against the same domain rules as an admin write.
 - The `json` format is built in and returns `kb-entry` records; `Emit` returns
   compact JSON without a trailing newline so the caller writes one record per
   line.
-- The rpt `finding` and `scope` schemas are copied into
-  `internal/render/testdata/rpt` with a README attribution; CI always runs
+- The report `finding` and `scope` schemas are copied into
+  `internal/render/testdata/report` with a README attribution; CI always runs
   the schema validation.
 
 ## References

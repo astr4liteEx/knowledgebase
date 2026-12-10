@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 const (
@@ -80,7 +80,7 @@ type softwareProduct struct {
 type softwareIdentifier struct {
 	Type string `json:"type"`
 	ID   string `json:"id"`
-	// Local marks an identifier added from kb's alias table rather than one
+	// Local marks an identifier added from knowledgebase's alias table rather than one
 	// the source supplied. It lets an answer say that an alias resolved it.
 	Local bool `json:"-"`
 }
@@ -299,7 +299,7 @@ func (s *SoftwareService) fetch(ctx context.Context) (*softwareDataset, []byte, 
 	return d, data, failurePause, err
 }
 
-// prepare parses one dataset and adds kb's local aliases. Source identifiers
+// prepare parses one dataset and adds knowledgebase's local aliases. Source identifiers
 // stay as they came; aliases only add names, so a source rename never
 // removes one.
 func (s *SoftwareService) prepare(data []byte) (*softwareDataset, error) {

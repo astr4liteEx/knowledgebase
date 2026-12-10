@@ -20,11 +20,11 @@ enabled: true
 required: true
 timeout: 120s
 config:
-  command: themis
+  command: prosecheck
   args: ["lint", "--input", "markdown"]
   format: markdown
   env: {}
-  env_from: [THEMIS_BACKENDS]
+  env_from: [PROSECHECK_BACKENDS]
 ```
 
 | Member | Meaning |
@@ -84,23 +84,23 @@ The seeded sets are examples, not policy:
 | `commands` | `spell`, `secrets`, `required-tags` | Command cheatsheets |
 | `minimal` | (empty) | Notes that need only structure and the global set |
 
-## The seeded themis preset
+## The seeded prosecheck preset
 
-The full image bundles the pinned `themis` release and its backends. The
-schema and names are themis's; `kb` only runs them:
+The full image bundles the pinned `prosecheck` release and its backends. The
+schema and names are prosecheck's; `knowledgebase` only runs them:
 
 | Check | Command | Set |
 | --- | --- | --- |
-| `spell` | `themis spell --input markdown <files>` | `full`, `commands` |
-| `style` | `themis style --input markdown <files>` | `full` |
-| `lint` | `themis lint --input markdown <files>` | `full` |
-| `secrets` | `themis secrets --input markdown <files>` | `baseline` |
+| `spell` | `prosecheck spell --input markdown <files>` | `full`, `commands` |
+| `style` | `prosecheck style --input markdown <files>` | `full` |
+| `lint` | `prosecheck lint --input markdown <files>` | `full` |
+| `secrets` | `prosecheck secrets --input markdown <files>` | `baseline` |
 
 The staged Markdown is the type's `markdown` renderer, so a secret in a
-command field is still found. The checks pass `THEMIS_BACKENDS` through
+command field is still found. The checks pass `PROSECHECK_BACKENDS` through
 `config.env_from`, because the checker environment is otherwise scrubbed. A
-missing backend makes themis exit 3 and the run `failed`; it is never silently
-skipped. `themis setup` installs the pinned backends, and the image runs it at
+missing backend makes prosecheck exit 3 and the run `failed`; it is never silently
+skipped. `prosecheck setup` installs the pinned backends, and the image runs it at
 build time.
 
 ## The command protocol
@@ -143,11 +143,11 @@ temporary directory. `config.format` selects the paths passed as arguments:
 
 The environment is limited to `PATH`, `HOME` and `TMPDIR` inside the
 temporary directory, `LANG`/`LC_ALL=C.UTF-8`, `NO_COLOR=1`, `TERM=dumb`,
-`KB_CHECK=1`, the literal values in `config.env`, and variables named in
+`KNOWLEDGEBASE_CHECK=1`, the literal values in `config.env`, and variables named in
 `config.env_from` copied from the server's environment. `env_from` is the
 only way to pass a secret to a checker; do not store secrets in the database.
 
-The checker writes rpt `problem` records to stdout, one JSON object per line,
+The checker writes report `problem` records to stdout, one JSON object per line,
 and logs to stderr. The server maps a problem's `path` back to the staged
 file and entry, accepts optional `x-kb-entry` and `x-kb-field`, caps each
 stream at 4 MiB and 10,000 problems, and records exit code and duration.
@@ -198,8 +198,8 @@ a local script.
 ## Deployments with checks disabled
 
 A deployment can turn policy checks off on purpose, for example the slim
-image, which has no themis. Set `checks.disabled: true` in the server
-configuration, or `KB_CHECKS_DISABLED=1` in the environment. Structural
+image, which has no prosecheck. Set `checks.disabled: true` in the server
+configuration, or `KNOWLEDGEBASE_CHECKS_DISABLED=1` in the environment. Structural
 validation still runs. Every change records one `checks` run with status
 `skipped` and the message `policy checks are disabled in this deployment`,
 then goes `ready`; a forced change records `skipped-after-force` and applies.
@@ -211,8 +211,8 @@ that capability to explain why a change went ready without a real check.
 
 This is a deliberate deployment setting, not a fallback. A missing checker in
 a deployment with checks enabled is still a `failed` run. To re-enable checks
-in a slim container, mount a compatible `themis` and its backends, set
-`KB_CHECKS_DISABLED=0`, and restart. See
+in a slim container, mount a compatible `prosecheck` and its backends, set
+`KNOWLEDGEBASE_CHECKS_DISABLED=0`, and restart. See
 [`deployment.md`](deployment.md).
 
 ## Failure semantics
@@ -229,7 +229,7 @@ in a slim container, mount a compatible `themis` and its backends, set
 | Deployment checks disabled | `skipped` | `ready` |
 
 An infrastructure failure is not a content verdict. Fix the checker and run
-`kb change recheck`.
+`knowledgebase change recheck`.
 
 ## Limits and safety
 
@@ -258,8 +258,8 @@ point a checker at arbitrary files.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `themis: <backend> not found` | The backend is missing or `THEMIS_BACKENDS` is not passed | Run `themis setup`; add `env_from: [THEMIS_BACKENDS]` to the check |
+| `prosecheck: <backend> not found` | The backend is missing or `PROSECHECK_BACKENDS` is not passed | Run `prosecheck setup`; add `env_from: [PROSECHECK_BACKENDS]` to the check |
 | `checker exited 3` | The checker could not start or a backend failed | Read the run's stderr in the admin UI; test the command by hand |
 | A change is `blocked` with warnings | The set is `strict` | Fix the warning or change the set |
-| Checks never run in a slim image | `checks.disabled` is on | Mount themis and set `KB_CHECKS_DISABLED=0` |
+| Checks never run in a slim image | `checks.disabled` is on | Mount prosecheck and set `KNOWLEDGEBASE_CHECKS_DISABLED=0` |
 | A custom checker sees no files | `format: none` or wrong `format` | Use `markdown`, `text` or `records` |

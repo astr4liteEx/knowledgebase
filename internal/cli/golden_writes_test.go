@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // serverIDs masks the token and request IDs the fixture mints at random, so

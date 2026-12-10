@@ -11,25 +11,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
-	kbrender "github.com/astr4liteEx/kb/internal/render"
-	"github.com/astr4liteEx/kb/internal/search"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/search"
 )
 
-// Problem rules kb's reads add to domain's.
+// Problem rules knowledgebase's reads add to domain's.
 const (
 	// RuleNotSynced: --offline asked the cache for something it does not
-	// hold; kb sync, or an online read, fills it.
+	// hold; knowledgebase sync, or an online read, fills it.
 	RuleNotSynced = "not-synced"
 	// RuleCache: the cache file is damaged.
 	RuleCache = "cache"
 )
 
 // readThroughWait bounds how long an online read waits to write through a
-// cache another kb holds: the read is the point, so it warns and goes on.
+// cache another knowledgebase holds: the read is the point, so it warns and goes on.
 const readThroughWait = time.Second
 
 // source is where a read command reads (.design/11-client-cache-and-sync.md):
@@ -107,9 +107,9 @@ func (s *source) openOffline() int {
 		return c.Fail(offlineCacheError(err))
 	}
 	if state.LastSync.IsZero() {
-		c.Diag.Warnf("the cache was never synced and holds only what online reads kept; run kb sync")
+		c.Diag.Warnf("the cache was never synced and holds only what online reads kept; run knowledgebase sync")
 	} else {
-		c.Diag.Notef("cache is %s old; run kb sync for the latest entries", age(c.Env.Now().Sub(state.LastSync)))
+		c.Diag.Notef("cache is %s old; run knowledgebase sync for the latest entries", age(c.Env.Now().Sub(state.LastSync)))
 	}
 	return ExitOK
 }
@@ -118,9 +118,9 @@ func (s *source) openOffline() int {
 func offlineCacheError(err error) error {
 	switch {
 	case errors.Is(err, cache.ErrNoCache):
-		return fmt.Errorf("%v: --offline reads the cache, so run kb sync first", err)
+		return fmt.Errorf("%v: --offline reads the cache, so run knowledgebase sync first", err)
 	case errors.Is(err, cache.ErrCorrupt):
-		return fmt.Errorf("%v: run kb sync --full to rebuild it", err)
+		return fmt.Errorf("%v: run knowledgebase sync --full to rebuild it", err)
 	}
 	return err
 }
@@ -217,11 +217,11 @@ func (s *source) problem(rule, format string, args ...any) *domain.Problem {
 }
 
 // missing is the problem for something a read did not find: online the
-// server has none; offline the cache does not hold it, which kb sync may
+// server has none; offline the cache does not hold it, which knowledgebase sync may
 // change.
 func (s *source) missing(what, name string) *domain.Problem {
 	if s.offline {
-		return s.problem(RuleNotSynced, "%s %s is not in the cache; run kb sync, or read it online", what, name)
+		return s.problem(RuleNotSynced, "%s %s is not in the cache; run knowledgebase sync, or read it online", what, name)
 	}
 	return s.problem(domain.RuleExists, "no %s %s", what, name)
 }
@@ -601,7 +601,7 @@ func (s *source) keyDef(name string) (*domain.KeyDef, *domain.Problem, error) {
 	return k, nil, nil
 }
 
-// world is what templates resolve links in when kb renders the entries: the
+// world is what templates resolve links in when knowledgebase renders the entries: the
 // entries themselves, their types and, when links is set, the entries they
 // link to, read from the server (or with --offline the cache) once each. A
 // link target that does not exist is left out, as a renderer expects. An
@@ -661,7 +661,7 @@ func usesLinks(template string) bool {
 	return template == "" || strings.Contains(template, "links")
 }
 
-// engine is the render engine kb uses, on the command's clock.
+// engine is the render engine knowledgebase uses, on the command's clock.
 func (c *Context) engine() *kbrender.Engine { return kbrender.New().WithClock(c.Env.Now) }
 
 // displayPath shows a path under the home directory as ~/..., as a person

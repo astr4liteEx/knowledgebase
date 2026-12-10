@@ -2,8 +2,8 @@ package domain
 
 import "fmt"
 
-// The record kinds kb owns. Each kind has exactly one owner: this package for
-// the kb-* kinds, rpt for problem. See .design/02-architecture.md.
+// The record kinds knowledgebase owns. Each kind has exactly one owner: this package for
+// the kb-* kinds, report for problem. See .design/02-architecture.md.
 const (
 	KindEntry           = "kb-entry"
 	KindType            = "kb-type"
@@ -23,7 +23,7 @@ const (
 	KindLifecycleQuery  = "kb-lifecycle-query"
 	KindLifecycleAnswer = "kb-lifecycle-answer"
 
-	// KindProblem is rpt's record kind; rpt owns its schema. kb reads and
+	// KindProblem is report's record kind; report owns its schema. knowledgebase reads and
 	// emits it but never publishes a second definition.
 	KindProblem = "problem"
 )
@@ -61,7 +61,7 @@ func CurrentSchemaVersion(kind string) (int, bool) {
 }
 
 // SchemaVersions returns every kind this package owns with its schema
-// version, for kb version.
+// version, for knowledgebase version.
 func SchemaVersions() map[string]int {
 	out := make(map[string]int, len(schemaVersions))
 	for kind, v := range schemaVersions {
@@ -90,8 +90,8 @@ func CheckSchemaVersion(kind string, version int) error {
 	return nil
 }
 
-// Record is implemented by every kind this package defines. rpt's problem
-// record implements it too but has no kb schema version.
+// Record is implemented by every kind this package defines. report's problem
+// record implements it too but has no knowledgebase schema version.
 type Record interface {
 	RecordKind() string
 }

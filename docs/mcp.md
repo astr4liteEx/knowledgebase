@@ -1,21 +1,21 @@
 # Local MCP server
 
-`kb mcp` lets a local [Model Context Protocol](https://modelcontextprotocol.io)
+`knowledgebase mcp` lets a local [Model Context Protocol](https://modelcontextprotocol.io)
 client, such as an AI assistant, search and read the knowledge base. With
 `--enable-proposals`, it can also propose new entries, updates and removals
-for human review. The client starts `kb mcp` as a child process and talks to
+for human review. The client starts `knowledgebase mcp` as a child process and talks to
 it on stdin and stdout. There is no hosted endpoint: nothing listens on a
-port, and the MCP server runs with your own `kb` settings and token.
+port, and the MCP server runs with your own `knowledgebase` settings and token.
 
-Every tool call is a request to your `kb-server` with the configured token,
-so the server's scope checks apply to each call. `kb mcp` never reads or
+Every tool call is a request to your `knowledgebase-server` with the configured token,
+so the server's scope checks apply to each call. `knowledgebase mcp` never reads or
 writes the local cache, and never writes the server's database except
 through the change API. It has no tool that approves, rejects, forces or
 withdraws a change, administers the server, or runs commands.
 
 ## Choose a token
 
-The MCP client's model decides which tools to call, so give `kb mcp` a token
+The MCP client's model decides which tools to call, so give `knowledgebase mcp` a token
 of its own with the least authority it needs:
 
 - read-only use needs only `read`;
@@ -23,7 +23,7 @@ of its own with the least authority it needs:
 
 Limiting the tools does not limit the token. A token with `review`, `admin`
 or `force` keeps that authority wherever it is used, including by anything
-else that can read the token file. `kb mcp` warns on stderr when it starts
+else that can read the token file. `knowledgebase mcp` warns on stderr when it starts
 with such a token.
 
 An active GitHub account can register a personal token with only those
@@ -31,28 +31,28 @@ scopes from its **Account** page; see
 [deployment](deployment.md#github-sign-in-and-account-approval). A personal
 token never has more than the account's current role allows, and a downgrade
 applies to the next call. An admin can instead create a service token with
-`kb-server token create --name mcp --role custom --scope read --scope
+`knowledgebase-server token create --name mcp --role custom --scope read --scope
 propose` while the server is stopped, or on the admin UI's Tokens page.
 
 Keep the token in a mode-`0600` file, not in the MCP client's settings.
 
 ## Configure the MCP client
 
-`kb mcp` reads the same settings as other `kb` commands, so a logged-in
+`knowledgebase mcp` reads the same settings as other `knowledgebase` commands, so a logged-in
 client needs no further configuration. To give it its own token, point
-`KB_TOKEN_FILE` (and, if needed, `KB_URL`) at it in the client's server
+`KNOWLEDGEBASE_TOKEN_FILE` (and, if needed, `KNOWLEDGEBASE_URL`) at it in the client's server
 entry. Most clients accept an entry of this shape; the file it goes in, and
 the name of the top-level member, vary by client:
 
 ```json
 {
   "mcpServers": {
-    "kb": {
-      "command": "/home/you/.local/bin/kb",
+    "knowledgebase": {
+      "command": "/home/you/.local/bin/knowledgebase",
       "args": ["mcp"],
       "env": {
-        "KB_URL": "https://kb.example.test",
-        "KB_TOKEN_FILE": "/home/you/.config/kb/mcp-token"
+        "KNOWLEDGEBASE_URL": "https://kb.example.test",
+        "KNOWLEDGEBASE_TOKEN_FILE": "/home/you/.config/knowledgebase/mcp-token"
       }
     }
   }
@@ -60,12 +60,12 @@ the name of the top-level member, vary by client:
 ```
 
 Use `"args": ["mcp", "--enable-proposals"]` to allow proposals. Use the full
-path to `kb` if the client does not search your `PATH`.
-`kb mcp` also uses any configured proxy cookie; see
-[proxy cookies](proxy-cookies.md) for Pangolin and `KB_COOKIE_FILE`.
+path to `knowledgebase` if the client does not search your `PATH`.
+`knowledgebase mcp` also uses any configured proxy cookie; see
+[proxy cookies](proxy-cookies.md) for Pangolin and `KNOWLEDGEBASE_COOKIE_FILE`.
 
-At start, `kb mcp` checks the server and the token, then writes one line to
-stderr, such as `kb: mcp: serving https://kb.example.test read-only on stdin
+At start, `knowledgebase mcp` checks the server and the token, then writes one line to
+stderr, such as `knowledgebase: mcp: serving https://kb.example.test read-only on stdin
 and stdout`. Most clients show a server's stderr in their logs.
 
 ## Tools
@@ -109,10 +109,10 @@ treats the change as it does one drafted with
   `permission`;
 - it never applies when ready, and cannot be forced.
 
-`kb mcp --enable-proposals` refuses to start unless the server advertises the
+`knowledgebase mcp --enable-proposals` refuses to start unless the server advertises the
 `agent-assistance-v1` capability and the token has `propose`. Each proposal
 checks the capability again before it submits. If a server nevertheless
-returns the change without the mark, `kb mcp` withdraws it and reports an
+returns the change without the mark, `knowledgebase mcp` withdraws it and reports an
 error.
 
 The model should read an entry with `get_entries` before changing or removing
@@ -125,8 +125,8 @@ Proposals from a personal token belong to its account, so the account's own
 reviewers see them as that account's changes. Turn on **Require another
 reviewer** (`review.four_eyes`) if someone else must approve them.
 
-Read a proposal with `get_change`, or with `kb change get <id>`. Withdraw an
-unwanted one with `kb change withdraw <id>`.
+Read a proposal with `get_change`, or with `knowledgebase change get <id>`. Withdraw an
+unwanted one with `knowledgebase change withdraw <id>`.
 
 ## Limits
 
@@ -153,7 +153,7 @@ unwanted one with `kb change withdraw <id>`.
   carefully as any other.
 - **Revocation is immediate.** No tool answers from a cache: a revoked token,
   a disabled account or a reduced role takes effect on the next call.
-- **stdout carries only MCP messages.** `kb mcp`'s own messages go to stderr:
+- **stdout carries only MCP messages.** `knowledgebase mcp`'s own messages go to stderr:
   the start line, warnings and why a session ended. They never contain the
   token or entry content.
 - **No hosted endpoint.** A network MCP endpoint is a separate, later step
@@ -170,13 +170,13 @@ unwanted one with `kb change withdraw <id>`.
 
 ## Troubleshooting
 
-- `stdin is a terminal`: `kb mcp` speaks MCP, not a command line; start it
+- `stdin is a terminal`: `knowledgebase mcp` speaks MCP, not a command line; start it
   from an MCP client.
 - `refused the token`: the token is wrong or revoked; register a new one and
   update its file.
 - `lacks the propose scope`: use a token with `read` and `propose`, or start
   without `--enable-proposals`.
-- `cannot mark proposals as agent-assisted`: upgrade `kb-server`, or start
+- `cannot mark proposals as agent-assisted`: upgrade `knowledgebase-server`, or start
   without `--enable-proposals`.
 - A tool result with `"code":"rev"`: the entry changed; read it again.
 - A tool result with `"code":"limit"`: ask for fewer entries or values.

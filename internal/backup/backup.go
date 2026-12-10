@@ -1,4 +1,4 @@
-// Package backup takes, lists, verifies and prunes kb-server's SQLite
+// Package backup takes, lists, verifies and prunes knowledgebase-server's SQLite
 // backups, runs the post-backup command and schedules backups. A backup is a
 // VACUUM INTO snapshot written to a temporary file, checked with PRAGMA
 // integrity_check, hashed into a SHA-256 sidecar and renamed into place.
@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // Kinds of backup file.

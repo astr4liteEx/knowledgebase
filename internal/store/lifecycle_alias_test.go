@@ -6,11 +6,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func TestReplaceAndReadLifecycleAliases(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	s, err := Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestReplaceAndReadLifecycleAliases(t *testing.T) {
 }
 
 func TestLifecycleAliasesRejectInvalid(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	s, err := Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

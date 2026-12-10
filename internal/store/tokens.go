@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // The token scopes in .design/09-api.md.
@@ -122,7 +122,7 @@ func validPersonalToken(plain string) bool {
 }
 
 // CreateTokenWithValue is CreateToken with a caller-supplied plaintext, used
-// for the first admin token from KB_ADMIN_TOKEN. The value is hashed, never
+// for the first admin token from KNOWLEDGEBASE_ADMIN_TOKEN. The value is hashed, never
 // stored.
 func (s *Store) CreateTokenWithValue(ctx context.Context, name, role string, scopes []string, plain string, actor Actor) (string, *Token, error) {
 	return s.createToken(ctx, name, role, scopes, plain, "", actor)

@@ -15,21 +15,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	kbrender "github.com/astr4liteEx/kb/internal/render"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/server"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/seed"
 )
 
 // serverClock is the fixture server's time; each change it applies moves it
 // on a minute, so updated_at orders entries.
 var serverClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 
-// kbServer is a real kb-server behind httptest: the seeded types and key
+// kbServer is a real knowledgebase-server behind httptest: the seeded types and key
 // definitions, an admin and a client token, and a fixed clock, so what it
 // answers is the same every run.
 type kbServer struct {
@@ -68,7 +68,7 @@ func (k *kbServer) endStreams() {
 func newKBServer(t *testing.T, configure ...func(*server.Config)) *kbServer {
 	t.Helper()
 	k := &kbServer{t: t, now: serverClock}
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,5 +350,5 @@ func (k *kbServer) tokenEnv(t *testing.T, token string) *testEnv {
 
 // cachePath is the cache file of a test world.
 func (te *testEnv) cachePath() string {
-	return filepath.Join(te.vars["XDG_DATA_HOME"], "kb", "cache.sqlite")
+	return filepath.Join(te.vars["XDG_DATA_HOME"], "knowledgebase", "cache.sqlite")
 }

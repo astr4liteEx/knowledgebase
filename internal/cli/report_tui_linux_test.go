@@ -17,12 +17,12 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // The helper runs the real CLI entry point with real terminal descriptors.
 func TestPickCLIHelper(t *testing.T) {
-	if os.Getenv("KB_PICK_HELPER") != "1" {
+	if os.Getenv("KNOWLEDGEBASE_PICK_HELPER") != "1" {
 		return
 	}
 	for i, arg := range os.Args {
@@ -57,7 +57,7 @@ func chainPTY(t *testing.T) (*os.File, *os.File) {
 }
 
 // runTUISteps uses the same separate bash processes, report directory and
-// terminal as rpt-tui. A non-zero step prevents the later writes.
+// terminal as report-tui. A non-zero step prevents the later writes.
 func runTUISteps(t *testing.T, chain tuiChain, dir string, env []string, input string) (int, string) {
 	t.Helper()
 	var transcript strings.Builder
@@ -99,9 +99,9 @@ func runTUISteps(t *testing.T, chain tuiChain, dir string, env []string, input s
 }
 
 func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
-	rpt, err := exec.LookPath("rpt")
+	report, err := exec.LookPath("report")
 	if err != nil {
-		t.Skip("rpt is not on PATH")
+		t.Skip("report is not on PATH")
 	}
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
@@ -115,8 +115,8 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 	mustRun(t, te, ExitOK, "sync")
 
 	dir := filepath.Join(t.TempDir(), "report")
-	runRPT(t, rpt, "", "new", dir)
-	writeFile(t, filepath.Join(dir, "rpt.yaml"), "format: 2\nrequired_sections: []\n")
+	runRPT(t, report, "", "new", dir)
+	writeFile(t, filepath.Join(dir, "report.yaml"), "format: 2\nrequired_sections: []\n")
 	writeFile(t, filepath.Join(dir, "scope.csv"),
 		"id,host,port,protocol\nS-1,app.example.test,443,tcp\nS-2,app2.example.test,443,tcp\n"+
 			"S-3,192.0.2.20,445,tcp\nS-4,web.example.test,443,tcp\n")
@@ -126,9 +126,9 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrapper := "#!/bin/sh\nexec \"$KB_TEST_EXE\" -test.run '^TestPickCLIHelper$' -- \"$@\"\n"
-	writeFile(t, filepath.Join(bin, "kb"), wrapper)
-	if err := os.Chmod(filepath.Join(bin, "kb"), 0o755); err != nil {
+	wrapper := "#!/bin/sh\nexec \"$KNOWLEDGEBASE_TEST_EXE\" -test.run '^TestPickCLIHelper$' -- \"$@\"\n"
+	writeFile(t, filepath.Join(bin, "knowledgebase"), wrapper)
+	if err := os.Chmod(filepath.Join(bin, "knowledgebase"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	results := filepath.Join(t.TempDir(), "results with spaces.jsonl")
@@ -140,56 +140,56 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{
-		"PATH=" + strings.Join([]string{bin, filepath.Dir(rpt), "/usr/bin", "/bin"}, ":"),
+		"PATH=" + strings.Join([]string{bin, filepath.Dir(report), "/usr/bin", "/bin"}, ":"),
 		"HOME=" + te.vars["HOME"], "XDG_CONFIG_HOME=" + te.vars["XDG_CONFIG_HOME"],
-		"XDG_DATA_HOME=" + te.vars["XDG_DATA_HOME"], "RPT_REPORT_DIR=" + dir,
-		"KB_PICK_HELPER=1", "KB_TEST_EXE=" + exe, "RUN_TMP=" + t.TempDir(),
+		"XDG_DATA_HOME=" + te.vars["XDG_DATA_HOME"], "REPORT_REPORT_DIR=" + dir,
+		"KNOWLEDGEBASE_PICK_HELPER=1", "KNOWLEDGEBASE_TEST_EXE=" + exe, "RUN_TMP=" + t.TempDir(),
 		"OFFLINE=no", "RESULTS=" + results, "TERM=dumb", "NO_COLOR=1",
 	}
 	chains := tuiChains(t)
-	if code, output := runTUISteps(t, chains["kb-browse"], dir, env, "/reflected-xss\n1\n"); code != 0 ||
+	if code, output := runTUISteps(t, chains["knowledgebase-browse"], dir, env, "/reflected-xss\n1\n"); code != 0 ||
 		!strings.Contains(output, "Reflected cross-site scripting") {
 		t.Fatalf("browse: exit %d\n%s", code, output)
 	}
-	if code, output := runTUISteps(t, chains["kb-add-finding"], dir, env, "1\n"); code != 0 {
+	if code, output := runTUISteps(t, chains["knowledgebase-add-finding"], dir, env, "1\n"); code != 0 {
 		t.Fatalf("finding import: exit %d\n%s", code, output)
 	}
-	findings := runRPT(t, rpt, "", "finding", "get", "--report", dir)
+	findings := runRPT(t, report, "", "finding", "get", "--report", dir)
 	if !strings.Contains(findings, `"x-kb":{"id":"`+entryID(1)+`","slug":"reflected-xss"}`) {
 		t.Fatalf("finding provenance lost: %s", findings)
 	}
 
-	// Choosing q must stop before rpt, not create an empty finding.
-	if code, output := runTUISteps(t, chains["kb-add-finding"], dir, env, "q\n"); code != ExitProblems {
+	// Choosing q must stop before report, not create an empty finding.
+	if code, output := runTUISteps(t, chains["knowledgebase-add-finding"], dir, env, "q\n"); code != ExitProblems {
 		t.Fatalf("cancel: exit %d\n%s", code, output)
 	}
-	if got := runRPT(t, rpt, "", "finding", "get", "--report", dir); got != findings {
+	if got := runRPT(t, report, "", "finding", "get", "--report", dir); got != findings {
 		t.Fatalf("cancellation wrote a finding:\n%s", got)
 	}
 
 	offline := append(append([]string{}, env...), "OFFLINE=yes")
-	if code, output := runTUISteps(t, chains["kb-add-page"], dir, offline, "1\n"); code != 0 {
+	if code, output := runTUISteps(t, chains["knowledgebase-add-page"], dir, offline, "1\n"); code != 0 {
 		t.Fatalf("offline page import: exit %d\n%s", code, output)
 	}
-	pages := runRPT(t, rpt, "", "page", "get", "--report", dir)
+	pages := runRPT(t, report, "", "page", "get", "--report", dir)
 	if !strings.Contains(pages, `"x-kb":{"id":"`+entryID(6)+`","slug":"executive-summary"}`) {
 		t.Fatalf("page provenance lost: %s", pages)
 	}
 
-	if code, output := runTUISteps(t, chains["kb-match-nessus"], dir, env, ""); code != 0 {
+	if code, output := runTUISteps(t, chains["knowledgebase-match-nessus"], dir, env, ""); code != 0 {
 		t.Fatalf("Nessus import: exit %d\n%s", code, output)
 	}
-	findings = runRPT(t, rpt, "", "finding", "get", "--report", dir)
+	findings = runRPT(t, report, "", "finding", "get", "--report", dir)
 	if got := len(records(t, findings)); got != 4 || !strings.Contains(findings, `"scope":"S-1"`) {
 		t.Fatalf("Nessus import has %d findings: %s", got, findings)
 	}
 
 	// A partial or malformed input must not reach the report-writing step.
 	writeFile(t, results, string(fixture)+"{bad\n")
-	if code, output := runTUISteps(t, chains["kb-match-nessus"], dir, env, ""); code != ExitProblems {
+	if code, output := runTUISteps(t, chains["knowledgebase-match-nessus"], dir, env, ""); code != ExitProblems {
 		t.Fatalf("bad input: exit %d\n%s", code, output)
 	}
-	if got := runRPT(t, rpt, "", "finding", "get", "--report", dir); got != findings {
+	if got := runRPT(t, report, "", "finding", "get", "--report", dir); got != findings {
 		t.Fatalf("failed match changed the report:\n%s", got)
 	}
 }

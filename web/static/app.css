@@ -1,9 +1,9 @@
 /*
- * kb admin UI. One hand-written stylesheet, no build step (ADR 0005).
+ * knowledgebase admin UI. One hand-written stylesheet, no build step (ADR 0005).
  *
  * The look follows Glance's dashboard style (ADR 0013): a monospace face,
  * a near-black blue-grey page, titled widgets in bordered boxes, a tabbed
- * header and a sand accent. The rules are written for kb; no Glance code is
+ * header and a sand accent. The rules are written for knowledgebase; no Glance code is
  * copied. Dark is the default; the header toggle switches to the light
  * palette and the browser remembers it (static/theme.js).
  */

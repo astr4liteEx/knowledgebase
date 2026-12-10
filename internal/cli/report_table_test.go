@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/seed"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -199,9 +199,9 @@ func TestMatchReportTablePartialAndConflicting(t *testing.T) {
 }
 
 func TestReportTableSectionRefreshKeepsHandWrittenText(t *testing.T) {
-	rpt, err := exec.LookPath("rpt")
+	report, err := exec.LookPath("report")
 	if err != nil {
-		t.Skip("rpt is not on PATH")
+		t.Skip("report is not on PATH")
 	}
 	k := newKBServer(t)
 	demo, err := seed.Demo()
@@ -216,8 +216,8 @@ func TestReportTableSectionRefreshKeepsHandWrittenText(t *testing.T) {
 	table := finding["sections"].(map[string]any)["Outdated and unsupported"].(string)
 
 	dir := t.TempDir()
-	runRPT(t, rpt, "", "new", dir)
-	writeFile(t, filepath.Join(dir, "rpt.yaml"), "format: 2\nrequired_sections: [description, remediation]\n")
+	runRPT(t, report, "", "new", dir)
+	writeFile(t, filepath.Join(dir, "report.yaml"), "format: 2\nrequired_sections: [description, remediation]\n")
 	writeFile(t, filepath.Join(dir, "scope.csv"), "id,host\nS-1,app.example.test\n")
 	findingFile := filepath.Join(dir, "findings", "F-001-software.md")
 	writeFile(t, findingFile, `---
@@ -240,7 +240,7 @@ Hand-written remediation.
 
 | an old table |
 `)
-	runRPT(t, rpt, table, "finding", "set", "--report", dir, "F-001", "sections.Outdated and unsupported")
+	runRPT(t, report, table, "finding", "set", "--report", dir, "F-001", "sections.Outdated and unsupported")
 	afterFirst, err := os.ReadFile(findingFile)
 	if err != nil {
 		t.Fatal(err)
@@ -257,7 +257,7 @@ Hand-written remediation.
 	if strings.Contains(string(afterFirst), "an old table") {
 		t.Fatalf("refresh left the old table:\n%s", afterFirst)
 	}
-	runRPT(t, rpt, table, "finding", "set", "--report", dir, "F-001", "sections.Outdated and unsupported")
+	runRPT(t, report, table, "finding", "set", "--report", dir, "F-001", "sections.Outdated and unsupported")
 	afterSecond, err := os.ReadFile(findingFile)
 	if err != nil {
 		t.Fatal(err)

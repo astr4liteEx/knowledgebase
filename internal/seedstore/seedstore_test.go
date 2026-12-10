@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func TestEnsureIsIdempotent(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Diff is the deterministic structured diff of a change.

@@ -18,7 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// TestLoginPromptHidesTheToken types a token at kb server login's prompt on
+// TestLoginPromptHidesTheToken types a token at knowledgebase server login's prompt on
 // a real terminal: the terminal must not show it, the token file must hold
 // it with mode 0600, and the terminal must have its echo back afterwards.
 func TestLoginPromptHidesTheToken(t *testing.T) {
@@ -28,7 +28,7 @@ func TestLoginPromptHidesTheToken(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/api/v1/info":
-			io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":0}`)
+			io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":0}`)
 		case r.URL.Path == "/api/v1/me" && r.Header.Get("Authorization") == "Bearer "+token:
 			io.WriteString(w, `{"name":"laptop","role":"client","scopes":["read","propose"]}`)
 		default:
@@ -41,7 +41,7 @@ func TestLoginPromptHidesTheToken(t *testing.T) {
 	master, slave := openPTY(t, 100)
 	home := t.TempDir()
 	cmd := exec.Command(os.Args[0], "server", "login", "--url", srv.URL)
-	cmd.Env = []string{"KB_TEST_MAIN=1", "HOME=" + home, "PATH=", "NO_COLOR=1",
+	cmd.Env = []string{"KNOWLEDGEBASE_TEST_MAIN=1", "HOME=" + home, "PATH=", "NO_COLOR=1",
 		"XDG_CONFIG_HOME=" + home + "/.config", "XDG_DATA_HOME=" + home + "/.local/share"}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	if err := cmd.Start(); err != nil {
@@ -100,7 +100,7 @@ func TestLoginPromptHidesTheToken(t *testing.T) {
 	if !strings.Contains(shown, "logged in as: laptop (client: read, propose)") {
 		t.Fatalf("the terminal shows %q", shown)
 	}
-	path := filepath.Join(home, ".config", "kb", "token")
+	path := filepath.Join(home, ".config", "knowledgebase", "token")
 	info, err := os.Stat(path)
 	data, _ := os.ReadFile(path)
 	if err != nil || info.Mode().Perm() != 0o600 || strings.TrimSpace(string(data)) != token {

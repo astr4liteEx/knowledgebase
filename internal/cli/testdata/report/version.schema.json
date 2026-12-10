@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/rpt/schema/version.schema.json",
-  "title": "rpt version record",
-  "description": "Which rpt this is, emitted by rpt version.",
+  "title": "report version record",
+  "description": "Which report this is, emitted by report version.",
   "type": "object",
   "properties": {
     "kind": {
@@ -15,12 +15,12 @@
     "schema_version": {
       "type": "integer",
       "minimum": 1,
-      "description": "Version of the record schemas this rpt writes."
+      "description": "Version of the record schemas this report writes."
     },
     "format": {
       "type": "integer",
       "minimum": 1,
-      "description": "The report format version (rpt.yaml's format key) this rpt reads."
+      "description": "The report format version (report.yaml's format key) this report reads."
     }
   },
   "required": [

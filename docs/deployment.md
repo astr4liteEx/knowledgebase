@@ -1,6 +1,6 @@
-# Deploying kb
+# Deploying knowledgebase
 
-`kb-server` is one process with one SQLite database and one data directory.
+`knowledgebase-server` is one process with one SQLite database and one data directory.
 Run it in the provided container or as a systemd service. It serves plain HTTP
 on a private address; put TLS and the tailnet in front of it.
 
@@ -10,16 +10,16 @@ The images are pinned by version, never `latest`:
 
 | Image | Contents | Use |
 | --- | --- | --- |
-| `ghcr.io/astr4liteex/kb:<version>` | `kb`, `kb-server`, CA certificates, the pinned themis and its backends | The default; policy checks run |
-| `ghcr.io/astr4liteex/kb:<version>-slim` | The same server without themis or backends | Deployments that manage checker binaries themselves |
+| `ghcr.io/astr4liteex/knowledgebase:<version>` | `knowledgebase`, `knowledgebase-server`, CA certificates, the pinned prosecheck and its backends | The default; policy checks run |
+| `ghcr.io/astr4liteex/knowledgebase:<version>-slim` | The same server without prosecheck or backends | Deployments that manage checker binaries themselves |
 
 Both run as UID/GID `10001`, with `HOME=/data`,
-`KB_DATA_DIR=/data` and a writable `/data` volume. The root filesystem is
+`KNOWLEDGEBASE_DATA_DIR=/data` and a writable `/data` volume. The root filesystem is
 read-only; `/tmp` is a tmpfs. The healthcheck calls
-`kb-server healthcheck --url http://127.0.0.1:8080/readyz`, so the image needs
+`knowledgebase-server healthcheck --url http://127.0.0.1:8080/readyz`, so the image needs
 no curl or wget.
 
-Build the full image locally with `docker build -t kb:dev .` or let compose
+Build the full image locally with `docker build -t knowledgebase:dev .` or let compose
 build it. `WITH_CHECKS=0` builds the slim image:
 
 ```sh
@@ -27,8 +27,8 @@ WITH_CHECKS=0 docker compose build
 WITH_CHECKS=0 docker compose up -d
 ```
 
-The slim entrypoint sets `KB_CHECKS_DISABLED=1` when
-`/usr/local/bin/themis` is absent. The server logs a warning, the admin UI
+The slim entrypoint sets `KNOWLEDGEBASE_CHECKS_DISABLED=1` when
+`/usr/local/bin/prosecheck` is absent. The server logs a warning, the admin UI
 shows a banner, `GET /api/v1/settings` reports `checks.disabled: true` and
 `GET /api/v1/info` lists the `checks-disabled` capability.
 
@@ -37,7 +37,7 @@ shows a banner, `GET /api/v1/settings` reports `checks.disabled: true` and
 ```sh
 cp .env.example .env
 token=$(printf 'kb_%s_%s' "$(openssl rand -hex 4)" "$(openssl rand -hex 24)")
-sed -i "s/^KB_ADMIN_TOKEN=.*/KB_ADMIN_TOKEN=$token/" .env
+sed -i "s/^KNOWLEDGEBASE_ADMIN_TOKEN=.*/KNOWLEDGEBASE_ADMIN_TOKEN=$token/" .env
 unset token
 docker compose up -d
 docker compose ps
@@ -45,20 +45,20 @@ docker compose ps
 
 Use a token with the shape `kb_<8 characters>_<secret>`. The server stores
 only its SHA-256 hash. The first start creates the admin token from
-`KB_ADMIN_TOKEN`; later starts ignore the variable. A longer random token is
+`KNOWLEDGEBASE_ADMIN_TOKEN`; later starts ignore the variable. A longer random token is
 fine; the 8-character part is the public prefix shown in the UI and audit log.
 
-`.env` is not committed. `.env.example` also carries `KB_IMAGE`,
-`KB_VERSION`, `KB_BASE_URL`, `KB_PORT` and `WITH_CHECKS`. `KB_PORT` changes
+`.env` is not committed. `.env.example` also carries `KNOWLEDGEBASE_IMAGE`,
+`KNOWLEDGEBASE_VERSION`, `KNOWLEDGEBASE_BASE_URL`, `KNOWLEDGEBASE_PORT` and `WITH_CHECKS`. `KNOWLEDGEBASE_PORT` changes
 the host port only; the container always listens on 8080.
 
 The compose file mounts:
 
 | Host | Container | Purpose |
 | --- | --- | --- |
-| `./config.yaml` | `/etc/kb/config.yaml` (read-only) | Process settings |
-| named volume `kb-data` | `/data` | Database, lock and local check files |
-| named volume `kb-backups` | `/backups` | Scheduled and manual backups |
+| `./config.yaml` | `/etc/knowledgebase/config.yaml` (read-only) | Process settings |
+| named volume `knowledgebase-data` | `/data` | Database, lock and local check files |
+| named volume `knowledgebase-backups` | `/backups` | Scheduled and manual backups |
 
 The database and backups are separate volumes so a backup survives the data
 volume. Copy backups off the host; they are not encrypted.
@@ -68,13 +68,13 @@ a bind mount and set ownership to `10001:10001`:
 
 ```yaml
 volumes:
-  - /srv/kb/data:/data
-  - /srv/kb/backups:/backups
+  - /srv/knowledgebase/data:/data
+  - /srv/knowledgebase/backups:/backups
 ```
 
 ## Configuration
 
-The compose file mounts `config.yaml` at the default path. `KB_CONFIG` or
+The compose file mounts `config.yaml` at the default path. `KNOWLEDGEBASE_CONFIG` or
 `--config` names another file. The file is optional; its absence leaves the
 built-in defaults. Unknown keys are errors except `x-*`.
 
@@ -110,24 +110,24 @@ Environment variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `KB_CONFIG` | `/etc/kb/config.yaml` | Configuration file |
-| `KB_LISTEN` | `127.0.0.1:8080` | Listen address |
-| `KB_BASE_URL` | empty | Public URL for links and secure cookies |
-| `KB_DATA_DIR` | `./data` | Data directory |
-| `KB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
-| `KB_LOG_FORMAT` | `text` | `text` or `json` |
-| `KB_LIMITS_REQUEST_BODY` | `32MiB` | Largest request body |
-| `KB_CHECKS_DISABLED` | `false` | Record skipped checks instead of running policy checks |
-| `KB_ADMIN_TOKEN` | empty | Bootstrap admin token, first start only |
-| `KB_ADMIN_TOKEN_FILE` | empty | File holding the bootstrap token |
-| `KB_GITHUB_CLIENT_ID` | empty | GitHub OAuth App client ID; alternatively set `github.client_id` in YAML |
-| `KB_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App client secret; environment only |
-| `KB_AI_ENABLED` | `false` | Explicitly enable OpenAI drafting |
-| `KB_AI_MODEL` | empty | Operator-selected OpenAI model |
-| `KB_AI_OPENAI_API_KEY` | empty | Provider credential; environment only |
-| `KB_LIFECYCLE_ENABLED` | `false` | Explicitly enable hardware lifecycle lookups at eol.network |
-| `KB_LIFECYCLE_USER_AGENT` | `lifecycle-lookup/1.0` | How the server names itself to eol.network |
-| `KB_LIFECYCLE_API_KEY` | empty | Optional eol.network key; environment only |
+| `KNOWLEDGEBASE_CONFIG` | `/etc/knowledgebase/config.yaml` | Configuration file |
+| `KNOWLEDGEBASE_LISTEN` | `127.0.0.1:8080` | Listen address |
+| `KNOWLEDGEBASE_BASE_URL` | empty | Public URL for links and secure cookies |
+| `KNOWLEDGEBASE_DATA_DIR` | `./data` | Data directory |
+| `KNOWLEDGEBASE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `KNOWLEDGEBASE_LOG_FORMAT` | `text` | `text` or `json` |
+| `KNOWLEDGEBASE_LIMITS_REQUEST_BODY` | `32MiB` | Largest request body |
+| `KNOWLEDGEBASE_CHECKS_DISABLED` | `false` | Record skipped checks instead of running policy checks |
+| `KNOWLEDGEBASE_ADMIN_TOKEN` | empty | Bootstrap admin token, first start only |
+| `KNOWLEDGEBASE_ADMIN_TOKEN_FILE` | empty | File holding the bootstrap token |
+| `KNOWLEDGEBASE_GITHUB_CLIENT_ID` | empty | GitHub OAuth App client ID; alternatively set `github.client_id` in YAML |
+| `KNOWLEDGEBASE_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App client secret; environment only |
+| `KNOWLEDGEBASE_AI_ENABLED` | `false` | Explicitly enable OpenAI drafting |
+| `KNOWLEDGEBASE_AI_MODEL` | empty | Operator-selected OpenAI model |
+| `KNOWLEDGEBASE_AI_OPENAI_API_KEY` | empty | Provider credential; environment only |
+| `KNOWLEDGEBASE_LIFECYCLE_ENABLED` | `false` | Explicitly enable hardware lifecycle lookups at eol.network |
+| `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT` | `lifecycle-lookup/1.0` | How the server names itself to eol.network |
+| `KNOWLEDGEBASE_LIFECYCLE_API_KEY` | empty | Optional eol.network key; environment only |
 
 The server reads no other environment variable; checkers only receive what
 their definition names in `config.env` or `config.env_from`.
@@ -140,9 +140,9 @@ GitHub sign-in is optional. To enable it:
    Set its callback to exactly
    `https://kb.example.test/admin/auth/github/callback`, substituting your
    public server URL. Disable callback wildcard matching.
-2. Set `KB_BASE_URL` to that public HTTPS origin, without a path, query or
+2. Set `KNOWLEDGEBASE_BASE_URL` to that public HTTPS origin, without a path, query or
    fragment. HTTP is accepted only for loopback development. Set
-   `KB_GITHUB_CLIENT_ID` and `KB_GITHUB_CLIENT_SECRET` in the server's
+   `KNOWLEDGEBASE_GITHUB_CLIENT_ID` and `KNOWLEDGEBASE_GITHUB_CLIENT_SECRET` in the server's
    environment and restart. Compose passes both through from `.env`; keep
    `.env` private. The secret is not a YAML or settings value.
 3. Sign in as an existing admin using the independent bootstrap token.
@@ -159,9 +159,9 @@ The server requests unscoped GitHub identity access and rejects a returned
 token carrying broader scopes. GitHub can reuse earlier grants for an OAuth
 App, so use a dedicated app; if a user has previously granted it broader
 permissions, they may need to revoke that authorization in GitHub before
-signing in again. kb keys accounts by GitHub's numeric user ID, not login
+signing in again. knowledgebase keys accounts by GitHub's numeric user ID, not login
 name, email or organization membership. The GitHub token is transient and
-is not a kb API token.
+is not a knowledgebase API token.
 
 An active account can register a personal API token from its **Account**
 page. Generate it locally with a cryptographically secure source, save it
@@ -169,13 +169,13 @@ before registration, and select only the required scopes. For example, this
 creates a new mode-0600 file without printing the token:
 
 ```sh
-install -d -m 700 "$HOME/.config/kb"
-python3 -c 'import os,secrets,sys; fd=os.open(sys.argv[1],os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.write(fd,("kb_"+secrets.token_hex(4)+"_"+secrets.token_urlsafe(32)+"\n").encode()); os.close(fd)' "$HOME/.config/kb/personal-token"
+install -d -m 700 "$HOME/.config/knowledgebase"
+python3 -c 'import os,secrets,sys; fd=os.open(sys.argv[1],os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.write(fd,("kb_"+secrets.token_hex(4)+"_"+secrets.token_urlsafe(32)+"\n").encode()); os.close(fd)' "$HOME/.config/knowledgebase/personal-token"
 ```
 
 Paste the value from the protected file into the password field on the
 account page; it is not shown again by the server. Use the same file with
-`kb server login --token-file "$HOME/.config/kb/personal-token"`. Personal
+`knowledgebase server login --token-file "$HOME/.config/knowledgebase/personal-token"`. Personal
 tokens never gain scopes their account lacks, and a role reduction takes
 effect on the next request. Disabling an account revokes its personal tokens;
 re-enabling it does not restore them. The account, personal-token and session
@@ -210,8 +210,8 @@ Completions JSON mode. No local model endpoint is included. To enable it:
 
 1. Review the provider's terms, data retention, pricing and network egress
    policy. Configure the account and review access described above.
-2. Set `KB_AI_ENABLED=1`, `KB_AI_MODEL` to a supported model ID, and
-   `KB_AI_OPENAI_API_KEY` to the provider credential in the server's
+2. Set `KNOWLEDGEBASE_AI_ENABLED=1`, `KNOWLEDGEBASE_AI_MODEL` to a supported model ID, and
+   `KNOWLEDGEBASE_AI_OPENAI_API_KEY` to the provider credential in the server's
    protected environment. Compose passes these variables through from `.env`;
    protect that file and do not commit it or put credentials in shell history.
    `ai.enabled` and `ai.model` may instead be set in YAML. The credential is
@@ -256,7 +256,7 @@ them, so without GitHub sign-in nobody can; their authors can still withdraw
 them. Structural validation always runs and policy checks reflect the
 deployment, including a visible warning when they are disabled. An API client
 may set `agent_assisted: true` on a new change to add the same restrictions;
-`kb mcp --enable-proposals` marks every proposal this way (see the
+`knowledgebase mcp --enable-proposals` marks every proposal this way (see the
 [MCP guide](mcp.md)). Manual paste or external assistance cannot be
 detected. Admin import remains a separate audited exception.
 
@@ -272,10 +272,10 @@ input in the editor.
 
 ## Optional hardware lifecycle lookups
 
-`kb lifecycle get` is off by default, because the server sends the models
+`knowledgebase lifecycle get` is off by default, because the server sends the models
 people ask for to [eol.network](https://eol.network). To turn it on, allow
-outbound HTTPS to `eol.network`, set `KB_LIFECYCLE_ENABLED=1` (or
-`lifecycle.enabled` in YAML) and restart. Set `KB_LIFECYCLE_USER_AGENT` to a
+outbound HTTPS to `eol.network`, set `KNOWLEDGEBASE_LIFECYCLE_ENABLED=1` (or
+`lifecycle.enabled` in YAML) and restart. Set `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT` to a
 project name and a contact, which eol.network asks for; the default identifies
 nobody. No key is needed.
 
@@ -292,7 +292,7 @@ reverse proxy or the tailnet in front.
 Caddy on the same host:
 
 ```caddyfile
-kb.example.ts.net {
+knowledgebase.example.ts.net {
     reverse_proxy 127.0.0.1:8080
 }
 ```
@@ -323,7 +323,7 @@ MiB.
 ## Live updates
 
 Pages keep a Server-Sent Events stream open at `/admin/live`, and
-`kb sync --watch` keeps one at `/api/v1/live`. Each stream is one long-lived
+`knowledgebase sync --watch` keeps one at `/api/v1/live`. Each stream is one long-lived
 response; the server sends a heartbeat every 20 seconds, lifts its own
 timeouts for it, and closes it on shutdown so clients reconnect at once.
 
@@ -343,7 +343,7 @@ location ~ ^/(admin|api/v1)/live$ {
 
 A proxy that buffers or times the stream out does not break the UI: a page
 that loses its stream falls back to polling and manual refresh and says so in
-the header, and `kb sync --watch` reconnects with a growing pause and says on
+the header, and `knowledgebase sync --watch` reconnects with a growing pause and says on
 stderr when live updates stop and resume. If a proxy limits concurrent
 connections per client, raise it above the number of open browser tabs and
 watchers: one browser shares one stream between its tabs, and a user has at
@@ -351,26 +351,26 @@ most 16.
 
 ## Slim image with external checks
 
-Mount a compatible `themis` at `/usr/local/bin/themis` and its backends where
+Mount a compatible `prosecheck` at `/usr/local/bin/prosecheck` and its backends where
 the seeded checks expect them:
 
 ```yaml
 services:
-  kb:
-    image: ghcr.io/astr4liteex/kb:0.1.0-slim
+  knowledgebase:
+    image: ghcr.io/astr4liteex/knowledgebase:0.1.0-slim
     environment:
-      KB_CHECKS_DISABLED: "0"
-      THEMIS_BACKENDS: /opt/themis/backends
+      KNOWLEDGEBASE_CHECKS_DISABLED: "0"
+      PROSECHECK_BACKENDS: /opt/prosecheck/backends
     volumes:
-      - /usr/local/bin/themis:/usr/local/bin/themis:ro
-      - /var/lib/themis/backends:/opt/themis/backends:ro
+      - /usr/local/bin/prosecheck:/usr/local/bin/prosecheck:ro
+      - /var/lib/prosecheck/backends:/opt/prosecheck/backends:ro
 ```
 
-The entrypoint only sets `KB_CHECKS_DISABLED=1` when `/usr/local/bin/themis`
+The entrypoint only sets `KNOWLEDGEBASE_CHECKS_DISABLED=1` when `/usr/local/bin/prosecheck`
 is absent, so mounting the binary is enough; the explicit `0` makes the
-intent clear. The seeded checks call `themis` from `PATH` and pass
-`THEMIS_BACKENDS` through `config.env_from`. Run `themis setup` on the host
-first, or point `THEMIS_BACKENDS` at a directory with one executable per
+intent clear. The seeded checks call `prosecheck` from `PATH` and pass
+`PROSECHECK_BACKENDS` through `config.env_from`. Run `prosecheck setup` on the host
+first, or point `PROSECHECK_BACKENDS` at a directory with one executable per
 backend (`betterleaks`, `harper-cli`, `rumdl`, `vale`).
 
 ## Backups
@@ -380,8 +380,8 @@ directory), keeps 14 by default, and writes a SHA-256 sidecar. Take one before
 every upgrade:
 
 ```sh
-docker compose exec kb kb-server backup now --dir /backups
-docker compose exec kb kb-server backup verify --dir /backups
+docker compose exec knowledgebase knowledgebase-server backup now --dir /backups
+docker compose exec knowledgebase knowledgebase-server backup verify --dir /backups
 ```
 
 The backup volume is the only copy on the host. Copy it off-host with the
@@ -391,7 +391,7 @@ job that reads the volume. See [`backup-restore.md`](backup-restore.md).
 ## Upgrades
 
 1. Take a backup and verify it.
-2. Change `KB_IMAGE`/`KB_VERSION` or pull the new image.
+2. Change `KNOWLEDGEBASE_IMAGE`/`KNOWLEDGEBASE_VERSION` or pull the new image.
 3. `docker compose up -d`.
 4. Watch `/readyz` and the logs. Embedded migrations run in a transaction
    after a pre-migration backup; if the backup fails, the server does not
@@ -429,17 +429,17 @@ container.
 | Disk | Database plus at least 2× backups |
 | File descriptors | One SQLite writer, a read pool and check subprocesses |
 
-`checks.workers` defaults to 2. Raise it only after measuring themis or Vale
+`checks.workers` defaults to 2. Raise it only after measuring prosecheck or Vale
 memory use.
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Container exits with `no admin token` | Set `KB_ADMIN_TOKEN` or run `kb-server init` on the volume |
-| `/readyz` fails | `docker compose logs kb`; the database may be migrating or damaged |
-| Browser login loops | `KB_BASE_URL` does not match the URL in the browser; HTTPS sets secure cookies |
+| Container exits with `no admin token` | Set `KNOWLEDGEBASE_ADMIN_TOKEN` or run `knowledgebase-server init` on the volume |
+| `/readyz` fails | `docker compose logs knowledgebase`; the database may be migrating or damaged |
+| Browser login loops | `KNOWLEDGEBASE_BASE_URL` does not match the URL in the browser; HTTPS sets secure cookies |
 | `permission denied` on `/data` | The bind mount is not owned by `10001:10001` |
-| Slim image has no checks | Expected; mount themis and set `KB_CHECKS_DISABLED=0` |
-| `kb lifecycle get` exits 3 | Lookups are off, or eol.network cannot be reached or refuses the server; search the log for `lifecycle source failed` |
-| Backup hook fails | The hook runs without `KB_*` variables; pass secrets through its own environment |
+| Slim image has no checks | Expected; mount prosecheck and set `KNOWLEDGEBASE_CHECKS_DISABLED=0` |
+| `knowledgebase lifecycle get` exits 3 | Lookups are off, or eol.network cannot be reached or refuses the server; search the log for `lifecycle source failed` |
+| Backup hook fails | The hook runs without `KNOWLEDGEBASE_*` variables; pass secrets through its own environment |

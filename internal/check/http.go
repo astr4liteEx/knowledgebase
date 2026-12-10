@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func (r *Runner) runHTTP(ctx context.Context, run domain.CheckRun, def Definition, change *domain.Change, staged *stagedChange) domain.CheckRun {

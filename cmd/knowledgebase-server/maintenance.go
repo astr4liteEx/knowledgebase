@@ -14,15 +14,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/datalock"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/server"
-	"github.com/astr4liteEx/kb/internal/settings"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/term"
-	"github.com/astr4liteEx/kb/internal/transfer"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/datalock"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/term"
+	"github.com/astr4liteEx/knowledgebase/internal/transfer"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // Exit codes (cli-tools §5).
@@ -42,7 +42,7 @@ func fail(stderr io.Writer, code int, format string, args ...any) int {
 // offline command.
 func lockMessage(err error, command string) string {
 	if errors.Is(err, datalock.ErrLocked) {
-		return fmt.Sprintf("%v; stop kb-server before %s", err, command)
+		return fmt.Sprintf("%v; stop knowledgebase-server before %s", err, command)
 	}
 	return err.Error()
 }
@@ -108,7 +108,7 @@ func runBackupNow(args []string, stdout, stderr io.Writer) int {
 	defer st.Close()
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	m := backup.NewManager(st, func(context.Context) (backup.Config, error) { return schedule, nil }, cfg.Backup.After, logger)
-	run, err := m.Run(ctx, backup.TriggerCLI, store.Actor{ID: "cli", Name: "kb-server backup"})
+	run, err := m.Run(ctx, backup.TriggerCLI, store.Actor{ID: "cli", Name: "knowledgebase-server backup"})
 	if err != nil {
 		return fail(stderr, exitFailed, "%v", err)
 	}
@@ -241,7 +241,7 @@ func runRestore(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, exitProblems, "%s is not a good backup: %s", *from, v.Error)
 	}
 	if v.Schema > store.SchemaVersion {
-		return fail(stderr, exitProblems, "%s has schema %d; this kb-server reads %d", *from, v.Schema, store.SchemaVersion)
+		return fail(stderr, exitProblems, "%s has schema %d; this knowledgebase-server reads %d", *from, v.Schema, store.SchemaVersion)
 	}
 	if v.Checksum == backup.ChecksumMissing {
 		fmt.Fprintf(stderr, "%s: warning: %s has no .sha256 sidecar; restoring on the integrity check alone\n", prog, *from)
@@ -273,7 +273,7 @@ func runRestore(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, exitFailed, "%v", err)
 	}
 	detail, _ := json.Marshal(map[string]any{"from": *from, "sha256": v.SHA256, "checksum": v.Checksum, "moved_aside": movedAside, "counts": counts})
-	if err := st.AppendAudit(ctx, store.AuditEntry{ActorID: "cli", ActorName: "kb-server restore", Action: "restore", Target: filepath.Base(*from), Detail: string(detail)}); err != nil {
+	if err := st.AppendAudit(ctx, store.AuditEntry{ActorID: "cli", ActorName: "knowledgebase-server restore", Action: "restore", Target: filepath.Base(*from), Detail: string(detail)}); err != nil {
 		return fail(stderr, exitFailed, "record the restore: %v", err)
 	}
 	fmt.Fprintf(stdout, "restored %s into %s\n", *from, dbPath)
@@ -282,7 +282,7 @@ func runRestore(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "moved the previous database to %s\n", movedAside)
 	}
 	fmt.Fprintf(stdout, "entries %d · types %d · keys %d · changes %d · cursor %d\n", counts.Entries, counts.Types, counts.Keys, counts.Changes, counts.Cursor)
-	fmt.Fprintf(stdout, "next: start kb-server serve, watch /readyz, run kb-server verify, then sync a client\n")
+	fmt.Fprintf(stdout, "next: start knowledgebase-server serve, watch /readyz, run knowledgebase-server verify, then sync a client\n")
 	return exitOK
 }
 
@@ -413,7 +413,7 @@ func runExport(args []string, stdout, stderr io.Writer) int {
 
 // runImport applies an export offline: it holds the data directory lock, so
 // it refuses to run beside a server (use POST /api/v1/import there).
-// Problems are rpt problem records on stdout and lines on stderr.
+// Problems are report problem records on stdout and lines on stderr.
 func runImport(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs, configPath, dataDir := commonFlags("import", stderr)
 	dryRun := fs.Bool("dry-run", false, "check everything and write nothing")
@@ -453,8 +453,8 @@ func runImport(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if !problems.HasErrors() && header != nil {
 		source, _ := json.Marshal(header)
 		result, err = st.Import(context.Background(), bundle, store.ImportOptions{
-			DryRun: *dryRun, Actor: store.Actor{ID: "cli", Name: "kb-server import"},
-			Message: fmt.Sprintf("Import %d entries from a kb %s export of %s", header.Counts.Entries, header.Server.Version, header.ExportedAt),
+			DryRun: *dryRun, Actor: store.Actor{ID: "cli", Name: "knowledgebase-server import"},
+			Message: fmt.Sprintf("Import %d entries from a knowledgebase %s export of %s", header.Counts.Entries, header.Server.Version, header.ExportedAt),
 			Source:  source,
 		})
 		if err != nil {
@@ -476,7 +476,7 @@ func runImport(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// printProblems writes each problem as an rpt problem record on stdout and a
+// printProblems writes each problem as an report problem record on stdout and a
 // message on stderr, and returns exit 1 when any is an error.
 func printProblems(problems domain.Problems, stdout, stderr io.Writer) int {
 	enc := json.NewEncoder(stdout)

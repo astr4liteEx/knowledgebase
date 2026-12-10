@@ -4,10 +4,10 @@
 # into a temporary data directory. It is used by CI after
 # `docker compose up -d` and can be run locally the same way.
 #
-#   KB_ADMIN_TOKEN=... scripts/container-smoke.sh [--slim]
+#   KNOWLEDGEBASE_ADMIN_TOKEN=... scripts/container-smoke.sh [--slim]
 #
 # --slim also checks that the image says policy checks are disabled. The
-# token is read from KB_ADMIN_TOKEN or .env and is never printed.
+# token is read from KNOWLEDGEBASE_ADMIN_TOKEN or .env and is never printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,14 +19,14 @@ for arg in "$@"; do
 	esac
 done
 
-url=${KB_URL:-http://127.0.0.1:8080}
-service=${KB_SERVICE:-kb}
-token=${KB_ADMIN_TOKEN:-}
+url=${KNOWLEDGEBASE_URL:-http://127.0.0.1:8080}
+service=${KNOWLEDGEBASE_SERVICE:-knowledgebase}
+token=${KNOWLEDGEBASE_ADMIN_TOKEN:-}
 if [ -z "$token" ] && [ -f .env ]; then
-	token=$(sed -n 's/^KB_ADMIN_TOKEN=//p' .env | head -n 1)
+	token=$(sed -n 's/^KNOWLEDGEBASE_ADMIN_TOKEN=//p' .env | head -n 1)
 fi
 [ -n "$token" ] || {
-	echo "container-smoke.sh: set KB_ADMIN_TOKEN (or put it in .env)" >&2
+	echo "container-smoke.sh: set KNOWLEDGEBASE_ADMIN_TOKEN (or put it in .env)" >&2
 	exit 2
 }
 
@@ -39,18 +39,18 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 home="$tmp/home"
 token_file="$tmp/token"
-mkdir -p "$home/.config/kb" "$home/.local/share"
+mkdir -p "$home/.config/knowledgebase" "$home/.local/share"
 printf '%s\n' "$token" >"$token_file"
 chmod 600 "$token_file"
 kbenv=(env HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share")
 
-kb=${KB_BIN:-}
-if [ -z "$kb" ]; then
-	if command -v kb >/dev/null 2>&1; then
-		kb=$(command -v kb)
+knowledgebase=${KNOWLEDGEBASE_BIN:-}
+if [ -z "$knowledgebase" ]; then
+	if command -v knowledgebase >/dev/null 2>&1; then
+		knowledgebase=$(command -v knowledgebase)
 	else
-		CGO_ENABLED=0 go build -trimpath -o "$tmp/kb" ./cmd/kb
-		kb="$tmp/kb"
+		CGO_ENABLED=0 go build -trimpath -o "$tmp/knowledgebase" ./cmd/knowledgebase
+		knowledgebase="$tmp/knowledgebase"
 	fi
 fi
 
@@ -61,8 +61,8 @@ done
 curl -fsS "$url/readyz" >/dev/null || fail "$url/readyz did not answer"
 
 echo "== login and sync"
-"${kbenv[@]}" "$kb" server login --url "$url" --token-file "$token_file" | jq -r '"logged in to " + .server_url + " as " + .auth.name'
-"${kbenv[@]}" "$kb" sync --quiet
+"${kbenv[@]}" "$knowledgebase" server login --url "$url" --token-file "$token_file" | jq -r '"logged in to " + .server_url + " as " + .auth.name'
+"${kbenv[@]}" "$knowledgebase" sync --quiet
 
 if ((slim)); then
 	printf 'Authorization: Bearer %s\n' "$token" >"$tmp/header"
@@ -88,25 +88,25 @@ fi
 
 echo "== propose, check, approve, sync"
 stamp=$(date +%s)
-change=$("${kbenv[@]}" "$kb" entry add --type note --title "Container smoke $stamp" \
+change=$("${kbenv[@]}" "$knowledgebase" entry add --type note --title "Container smoke $stamp" \
 	--field body="A note written by the container smoke test." --tag smoke --wait)
 id=$(jq -r .id <<<"$change")
 slug=$(jq -r .ops[0].after.slug <<<"$change")
 [ "$(jq -r .status <<<"$change")" = ready ] || fail "the note is $(jq -r .status <<<"$change")"
-"${kbenv[@]}" "$kb" change get "$id" | jq -r '"change: " + .status'
-"${kbenv[@]}" "$kb" change approve "$id" --note "container smoke" | jq -r '"approved: " + .status'
-"${kbenv[@]}" "$kb" sync --quiet
-entry=$("${kbenv[@]}" "$kb" entry get "$slug")
+"${kbenv[@]}" "$knowledgebase" change get "$id" | jq -r '"change: " + .status'
+"${kbenv[@]}" "$knowledgebase" change approve "$id" --note "container smoke" | jq -r '"approved: " + .status'
+"${kbenv[@]}" "$knowledgebase" sync --quiet
+entry=$("${kbenv[@]}" "$knowledgebase" entry get "$slug")
 [ "$(jq -r .status <<<"$entry")" = published ] || fail "the entry is not published"
-if ! "${kbenv[@]}" "$kb" --offline entry get "$slug" >/dev/null 2>&1; then
+if ! "${kbenv[@]}" "$knowledgebase" --offline entry get "$slug" >/dev/null 2>&1; then
 	fail "the offline read did not answer"
 fi
 echo "read: $(jq -r .slug <<<"$entry")"
 
 echo "== backup and restore"
-backup=$(docker compose exec -T "$service" /usr/local/bin/kb-server backup now --dir /backups | head -n 1)
+backup=$(docker compose exec -T "$service" /usr/local/bin/knowledgebase-server backup now --dir /backups | head -n 1)
 [ -n "$backup" ] || fail "backup now printed no path"
-docker compose exec -T "$service" /usr/local/bin/kb-server backup verify --dir /backups >/dev/null
+docker compose exec -T "$service" /usr/local/bin/knowledgebase-server backup verify --dir /backups >/dev/null
 docker compose exec -T "$service" sh -c \
-	"rm -rf /tmp/restore-smoke && /usr/local/bin/kb-server restore --from '$backup' --data /tmp/restore-smoke >/dev/null && /usr/local/bin/kb-server verify --data /tmp/restore-smoke >/dev/null"
+	"rm -rf /tmp/restore-smoke && /usr/local/bin/knowledgebase-server restore --from '$backup' --data /tmp/restore-smoke >/dev/null && /usr/local/bin/knowledgebase-server verify --data /tmp/restore-smoke >/dev/null"
 echo "restored $(basename "$backup") into a temporary data directory and verified it"

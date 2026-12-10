@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/search"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/search"
 )
 
 // EntryFilter selects entries for a list. Tags OR together; AllTags AND; a
@@ -369,7 +369,7 @@ type ChangelogFilter struct {
 }
 
 // Changelog returns applied change rows, newest first. It is the store side of
-// `kb log`.
+// `knowledgebase log`.
 func (s *Store) Changelog(ctx context.Context, filter ChangelogFilter) ([]domain.LogEntry, error) {
 	limit := filter.Limit
 	if limit <= 0 {

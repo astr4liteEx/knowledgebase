@@ -83,7 +83,7 @@ func TestProxyCookiesOnRequestsAndLive(t *testing.T) {
 	if event, err := stream.Next(); err != nil || event.Name != "ready" {
 		t.Fatalf("live event = %+v, %v", event, err)
 	}
-	// Public info still needs the proxy cookie, even without a kb token.
+	// Public info still needs the proxy cookie, even without a knowledgebase token.
 	anonymous, err := New(Options{URL: srv.URL, Cookie: header})
 	if err != nil {
 		t.Fatal(err)
@@ -132,8 +132,8 @@ func TestProxyCookieErrorsDoNotDiscloseCredentials(t *testing.T) {
 
 // TestAnswersFromAProxyPointAtItsCookie: an authenticating proxy that wants
 // its session cookie redirects to its login page, or refuses without
-// kb-server's error envelope. kb says so, names only the redirect's host,
-// and exits 1; kb-server's own refusal is unchanged.
+// knowledgebase-server's error envelope. knowledgebase says so, names only the redirect's host,
+// and exits 1; knowledgebase-server's own refusal is unchanged.
 func TestAnswersFromAProxyPointAtItsCookie(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -160,7 +160,7 @@ func TestAnswersFromAProxyPointAtItsCookie(t *testing.T) {
 		var apiErr *Error
 		if !errors.As(err, &apiErr) || !apiErr.Proxy || apiErr.Code != "redirect" || apiErr.ExitCode() != 1 ||
 			!strings.Contains(apiErr.Message, "redirected to auth.example.test") ||
-			!strings.Contains(apiErr.Message, "kb server login --cookie") || strings.Contains(err.Error(), "login-state") {
+			!strings.Contains(apiErr.Message, "knowledgebase server login --cookie") || strings.Contains(err.Error(), "login-state") {
 			t.Fatalf("proxy redirect = %v", err)
 		}
 	}
@@ -168,13 +168,13 @@ func TestAnswersFromAProxyPointAtItsCookie(t *testing.T) {
 		var apiErr *Error
 		err := c.Get(ctx, path, nil, nil)
 		if !errors.As(err, &apiErr) || !apiErr.Proxy || apiErr.Code != code || apiErr.ExitCode() != 1 ||
-			!strings.Contains(apiErr.Message, "not kb-server's answer") || !strings.Contains(apiErr.Message, "kb server login --cookie") {
+			!strings.Contains(apiErr.Message, "not knowledgebase-server's answer") || !strings.Contains(apiErr.Message, "knowledgebase server login --cookie") {
 			t.Fatalf("proxy refusal %s = %v", path, err)
 		}
 	}
 	var apiErr *Error
 	if err := c.Get(ctx, "/refused", nil, nil); !errors.As(err, &apiErr) || apiErr.Proxy || apiErr.Message != "the token is not valid" {
-		t.Fatalf("kb-server's refusal = %v", err)
+		t.Fatalf("knowledgebase-server's refusal = %v", err)
 	}
 }
 

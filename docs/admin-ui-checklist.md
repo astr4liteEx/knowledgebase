@@ -9,15 +9,15 @@ and the clipboard. Run it before a release and after a large UI change.
 ## Setup
 
 ```sh
-go build -o /tmp/kb-server ./cmd/kb-server
-(umask 077; /tmp/kb-server init --data /tmp/kb-ui > /tmp/kb-ui.token)   # admin token, shown once
-/tmp/kb-server serve --data /tmp/kb-ui --listen 127.0.0.1:8080
+go build -o /tmp/knowledgebase-server ./cmd/knowledgebase-server
+(umask 077; /tmp/knowledgebase-server init --data /tmp/knowledgebase-ui > /tmp/knowledgebase-ui.token)   # admin token, shown once
+/tmp/knowledgebase-server serve --data /tmp/knowledgebase-ui --listen 127.0.0.1:8080
 ```
 
-Open `http://127.0.0.1:8080/admin`, paste the token from `/tmp/kb-ui.token`
+Open `http://127.0.0.1:8080/admin`, paste the token from `/tmp/knowledgebase-ui.token`
 and keep the browser's developer console open throughout. Create a
 review-only token on the Tokens page (custom role, scope `review`) for the
-permission items. Remove `/tmp/kb-ui` and the token file afterwards.
+permission items. Remove `/tmp/knowledgebase-ui` and the token file afterwards.
 
 ## Checklist
 
@@ -143,7 +143,7 @@ and non-sensitive text.
 | 2026-11-30 | build agent (automated Chromium pass, Glance redesign) | Partial; see below. |
 
 The 2026-11-28 pass drove headless Chromium through the DevTools protocol
-against a real `kb-server` with seeded data and the CSP on. It covered 25
+against a real `knowledgebase-server` with seeded data and the CSP on. It covered 25
 page loads with no CSP violation, console error or JavaScript exception. The
 only messages were the expected 404 on the not-found page and two automation
 artefacts. Chrome blocked the dirty-form `beforeunload` prompt because no
@@ -162,7 +162,7 @@ real clipboard copy or a person's `beforeunload` prompt. Those items remain
 open for the first human run.
 
 The 2026-11-29 pass drove headless Chromium 156 through the DevTools protocol
-against a real `kb-server` with backups, a post-backup command and imported
+against a real `knowledgebase-server` with backups, a post-backup command and imported
 entries. The dashboard, settings (at 1280 px and 390 px), export, import and
 audit pages and an import upload loaded with no CSP violation, console error
 or JavaScript exception; the only message was the refused import's intended
@@ -172,7 +172,7 @@ screen readers and a person's judgement of the new items above remain open.
 
 The 2026-11-30 pass followed the Glance redesign (ADR 0013). Headless
 Chromium loaded fourteen admin pages through the DevTools protocol against a
-real `kb-server` with demo entries, a forced change, check runs and a backup,
+real `knowledgebase-server` with demo entries, a forced change, check runs and a backup,
 with the CSP on: no CSP violation, console error or exception, and JetBrains
 Mono loaded on every page. The theme toggle switched to light, stored the
 choice, kept it across a navigation and switched back. Screenshots of every

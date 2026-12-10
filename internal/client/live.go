@@ -85,7 +85,7 @@ func (c *Client) Live(ctx context.Context, since string, idle time.Duration) (*L
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
 		resp.Body.Close()
 		cancel()
-		return nil, fmt.Errorf("server answered %q, not an event stream; is it a kb-server with live updates?", c.safeText(ct))
+		return nil, fmt.Errorf("server answered %q, not an event stream; is it a knowledgebase-server with live updates?", c.safeText(ct))
 	}
 	s := &LiveStream{
 		url: c.base.String(), body: resp.Body, cancel: cancel, idle: idle,

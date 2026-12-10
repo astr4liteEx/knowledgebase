@@ -3,7 +3,7 @@ package cache
 import (
 	"sort"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Sort orders.
@@ -13,11 +13,11 @@ const (
 	SortUpdated = "updated"
 )
 
-// Filter selects entries as kb entry get does, online and offline alike.
+// Filter selects entries as knowledgebase entry get does, online and offline alike.
 // Types OR together. Tags OR, or AND with AllTags. Key values OR within one
 // key name and AND across names. Query is full text. Sort is type (type,
 // then slug), title (title ignoring ASCII case, then slug) or updated
-// (newest first, then slug): kb-server's orders, so a list read online and
+// (newest first, then slug): knowledgebase-server's orders, so a list read online and
 // the same list read from the cache come out alike. Limit 0 is no limit.
 type Filter struct {
 	Types   []string
@@ -76,7 +76,7 @@ func (f Filter) Match(e *domain.Entry) bool {
 	return true
 }
 
-// Less orders two entries as Sort says, as kb-server's SQL orders them:
+// Less orders two entries as Sort says, as knowledgebase-server's SQL orders them:
 // bytewise, with SQLite's NOCASE (ASCII letters only) for titles.
 func (f Filter) Less(a, b *domain.Entry) bool {
 	switch f.Sort {
@@ -101,7 +101,7 @@ func (f Filter) SortEntries(entries []*domain.Entry) {
 	sort.SliceStable(entries, func(i, j int) bool { return f.Less(entries[i], entries[j]) })
 }
 
-// orderSQL is the ORDER BY for Sort, as kb-server's store writes it.
+// orderSQL is the ORDER BY for Sort, as knowledgebase-server's store writes it.
 func (f Filter) orderSQL() string {
 	switch f.Sort {
 	case SortTitle:

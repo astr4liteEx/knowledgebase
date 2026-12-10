@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
 )
 
 // matchInput is hand-written nessus-result records: two hosts for one
@@ -83,7 +83,7 @@ func TestMatchEmitFinding(t *testing.T) {
 	if got := findingTargets(t, findings[2]); strings.Join(got, ",") != "web.example.test:443" {
 		t.Fatalf("TLS targets = %v", got)
 	}
-	if !strings.Contains(r.stderr, "kb: 1 value had no entry") {
+	if !strings.Contains(r.stderr, "knowledgebase: 1 value had no entry") {
 		t.Fatalf("summary = %q", r.stderr)
 	}
 
@@ -240,8 +240,8 @@ func TestMatchPassesUpstreamProblems(t *testing.T) {
 
 	// Keep the original bytes, including whitespace, escapes and extensions.
 	// The plugin_id must not turn the problem into another matched input.
-	errorProblem := `  {"kind":"problem","path":"scan.nessus","line":7,"rule":"xml","level":"error","message":"truncated","command":"nessie","plugin_id":57608,"x-detail":{"n":1e4,"text":"\u003c"}}  `
-	warningProblem := `{"kind":"problem","path":"scan.nessus","rule":"upstream","level":"warning","message":"careful","command":"nessie","x-unknown":[1,2]}`
+	errorProblem := `  {"kind":"problem","path":"scan.nessus","line":7,"rule":"xml","level":"error","message":"truncated","command":"scanparse","plugin_id":57608,"x-detail":{"n":1e4,"text":"\u003c"}}  `
+	warningProblem := `{"kind":"problem","path":"scan.nessus","rule":"upstream","level":"warning","message":"careful","command":"scanparse","x-unknown":[1,2]}`
 	record := `{"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test"},"port":443,"protocol":"tcp"}`
 
 	tests := []struct {
@@ -283,7 +283,7 @@ func TestMatchPassesUpstreamProblems(t *testing.T) {
 				}
 			}
 			if r.stderr != "" {
-				t.Fatalf("upstream problems produced kb diagnostics: %q", r.stderr)
+				t.Fatalf("upstream problems produced knowledgebase diagnostics: %q", r.stderr)
 			}
 		})
 	}
@@ -299,7 +299,7 @@ func TestMatchUpstreamProblemsAndOwnFailures(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	upstream := `{"kind":"problem","path":"scan.nessus","rule":"xml","level":"error","message":"truncated","command":"nessie","x-detail":{"offset":123}}`
+	upstream := `{"kind":"problem","path":"scan.nessus","rule":"xml","level":"error","message":"truncated","command":"scanparse","x-detail":{"offset":123}}`
 	good := `{"plugin_id":11219,"host":{"fqdn":"app.example.test"},"port":443,"protocol":"tcp"}`
 
 	// An upstream error does not hide a genuine malformed-input failure.
@@ -311,7 +311,7 @@ func TestMatchUpstreamProblemsAndOwnFailures(t *testing.T) {
 		t.Fatalf("own input failure = %+v", r)
 	}
 
-	// --strict still applies to kb's own warnings.
+	// --strict still applies to knowledgebase's own warnings.
 	te.stdin = strings.NewReader(good + "\n" + upstream + "\n" + `{"plugin_id":null}` + "\n")
 	r = te.run("--strict", "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
 	lines = strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/web"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/web"
 )
 
 func uiNoteChange(t *testing.T, ts *testServer, id, entryID, slug string, author domain.Author) *domain.Change {
@@ -249,7 +249,7 @@ func TestUIDashboardWarnsAboutMissingCheckers(t *testing.T) {
 	actor := store.Actor{ID: "test", Name: "test"}
 	if err := check.SaveDefinition(ctx, ts.store, check.Definition{
 		Name: "ui-missing", Kind: check.KindCommand, Enabled: true, Required: true,
-		Config: map[string]any{"command": "kb-test-no-such-checker", "format": "none"},
+		Config: map[string]any{"command": "knowledgebase-test-no-such-checker", "format": "none"},
 	}, actor); err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestUIDashboardWarnsAboutMissingCheckers(t *testing.T) {
 	}
 	session, csrf := uiLogin(t, ts, ts.admin)
 	body := uiCall(t, ts, "GET", "/admin", session, csrf, nil, nil).Body.String()
-	if !strings.Contains(body, "kb-test-no-such-checker is not installed") || !strings.Contains(body, "ui-missing") {
+	if !strings.Contains(body, "knowledgebase-test-no-such-checker is not installed") || !strings.Contains(body, "ui-missing") {
 		t.Fatalf("missing checker warning absent: %s", body)
 	}
 }

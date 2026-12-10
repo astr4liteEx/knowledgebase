@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 var changeClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 
 func testService(t *testing.T) (*change.Service, *store.Store) {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

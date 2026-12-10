@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func inventedAliases() []domain.LifecycleAlias {
@@ -90,7 +90,7 @@ func TestSoftwareAliasesSkipMissingTargetsAndReportCollisions(t *testing.T) {
 }
 
 func TestSoftwareAliasesComeFromTheStore(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 const (
@@ -248,7 +248,7 @@ func (s *Service) hold(now time.Time) error {
 		return nil
 	}
 	return &UnavailableError{
-		Message:    fmt.Sprintf("kb-server has used its %d requests a minute to %s", s.limit, sourceName),
+		Message:    fmt.Sprintf("knowledgebase-server has used its %d requests a minute to %s", s.limit, sourceName),
 		RetryAfter: window - now.Sub(s.sent[0]), Limited: true,
 	}
 }
@@ -276,7 +276,7 @@ func (s *Service) failed(now time.Time, err error) error {
 			reason.RetryAfter = refused.retryAfter
 		}
 	case errors.Is(err, errUnexpected):
-		reason.Message = sourceName + " sent an answer kb-server cannot read"
+		reason.Message = sourceName + " sent an answer knowledgebase-server cannot read"
 	}
 	s.paused, s.reason = now.Add(reason.RetryAfter), reason
 	// Neither the error's text nor the query: a transport error quotes the

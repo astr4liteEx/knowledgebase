@@ -5,10 +5,10 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
-// hasCredential checks text from a server or transport, not kb's own
+// hasCredential checks text from a server or transport, not knowledgebase's own
 // records. A proxy may echo the credentials it received in an error.
 func (c *Client) hasCredential(text string) bool {
 	for _, secret := range c.secrets {

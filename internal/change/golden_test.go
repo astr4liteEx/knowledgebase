@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func goldenDiff(t *testing.T) []byte {

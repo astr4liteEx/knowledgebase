@@ -3,10 +3,10 @@ package cli
 import (
 	"errors"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func typeGetCommand() *Command {
@@ -18,8 +18,8 @@ func typeGetCommand() *Command {
 		Roles:   []string{"source"},
 		Args:    CompleteType,
 		Notes: "Prints a kb-type record per type named, or every type: its fields, keys, relations, renderers, emits " +
-			"and check set. Types are admin configuration; kb only reads them. Online reads are written through to " +
-			"the cache; --offline reads the cache, where kb render and kb match find them too.",
+			"and check set. Types are admin configuration; knowledgebase only reads them. Online reads are written through to " +
+			"the cache; --offline reads the cache, where knowledgebase render and knowledgebase match find them too.",
 		Run: runTypeGet,
 	}
 }
@@ -42,7 +42,7 @@ func runTypeGet(c *Context) int {
 				return c.Fail(err)
 			}
 			if len(types) == 0 {
-				c.Problem(*s.problem(RuleNotSynced, "the cache holds no types; run kb sync"))
+				c.Problem(*s.problem(RuleNotSynced, "the cache holds no types; run knowledgebase sync"))
 				failed = true
 			}
 		} else {
@@ -89,7 +89,7 @@ func keyGetCommand() *Command {
 		Roles:   []string{"source"},
 		Args:    CompleteKey,
 		Notes: "Prints a kb-key record per key definition named, or every one: the input path that extracts it from " +
-			"scanner records, its normalisation and its pattern. Key definitions are admin configuration; kb only " +
+			"scanner records, its normalisation and its pattern. Key definitions are admin configuration; knowledgebase only " +
 			"reads them. Online reads are written through to the cache; --offline reads the cache.",
 		Run: runKeyGet,
 	}
@@ -113,7 +113,7 @@ func runKeyGet(c *Context) int {
 			return c.Fail(err)
 		}
 		if len(keys) == 0 {
-			c.Problem(*s.problem(RuleNotSynced, "the cache holds no key definitions; run kb sync"))
+			c.Problem(*s.problem(RuleNotSynced, "the cache holds no key definitions; run knowledgebase sync"))
 			failed = true
 		}
 	case len(c.Args) == 0:

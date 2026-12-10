@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func syncCommand() *Command {
@@ -37,9 +37,9 @@ func syncCommand() *Command {
 			"resumes where it stopped. Prints a kb-sync record with the counts and the new cursor. --full rebuilds " +
 			"the cache; its later batches may include deletions, and it is not a single point-in-time snapshot. " +
 			"It is the way back from a damaged cache: one SQLite cannot read is moved aside, not " +
-			"deleted. A cache bound to another server is refused until kb cache clear. Sync needs the server, so " +
+			"deleted. A cache bound to another server is refused until knowledgebase cache clear. Sync needs the server, so " +
 			"--offline refuses it.\n\n" +
-			"--watch syncs once, as kb sync does and with its errors, then follows the server's live stream and " +
+			"--watch syncs once, as knowledgebase sync does and with its errors, then follows the server's live stream and " +
 			"syncs again whenever the stream says published state changed and after every reconnect. The cursor, " +
 			"not the stream, decides what is fetched, so a missed invalidation only delays a sync. It prints a " +
 			"kb-sync record for the first sync and for each one that moves the cursor, one line at a time when " +
@@ -52,7 +52,7 @@ func syncCommand() *Command {
 	}
 }
 
-// syncBatch is how many rows kb asks for in one sync batch; tests lower it
+// syncBatch is how many rows knowledgebase asks for in one sync batch; tests lower it
 // to sync in several.
 var syncBatch = 2000
 
@@ -130,14 +130,14 @@ func (s *syncer) once(full bool) (domain.Sync, error) {
 		return domain.Sync{}, cache.ErrDefinitionsNeedFullSync
 	}
 	if !slices.Contains(info.Capabilities, api.CapabilityDefinitionTombstones) && !s.warnedOldServer {
-		c.Diag.Warnf("%s does not report type or key deletions in incremental sync; upgrade the server or use kb sync --full", serverURL)
+		c.Diag.Warnf("%s does not report type or key deletions in incremental sync; upgrade the server or use knowledgebase sync --full", serverURL)
 		s.warnedOldServer = true
 	}
 	cursor := state.Cursor
 	if full {
 		cursor = 0
 	} else if cursor > info.Cursor {
-		return domain.Sync{}, fmt.Errorf("the cache is at cursor %d but %s is at %d: the server was restored or replaced; run kb sync --full",
+		return domain.Sync{}, fmt.Errorf("the cache is at cursor %d but %s is at %d: the server was restored or replaced; run knowledgebase sync --full",
 			cursor, serverURL, info.Cursor)
 	}
 	// Refresh the client's own changes before the entry batches: an applied
@@ -175,7 +175,7 @@ func (s *syncer) once(full bool) (domain.Sync, error) {
 		if !batch.More {
 			break
 		}
-		progress.show(fmt.Sprintf("kb: syncing: cursor %d of %d", cursor, max(info.Cursor, cursor)))
+		progress.show(fmt.Sprintf("knowledgebase: syncing: cursor %d of %d", cursor, max(info.Cursor, cursor)))
 	}
 	progress.end()
 	if err := ch.FinishSync(c.Ctx, c.Env.Now()); err != nil {
@@ -187,7 +187,7 @@ func (s *syncer) once(full bool) (domain.Sync, error) {
 	}, nil
 }
 
-// watch is kb sync --watch: one sync, then one more whenever the server's
+// watch is knowledgebase sync --watch: one sync, then one more whenever the server's
 // live stream says published state changed and after every reconnect,
 // until interrupted.
 func (s *syncer) watch(full bool) int {
@@ -200,10 +200,10 @@ func (s *syncer) watch(full bool) int {
 		return s.ended(err)
 	}
 	if !slices.Contains(info.Capabilities, "live") {
-		return c.Fail(fmt.Errorf("%s (kb-server %s) does not offer live updates; upgrade it, or run kb sync on a timer",
+		return c.Fail(fmt.Errorf("%s (knowledgebase-server %s) does not offer live updates; upgrade it, or run knowledgebase sync on a timer",
 			s.serverURL, info.Version))
 	}
-	// The first sync fails as kb sync does: a wrong token, a cache bound to
+	// The first sync fails as knowledgebase sync does: a wrong token, a cache bound to
 	// another server or a server behind the cache end the watch at once.
 	record, err := s.once(full)
 	if err != nil {
@@ -243,7 +243,7 @@ func (s *syncer) ended(err error) int {
 	return s.c.Report(err)
 }
 
-// watcher is the state of one kb sync --watch.
+// watcher is the state of one knowledgebase sync --watch.
 type watcher struct {
 	s      *syncer
 	cursor int64
@@ -356,7 +356,7 @@ func (w *watcher) follow(stream *client.LiveStream) (code int, done bool) {
 				}
 			case "auth":
 				c.Problem(domain.Problem{Path: w.s.serverURL, Rule: api.CodeAuth, Level: domain.LevelError,
-					Message: "the server ended the live stream: the token no longer has access; log in again with kb server login, or check KB_TOKEN"})
+					Message: "the server ended the live stream: the token no longer has access; log in again with knowledgebase server login, or check KNOWLEDGEBASE_TOKEN"})
 				return ExitProblems, true
 			}
 		case <-settle:
@@ -402,7 +402,7 @@ func (w *watcher) follow(stream *client.LiveStream) (code int, done bool) {
 
 // transient reports whether a watch should retry after err: the server or
 // the network failed, the server is busy or restarting, the stream went
-// quiet or another kb holds the cache. Anything else, such as a lost token
+// quiet or another knowledgebase holds the cache. Anything else, such as a lost token
 // or a cache bound to another server, ends the watch.
 func transient(err error) bool {
 	var netErr *client.NetError
@@ -470,7 +470,7 @@ func (c *Context) openForSync(path string, full bool) (*cache.Cache, error) {
 	if merr != nil {
 		return nil, merr
 	}
-	c.Diag.Warnf("the cache was damaged (%v); it is now %s, and kb builds a new one", err, aside)
+	c.Diag.Warnf("the cache was damaged (%v); it is now %s, and knowledgebase builds a new one", err, aside)
 	return cache.Open(path)
 }
 
@@ -489,7 +489,7 @@ func cacheVerifyCommand() *Command {
 		Notes: "Runs SQLite's integrity check on the cache without changing it, and prints a kb-cache record: its " +
 			"path, the server it is bound to, the sync cursor and last sync, how it searches, and how many types, " +
 			"key definitions, entries, tombstones, revisions and pending changes it holds. A damaged cache is a " +
-			"problem; kb sync --full rebuilds it. Works offline.",
+			"problem; knowledgebase sync --full rebuilds it. Works offline.",
 		Run: runCacheVerify,
 	}
 }
@@ -505,13 +505,13 @@ func runCacheVerify(c *Context) int {
 	path := cfg.Get("cache.path")
 	damaged := func(msg string) int {
 		c.Problem(domain.Problem{Path: path, Rule: RuleCache, Level: domain.LevelError,
-			Message: msg + "; run kb sync --full to rebuild it"})
+			Message: msg + "; run knowledgebase sync --full to rebuild it"})
 		return ExitProblems
 	}
 	ch, err := cache.OpenReadOnly(path, defaultCacheWait)
 	switch {
 	case errors.Is(err, cache.ErrNoCache):
-		c.Diag.Notef("no cache at %s yet; kb sync or an online read makes it", path)
+		c.Diag.Notef("no cache at %s yet; knowledgebase sync or an online read makes it", path)
 		return ExitOK
 	case errors.Is(err, cache.ErrCorrupt):
 		return damaged(err.Error())
@@ -544,7 +544,7 @@ func runCacheVerify(c *Context) int {
 	return ExitOK
 }
 
-// defaultCacheWait is how long a cache command waits for another kb's lock.
+// defaultCacheWait is how long a cache command waits for another knowledgebase's lock.
 const defaultCacheWait = 5 * time.Second
 
 func cacheClearCommand() *Command {
@@ -558,7 +558,7 @@ func cacheClearCommand() *Command {
 		},
 		Notes: "Removes the cached types, key definitions, entries and history, the sync cursor and the server the " +
 			"cache is bound to, and prints the kb-cache record of the empty cache. Pending changes are never lost " +
-			"quietly: when the cache holds any, kb asks on a terminal and needs --yes elsewhere, and says how many it " +
+			"quietly: when the cache holds any, knowledgebase asks on a terminal and needs --yes elsewhere, and says how many it " +
 			"deleted. Clear a cache before using it with another server. Works offline.",
 		Run: runCacheClear,
 	}
@@ -629,7 +629,7 @@ func (c *Context) confirm(question string) (ok, asked bool) {
 	if !c.Env.StdinTTY || !c.Env.StderrTTY {
 		return false, false
 	}
-	fmt.Fprintf(c.Env.Stderr, "kb: %s [y/N] ", question)
+	fmt.Fprintf(c.Env.Stderr, "knowledgebase: %s [y/N] ", question)
 	answer, err := readAnswer(c.Env.Stdin)
 	if err != nil {
 		fmt.Fprintln(c.Env.Stderr)

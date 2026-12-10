@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>{{.Title}} · kb</title>
+<title>{{.Title}} · knowledgebase</title>
 <script src="/admin/static/theme.js"></script>
 <link rel="preload" href="/admin/static/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/admin/static/app.css">
@@ -19,7 +19,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="header">
   <div class="header-bar">
-    <a class="logo" href="/admin" title="kb on {{.ServerName}}">kb</a>
+    <a class="logo" href="/admin" title="knowledgebase on {{.ServerName}}">knowledgebase</a>
     <nav class="nav" aria-label="Main">
       <a class="nav-item" href="/admin"{{if eq .Active "dashboard"}} aria-current="page"{{end}}>Dashboard</a>
       <a class="nav-item" href="/admin/entries"{{if eq .Active "entries"}} aria-current="page"{{end}}>Entries</a>
@@ -63,7 +63,7 @@
 
 {{define "foot"}}
 </main>
-<footer class="footer"><span>kb {{.Version}}</span><span>{{.ServerName}}</span></footer>
+<footer class="footer"><span>knowledgebase {{.Version}}</span><span>{{.ServerName}}</span></footer>
 </body>
 </html>
 {{end}}

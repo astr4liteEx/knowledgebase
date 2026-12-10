@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/search"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/search"
 )
 
 // Two copies of one object meet when a sync or an online read writes what
@@ -61,11 +61,11 @@ type Counts struct {
 // ApplyBatch writes one sync batch, which was fetched with since, in one
 // transaction and moves the cursor to the batch's, so an interrupted sync
 // resumes from the last batch that committed. reset empties the synced
-// tables first, in the same transaction, for kb sync --full: until the first
+// tables first, in the same transaction, for knowledgebase sync --full: until the first
 // batch commits, the old cache stays as it was, and then the cursor is the
 // batch's. Pending changes are never touched.
 //
-// Several kb processes may sync one cache at once, such as two kb sync
+// Several knowledgebase processes may sync one cache at once, such as two knowledgebase sync
 // --watch. Rows are already kept by sequence; the cursor only moves forward,
 // and only when since is at or below the stored cursor, so it never claims
 // rows the cache missed: everything at or below it is always in the cache.
@@ -170,7 +170,7 @@ func (c *Cache) ApplyBatch(ctx context.Context, serverURL string, since int64, b
 }
 
 // checkRecord refuses a record of another kind or schema version: the
-// server is newer than this kb, which must not guess what it means.
+// server is newer than this knowledgebase, which must not guess what it means.
 func checkRecord(kind string, version int, want string) error {
 	if kind != want {
 		return fmt.Errorf("sync sent a %q record where a %s belongs", kind, want)
@@ -257,7 +257,7 @@ func (c *Cache) PutKeys(ctx context.Context, serverURL string, keys []*domain.Ke
 	})
 }
 
-// PutHistory keeps revisions an online kb entry history returned.
+// PutHistory keeps revisions an online knowledgebase entry history returned.
 // Revisions never change, so each is written as it came.
 func (c *Cache) PutHistory(ctx context.Context, serverURL string, revisions []domain.Revision) error {
 	if len(revisions) == 0 {

@@ -4,15 +4,15 @@ Set Height 720
 Source docs/demo/common.tape
 
 Hide
-Type "source /tmp/kb-demo/admin.env; cd /tmp/kb-demo/work; clear"
+Type "source /tmp/knowledgebase-demo/admin.env; cd /tmp/knowledgebase-demo/work; clear"
 Enter
 Show
 
-Type "kb render --type command --format navi"
+Type "knowledgebase render --type command --format navi"
 Sleep 300ms
 Enter
 Sleep 3s
-Type "kb render --type command --tag git --format arsenal"
+Type "knowledgebase render --type command --tag git --format arsenal"
 Sleep 300ms
 Enter
 Sleep 3s

@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/assist"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/assist"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func accountEditorSession(r *http.Request) *store.Session {

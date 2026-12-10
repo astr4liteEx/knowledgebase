@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/datalock"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/server"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/datalock"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // configWithBackups writes a configuration whose backups go to a temporary
@@ -38,7 +38,7 @@ func initWithEntries(t *testing.T, cfg, dir string, n int) {
 	if code, _, stderr := call("init", "--config", cfg, "--data", dir); code != 0 {
 		t.Fatalf("init = %d: %s", code, stderr)
 	}
-	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
+	st, err := store.Open(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func initWithEntries(t *testing.T, cfg, dir string, n int) {
 
 func readOnly(t *testing.T, dir string) *store.Store {
 	t.Helper()
-	st, err := store.OpenReadOnly(filepath.Join(dir, "kb.sqlite"))
+	st, err := store.OpenReadOnly(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,14 +132,14 @@ func startServe(t *testing.T, cfg, dir string) func() {
 }
 
 func TestRestoreDrill(t *testing.T) {
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", "")
 	cfg, backups := configWithBackups(t)
 	source := filepath.Join(t.TempDir(), "source")
 	initWithEntries(t, cfg, source, 25)
 
 	ctx := context.Background()
-	sourceStore, err := store.Open(filepath.Join(source, "kb.sqlite"))
+	sourceStore, err := store.Open(filepath.Join(source, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestRestoreDrill(t *testing.T) {
 	if code != 0 || !strings.Contains(stdout, "moved the previous database") {
 		t.Fatalf("second restore = %d %q %s", code, stdout, stderr)
 	}
-	matches, _ := filepath.Glob(filepath.Join(target, "kb.sqlite.before-restore-*"))
+	matches, _ := filepath.Glob(filepath.Join(target, "knowledgebase.sqlite.before-restore-*"))
 	if len(matches) == 0 {
 		t.Fatal("previous database was not kept")
 	}
@@ -268,7 +268,7 @@ func TestRestoreRefusesABadBackup(t *testing.T) {
 	if code != 1 || !strings.Contains(stderr, "not a good backup") {
 		t.Fatalf("restore of junk = %d: %s", code, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(target, "kb.sqlite")); err == nil {
+	if _, err := os.Stat(filepath.Join(target, "knowledgebase.sqlite")); err == nil {
 		t.Fatal("a refused restore wrote a database")
 	}
 	if code, _, _ := call("restore", "--config", cfg, "--from", bad); code != 2 {
@@ -316,7 +316,7 @@ func TestExportImportCommands(t *testing.T) {
 		t.Fatalf("second import = %d: %s", code, stderr)
 	}
 	var first domain.Problem
-	if err := json.Unmarshal([]byte(strings.SplitN(stdout, "\n", 2)[0]), &first); err != nil || first.Kind != domain.KindProblem || first.Command != "kb-server" || first.Path != "-" || first.Line == 0 {
+	if err := json.Unmarshal([]byte(strings.SplitN(stdout, "\n", 2)[0]), &first); err != nil || first.Kind != domain.KindProblem || first.Command != "knowledgebase-server" || first.Path != "-" || first.Line == 0 {
 		t.Fatalf("problem record = %+v %v", first, err)
 	}
 
@@ -334,12 +334,12 @@ func TestExportImportCommands(t *testing.T) {
 }
 
 func TestServeRefusesACorruptDatabase(t *testing.T) {
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", "")
 	cfg, _ := configWithBackups(t)
 	dir := filepath.Join(t.TempDir(), "data")
 	initWithEntries(t, cfg, dir, 40)
-	path := filepath.Join(dir, "kb.sqlite")
+	path := filepath.Join(dir, "knowledgebase.sqlite")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +362,7 @@ func TestServeRefusesACorruptDatabase(t *testing.T) {
 
 func TestPreMigrationBackupUsesTheDatabaseSetting(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func runIn(stdin *bytes.Reader, args ...string) (int, string, string) {
 
 func countsOf(t *testing.T, dir string) store.Counts {
 	t.Helper()
-	st, err := store.OpenReadOnly(filepath.Join(dir, "kb.sqlite"))
+	st, err := store.OpenReadOnly(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +436,7 @@ func TestSeedDemo(t *testing.T) {
 	if !strings.Contains(stderr, "added 11 demo entries") {
 		t.Fatalf("init --demo stderr = %q", stderr)
 	}
-	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
+	st, err := store.Open(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,7 +464,7 @@ func TestSeedDemo(t *testing.T) {
 	if code != 0 || !strings.Contains(stdout, "added 11 demo entries") {
 		t.Fatalf("seed --demo = %d: %q / %q", code, stdout, stderr)
 	}
-	st2, err := store.Open(filepath.Join(dir2, "kb.sqlite"))
+	st2, err := store.Open(filepath.Join(dir2, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

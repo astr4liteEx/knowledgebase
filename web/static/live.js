@@ -1,4 +1,4 @@
-// kb live updates. When something a page shows may have changed elsewhere,
+// knowledgebase live updates. When something a page shows may have changed elsewhere,
 // the server sends a live invalidation on the page's stream, and this script
 // reads that view again with an ordinary GET. An invalidation carries no
 // record, and the server's own checks, such as an edit's base revision, stay
@@ -156,7 +156,7 @@
   function currentRevision(entryID) {
     return fetch("/admin/entries/" + encodeURIComponent(entryID) + "/rev", {
       credentials: "same-origin", cache: "no-store", redirect: "manual",
-      headers: { "X-KB-Live": "1" }
+      headers: { "X-KNOWLEDGEBASE-Live": "1" }
     }).then(function (response) {
       if (response.status === 404) {
         return "";
@@ -178,7 +178,7 @@
       return Promise.resolve();
     }
     var url = element.getAttribute("data-live-src") || window.location.href;
-    var headers = { "X-KB-Live": "1" };
+    var headers = { "X-KNOWLEDGEBASE-Live": "1" };
     if (element.hasAttribute("data-live-fragment")) {
       headers["HX-Request"] = "true";
     }

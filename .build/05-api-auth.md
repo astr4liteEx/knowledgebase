@@ -6,7 +6,7 @@ Owner: agent
 
 ## Goal
 
-A running `kb-server` with the read API, token/session auth, health, lookup
+A running `knowledgebase-server` with the read API, token/session auth, health, lookup
 and sync, plus the server command line. No admin UI or change review yet.
 
 ## Work
@@ -39,10 +39,10 @@ and sync, plus the server command line. No admin UI or change review yet.
   - tokens list/create/revoke;
   - settings get/update (for step 08);
   - audit list.
-- [x] `cmd/kb-server` wiring:
+- [x] `cmd/knowledgebase-server` wiring:
   - `serve` (real), `init`, `version`, `healthcheck --url`;
   - `token create|list|revoke` for bootstrap and automation;
-  - first-run admin token from `KB_ADMIN_TOKEN`, `KB_ADMIN_TOKEN_FILE` or
+  - first-run admin token from `KNOWLEDGEBASE_ADMIN_TOKEN`, `KNOWLEDGEBASE_ADMIN_TOKEN_FILE` or
     `init`;
   - refuse to serve with no admin token.
 - [x] `docs/api/openapi.yaml` covering implemented routes and shapes.
@@ -57,7 +57,7 @@ and sync, plus the server command line. No admin UI or change review yet.
 
 ## Acceptance
 
-- [x] `kb-server init --data <tmp>` prints one token; `serve` starts and
+- [x] `knowledgebase-server init --data <tmp>` prints one token; `serve` starts and
       `/readyz` passes.
 - [x] A token can read entries/types/keys, lookup and sync; a client token
       cannot call admin endpoints.
@@ -90,10 +90,10 @@ and sync, plus the server command line. No admin UI or change review yet.
   `/admin/logout` is the first session-protected route; step 07 adds the pages.
 - Rate limits are 120 requests/minute per token and 10 login attempts/minute
   per IP, in memory, reset on restart.
-- `config.LoadConfig` reads defaults, YAML, then KB_* environment variables;
-  flags override in `cmd/kb-server`. Unknown keys are errors except `x-*`.
+- `config.LoadConfig` reads defaults, YAML, then KNOWLEDGEBASE_* environment variables;
+  flags override in `cmd/knowledgebase-server`. Unknown keys are errors except `x-*`.
 - `serve` refuses to start without an active admin token. It accepts
-  `KB_ADMIN_TOKEN` or `KB_ADMIN_TOKEN_FILE` on first start; `init` prints a
+  `KNOWLEDGEBASE_ADMIN_TOKEN` or `KNOWLEDGEBASE_ADMIN_TOKEN_FILE` on first start; `init` prints a
   generated token once. `token create|list|revoke` work directly on the store.
 - `GET /log` takes a sequence cursor; time-based `--since` remains a CLI
   concern in step 11.

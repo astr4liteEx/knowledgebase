@@ -1,6 +1,6 @@
 # 14 — Security
 
-The KB stores reusable report content and correlations, not engagement data.
+The KNOWLEDGEBASE stores reusable report content and correlations, not engagement data.
 A leak still matters: wording can reveal a client, and a forced change can
 publish a secret. This document states the threat model and the controls.
 
@@ -20,7 +20,7 @@ publish a secret. This document states the threat model and the controls.
 | Admin | Fully trusted to configure types, keys, checks, tokens and force. Actions are audited. |
 | Client token | Trusted to read and propose; not to configure or approve. |
 | GitHub account | No access until approved. Its current role and explicit force grant bound its sessions and personal tokens. |
-| GitHub OAuth app | Used only to establish GitHub identity. OAuth authorization does not approve a kb account. |
+| GitHub OAuth app | Used only to establish GitHub identity. OAuth authorization does not approve a knowledgebase account. |
 | Content from clients | Untrusted until reviewed; always validated, escaped and checked. |
 | Model provider and generated content | Outbound disclosure is explicit; model output is untrusted and does not publish. |
 | Lifecycle source | Off by default. Receives the models people ask for; its answers are untrusted data and a reference, not an authority. |
@@ -51,11 +51,11 @@ publish a secret. This document states the threat model and the controls.
 - `last_used_at` is updated at most once a minute to avoid write amplification.
 - Login attempts (UI and API 401s) are rate-limited per IP/token prefix and
   audited without revealing whether a token exists.
-- The first admin token comes from `kb-server init` or `KB_ADMIN_TOKEN`;
+- The first admin token comes from `knowledgebase-server init` or `KNOWLEDGEBASE_ADMIN_TOKEN`;
   `serve` refuses to run with no recovery admin. The last independent admin
   service token cannot be revoked.
 - A proxy cookie is a separate optional client credential for a gate such as
-  Pangolin, not kb authentication. Login checks it alongside the bearer token
+  Pangolin, not knowledgebase authentication. Login checks it alongside the bearer token
   before saving a file path and server URL binding. The cookie file is
   `0600`, its value never enters settings, argv, logs or the cache, and
   redirects are not followed. Explicit cookie file or environment overrides
@@ -132,14 +132,14 @@ template cannot be used to read the client's token or files.
   check.
 - Direct `exec` with an argument list, no shell; `Dir` is a per-run temp
   directory; `HOME`/`TMPDIR` are inside it.
-- Environment allow-list; no `KB_*` tokens or database paths. `env_from` names
+- Environment allow-list; no `KNOWLEDGEBASE_*` tokens or database paths. `env_from` names
   variables the admin deliberately passes from the server environment.
 - Timeout, process-group kill, stdout/stderr caps, problem cap.
 - The checker runs as the server user; this is containment, not a sandbox
   against malicious admins. Document that check configuration is equivalent
   to running code on the host.
-- The themis image bundles a pinned themis and verifies its release sha256;
-  the backend versions are pinned by themis itself.
+- The prosecheck image bundles a pinned prosecheck and verifies its release sha256;
+  the backend versions are pinned by prosecheck itself.
 
 ## Force and secrets
 
@@ -171,7 +171,7 @@ Mitigations:
   independent: their custodians and admins who can create credentials or
   change settings are trusted, and can undermine the policy. Imports are a
   separate audited exception.
-- Check problems may include masked previews from themis; custom checkers are
+- Check problems may include masked previews from prosecheck; custom checkers are
   responsible for not printing secrets, and their logs are admin-only.
 - SQLite files, backups and exports are not encrypted; protect the volume and
   copy off-host with encryption if the medium is untrusted.
@@ -184,7 +184,7 @@ Mitigations:
   checked as untrusted data. Assisted changes require explicit account-session
   decisions and cannot be forced or applied when ready. Manual paste and
   outside assistance cannot be reliably detected.
-- `kb mcp` gives the SDK no logger. Its own stderr lines name the server and
+- `knowledgebase mcp` gives the SDK no logger. Its own stderr lines name the server and
   the token's name and scopes, never the token, a tool's arguments or
   results; its tool errors carry the server's error envelope, which never
   holds the request.
@@ -209,7 +209,7 @@ Mitigations:
   every 250 ms and a 10-second write deadline that drops a reader that
   stopped reading. Opening an API stream counts against the token's
   request rate limit; a stream ends when the server shuts down.
-- `kb mcp` bounds a client message to 4 MiB, a tool result to 256 KiB, its
+- `knowledgebase mcp` bounds a client message to 4 MiB, a tool result to 256 KiB, its
   calls to four at once and two minutes each, and the entries, values and
   linked reads one call may ask for; its requests count against the token's
   rate limit like any other client's.
@@ -226,8 +226,8 @@ Mitigations:
   `scripts/check.sh`. `docs/dependencies.md` lists every module linked into
   the binaries with its licence, and `scripts/check.sh` fails when it
   differs from what is linked. The MCP Go SDK, the largest, is linked into
-  `kb` only.
-- themis and its backends are pinned by version and sha256 in `versions`; the
+  `knowledgebase` only.
+- prosecheck and its backends are pinned by version and sha256 in `versions`; the
   image build verifies them.
 - htmx is vendored with its version and licence; no CDN.
 - Release archives carry `SHA256SUMS`; container images are tagged by version
@@ -240,7 +240,7 @@ Mitigations:
 - The repository never contains real scans, reports, captures or client
   quotes. Fixtures use `192.0.2.0/24`, `198.51.100.0/24`, `2001:db8::/32` and
   `example.test`.
-- Entries are assumed shareable within the team; the KB is not a secret store.
+- Entries are assumed shareable within the team; the KNOWLEDGEBASE is not a secret store.
   Do not put credentials, private keys or client data in it.
 - The client cache and backups inherit the host's protection; document the
   risk and the `0600` mode.
@@ -278,10 +278,10 @@ Mitigations:
 | Stripping AI provenance | Assistance is immutable; a session-bound draft receipt reserves the entry ID, so an API or edited form cannot submit it unmarked; token decisions, force and apply-when-ready refused. Manual paste cannot be detected. |
 | Provider credential leak | Environment only; never in YAML, settings, logs, errors or audit; redirects refused. |
 | Instructions in entries read through MCP | Read-only by default; results are structured data, and the server's instructions tell the client's model to treat them as information; no tool approves, forces, administers or executes; proposals need an account-session review. |
-| Overprivileged token given to `kb mcp` | Tools use only read and propose; a token with review, force or admin is warned about at start; the guide recommends a dedicated read (and propose) token, whose authority outside MCP is unchanged. |
+| Overprivileged token given to `knowledgebase mcp` | Tools use only read and propose; a token with review, force or admin is warned about at start; the guide recommends a dedicated read (and propose) token, whose authority outside MCP is unchanged. |
 | MCP proposal decided without a person | Proposal mode needs `agent-assistance-v1` and `propose` to start, rechecks the capability per submission, and withdraws an unmarked change; token decisions, force and apply-when-ready are refused for marked changes. |
-| Stale or revoked access through `kb mcp` | No cache: each call is an API request the server authorizes; updates and removals carry the revision the client read. |
-| Client data sent to the lifecycle source | Off by default; only the query, the vendor and an operator-chosen User-Agent are sent; addresses, URLs and host names are refused, and `kb` refuses JSON records. Serial numbers and bare machine names cannot be recognised; the guide says so. |
-| Structured lifecycle queries | Only allowlisted identifiers reach kb-server; correlation IDs remain in kb. Software fetches the whole endoflife.date dataset, never individual inventory queries. Both sources are independently off by default. |
+| Stale or revoked access through `knowledgebase mcp` | No cache: each call is an API request the server authorizes; updates and removals carry the revision the client read. |
+| Client data sent to the lifecycle source | Off by default; only the query, the vendor and an operator-chosen User-Agent are sent; addresses, URLs and host names are refused, and `knowledgebase` refuses JSON records. Serial numbers and bare machine names cannot be recognised; the guide says so. |
+| Structured lifecycle queries | Only allowlisted identifiers reach knowledgebase-server; correlation IDs remain in knowledgebase. Software fetches the whole endoflife.date dataset, never individual inventory queries. Both sources are independently off by default. |
 | Wrong or hostile lifecycle data | Read into typed, bounded, printable members; dates parsed; redirects refused; similar products marked; the status follows the dates; each record links to its source. |
 | Knowledge-base content sent to the MCP client's model | Documented in the MCP guide; the operator chooses the client; results are bounded; read-only mode cannot write. |

@@ -1,6 +1,6 @@
 // This module pins the audit tools scripts/check.sh builds. It is separate
-// from the kb module so the toolchain's dependencies do not become kb's.
-module github.com/astr4liteEx/kb/tools
+// from the knowledgebase module so the toolchain's dependencies do not become knowledgebase's.
+module github.com/astr4liteEx/knowledgebase/tools
 
 go 1.27.0
 

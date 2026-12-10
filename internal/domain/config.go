@@ -2,7 +2,7 @@ package domain
 
 import "encoding/json"
 
-// ConfigValue is one kb client setting, as kb config get prints it: the
+// ConfigValue is one knowledgebase client setting, as knowledgebase config get prints it: the
 // key, the effective value and the layer that set it (default, file, env or
 // flag), with the file or variable for the last three. Tokens are never
 // settings, so a record never carries one.

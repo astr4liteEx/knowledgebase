@@ -5,10 +5,10 @@
 ```text
                   tailnet / TLS
  clients ───────────────────────────────┐
-   kb CLI                               │
+   knowledgebase CLI                               │
    scripts                              ▼
                               ┌────────────────────┐
-                              │     kb-server      │
+                              │     knowledgebase-server      │
                               │                    │
                               │  HTTP API  /api/v1 │
                               │  Admin UI  /admin  │
@@ -27,12 +27,12 @@
                                         │
                               ┌─────────▼──────────┐
                               │ external checkers  │
-                              │ themis, commands,  │
+                              │ prosecheck, commands,  │
                               │ HTTP endpoints     │
                               └────────────────────┘
 ```
 
-### `kb` (client)
+### `knowledgebase` (client)
 
 A single static Go binary. It has:
 
@@ -41,13 +41,13 @@ A single static Go binary. It has:
 - an API client with token auth and timeouts;
 - a local SQLite cache and pending overlay;
 - domain validation, renderers and emits shared with the server;
-- a JSON Lines reader/writer, rpt `problem` output, terminal tables and
+- a JSON Lines reader/writer, report `problem` output, terminal tables and
   extension dispatch.
 
 It never opens the server's database and never reads another tool's files
 except through that tool's records.
 
-### `kb-server` (server)
+### `knowledgebase-server` (server)
 
 A single static Go binary serving:
 
@@ -67,7 +67,7 @@ readers while one writer commits.
 ### External checkers
 
 Any executable that follows the check protocol in
-[08 — Checks](08-checks.md). The default image includes a pinned `themis`
+[08 — Checks](08-checks.md). The default image includes a pinned `prosecheck`
 and its backends. Checks are configured by an admin; a change's author cannot
 choose or alter them.
 
@@ -77,12 +77,12 @@ choose or alter them.
 | --- | --- |
 | Client ↔ server | HTTPS JSON over `/api/v1`; bearer tokens and optional proxy cookies; no other access to the database. |
 | Admin ↔ server | HTML over `/admin`; session cookie and CSRF token; same service layer as the API. |
-| Server ↔ checker | A staged temporary directory and argv; rpt `problem` records on stdout; exit codes 0/1/3. |
+| Server ↔ checker | A staged temporary directory and argv; report `problem` records on stdout; exit codes 0/1/3. |
 | Server ↔ lifecycle source | Off unless enabled. HTTPS GETs to eol.network carrying a product ID or model; bounded, rate-limited and cached; its answers are untrusted data. |
 | Server ↔ software lifecycle source | Independently off by default. Bounded HTTPS GET of the complete endoflife.date dataset; no inventory query or correlation ID goes to the source. |
 | Server ↔ SQLite | One writer; embedded migrations; no second process. `serve` holds the data directory lock; offline writers (`init`, `seed`, `restore`, `import`, `token create` and `token revoke`) take it and refuse beside a server; read-only commands open the database read-only. |
-| KB ↔ other tools | JSON Lines records; rpt `problem`; exit codes; `--describe`; rendered Markdown/text where a renderer is the point. |
-| KB ↔ backup | SQLite `VACUUM INTO` snapshots and JSONL export; no live restore. |
+| KNOWLEDGEBASE ↔ other tools | JSON Lines records; report `problem`; exit codes; `--describe`; rendered Markdown/text where a renderer is the point. |
+| KNOWLEDGEBASE ↔ backup | SQLite `VACUUM INTO` snapshots and JSONL export; no live restore. |
 
 ## The two record worlds
 
@@ -93,10 +93,10 @@ There are two related but distinct shapes:
    protocol.
 2. **Records** — JSON Lines the CLI emits on stdout: `kb-entry`, `kb-type`,
    `kb-key`, `kb-change`, `kb-revision`, `kb-log`, `kb-status`, `kb-sync`,
-   `kb-server-info`, `kb-config` (one client setting, from `kb config`),
-   `kb-cache` (the client cache, from `kb cache verify` and `clear`),
-   `kb-lifecycle` and `kb-lifecycle-answer` (from `kb lifecycle get`), plus
-   rpt's `problem`, `command` and `version` and, through emits, kinds owned
+   `kb-server-info`, `kb-config` (one client setting, from `knowledgebase config`),
+   `kb-cache` (the client cache, from `knowledgebase cache verify` and `clear`),
+   `kb-lifecycle` and `kb-lifecycle-answer` (from `knowledgebase lifecycle get`), plus
+   report's `problem`, `command` and `version` and, through emits, kinds owned
    by other tools such as `finding`.
 
 The client translates API responses into records. An emit template can
@@ -129,27 +129,27 @@ schema-published.
 
 ### Read
 
-1. `kb` validates flags and reads its config.
+1. `knowledgebase` validates flags and reads its config.
 2. It calls the API (or `--offline` reads SQLite).
 3. The server authorises the token for `read`, queries the store, returns
    entries/types/keys.
 4. The client writes through to the cache, then prints records or tables.
-5. `kb render` or `kb match` uses the synced type definition and templates
+5. `knowledgebase render` or `knowledgebase match` uses the synced type definition and templates
    locally.
 
 ### Lifecycle lookup
 
-1. `kb lifecycle get` sends one model to the server; it keeps no copy.
+1. `knowledgebase lifecycle get` sends one model to the server; it keeps no copy.
 2. The server refuses text that is an address or a host name, then looks in
    its lifecycle cache. An answer less than seven days old ends here.
 3. Otherwise it waits its turn, looks again, and asks eol.network if the last
    minute's requests and any pause the source asked for allow it.
-4. It reduces the answer to the members kb uses, marks each product exact or
+4. It reduces the answer to the members knowledgebase uses, marks each product exact or
    similar, stores the answer and returns it.
 5. If the source cannot be asked, it returns an older answer marked stale, or
    429 or 503 with `Retry-After`.
 
-Structured lifecycle queries retain their opaque IDs in kb. For software, the
+Structured lifecycle queries retain their opaque IDs in knowledgebase. For software, the
 server validates and caches one complete endoflife.date dataset, matches
 identifiers and releases locally, and returns evidence or ambiguity; it never
 sends individual software queries to the provider (ADR 0024).
@@ -162,7 +162,7 @@ sends individual software queries to the provider (ADR 0024).
 3. The server checks structure and base revisions, stores the change as
    `pending`, and queues policy checks.
 4. The client stores the change and shows a pending overlay; it can poll with
-   `kb change get` or wait.
+   `knowledgebase change get` or wait.
 5. Checks finish; the change becomes `ready` or `blocked`.
 6. An admin approves or rejects it. Applying writes entry revisions and
    audit rows in one transaction.
@@ -178,7 +178,7 @@ sends individual software queries to the provider (ADR 0024).
 4. Each stream rechecks its credential, takes its coalesced invalidations and
    writes them as events.
 5. The page reads the views the invalidation names again, with ordinary
-   authorised GETs; `kb sync --watch` runs its normal sync instead.
+   authorised GETs; `knowledgebase sync --watch` runs its normal sync instead.
 
 ### Admin edit
 
@@ -200,7 +200,7 @@ database stays open.
   tokens.
 - Expected v1 size: 1,000–20,000 entries, each a few KiB; changes and history
   kept indefinitely; text only.
-- Expected read latency: milliseconds on a tailnet; `kb match` adds one batch
+- Expected read latency: milliseconds on a tailnet; `knowledgebase match` adds one batch
   lookup, not one request per key.
 - Backup size: the database, likely tens to hundreds of MiB.
 - CPU: negligible except checks; memory: check backends dominate.
@@ -219,8 +219,8 @@ database stays open.
 | Check worker crashes/restarts | Queued changes are re-queued; interrupted runs are marked and re-run. |
 | Backup fails | Snapshot temp is removed; the failure is logged and shown in the UI; the server keeps serving. |
 | DB corrupt | Server refuses to start after an integrity check; restore the last good backup (documented). |
-| Client cache corrupt | `kb cache verify`/`kb sync --full` rebuilds; pending changes are reported before deletion. |
-| Lifecycle source down or limiting | Cached answers are served, marked stale past seven days; other queries get 503 or 429 with `Retry-After`. Nothing else in kb depends on it. |
+| Client cache corrupt | `knowledgebase cache verify`/`knowledgebase sync --full` rebuilds; pending changes are reported before deletion. |
+| Lifecycle source down or limiting | Cached answers are served, marked stale past seven days; other queries get 503 or 429 with `Retry-After`. Nothing else in knowledgebase depends on it. |
 | Token revoked | API 401; UI session invalidated on its next request. |
 | Force with policy problems | Change applies; problems are attached afterwards, flagged; admin can revert. |
 

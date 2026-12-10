@@ -20,7 +20,7 @@ a normal change. Keep generation and entry publication separate. An optional loc
 secrets scan warns when available but is not described as a guarantee or a
 prerequisite. Do not log prompt/response content or credentials.
 
-Record minimal provenance for generation through kb. AI-assisted proposals
+Record minimal provenance for generation through knowledgebase. AI-assisted proposals
 need an explicit reviewer decision through an approved account's web
 session; the initial design disallows service-token approval, force and
 apply-when-ready for those proposals. A client declaration of agent
@@ -31,7 +31,7 @@ cannot reliably be detected, so provenance is not a universal guarantee
 about content or proof that a reviewer is human.
 
 Provide a local stdio MCP server, read-only by default, with explicit opt-in
-for proposals only. It uses the configured kb credentials and existing
+for proposals only. It uses the configured knowledgebase credentials and existing
 service/API permissions, not direct SQLite access. It exposes no approval,
 force, administration or arbitrary execution tool. Hosted MCP is later,
 opt-in, and requires a separate network/authentication threat review.
@@ -61,11 +61,11 @@ See [design 19](../../.design/19-collaboration-and-assistance.md) and
 
 ### Step 18 implementation choices
 
-- `kb mcp` uses the official MCP Go SDK, pinned at v1.9.0 and reviewed when
+- `knowledgebase mcp` uses the official MCP Go SDK, pinned at v1.9.0 and reviewed when
   adopted: pure Go, Apache-2.0 and MIT, recorded with its dependencies in
   [dependencies](../dependencies.md). It serves stdio only; its stdout
   carries only MCP messages while it serves.
-- It is a `kb` command, not a separate program: it builds its API client from
+- It is a `knowledgebase` command, not a separate program: it builds its API client from
   the ordinary settings and token, and never reads or writes the client
   cache, so each tool call is authorized by the server and a revoked token or
   reduced role stops it at once.

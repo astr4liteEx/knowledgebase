@@ -48,7 +48,7 @@ relations:
 emit:
   - name: finding
     kind: finding
-    description: An rpt finding record.
+    description: An report finding record.
     template: |
       {
         "kind": "finding",
@@ -90,7 +90,7 @@ emit:
       }
   - name: table
     kind: finding
-    description: An rpt finding with one inventory summary row per input, in its own table section.
+    description: An report finding with one inventory summary row per input, in its own table section.
     template: |
       {{- $table := "| Software | Version | CVEs | Unsupported | EoL Date | Affected assets |\n| --- | --- | --- | --- | --- | --- |" -}}
       {{- $targetJSON := "" -}}

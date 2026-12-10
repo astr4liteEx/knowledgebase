@@ -10,11 +10,11 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
-	kbrender "github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
 )
 
 // The read tools' bounds, besides mcpMaxResult.
@@ -185,7 +185,7 @@ type mcpSearchOut struct {
 }
 
 // searchEntries asks /entries once per type named, since the API filters
-// one type, as kb entry get does.
+// one type, as knowledgebase entry get does.
 func (t *mcpTools) searchEntries(ctx context.Context, in mcpSearchIn) (mcpSearchOut, error) {
 	limit := in.Limit
 	if limit <= 0 || limit > mcpMaxLimit {
@@ -482,7 +482,7 @@ type mcpRenderOut struct {
 	Documents []mcpRenderedDoc `json:"documents"`
 }
 
-// renderEntries renders as kb render --json does: a document per entry for
+// renderEntries renders as knowledgebase render --json does: a document per entry for
 // an entry-scope format, one for a selection-scope format. It is all or
 // nothing.
 func (t *mcpTools) renderEntries(ctx context.Context, in mcpRenderIn) (mcpRenderOut, error) {
@@ -555,7 +555,7 @@ func (t *mcpTools) renderEntries(ctx context.Context, in mcpRenderIn) (mcpRender
 
 // renderWorld is what the templates resolve links in: the entries, their
 // types and, when a template reads links, the entries they link to, at most
-// mcpMaxLinkReads of them. A target that is gone stays out, as kb render
+// mcpMaxLinkReads of them. A target that is gone stays out, as knowledgebase render
 // leaves it.
 func (t *mcpTools) renderWorld(ctx context.Context, entries []*domain.Entry, types map[string]*domain.Type, format string) (*domain.MapWorld, error) {
 	w := domain.NewMapWorld()

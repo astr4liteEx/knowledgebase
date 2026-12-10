@@ -1,1 +1,1 @@
-kb: log reads the server's changelog, and has no --offline mode in v1
+knowledgebase: log reads the server's changelog, and has no --offline mode in v1

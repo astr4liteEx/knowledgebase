@@ -138,7 +138,7 @@ func (r *FileReport) OK() bool { return r != nil && len(r.Problems) == 0 }
 // CheckFile opens a database file that nothing writes, such as a backup or a
 // restore source, with SQLite's immutable flag: read-only, no locks and no
 // journal or WAL files beside it. It runs PRAGMA integrity_check and reads
-// the schema version and counts. A file that is not a kb database is an
+// the schema version and counts. A file that is not a knowledgebase database is an
 // error.
 func CheckFile(ctx context.Context, path string) (*FileReport, error) {
 	if ctx == nil {
@@ -177,7 +177,7 @@ func CheckFile(ctx context.Context, path string) (*FileReport, error) {
 		return nil, err
 	}
 	if meta == 0 || report.Schema == 0 {
-		return nil, fmt.Errorf("store: %s is a SQLite database but not a kb database", path)
+		return nil, fmt.Errorf("store: %s is a SQLite database but not a knowledgebase database", path)
 	}
 	counts, err := countsOn(ctx, db)
 	if err != nil {

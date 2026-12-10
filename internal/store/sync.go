@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // SyncType is one changed type and its sync sequence.

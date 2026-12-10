@@ -43,7 +43,7 @@ As built:
 - The browser keeps one stream per browser, shared between tabs, and reads a
   view again only when it changed and nobody is using it; otherwise it
   offers a refresh. Polls skip their requests while a stream is open.
-  `kb sync --watch` syncs by its cursor after every reconnect and
+  `knowledgebase sync --watch` syncs by its cursor after every reconnect and
   invalidation.
 
 This is not a durable event log, exactly-once delivery, a second database

@@ -1,1 +1,1 @@
-kb: @server: type "command" has no renderer "nope"
+knowledgebase: @server: type "command" has no renderer "nope"

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
 )
 
 func TestRateLimiter(t *testing.T) {

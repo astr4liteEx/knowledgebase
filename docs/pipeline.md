@@ -1,20 +1,20 @@
 # Scanner pipeline and rendering
 
-![Nessus results to rpt findings](demo/pipeline.gif)
+![Nessus results to report findings](demo/pipeline.gif)
 
-`kb` sits between scanner output and the tools that write reports. The
+`knowledgebase` sits between scanner output and the tools that write reports. The
 pipeline is deliberately small:
 
 ```text
-scanner results ──> kb match ──> rpt finding add ──> report
+scanner results ──> knowledgebase match ──> report finding add ──> report
                        │
-                       └── kb render ──> navi / Arsenal / other documents
+                       └── knowledgebase render ──> navi / Arsenal / other documents
 ```
 
-The scanner's job is to produce records. `kb` maps their keys to reusable
+The scanner's job is to produce records. `knowledgebase` maps their keys to reusable
 entries and projects each entry into the target tool's kind. It never parses a
-Nessus file itself; [nessie](https://github.com/astr4liteEx/nessie) and
-`rpt-parse-scan` do that.
+Nessus file itself; [scanparse](https://github.com/astr4liteEx/scanparse) and
+`report-parse-scan` do that.
 
 ## Keys
 
@@ -46,12 +46,12 @@ very large number of matches to the same entry can exceed the client's
 256 MiB response limit. If this happens, match smaller input batches; each
 batch emits its own finding.
 
-`kb match` reads the key's `input` member from each record, normalises it
+`knowledgebase match` reads the key's `input` member from each record, normalises it
 (`trim`, `upper`, or the key's own rule), checks the pattern, and looks up
 every published entry carrying that value. A value with no entry is quiet by
 default and summarised once on stderr.
 
-A shared `observation` record carries its key implicitly. `kb match` chooses
+A shared `observation` record carries its key implicitly. `knowledgebase match` chooses
 the key from `scanner` and reads `check_id`, so `--key` is left out:
 
 | `scanner` | Key |
@@ -71,7 +71,7 @@ non-blank data line decides (`{` means records). Upstream `problem` records
 do not determine the mode. `--input records|values` overrides the detection,
 and `--input-field <path>` replaces the key's `input` path.
 
-A Nessus result from nessie looks like:
+A Nessus result from scanparse looks like:
 
 ```json
 {"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test","ip":"192.0.2.10"},"port":443,"protocol":"tcp"}
@@ -100,11 +100,11 @@ always a string. `--input-field` overrides it for a hand-written stream.
 ## Matching
 
 ```sh
-kb match --key nessus.plugin_id --type report-finding \
+knowledgebase match --key nessus.plugin_id --type report-finding \
   --emit finding docs/demo/nessus-results.jsonl
 
 # Observations choose their own key; no --key is needed.
-kb match --type report-finding --emit finding observations.jsonl
+knowledgebase match --type report-finding --emit finding observations.jsonl
 ```
 
 The command groups the input by normalised value, then emits each matching
@@ -133,7 +133,7 @@ Useful flags:
 | `--require-all` | A missing value becomes an error and exit 1 |
 | `--quiet` | No missing-value summary or warnings; errors remain |
 | `--published-only` | Leave your own pending entries out |
-| `--offline` | Match against the cache, after `kb sync` |
+| `--offline` | Match against the cache, after `knowledgebase sync` |
 
 Pending entries are included by default and marked with one warning, so a
 proposal can be tested before approval. A bare-value input still matches, but
@@ -141,33 +141,33 @@ the emit gets no host or port; pipe full records when the target matters.
 
 Upstream `problem` records pass through unchanged after the findings, including
 in values mode and under `--dedupe`, `--quiet` or `--strict`. They are not
-matched. `kb match` exits by its own result, so an upstream error alone does not
+matched. `knowledgebase match` exits by its own result, so an upstream error alone does not
 make it exit 1; a downstream writer can still see the error and refuse to
 change the report. Exit 0 also permits values with no entry. Test the records
 with `jq`; use `--require-all` only when every value must be known.
 
-## rpt
+## report
 
-`rpt finding add` reads finding records on stdin and writes one file per
-finding, inside a report folder created by `rpt new`:
+`report finding add` reads finding records on stdin and writes one file per
+finding, inside a report folder created by `report new`:
 
 ```sh
-kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
+knowledgebase match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
   results.jsonl > findings.jsonl &&
-  rpt scope match < findings.jsonl > findings-scoped.jsonl &&
-  rpt finding add < findings-scoped.jsonl
+  report scope match < findings.jsonl > findings-scoped.jsonl &&
+  report finding add < findings-scoped.jsonl
 ```
 
 Staging each step prevents a failed match from importing a partial stream.
 The seeded emit's nested `x-kb` provenance is passed through unchanged. Use
-an rpt version that accepts nested extra members; rpt v0.2.0 does not. Protect
+an report version that accepts nested extra members; report v0.2.0 does not. Protect
 these files as report content. If using a shell pipeline instead, set
 `set -o pipefail` to make failures visible; it does not undo a partial import.
-`rpt scope match` maps hosts to the report's scope; unresolved targets can
+`report scope match` maps hosts to the report's scope; unresolved targets can
 cause the final import to be refused.
 
 The seeded `report-finding` emit maps `description`, `remediation` and `poc`
-into rpt's sections and builds targets from each input's host and port. It
+into report's sections and builds targets from each input's host and port. It
 omits port zero and protocols other than `tcp` and `udp`. Seeding only adds
 missing types: an existing server keeps its saved `report-finding` definition.
 An admin must update its finding and table emits and its `finding` key in
@@ -178,8 +178,8 @@ and clients using the cache must sync afterwards.
 A type can define other emits, for example `page` for report-level prose:
 
 ```sh
-kb entry get --type report-page --emit page > pages.jsonl &&
-  rpt page add < pages.jsonl
+knowledgebase entry get --type report-page --emit page > pages.jsonl &&
+  report page add < pages.jsonl
 ```
 
 ### Report table
@@ -196,13 +196,13 @@ one per report finding:
 | `hardware` | Other outdated or unsupported hardware |
 
 The `table` emit writes each summary record as one table row and collects its
-affected assets into rpt targets:
+affected assets into report targets:
 
 ```sh
 inventory summary |
-  kb match --type report-finding --emit table --require-all |
-  rpt scope match |
-  rpt finding add
+  knowledgebase match --type report-finding --emit table --require-all |
+  report scope match |
+  report finding add
 ```
 
 An `inventory-summary` record chooses the `finding` key itself, so `--key`
@@ -210,17 +210,17 @@ is optional and must name `finding` if given. It is an error to force another
 key on one.
 
 The table is the user's six columns: Software, Version, CVEs, Unsupported,
-EoL Date and Affected assets. It sits in its own rpt section, **Outdated and
+EoL Date and Affected assets. It sits in its own report section, **Outdated and
 unsupported**; the entry's description and remediation hold the standing
 text. A rerun can replace only that section, leaving hand-written text in
 other sections alone:
 
 ```sh
 inventory summary |
-  kb match --type report-finding --emit table --require-all |
+  knowledgebase match --type report-finding --emit table --require-all |
   jq -r 'select(.title == "Outdated or unsupported software") |
     .sections["Outdated and unsupported"]' > table.md
-rpt finding set F-001 "sections.Outdated and unsupported" < table.md
+report finding set F-001 "sections.Outdated and unsupported" < table.md
 ```
 
 The emit reads the summary row's `product` (or `software` or `name`),
@@ -229,27 +229,27 @@ The emit reads the summary row's `product` (or `software` or `name`),
 host string or an object with `hostname`, `host`, `fqdn`, `name`, `ip`,
 `address`, `ips`, `asset_id` or `id`, plus optional `port` and `protocol`.
 An unknown `finding` value is a key problem. `--require-all` makes a missing
-entry an error. `kb match` passes upstream `problem` records through
-unchanged, and `rpt finding add` refuses the whole batch when one is present.
+entry an error. `knowledgebase match` passes upstream `problem` records through
+unchanged, and `report finding add` refuses the whole batch when one is present.
 A summary row whose `targets` is not a list fails its emit as a whole; no
 partial finding is written.
 
 CVEs match the product and version. Verifying a version does not verify its
 CVEs, and the seeded standing text says so. `--offline` matches the cache
-after `kb sync`; the summary itself needs no network.
+after `knowledgebase sync`; the summary itself needs no network.
 
-`kb-server init --demo` adds one invented entry per category to try the flow.
+`knowledgebase-server init --demo` adds one invented entry per category to try the flow.
 Replace their titles and standing text with the project's wording before the
 report is used for real work.
 
 ## Rendering
 
-`kb render` turns selected entries into a document with a type's renderer:
+`knowledgebase render` turns selected entries into a document with a type's renderer:
 
 ```sh
-kb render --type command --format navi > commands.cheat
-kb render --type command --tag git --format arsenal --out git.yml
-kb render --type report-finding --format markdown
+knowledgebase render --type command --format navi > commands.cheat
+knowledgebase render --type command --tag git --format arsenal --out git.yml
+knowledgebase render --type report-finding --format markdown
 ```
 
 Selection follows the command's arguments, then `--type`, `--tag`,
@@ -280,22 +280,22 @@ and an Arsenal selection:
 ```sh
 set -euo pipefail
 
-kb server login --url http://127.0.0.1:8080 --token-file ~/.config/kb/admin.token
-kb sync
+knowledgebase server login --url http://127.0.0.1:8080 --token-file ~/.config/knowledgebase/admin.token
+knowledgebase sync
 
 # Scanner results to findings, in a report folder.
-kb match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
+knowledgebase match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
   docs/demo/nessus-results.jsonl > findings.jsonl
-rpt scope match < findings.jsonl > findings-scoped.jsonl
-rpt finding add < findings-scoped.jsonl
+report scope match < findings.jsonl > findings-scoped.jsonl
+report finding add < findings-scoped.jsonl
 
 # Reusable cheat sheets.
-kb render --type command --format navi > commands.cheat
-kb render --type command --format arsenal --out commands.yml
+knowledgebase render --type command --format navi > commands.cheat
+knowledgebase render --type command --format arsenal --out commands.yml
 
 # Report prose.
-kb entry get --type report-page --emit page > pages.jsonl
-rpt page add < pages.jsonl
+knowledgebase entry get --type report-page --emit page > pages.jsonl
+report page add < pages.jsonl
 ```
 
 The demo tapes in [`docs/demo/`](demo/) record the same steps against a local
@@ -306,9 +306,9 @@ server with invented data.
 - Fixtures use documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`,
   `2001:db8::/32`) and `example.test` names. Never commit a real scan or a
   client report.
-- `kb` treats scanner records as untrusted data. `match` accepts any total
+- `knowledgebase` treats scanner records as untrusted data. `match` accepts any total
   input size, caps each line at 16 MiB and each run at 100,000 distinct
   values, validates key values against the registry, and never executes a
   scanner. An oversized line is reported and skipped; later lines are read.
 - A record's unknown members are preserved, so an upstream scanner field is
-  not lost between `kb` and the next tool.
+  not lost between `knowledgebase` and the next tool.

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // testToken is built at run time so no token-shaped literal is committed.
@@ -38,7 +38,7 @@ func TestRequestsCarryAuthAndAgent(t *testing.T) {
 	if err != nil || me.Name != "laptop" {
 		t.Fatalf("me = %+v %v", me, err)
 	}
-	if got.Get("Authorization") != "Bearer "+testToken || !strings.HasPrefix(got.Get("User-Agent"), "kb/") || got.Get("Accept") != "application/json" {
+	if got.Get("Authorization") != "Bearer "+testToken || !strings.HasPrefix(got.Get("User-Agent"), "knowledgebase/") || got.Get("Accept") != "application/json" {
 		t.Fatalf("headers = %v", got)
 	}
 	if path != "/api/v1/me?" {
@@ -188,7 +188,7 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 }
 
 func TestInfoRefusesUnknownVersions(t *testing.T) {
-	body := `{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":4}`
+	body := `{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":4}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" {
 			t.Error("info sent a token it does not need")
@@ -202,8 +202,8 @@ func TestInfoRefusesUnknownVersions(t *testing.T) {
 		t.Fatalf("info = %+v %v", info, err)
 	}
 	for _, bad := range []string{
-		`{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"9","api":2}`,
-		`{"kind":"kb-server-info","schema_version":2,"name":"kb","version":"9","api":1}`,
+		`{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"9","api":2}`,
+		`{"kind":"kb-server-info","schema_version":2,"name":"knowledgebase","version":"9","api":1}`,
 		`{"kind":"something-else","api":1}`,
 	} {
 		body = bad
@@ -242,7 +242,7 @@ func TestCAFile(t *testing.T) {
 	if _, err := New(Options{URL: srv.URL, CAFile: filepath.Join(t.TempDir(), "missing.pem")}); err == nil {
 		t.Fatal("missing CA file accepted")
 	}
-	if _, err := New(Options{URL: "kb.example.test"}); err == nil {
+	if _, err := New(Options{URL: "knowledgebase.example.test"}); err == nil {
 		t.Fatal("URL without a scheme accepted")
 	}
 }

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // changeFlags are the decision commands' flags.
@@ -253,7 +253,7 @@ func (c *Context) fetchChange(cl *client.Client, store *pendingStore, id string)
 }
 
 // waitChange polls one change until its checks finish and prints the last
-// answer. It is shared by the write commands and kb change get.
+// answer. It is shared by the write commands and knowledgebase change get.
 func waitChange(c *Context, cl *client.Client, store *pendingStore, id string, print func(*domain.Change)) int {
 	deadline := time.Now().Add(changeWaitTimeout)
 	for {
@@ -275,7 +275,7 @@ func waitChange(c *Context, cl *client.Client, store *pendingStore, id string, p
 		switch change.Status {
 		case domain.ChangePending, domain.ChangeChecking, domain.ChangeApproved:
 			if time.Now().After(deadline) {
-				c.Diag.Errorf("change %s is still %s after %s; run kb change get %s to follow it",
+				c.Diag.Errorf("change %s is still %s after %s; run knowledgebase change get %s to follow it",
 					id, change.Status, changeWaitTimeout, id)
 				return ExitFailed
 			}

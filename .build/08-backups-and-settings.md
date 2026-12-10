@@ -20,21 +20,21 @@ for them.
   - optional `backup.after` command with the path, timeout 10 min, output
     logged; failure does not delete the backup;
   - download handler with `Content-Disposition`, admin only.
-- [x] `kb-server backup now|list|verify`, `kb-server restore --from <file>
-      --data <dir>` (offline; refuses a running DB), `kb-server verify`.
+- [x] `knowledgebase-server backup now|list|verify`, `knowledgebase-server restore --from <file>
+      --data <dir>` (offline; refuses a running DB), `knowledgebase-server verify`.
 - [x] Pre-migration backup and a migration lock; refuse start if the
       integrity check fails.
 - [x] Export:
   - JSONL header, types, keys, live entries (records);
-  - `GET /api/v1/export`, `kb-server export`;
+  - `GET /api/v1/export`, `knowledgebase-server export`;
   - deterministic order, no secrets/tokens.
 - [x] Import:
   - parse/validate header and records, dry-run report, conflict policy
     (refuse IDs/slugs), atomic apply or no-op, admin audit;
-  - `POST /api/v1/import`, `kb-server import`.
+  - `POST /api/v1/import`, `knowledgebase-server import`.
 - [x] Settings:
   - DB-backed settings with defaults/validation: backup fields, check
-    workers/timeouts/budget, site name (fixed "kb" in v1), limits read-only;
+    workers/timeouts/budget, site name (fixed "knowledgebase" in v1), limits read-only;
   - process settings remain file/env; the API marks their source;
   - audit before/after.
 - [x] Admin UI: settings page, backup list/create/download, export page,
@@ -99,11 +99,11 @@ for them.
 - A backup file is `kb-<time>.sqlite` plus a `sha256sum`-format sidecar;
   pre-migration backups are `kb-<time>-pre-migration-<from>-to-<to>.sqlite`
   and retention never deletes them. Downloads only serve a regular file whose
-  name matches, and set `X-KB-SHA256`.
+  name matches, and set `X-KNOWLEDGEBASE-SHA256`.
 - The scheduler's next run is one interval after the last attempt (or the
   server's start), an hour after a failure; settings changes wake it. UI and
   API backups run in the background (`?wait=1` waits) and the settings page
-  polls. `kb-server backup now` writes nothing to the database, so it records
+  polls. `knowledgebase-server backup now` writes nothing to the database, so it records
   no status or audit row; its stdout is the backup path.
 - Import is changes of at most 500 add ops in one transaction, approved by
   the importing admin, marked `x-kb-import`, with structural validation and

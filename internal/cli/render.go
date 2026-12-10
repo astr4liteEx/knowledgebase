@@ -7,9 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
-	kbrender "github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
 )
 
 // renderFilterFlags are render's selection filters. It takes no --sort or
@@ -37,7 +37,7 @@ func renderCommand() *Command {
 			{Name: "include-pending", Help: "Include the client's own pending entries, marked (the default)"},
 			{Name: "published-only", Help: "Leave the client's own pending entries out"},
 		},
-		Notes: "Selects entries by name or with filters, as kb entry get does, and renders them with one of the type's " +
+		Notes: "Selects entries by name or with filters, as knowledgebase entry get does, and renders them with one of the type's " +
 			"formats. --format defaults to the type's default; json prints kb-entry records and always works across " +
 			"types. An entry-scope format concatenates one document per entry with a blank line; a selection-scope " +
 			"format gets one document (and a selection scan needs one type). With --json a non-json format emits one " +
@@ -247,7 +247,7 @@ func (c *Context) renderOneType(out string, w domain.World, typ *domain.Type, en
 	return c.outputDocument(out, doc)
 }
 
-// reportRenderProblems shows render problems with the path kb looked at.
+// reportRenderProblems shows render problems with the path knowledgebase looked at.
 func (c *Context) reportRenderProblems(problems domain.Problems, where string) {
 	for _, problem := range problems {
 		if problem.Path == "" || problem.Path == "-" {

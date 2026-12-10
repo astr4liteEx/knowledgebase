@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // funcMap is the complete custom function set for renderers and emits. It is

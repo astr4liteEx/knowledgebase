@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 const (
@@ -241,7 +241,7 @@ func (g *githubOAuth) identity(ctx context.Context, cfg GitHubConfig, callback, 
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "kb-server")
+	req.Header.Set("User-Agent", "knowledgebase-server")
 	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	var identity githubIdentity
 	if err := g.json(req, &identity); err != nil || identity.ID <= 0 || identity.Login == "" {

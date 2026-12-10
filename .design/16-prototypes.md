@@ -9,38 +9,38 @@ contracts are in [09 — API](09-api.md) and [10 — CLI](10-cli.md).
 ### First run
 
 ```text
-$ kb-server init --data /srv/kb --admin-name admin
-kb-server 0.1.0-dev
-created /srv/kb/kb.sqlite
+$ knowledgebase-server init --data /srv/knowledgebase --admin-name admin
+knowledgebase-server 0.1.0-dev
+created /srv/knowledgebase/knowledgebase.sqlite
 admin token (shown once; store it now):
 <token printed by init, 48 characters>
 ```
 
 ```text
-$ KB_ADMIN_TOKEN='<token printed by init>' kb-server serve --data /srv/kb
-kb-server 0.1.0-dev listening on 127.0.0.1:8080
-database /srv/kb/kb.sqlite (wal)
-checks: 2 workers, themis 0.1.0
+$ KNOWLEDGEBASE_ADMIN_TOKEN='<token printed by init>' knowledgebase-server serve --data /srv/knowledgebase
+knowledgebase-server 0.1.0-dev listening on 127.0.0.1:8080
+database /srv/knowledgebase/knowledgebase.sqlite (wal)
+checks: 2 workers, prosecheck 0.1.0
 backups: /backups every 24h, keep 14
 ```
 
 ```text
-$ kb server login --url http://127.0.0.1:8080
+$ knowledgebase server login --url http://127.0.0.1:8080
 token: ********
-logged in to kb.example.test as admin (admin, all scopes)
+logged in to knowledgebase.example.test as admin (admin, all scopes)
 ```
 
 ```text
-$ kb status
+$ knowledgebase status
 server    http://127.0.0.1:8080  ok  0.1.0  api 1  schema 1
-cache     ~/.local/share/kb/cache.sqlite  cursor 0  empty
+cache     ~/.local/share/knowledgebase/cache.sqlite  cursor 0  empty
 pending   0 changes
 ```
 
 ### A table
 
 ```text
-$ kb entry get --type report-finding
+$ knowledgebase entry get --type report-finding
 TYPE             SLUG                       TITLE                              TAGS           UPDATED
 report-finding   reflected-xss              Reflected cross-site scripting     web, xss       2026-11-28
 report-finding   smb-signing-disabled       SMB signing not required           windows, smb   2026-11-27
@@ -51,7 +51,7 @@ report-finding   tls-weak-protocols         Weak TLS protocol versions         t
 ### A detail
 
 ```text
-$ kb entry get reflected-xss
+$ knowledgebase entry get reflected-xss
 Reflected cross-site scripting
 report-finding · reflected-xss · high
 tags: web, xss
@@ -74,18 +74,18 @@ Send the following request...
 ### A proposal
 
 ```text
-$ kb entry set reflected-xss content.remediation \
+$ knowledgebase entry set reflected-xss content.remediation \
     "Encode all output in the response context and validate input on the server."
 submitted chg_01j9x2k7c4m3n8p1q6r5s4t3u2 as pending
-run `kb change get chg_01j9x2k7c4m3n8p1q6r5s4t3u2` to follow it
+run `knowledgebase change get chg_01j9x2k7c4m3n8p1q6r5s4t3u2` to follow it
 ```
 
 ```text
-$ kb change get
+$ knowledgebase change get
 ID       STATUS   TYPE             SLUG             MESSAGE
 chg_...  ready    report-finding   reflected-xss    Fix remediation wording
 
-$ kb change get chg_01j9x2k7c4m3n8p1q6r5s4t3u2
+$ knowledgebase change get chg_01j9x2k7c4m3n8p1q6r5s4t3u2
 Change chg_01j9x2k7c4m3n8p1q6r5s4t3u2
 ready · laptop · 2026-11-28T12:04:11Z
 "Fix remediation wording"
@@ -103,7 +103,7 @@ checks
 ```
 
 ```text
-$ kb change approve chg_01j9x2k7c4m3n8p1q6r5s4t3u2 --note "clearer"
+$ knowledgebase change approve chg_01j9x2k7c4m3n8p1q6r5s4t3u2 --note "clearer"
 applied chg_01j9x2k7c4m3n8p1q6r5s4t3u2
 report-finding reflected-xss rev sha256:9c1f… now published
 ```
@@ -113,19 +113,19 @@ report-finding reflected-xss rev sha256:9c1f… now published
 Given hand-written `nessus-result` records for two hosts and one plugin:
 
 ```text
-$ cat scan.jsonl | kb match --key nessus.plugin_id --type report-finding --emit finding
+$ cat scan.jsonl | knowledgebase match --key nessus.plugin_id --type report-finding --emit finding
 {"kind":"finding","title":"Reflected cross-site scripting","severity":"high","sections":{"description":"...","remediation":"..."},"targets":[{"host":"app.example.test","port":443,"protocol":"tcp"}],"x-kb":{"id":"kb_01j...","slug":"reflected-xss"}}
 {"kind":"finding","title":"SMB signing not required","severity":"medium","sections":{"description":"...","remediation":"..."},"targets":[{"host":"dc.example.test","port":445,"protocol":"tcp"}],"x-kb":{"id":"kb_01j...","slug":"smb-signing-disabled"}}
-kb: 3 values had no entry
+knowledgebase: 3 values had no entry
 ```
 
 The full pipeline:
 
 ```text
 $ nessie results --min-severity low scan.nessus \
-    | kb match --key nessus.plugin_id --type report-finding --emit finding \
-    | rpt scope match --drop-out-of-scope \
-    | rpt finding add
+    | knowledgebase match --key nessus.plugin_id --type report-finding --emit finding \
+    | report scope match --drop-out-of-scope \
+    | report finding add
 F-001  Reflected cross-site scripting  high    app.example.test:443
 F-002  SMB signing not required         medium  dc.example.test:445
 2 findings added
@@ -134,11 +134,11 @@ F-002  SMB signing not required         medium  dc.example.test:445
 ### Missing entries are quiet unless asked
 
 ```text
-$ cat plugin-ids.txt | kb match --key nessus.plugin_id --type report-finding
+$ cat plugin-ids.txt | knowledgebase match --key nessus.plugin_id --type report-finding
 ...records...
-kb: 3 values had no entry
+knowledgebase: 3 values had no entry
 
-$ cat plugin-ids.txt | kb match ... --report-missing
+$ cat plugin-ids.txt | knowledgebase match ... --report-missing
 ...records...
 {"kind":"problem","command":"match","rule":"no-entry","level":"warning","message":"no report-finding for nessus.plugin_id 19506"}
 ...
@@ -147,7 +147,7 @@ $ cat plugin-ids.txt | kb match ... --report-missing
 ### Command cheatsheets
 
 ```text
-$ kb entry add --type command --title "Show the current branch" \
+$ knowledgebase entry add --type command --title "Show the current branch" \
     --tag git --tag version-control \
     --field command='git branch --show-current' \
     --field description='Print the checked-out branch.' \
@@ -156,14 +156,14 @@ submitted chg_01j... as pending
 ```
 
 ```text
-$ kb render --type command --tag git --format navi
+$ knowledgebase render --type command --tag git --format navi
 % git, version-control
 # Show the current branch
 git branch --show-current
 ```
 
 ```text
-$ kb render --type command --format arsenal
+$ knowledgebase render --type command --format arsenal
 - name: Show the current branch
   description: Print the checked-out branch.
   command: git branch --show-current
@@ -173,23 +173,23 @@ $ kb render --type command --format arsenal
 ### Offline
 
 ```text
-$ kb entry get --offline --type report-finding
+$ knowledgebase entry get --offline --type report-finding
 ...table from cache...
 
-$ kb entry get --offline --type report-finding --json | head -1
+$ knowledgebase entry get --offline --type report-finding --json | head -1
 {"kind":"kb-entry", ..., "rev":"sha256:..."}
 ```
 
 ```text
-$ kb match --offline ... < ids.txt
-kb: cache is 2h old; run `kb sync` for the latest entries
+$ knowledgebase match --offline ... < ids.txt
+knowledgebase: cache is 2h old; run `knowledgebase sync` for the latest entries
 ...records...
 ```
 
 ### Changelog
 
 ```text
-$ kb log --since 7d
+$ knowledgebase log --since 7d
 SEQ   WHEN                   AUTHOR   ACTION   ENTRY                    MESSAGE
 4812  2026-11-28T12:04:11Z   admin    set      reflected-xss            Fix remediation wording
 4811  2026-11-28T10:22:03Z   laptop   add      git-branch-show          Add a git branch cheat
@@ -201,9 +201,9 @@ SEQ   WHEN                   AUTHOR   ACTION   ENTRY                    MESSAGE
 ### Dashboard
 
 ```text
-┌ kb ────────────────────────────────────────────────────────────── admin ▾ ┐
+┌ knowledgebase ────────────────────────────────────────────────────────────── admin ▾ ┐
 │ Dashboard   Entries   Review 3   Types   Keys   Checks   Changelog        │
-│ Admin · kb.example.test ───────────────────────────────────────────────────│
+│ Admin · knowledgebase.example.test ───────────────────────────────────────────────────│
 │                                                                           │
 │  Entries 1,284        Pending 3       Ready 2       Blocked 1             │
 │  Last backup 2h ago   DB 48 MiB       Checks ok     Forced with problems 1│

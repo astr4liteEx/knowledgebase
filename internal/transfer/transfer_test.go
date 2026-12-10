@@ -10,16 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 var fixed = time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 func newStore(t *testing.T, seeded bool) *store.Store {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 	// An empty data directory: no seeds, so every type and key is new.
 	dst := newStore(t, false)
-	result, err := dst.Import(ctx, bundle, store.ImportOptions{Actor: store.Actor{ID: "cli", Name: "kb-server import"}, Now: fixed.Add(time.Hour)})
+	result, err := dst.Import(ctx, bundle, store.ImportOptions{Actor: store.Actor{ID: "cli", Name: "knowledgebase-server import"}, Now: fixed.Add(time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,14 +120,14 @@ func TestExportImportRoundTrip(t *testing.T) {
 
 	// Into a seeded server: unchanged seed types are skipped, not conflicts.
 	seeded := newStore(t, true)
-	result, err = seeded.Import(ctx, bundle, store.ImportOptions{Actor: store.Actor{ID: "cli", Name: "kb-server import"}, DryRun: true})
+	result, err = seeded.Import(ctx, bundle, store.ImportOptions{Actor: store.Actor{ID: "cli", Name: "knowledgebase-server import"}, DryRun: true})
 	if err != nil || result.Problems.HasErrors() || len(result.TypesUnchanged) != header.Counts.Types {
 		t.Fatalf("dry run into a seeded server = %+v %v", result, err)
 	}
 }
 
 func TestReadReportsBadLines(t *testing.T) {
-	header := `{"kind":"kb-export","schema_version":1,"format":"kb-export","exported_at":"2026-11-29T12:00:00Z","server":{"name":"kb","version":"0.0.0-dev"},"api":1,"cursor":1,"counts":{"types":0,"keys":0,"entries":2}}`
+	header := `{"kind":"kb-export","schema_version":1,"format":"kb-export","exported_at":"2026-11-29T12:00:00Z","server":{"name":"knowledgebase","version":"0.0.0-dev"},"api":1,"cursor":1,"counts":{"types":0,"keys":0,"entries":2}}`
 	input := strings.Join([]string{
 		header,
 		"",
@@ -168,7 +168,7 @@ func TestReadReportsBadLines(t *testing.T) {
 }
 
 func TestReadLongLine(t *testing.T) {
-	header := `{"kind":"kb-export","schema_version":1,"format":"kb-export","exported_at":"2026-11-29T12:00:00Z","server":{"name":"kb","version":"0.0.0-dev"},"api":1,"cursor":1,"counts":{"types":0,"keys":0,"entries":0}}`
+	header := `{"kind":"kb-export","schema_version":1,"format":"kb-export","exported_at":"2026-11-29T12:00:00Z","server":{"name":"knowledgebase","version":"0.0.0-dev"},"api":1,"cursor":1,"counts":{"types":0,"keys":0,"entries":0}}`
 	long := `{"kind":"kb-key","pad":"` + strings.Repeat("x", MaxLine) + `"}`
 	_, _, problems, err := Read(strings.NewReader(header+"\n"+long+"\n"), "-")
 	if err != nil {

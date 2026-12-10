@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Tables draws records for a person at a terminal, in rpt's and nessie's
+// Tables draws records for a person at a terminal, in report's and scanparse's
 // style: rounded grey borders, bold headers, the terminal's own colours, and
 // one column per table cut with … to fit the width. Tables are only ever
 // drawn from records already encoded as JSON Lines, so what a pipe gets and
@@ -77,7 +77,7 @@ func numCol(header, path string) column {
 	return column{header: header, value: field(path), right: true}
 }
 
-// kindTables are the kinds kb draws, in the order their tables appear.
+// kindTables are the kinds knowledgebase draws, in the order their tables appear.
 var kindTables = []kindTable{
 	{kind: "kb-entry", cols: []column{
 		col("TYPE", "type"), col("SLUG", "slug"), cutCol("TITLE", "title"),

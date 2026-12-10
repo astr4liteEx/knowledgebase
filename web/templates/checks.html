@@ -152,7 +152,7 @@
       <fieldset class="mt">
         <legend>Command settings · kind command</legend>
         <div class="form-grid two">
-          <div class="field"><label for="command-command">Command</label><input id="command-command" name="command.command" type="text" value="{{.Form.Command}}" placeholder="themis"><span class="help">Run directly, never through a shell.</span></div>
+          <div class="field"><label for="command-command">Command</label><input id="command-command" name="command.command" type="text" value="{{.Form.Command}}" placeholder="prosecheck"><span class="help">Run directly, never through a shell.</span></div>
           <div class="field"><label for="command-format">Files passed</label><select id="command-format" name="command.format">{{$format := .Form.Format}}<option value=""{{if eq $format ""}} selected{{end}}>none (default)</option>{{range .Formats}}<option value="{{.}}"{{if eq . $format}} selected{{end}}>{{.}}</option>{{end}}</select></div>
         </div>
         <div class="form-grid two mt-xs">
@@ -161,7 +161,7 @@
           <div class="field"><label for="command-env">Environment</label><textarea id="command-env" name="command.env" class="code short" rows="3" spellcheck="false">
 {{.Form.Env}}</textarea><span class="help">NAME=value per line. Do not put secrets here; use the next field.</span>{{with index .Errors "command.env"}}<span class="err">{{.}}</span>{{end}}</div>
         </div>
-        <div class="field mt-xs"><label for="command-env-from">Pass from the server environment</label><input id="command-env-from" name="command.env_from" type="text" value="{{.Form.EnvFrom}}" placeholder="THEMIS_BACKENDS"><span class="help">Comma-separated variable names copied from the server's environment.</span></div>
+        <div class="field mt-xs"><label for="command-env-from">Pass from the server environment</label><input id="command-env-from" name="command.env_from" type="text" value="{{.Form.EnvFrom}}" placeholder="PROSECHECK_BACKENDS"><span class="help">Comma-separated variable names copied from the server's environment.</span></div>
       </fieldset>
 
       <fieldset class="mt">

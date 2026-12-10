@@ -1,1 +1,1 @@
-{"kind":"problem","path":"@server","rule":"render","level":"error","message":"type \"command\" has no renderer \"nope\"","command":"kb"}
+{"kind":"problem","path":"@server","rule":"render","level":"error","message":"type \"command\" has no renderer \"nope\"","command":"knowledgebase"}

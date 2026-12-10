@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/rpt/schema/finding.schema.json",
-  "title": "rpt finding record",
+  "title": "report finding record",
   "description": "One finding in a report. Schema version 3. Unknown members are allowed and must be passed through unchanged.",
   "type": "object",
   "properties": {
@@ -11,7 +11,7 @@
     "id": {
       "type": "string",
       "pattern": "^F-[0-9]{3,}$",
-      "description": "Finding ID; assigned by rpt finding add when absent."
+      "description": "Finding ID; assigned by report finding add when absent."
     },
     "title": {
       "type": "string"
@@ -21,7 +21,7 @@
       "items": {
         "$ref": "#/$defs/target"
       },
-      "description": "Where the finding was found, each attributed to a scope row. A finding in a report needs at least one; rpt validate checks them against scope.csv."
+      "description": "Where the finding was found, each attributed to a scope row. A finding in a report needs at least one; report validate checks them against scope.csv."
     },
     "severity": {
       "type": "string",
@@ -54,7 +54,7 @@
       "items": {
         "$ref": "#/$defs/asset"
       },
-      "description": "Every file the finding lists or links: set by rpt finding get --assets and by rpt assemble. rpt finding add copies each in and rewrites its references; never written to the file."
+      "description": "Every file the finding lists or links: set by report finding get --assets and by report assemble. report finding add copies each in and rewrites its references; never written to the file."
     },
     "lines": {
       "$ref": "#/$defs/lines"
@@ -70,7 +70,7 @@
   "$defs": {
     "asset": {
       "type": "object",
-      "description": "One file the owner lists in its evidence or links in its text. rpt finding add and rpt page add read ref and file only: they copy file into the report and point every reference to ref at the copy.",
+      "description": "One file the owner lists in its evidence or links in its text. report finding add and report page add read ref and file only: they copy file into the report and point every reference to ref at the copy.",
       "properties": {
         "ref": {
           "type": "string",
@@ -132,14 +132,14 @@
       "properties": {
         "file": {
           "type": "string",
-          "description": "The file's absolute path, in the form rpt opened the report by, symlinks not resolved."
+          "description": "The file's absolute path, in the form report opened the report by, symlinks not resolved."
         },
         "keys": {
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/position"
           },
-          "description": "Where each top-level frontmatter key (or rpt.yaml key) sits, unknown keys included."
+          "description": "Where each top-level frontmatter key (or report.yaml key) sits, unknown keys included."
         },
         "sections": {
           "type": "object",
@@ -184,7 +184,7 @@
     },
     "target": {
       "type": "object",
-      "description": "One place the finding was found on, attributed to a scope row. In a report scope is always set. A parser plugin, which doesn't know the scope, sets host instead, and rpt scope match fills scope from the most specific matching row.",
+      "description": "One place the finding was found on, attributed to a scope row. In a report scope is always set. A parser plugin, which doesn't know the scope, sets host instead, and report scope match fills scope from the most specific matching row.",
       "properties": {
         "scope": {
           "type": "string",

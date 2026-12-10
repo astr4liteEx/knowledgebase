@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/render"
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/seed"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
 )
@@ -268,7 +268,7 @@ func validateRptFinding(t *testing.T, out string) {
 	compiler.AssertFormat()
 	base := "https://github.com/astr4liteEx/rpt/schema/"
 	for _, name := range []string{"finding.schema.json", "scope.schema.json"} {
-		f, err := os.Open(filepath.Join("testdata", "rpt", name))
+		f, err := os.Open(filepath.Join("testdata", "report", name))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
 )
 
-// A long list of models outruns the source's rate limit, so kb waits as the
+// A long list of models outruns the source's rate limit, so knowledgebase waits as the
 // server says and goes on, rather than leaving the list half done. A longer
 // wait than lifecycleMaxWait, or a limit that does not clear, ends the command
 // instead. A wait under lifecycleQuietWait is not worth a line.
@@ -42,7 +42,7 @@ func lifecycleGetCommand() *Command {
 	return &Command{
 		Name:    "lifecycle get",
 		Summary: "Look up hardware and software lifecycle evidence",
-		Usage:   "lifecycle get [--vendor <vendor>] [<model>...] | kb lifecycle get --queries-jsonl",
+		Usage:   "lifecycle get [--vendor <vendor>] [<model>...] | knowledgebase lifecycle get --queries-jsonl",
 		Input:   "records",
 		Output:  "records",
 		Roles:   []string{"source"},
@@ -61,7 +61,7 @@ func lifecycleGetCommand() *Command {
 			"warning too, and is not proof of support: eol.network mostly lists products whose end is announced. " +
 			"--strict makes both exit 1. eol.network is a community service; confirm a date in the vendor's notice, " +
 			"which the page at the record's source.url links to, before you rely on it.\n\n" +
-			"When the limit on requests to eol.network is reached, kb says so, waits and goes on. There is no " +
+			"When the limit on requests to eol.network is reached, knowledgebase says so, waits and goes on. There is no " +
 			"--offline mode: the cache is the server's.\n\n" +
 			"With --queries-jsonl, read kb-lifecycle-query records from stdin and emit one kb-lifecycle-answer per line, " +
 			"including duplicates and failures. IDs stay in the client. Software uses the separately enabled " +

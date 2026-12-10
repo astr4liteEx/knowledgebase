@@ -47,16 +47,16 @@ database. It runs as:
 ```
 
 so the path is `$1`. Its working directory is the backup directory. It gets
-the server's environment without `KB_*` variables, so the bootstrap token
+the server's environment without `KNOWLEDGEBASE_*` variables, so the bootstrap token
 never reaches it. A failure is logged and shown but does not delete the
 backup. Use it for an off-host copy:
 
 ```yaml
 backup:
-  after: 'restic backup --tag kb "$1"'
+  after: 'restic backup --tag knowledgebase "$1"'
 ```
 
-Pass secrets through files or non-`KB_` environment variables; the command is
+Pass secrets through files or non-`KNOWLEDGEBASE_` environment variables; the command is
 visible in the admin UI.
 
 ## Manual backup
@@ -64,9 +64,9 @@ visible in the admin UI.
 Beside a running server:
 
 ```sh
-kb-server backup now --dir /backups
-kb-server backup list --dir /backups
-kb-server backup verify --dir /backups
+knowledgebase-server backup now --dir /backups
+knowledgebase-server backup list --dir /backups
+knowledgebase-server backup verify --dir /backups
 ```
 
 `backup now` uses a read-only connection, so it is safe while the server
@@ -76,12 +76,12 @@ no status in the database. The output is the path and hash.
 In the container:
 
 ```sh
-docker compose exec kb kb-server backup now --dir /backups
-docker compose exec kb kb-server backup verify --dir /backups
+docker compose exec knowledgebase knowledgebase-server backup now --dir /backups
+docker compose exec knowledgebase knowledgebase-server backup verify --dir /backups
 ```
 
 The admin UI can take, download and verify backups. Downloads are admin-only,
-audited and carry `X-KB-SHA256`; only a regular backup file in the backup
+audited and carry `X-KNOWLEDGEBASE-SHA256`; only a regular backup file in the backup
 directory is served.
 
 ## Restore
@@ -91,23 +91,23 @@ Live restore is not supported in v1. The server must be stopped.
 1. **Stop the server.**
 
    ```sh
-   docker compose stop kb
+   docker compose stop knowledgebase
    ```
 
 2. **Choose a backup and verify it.**
 
    ```sh
-   kb-server backup verify kb-20261130T120000Z.sqlite
+   knowledgebase-server backup verify kb-20261130T120000Z.sqlite
    ```
 
 3. **Restore into the data directory.** The command takes the data directory
-   lock, verifies the backup, moves the current `kb.sqlite`, `-wal` and `-shm`
-   aside as `kb.sqlite.before-restore-<stamp>`, copies the backup into place,
+   lock, verifies the backup, moves the current `knowledgebase.sqlite`, `-wal` and `-shm`
+   aside as `knowledgebase.sqlite.before-restore-<stamp>`, copies the backup into place,
    checks it and audits the restore. Run it as the server's user so ownership
    is right.
 
    ```sh
-   docker compose run --rm --user 10001:10001 kb \
+   docker compose run --rm --user 10001:10001 knowledgebase \
      restore --from /backups/kb-20261130T120000Z.sqlite --data /data
    ```
 
@@ -125,15 +125,15 @@ Live restore is not supported in v1. The server must be stopped.
 5. **Verify the live database.**
 
    ```sh
-   docker compose exec kb kb-server verify
+   docker compose exec knowledgebase knowledgebase-server verify
    ```
 
 6. **Smoke read and sync a client.**
 
    ```sh
-   kb server info
-   kb sync
-   kb entry get --limit 1
+   knowledgebase server info
+   knowledgebase sync
+   knowledgebase entry get --limit 1
    ```
 
 If the restore fails before the copy, the current database is untouched. If
@@ -146,10 +146,10 @@ start again.
 Run this before relying on backups:
 
 ```sh
-docker compose exec kb kb-server backup now --dir /backups
-docker compose exec kb sh -c \
-  'rm -rf /tmp/restore-drill && kb-server restore --from /backups/<name>.sqlite --data /tmp/restore-drill'
-docker compose exec kb kb-server verify --data /tmp/restore-drill
+docker compose exec knowledgebase knowledgebase-server backup now --dir /backups
+docker compose exec knowledgebase sh -c \
+  'rm -rf /tmp/restore-drill && knowledgebase-server restore --from /backups/<name>.sqlite --data /tmp/restore-drill'
+docker compose exec knowledgebase knowledgebase-server verify --data /tmp/restore-drill
 ```
 
 `verify` prints the schema, integrity, entry, type, key and change counts and
@@ -161,16 +161,16 @@ the container's tmpfs and disappears on restart.
 Export for review or moving content:
 
 ```sh
-kb-server export --out kb-export.jsonl
-kb-server export | jq -c 'select(.kind=="kb-entry")' | wc -l
+knowledgebase-server export --out knowledgebase-export.jsonl
+knowledgebase-server export | jq -c 'select(.kind=="kb-entry")' | wc -l
 ```
 
 Import into a stopped server or an empty data directory:
 
 ```sh
-kb-server import --dry-run kb-export.jsonl
-kb-server import --data /srv/kb-new kb-export.jsonl
-kb-server init --data /srv/kb-new
+knowledgebase-server import --dry-run knowledgebase-export.jsonl
+knowledgebase-server import --data /srv/knowledgebase-new knowledgebase-export.jsonl
+knowledgebase-server init --data /srv/knowledgebase-new
 ```
 
 The import validates the whole stream first, then writes types, keys and
@@ -187,7 +187,7 @@ content, not the server's past.
 
 1. Stop the server; preserve logs and the damaged database for diagnosis.
 2. Find the newest backup that passes `integrity_check`.
-3. Restore it with the same `kb-server` version.
+3. Restore it with the same `knowledgebase-server` version.
 4. Start, watch `/readyz`, run `verify`.
 5. Check counts, one entry, one type, the changelog tail and one client sync.
 6. Reconcile account grants and token/session revocations made after the
@@ -198,5 +198,5 @@ content, not the server's past.
 
 If the data directory is lost entirely, create a new one, restore the newest
 backup, and re-point clients. A client cache that belongs to the same URL
-resumes from its cursor; `kb sync --full` rebuilds it if the server's cursor is
+resumes from its cursor; `knowledgebase sync --full` rebuilds it if the server's cursor is
 behind the cache.

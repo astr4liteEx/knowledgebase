@@ -23,7 +23,7 @@ func NewDetail(st Style) *Detail { return &Detail{st: st} }
 // Title is the view's first line, in bold.
 func (d *Detail) Title(text string) { d.b.WriteString(d.st.Bold(Clean(text)) + "\n") }
 
-// Meta is a line of facts joined by dim middle dots, as rpt draws one;
+// Meta is a line of facts joined by dim middle dots, as report draws one;
 // empty parts are left out. Parts are already safe to print: data cleaned,
 // state words styled (Style.Status cleans its word), so Meta changes
 // neither.
@@ -315,8 +315,8 @@ func StatusDetail(st Style, rec map[string]any, now time.Time, getenv func(strin
 	return d.String()
 }
 
-// ServerInfoDetail is the terminal view of a kb-server-info record from kb
-// server info or kb server login: the server, its versions, who kb is
+// ServerInfoDetail is the terminal view of a kb-server-info record from knowledgebase
+// server info or knowledgebase server login: the server, its versions, who knowledgebase is
 // logged in as and what that token can read.
 func ServerInfoDetail(st Style, rec map[string]any) string {
 	d := NewDetail(st)

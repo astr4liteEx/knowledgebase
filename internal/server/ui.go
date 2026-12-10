@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/settings"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/version"
-	"github.com/astr4liteEx/kb/web"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
+	"github.com/astr4liteEx/knowledgebase/web"
 )
 
 // uiPage is the shared shell data. Page-specific handlers put their own view
@@ -75,7 +75,7 @@ func (s *Server) parseUITemplates() (*template.Template, error) {
 		"interval":      backup.FormatDuration,
 		"sizeText":      sizeText,
 	}
-	return template.New("kb").Funcs(funcs).ParseFS(web.Files, "templates/*.html")
+	return template.New("knowledgebase").Funcs(funcs).ParseFS(web.Files, "templates/*.html")
 }
 
 func (s *Server) clock() time.Time {
@@ -129,7 +129,7 @@ func (s *Server) serverName(r *http.Request) string {
 	if r != nil && r.Host != "" {
 		return r.Host
 	}
-	return "kb-server"
+	return "knowledgebase-server"
 }
 
 func (s *Server) reviewCount(ctx context.Context) int {

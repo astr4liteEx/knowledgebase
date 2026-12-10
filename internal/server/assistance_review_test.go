@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func reviewerSession(t *testing.T, ts *testServer, githubID int64) (*http.Cookie, *http.Cookie, *store.Account, *store.AccountSession) {

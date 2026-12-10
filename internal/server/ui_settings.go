@@ -16,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/settings"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/transfer"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/transfer"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // --- banners ------------------------------------------------------------
@@ -55,7 +55,7 @@ func (s *Server) pageBanners(ctx context.Context, admin bool) []string {
 			s.banners.all = append(s.banners.all, "The database is read-only: changes, settings and tokens cannot be saved. Check the data volume and its permissions.")
 		}
 		if err := s.store.Health(ctx); errors.Is(err, store.ErrSchemaBehind) {
-			s.banners.all = append(s.banners.all, "A database migration is pending. Restart kb-server to migrate; it takes a pre-migration backup first.")
+			s.banners.all = append(s.banners.all, "A database migration is pending. Restart knowledgebase-server to migrate; it takes a pre-migration backup first.")
 		}
 		if s.cfg.Checks.Disabled {
 			s.banners.all = append(s.banners.all, "Policy checks are disabled in this deployment: changes pass structural validation and record one skipped check.")
@@ -431,7 +431,7 @@ func (s *Server) handleUIImportCheck(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, s.cfg.RequestBodyLimit()+1))
 	if err != nil || int64(len(data)) > s.cfg.RequestBodyLimit() {
-		render(http.StatusRequestEntityTooLarge, importData{Error: "The file is larger than the request limit. Import it with kb-server import instead."})
+		render(http.StatusRequestEntityTooLarge, importData{Error: "The file is larger than the request limit. Import it with knowledgebase-server import instead."})
 		return
 	}
 	name := header.Filename

@@ -53,7 +53,7 @@ transaction or none, each with the importing admin as author and reviewer
 and an `x-kb-import` member naming the import. Structural validation runs on
 every change against the import's final state, so links may cross changes.
 Policy checks do not run: the records come from an admin, usually from
-another kb-server whose checks passed, and running every check over a whole
+another knowledgebase-server whose checks passed, and running every check over a whole
 knowledge base would take hours.
 
 We considered one change with every entry. We rejected it: it breaks the

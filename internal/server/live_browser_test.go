@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // TestLiveTwoBrowsers drives real browser pages against a real server: an
@@ -21,15 +21,15 @@ import (
 // Node 20 or later and Chromium or Google Chrome; without them it says so
 // and does not run, as ships no browser.
 func TestLiveTwoBrowsers(t *testing.T) {
-	if os.Getenv("KB_NO_BROWSER_TEST") != "" {
-		t.Skip("KB_NO_BROWSER_TEST is set")
+	if os.Getenv("KNOWLEDGEBASE_NO_BROWSER_TEST") != "" {
+		t.Skip("KNOWLEDGEBASE_NO_BROWSER_TEST is set")
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("no node to drive a browser")
 	}
 	browser := ""
-	for _, name := range []string{os.Getenv("KB_BROWSER"), "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"} {
+	for _, name := range []string{os.Getenv("KNOWLEDGEBASE_BROWSER"), "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"} {
 		if name == "" {
 			continue
 		}
@@ -53,7 +53,7 @@ func TestLiveTwoBrowsers(t *testing.T) {
 	}
 	script := filepath.Join("testdata", "live", "browser.mjs")
 	cmd := exec.Command(node, append(flags, script, srv.URL, session.Value)...)
-	cmd.Env = append(os.Environ(), "KB_BROWSER="+browser)
+	cmd.Env = append(os.Environ(), "KNOWLEDGEBASE_BROWSER="+browser)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // The client's own changes live in pending_changes and pending_ops until the
 // server finishes with them. They are the one part of the cache that is not
-// derived: kb submitted them, and a terminal rejection keeps its record so
+// derived: knowledgebase submitted them, and a terminal rejection keeps its record so
 // the author can read the reason. The overlay built from the open ones is a
 // view only: it never changes a base revision and never writes an entry.
 // See .design/11-client-cache-and-sync.md.
@@ -35,7 +35,7 @@ func (c *Cache) PutPendingChange(ctx context.Context, serverURL string, change *
 	})
 }
 
-// ApplyPendingUpdate records what the server says about a change kb already
+// ApplyPendingUpdate records what the server says about a change knowledgebase already
 // holds locally. An applied change is done: its row goes, and the next sync
 // brings the published entry. A rejected, withdrawn or stale one keeps its
 // row (and the reason) but no longer overlays a read. A change the cache does
@@ -81,7 +81,7 @@ func (c *Cache) MarkPendingUnknown(ctx context.Context, id, updatedAt string) er
 	})
 }
 
-// DeletePendingChange forgets a local change, as kb cache clear does.
+// DeletePendingChange forgets a local change, as knowledgebase cache clear does.
 func (c *Cache) DeletePendingChange(ctx context.Context, id string) error {
 	return c.write(ctx, func(tx *sql.Tx) error { return deletePending(ctx, tx, id) })
 }
@@ -184,7 +184,7 @@ func stringsToAny(values []string) []any {
 	return out
 }
 
-// LocalChangeCount is every local change row, open or finished; kb cache
+// LocalChangeCount is every local change row, open or finished; knowledgebase cache
 // clear uses it so no record is deleted without asking.
 func (c *Cache) LocalChangeCount(ctx context.Context) (int, error) {
 	var n int

@@ -1,6 +1,6 @@
 # Embedded admin assets
 
-`kb-server` embeds this directory (`web.Files`). The admin UI loads no
+`knowledgebase-server` embeds this directory (`web.Files`). The admin UI loads no
 external assets and uses no Node build chain (ADR 0005).
 
 - `templates/`: `html/template` pages and partials, parsed when the server
@@ -8,7 +8,7 @@ external assets and uses no Node build chain (ADR 0005).
   raw HTML off and a link-scheme filter.
 - `static/app.css`: one hand-written stylesheet in Glance's look (ADR 0013):
   dark custom properties by default and a light set under
-  `[data-theme="light"]`. It is kb's own CSS; Glance is AGPL-3.0 and none of
+  `[data-theme="light"]`. It is knowledgebase's own CSS; Glance is AGPL-3.0 and none of
   its code is copied. Templates use no inline styles, so the CSP keeps
   `style-src 'self'`.
 - `static/theme.js`: a tiny blocking script loaded in `<head>` before the

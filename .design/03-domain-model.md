@@ -182,7 +182,7 @@ readable by normal queries. Links to it are removed in the same change that
 removes it, or earlier; a remove is refused while links point at it unless
 `--cleanup` is given.
 
-`pending` is not a stored state. It is how kb marks an entry its own open
+`pending` is not a stored state. It is how knowledgebase marks an entry its own open
 change touches, on top of the published cache (
 [11 — Client cache and sync](11-client-cache-and-sync.md)); the same entry in
 the same change is a published snapshot, and structural validation refuses a

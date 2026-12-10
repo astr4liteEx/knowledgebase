@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func entryGetCommand() *Command {
@@ -39,7 +39,7 @@ func entryGetCommand() *Command {
 		Notes: "Names an entry by ID or slug, or selects entries with filters; name entries or filter them, not both. " +
 			"With neither, every published entry. Each entry named but not found is a problem, and the others still " +
 			"come out. Online (the default) the server answers and the entries are written through to the cache; with " +
-			"--offline the cache answers, as the last kb sync left it. The client's own open changes are applied on top " +
+			"--offline the cache answers, as the last knowledgebase sync left it. The client's own open changes are applied on top " +
 			"and marked pending, with a warning naming them; --published-only leaves them out and --status pending " +
 			"shows only them. Prints kb-entry records, or with --emit the type's projection, such as finding. On a " +
 			"terminal one entry is shown in detail, with its Markdown, and several as a table. The default emit is the " +
@@ -333,7 +333,7 @@ func entryHistoryCommand() *Command {
 			{Name: "limit", Value: "<n>", Help: "At most this many revisions (50 by default, at most 500)"},
 		},
 		Notes: "Prints a kb-revision record per revision: its rev, the change that made it, the author, the time and " +
-			"the change's message. Online reads are kept in the cache; kb sync does not fetch history, so --offline " +
+			"the change's message. Online reads are kept in the cache; knowledgebase sync does not fetch history, so --offline " +
 			"shows the revisions an online read kept.",
 		Run: runEntryHistory,
 	}
@@ -365,7 +365,7 @@ func runEntryHistory(c *Context) int {
 		var err error
 		revisions, err = s.cache.History(c.Ctx, ref, limit)
 		if errors.Is(err, cache.ErrNotFound) {
-			c.Problem(*s.problem(RuleNotSynced, "no history of %s in the cache: it keeps what kb entry history read online", ref))
+			c.Problem(*s.problem(RuleNotSynced, "no history of %s in the cache: it keeps what knowledgebase entry history read online", ref))
 			return ExitProblems
 		}
 		if err != nil {

@@ -9,9 +9,9 @@ import (
 
 	ckcli "github.com/astr4liteEx/chainkit/cli"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // toolSummary is the root help's one-line summary; toolLong is the rest.
@@ -19,8 +19,8 @@ const toolSummary = "Query, sync and propose changes to a knowledge base"
 
 const toolLong = "Query, sync and propose changes to a knowledge base.\n\n" +
 	"Records go to stdout as JSON Lines when it is a pipe, and as tables on a terminal. " +
-	"Run chains with set -o pipefail. kb help --json lists the built-in commands and the " +
-	"extensions on PATH; kb <command> --help gives a command's flags."
+	"Run chains with set -o pipefail. knowledgebase help --json lists the built-in commands and the " +
+	"extensions on PATH; knowledgebase <command> --help gives a command's flags."
 
 type envContextKey struct{}
 
@@ -35,11 +35,11 @@ func envFrom(ctx context.Context) *Env {
 	return env
 }
 
-// newTool builds kb's shared chainkit command tree. Commands are made afresh
+// newTool builds knowledgebase's shared chainkit command tree. Commands are made afresh
 // for every run, as chainkit's cli.Tool expects.
 func newTool(env *Env) *ckcli.Tool {
 	return &ckcli.Tool{
-		Name:            "kb",
+		Name:            "knowledgebase",
 		Summary:         toolSummary,
 		Long:            toolLong,
 		Version:         version.Get(),
@@ -55,7 +55,7 @@ func newTool(env *Env) *ckcli.Tool {
 	}
 }
 
-// registerGlobals adds kb's flags to chainkit's root command. --json is
+// registerGlobals adds knowledgebase's flags to chainkit's root command. --json is
 // already there.
 func registerGlobals(root *cobra.Command) {
 	f := root.PersistentFlags()
@@ -98,7 +98,7 @@ func cobraCommands(reg *registry) []*cobra.Command {
 		use := strings.TrimPrefix(spec.Usage, noun+" ")
 		var example string
 		if i := strings.Index(use, " | "); i >= 0 {
-			example = "kb " + spec.Usage
+			example = "knowledgebase " + spec.Usage
 			use = use[:i]
 		}
 		c := commandFor(spec, use)
@@ -180,7 +180,7 @@ func registerFlag(c *cobra.Command, f Flag) {
 }
 
 // runSpec runs one command with a Context built from its cobra invocation,
-// and maps kb's exit codes to chainkit's.
+// and maps knowledgebase's exit codes to chainkit's.
 func runSpec(spec *Command, cmd *cobra.Command, args []string) error {
 	env := envFrom(cmd.Context())
 	flags := flagsFrom(cmd, spec)

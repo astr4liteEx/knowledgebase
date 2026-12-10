@@ -1,4 +1,4 @@
-module github.com/astr4liteEx/kb
+module github.com/astr4liteEx/knowledgebase
 
 go 1.27.0
 

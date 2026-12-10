@@ -1,4 +1,4 @@
-// Package search is the full-text search that kb-server's store and kb's
+// Package search is the full-text search that knowledgebase-server's store and knowledgebase's
 // client cache share: the text an entry is indexed by and the FTS5 query a
 // search becomes. Both sides index and query through these functions, so an
 // offline --query over the cache finds what the same query finds online.
@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Body flattens an entry's title, summary, tags, key names and values and

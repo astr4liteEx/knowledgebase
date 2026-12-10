@@ -44,7 +44,7 @@
         <dt>Search</dt><dd>{{if .FTS}}FTS5{{else}}LIKE fallback{{end}}</dd>
         {{range .Server}}<dt>{{.Title}}</dt><dd>{{if not .Value}}<span class="muted">not set</span>{{else if eq (printf "%s" .Kind) "size"}}{{sizeText .Value}}{{else}}{{.Value}}{{end}} {{template "setting_source" .Source}}</dd>{{end}}
       </dl>
-      <p class="help mt">Process settings are read at start. Change them in the configuration file and restart kb-server.</p>
+      <p class="help mt">Process settings are read at start. Change them in the configuration file and restart knowledgebase-server.</p>
     </div>
   </section>
 </div>
@@ -135,15 +135,15 @@
         <li><span class="stat-name">Sync cursor</span><span class="stat-value">{{.Cursor}}</span></li>
       </ul>
       <p class="mt"><a class="button primary" href="/admin/export/download" download>Download export</a></p>
-      <p class="help mt-xs">The download is audited. <code>kb-server export</code> writes the same file from the command line, and <code>GET /api/v1/export</code> serves it to an admin token.</p>
+      <p class="help mt-xs">The download is audited. <code>knowledgebase-server export</code> writes the same file from the command line, and <code>GET /api/v1/export</code> serves it to an admin token.</p>
     </div>
   </section>
   <section class="widget" aria-labelledby="w-or">
     <div class="widget-header"><h2 id="w-or">Export or backup?</h2></div>
     <div class="widget-content">
       <ul class="item-list">
-        <li><span class="item-title small">An export is records</span><div class="item-text">Types, keys and published entries with their IDs, slugs, links and revisions. Another kb-server imports it. It has no history, changes, check runs, audit, settings or tokens.</div></li>
-        <li><span class="item-title small">A backup is the whole database</span><div class="item-text">Restore it with <code>kb-server restore</code> after a disaster. Take backups on the <a href="/admin/settings#backups">settings page</a>.</div></li>
+        <li><span class="item-title small">An export is records</span><div class="item-text">Types, keys and published entries with their IDs, slugs, links and revisions. Another knowledgebase-server imports it. It has no history, changes, check runs, audit, settings or tokens.</div></li>
+        <li><span class="item-title small">A backup is the whole database</span><div class="item-text">Restore it with <code>knowledgebase-server restore</code> after a disaster. Take backups on the <a href="/admin/settings#backups">settings page</a>.</div></li>
       </ul>
     </div>
   </section>
@@ -155,7 +155,7 @@
   <div class="page-head-text">
     <p class="eyebrow"><a href="/admin/settings">Settings</a> · import</p>
     <h1>Import</h1>
-    <p class="subtitle">Add the types, keys and entries of a kb export. The check runs first and writes nothing; the import itself is one transaction, all or nothing.</p>
+    <p class="subtitle">Add the types, keys and entries of a knowledgebase export. The check runs first and writes nothing; the import itself is one transaction, all or nothing.</p>
   </div>
 </div>
 {{if .Error}}<div class="page-alerts"><p class="alert alert-error" role="alert">{{.Error}}</p></div>{{end}}
@@ -165,7 +165,7 @@
     <form class="widget-content" method="post" action="/admin/import" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="{{$.CSRF}}">
       <input type="hidden" name="_ui" value="1">
-      <div class="field"><label for="export-file">Export file</label><input id="export-file" name="export" type="file" accept=".jsonl,.ndjson,application/x-ndjson" required><span class="help">Up to {{.Limit | bytes}}. Import a larger export with <code>kb-server import</code> while the server is stopped.</span></div>
+      <div class="field"><label for="export-file">Export file</label><input id="export-file" name="export" type="file" accept=".jsonl,.ndjson,application/x-ndjson" required><span class="help">Up to {{.Limit | bytes}}. Import a larger export with <code>knowledgebase-server import</code> while the server is stopped.</span></div>
       <div class="actions mt"><button class="primary" type="submit">Check (dry run)</button></div>
     </form>
   </section>
@@ -185,7 +185,7 @@
 <section class="widget" id="report" aria-labelledby="w-report">
   <div class="widget-header"><h2 id="w-report">{{if .Applied}}Imported{{else if .DryRun}}Dry run of {{$.Data.Name}}{{else}}Import refused{{end}}</h2></div>
   <div class="widget-content">
-    {{with .Header}}<div class="meta mb"><span>export of kb {{.Server.Version}}</span><span>taken {{.ExportedAt | shorttime}}</span><span>{{.Counts.Types}} types, {{.Counts.Keys}} keys, {{.Counts.Entries}} entries</span><span>{{$.Data.Bytes | bytes}}</span></div>{{end}}
+    {{with .Header}}<div class="meta mb"><span>export of knowledgebase {{.Server.Version}}</span><span>taken {{.ExportedAt | shorttime}}</span><span>{{.Counts.Types}} types, {{.Counts.Keys}} keys, {{.Counts.Entries}} entries</span><span>{{$.Data.Bytes | bytes}}</span></div>{{end}}
     {{if .OK}}
     <dl class="kv">
       <dt>Types</dt><dd>{{len .TypesCreated}} {{if .Applied}}created{{else}}to create{{end}}{{if .TypesCreated}}: {{join .TypesCreated ", "}}{{end}} · {{len .TypesUnchanged}} unchanged</dd>

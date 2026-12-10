@@ -6,7 +6,7 @@ Found in: lifecycle lookups (ADR 0023)
 
 `authenticateBearer` answers 401 `auth` "invalid token" for every error from
 `AuthenticateToken`, including a cancelled context or a busy database, where
-the token was never judged. A 401 is final for a client: `kb sync --watch`
+the token was never judged. A 401 is final for a client: `knowledgebase sync --watch`
 ends with exit 1 and tells the user to log in again.
 
 It shows as a flaky test. `TestSyncWatchCatchesUpAfterAnOutage` cancels the

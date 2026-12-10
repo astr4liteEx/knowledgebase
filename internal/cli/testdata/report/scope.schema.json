@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/rpt/schema/scope.schema.json",
-  "title": "rpt scope record",
+  "title": "report scope record",
   "description": "One in-scope asset, a row of scope.csv. Schema version 3. Other CSV columns appear as extra string members; no column may be named kind or lines.",
   "type": "object",
   "properties": {

@@ -1,4 +1,4 @@
-# 0001 — kb is written in Go
+# 0001 — knowledgebase is written in Go
 
 Status: accepted (2026-11-28)
 
@@ -13,7 +13,7 @@ The client, caches, type validation, renderers and emit projections must
 behave identically whether they run on the server (previews, checks) or in
 the client (offline reads). That code is the hardest part of the project.
 
-The owner was explicit that Go is not mandatory; nessie (Rust) and rpt
+The owner was explicit that Go is not mandatory; scanparse (Rust) and report
 (Go) show both paths.
 
 ## Decision
@@ -24,8 +24,8 @@ CGO-free. The admin UI is served by the same process.
 
 ## Alternatives
 
-- **Rust client, Go server.** nessie chose Rust for a 400 MB XML stream,
-  where its parser was several times faster. kb's client handles small JSON
+- **Rust client, Go server.** scanparse chose Rust for a 400 MB XML stream,
+  where its parser was several times faster. knowledgebase's client handles small JSON
   records and text; it has no such bottleneck. The shared domain and render
   code would be written twice or exposed over another protocol.
 - **TypeScript server.** A React/Django-style admin is quicker to make
@@ -42,4 +42,4 @@ CGO-free. The admin UI is served by the same process.
 - Static analysis, race tests and vulnerability checks run once.
 - Rust's performance advantage is forgone where it does not matter. If a
   future component becomes parser-bound, it can be a separate tool, following
-  nessie's precedent.
+  scanparse's precedent.

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# kb-stats: count entries by type and tag. Part of kb; needs bash and jq 1.7
-# or later. It reads kb-entry records, usually from kb entry get --json.
+# knowledgebase-stats: count entries by type and tag. Part of knowledgebase; needs bash and jq 1.7
+# or later. It reads kb-entry records, usually from knowledgebase entry get --json.
 set -uo pipefail
 VERSION=0.0.0-dev # release.sh stamps the release's version
-NAME=kb-stats
+NAME=knowledgebase-stats
 
 describe() {
 	cat <<EOF
-{"summary":"Count entries by type and tag","usage":"kb stats [--json] [<file>...] (or kb-entry records on stdin)","version":"$VERSION","input":"records","output":"text","roles":["sink"]}
+{"summary":"Count entries by type and tag","usage":"knowledgebase stats [--json] [<file>...] (or kb-entry records on stdin)","version":"$VERSION","input":"records","output":"text","roles":["sink"]}
 EOF
 }
 
@@ -15,12 +15,12 @@ usage() {
 	cat <<'EOF'
 Count entries by type and tag
 
-Usage: kb stats [--json] [<file>...]   (or kb-entry records on stdin)
+Usage: knowledgebase stats [--json] [<file>...]   (or kb-entry records on stdin)
 
 Examples:
-  kb entry get --json | kb stats
-  kb stats entries.jsonl
-  kb entry get --type report-finding --json | kb stats --json
+  knowledgebase entry get --json | knowledgebase stats
+  knowledgebase stats entries.jsonl
+  knowledgebase entry get --type report-finding --json | knowledgebase stats --json
 
 --json prints one kb-stats record with entries, types and tags. Other record
 kinds are ignored. Malformed input is reported and exits 1.
@@ -48,13 +48,13 @@ while (($#)); do
 	-h | --help) usage; exit 0 ;;
 	--json) json=1; shift ;;
 	--) shift; files+=("$@"); break ;;
-	-?*) fail 2 "unknown flag $1 (see kb stats --help)" ;;
+	-?*) fail 2 "unknown flag $1 (see knowledgebase stats --help)" ;;
 	*) files+=("$1"); shift ;;
 	esac
 done
 
 if ((${#files[@]} == 0)) && [[ -t 0 ]]; then
-	fail 2 "no input: name a file, or pipe kb entry get --json in"
+	fail 2 "no input: name a file, or pipe knowledgebase entry get --json in"
 fi
 need_jq
 

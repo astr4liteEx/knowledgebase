@@ -50,7 +50,7 @@ type OpenOptions struct {
 	// of migrating it, for commands that must not change the schema.
 	NoMigrate bool
 	// BeforeMigrate runs before migrations touch an existing database (one
-	// with user_version above 0). kb-server takes the pre-migration backup
+	// with user_version above 0). knowledgebase-server takes the pre-migration backup
 	// here. An error refuses the migration and the open.
 	BeforeMigrate func(ctx context.Context, m Migration) error
 }
@@ -160,9 +160,9 @@ func (s *Store) ReadOnly() bool { return s.readOnly }
 func schemaCurrent(version int) error {
 	switch {
 	case version > SchemaVersion:
-		return fmt.Errorf("%w: database schema %d, this build reads %d; use a newer kb-server", ErrSchemaAhead, version, SchemaVersion)
+		return fmt.Errorf("%w: database schema %d, this build reads %d; use a newer knowledgebase-server", ErrSchemaAhead, version, SchemaVersion)
 	case version < SchemaVersion:
-		return fmt.Errorf("%w: database schema %d, this build needs %d; start kb-server serve to migrate it (it backs up first)", ErrSchemaBehind, version, SchemaVersion)
+		return fmt.Errorf("%w: database schema %d, this build needs %d; start knowledgebase-server serve to migrate it (it backs up first)", ErrSchemaBehind, version, SchemaVersion)
 	}
 	return nil
 }

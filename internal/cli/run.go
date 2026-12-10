@@ -13,11 +13,11 @@ import (
 	ckcli "github.com/astr4liteEx/chainkit/cli"
 	"github.com/astr4liteEx/chainkit/extension"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/term"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/term"
 )
 
-// Env is one invocation's world: its streams and what kb knows about them,
+// Env is one invocation's world: its streams and what knowledgebase knows about them,
 // the environment and the clock. Tests build one directly.
 type Env struct {
 	Stdin     io.Reader
@@ -31,16 +31,16 @@ type Env struct {
 	// Getenv reads the environment; Environ lists it for an extension.
 	Getenv  func(string) string
 	Environ func() []string
-	// Self is this binary's absolute path, given to extensions as KB_BIN.
+	// Self is this binary's absolute path, given to extensions as KNOWLEDGEBASE_BIN.
 	Self string
 	Now  func() time.Time
 	// DescribeTimeout is how long an extension gets to answer --describe.
 	DescribeTimeout time.Duration
 	// RunExtension runs an extension when set, for tests that must not
-	// replace the test process; nil replaces it, as the real kb does.
+	// replace the test process; nil replaces it, as the real knowledgebase does.
 	RunExtension func(ctx context.Context, ext extension.Extension, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 	// ReadSecret shows prompt and reads one line from the terminal on stdin
-	// without echoing it, for kb server login's token prompt. nil means
+	// without echoing it, for knowledgebase server login's token prompt. nil means
 	// there is no way to.
 	ReadSecret func(prompt string) (string, error)
 }
@@ -48,10 +48,10 @@ type Env struct {
 // describeTimeout is the chainable-tools limit for --describe.
 const describeTimeout = 2 * time.Second
 
-// Main runs kb with the process's own streams and environment.
+// Main runs knowledgebase with the process's own streams and environment.
 func Main(args []string) int {
 	// With SIGPIPE caught, a write to a closed pipe fails with EPIPE, which
-	// kb treats as a quiet end (kb ... | head -1), instead of being killed.
+	// knowledgebase treats as a quiet end (knowledgebase ... | head -1), instead of being killed.
 	// A caught signal is reset in a child, so extensions keep the default.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	env := &Env{
@@ -68,7 +68,7 @@ func Main(args []string) int {
 func selfPath() string {
 	exe, err := os.Executable()
 	if err != nil {
-		return "kb"
+		return "knowledgebase"
 	}
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		return resolved
@@ -131,12 +131,12 @@ func (c *Context) Config() (*Config, error) {
 }
 
 // Problem reports a problem: a stderr line now, a problem record after the
-// good records. A problem kb found names kb as its command; one that came
+// good records. A problem knowledgebase found names knowledgebase as its command; one that came
 // from elsewhere, such as a server-side check, keeps the command it has
 // (cli-tools §5).
 func (c *Context) Problem(p domain.Problem) {
 	if p.Command == "" {
-		p.Command = "kb"
+		p.Command = "knowledgebase"
 	}
 	if p.Kind == "" {
 		p.Kind = domain.KindProblem
@@ -147,7 +147,7 @@ func (c *Context) Problem(p domain.Problem) {
 
 // Usage reports a usage error with the command's usage line: exit 2.
 func (c *Context) Usage(format string, args ...any) int {
-	fmt.Fprintf(c.Env.Stderr, "kb: %s: %s\nusage: kb %s\n", c.Cmd.Name, fmt.Sprintf(format, args...), c.Cmd.Usage)
+	fmt.Fprintf(c.Env.Stderr, "knowledgebase: %s: %s\nusage: knowledgebase %s\n", c.Cmd.Name, fmt.Sprintf(format, args...), c.Cmd.Usage)
 	return ExitUsage
 }
 
@@ -157,7 +157,7 @@ func (c *Context) Fail(err error) int {
 	return ExitFailed
 }
 
-// Run is kb: chainkit's shared command tree dispatches built-ins, extensions
+// Run is knowledgebase: chainkit's shared command tree dispatches built-ins, extensions
 // and usage errors through cobra and fang, and returns the exit code.
 func Run(ctx context.Context, env *Env, args []string) int {
 	if env.Now == nil {

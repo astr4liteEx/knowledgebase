@@ -1,10 +1,10 @@
-// Package datalock is the data directory's single-writer lock. kb-server
+// Package datalock is the data directory's single-writer lock. knowledgebase-server
 // serve holds it for its whole life; offline writers take it before they
 // touch the database. A second server on the same data directory, or an
 // offline write beside a running server, is refused instead of interleaving
 // writes (ADR 0006). It also serialises migrations.
 //
-// The lock is an advisory flock on <data>/kb.lock. The kernel releases it
+// The lock is an advisory flock on <data>/knowledgebase.lock. The kernel releases it
 // when the process exits, so a crash never leaves a stale lock; the PID in the
 // file is only for the error message.
 package datalock
@@ -19,7 +19,7 @@ import (
 )
 
 // FileName is the lock file inside the data directory.
-const FileName = "kb.lock"
+const FileName = "knowledgebase.lock"
 
 // ErrLocked means another process holds the lock.
 var ErrLocked = errors.New("data directory is in use")
@@ -32,9 +32,9 @@ type LockedError struct {
 
 func (e *LockedError) Error() string {
 	if e.PID > 0 {
-		return fmt.Sprintf("data directory %s is in use by process %d (a running kb-server?)", e.Dir, e.PID)
+		return fmt.Sprintf("data directory %s is in use by process %d (a running knowledgebase-server?)", e.Dir, e.PID)
 	}
-	return fmt.Sprintf("data directory %s is in use (a running kb-server?)", e.Dir)
+	return fmt.Sprintf("data directory %s is in use (a running knowledgebase-server?)", e.Dir)
 }
 
 func (e *LockedError) Unwrap() error { return ErrLocked }

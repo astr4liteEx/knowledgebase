@@ -70,7 +70,7 @@ CREATE TABLE entry_links (
 
 CREATE INDEX entry_links_target ON entry_links(to_id);
 
--- Revisions kept from online `kb entry history` reads; sync does not fetch
+-- Revisions kept from online `knowledgebase entry history` reads; sync does not fetch
 -- history.
 CREATE TABLE revisions (
     entry_id TEXT NOT NULL,

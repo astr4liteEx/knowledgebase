@@ -9,12 +9,12 @@ import (
 // chainkit's shared cli generates help, --describe, the listing and completion
 // from that tree, so they cannot drift apart (cli-tools §2).
 type Command struct {
-	// Name is the command as typed after kb: "table", or "config get" for a
+	// Name is the command as typed after knowledgebase: "table", or "config get" for a
 	// noun's action.
 	Name string
 	// Summary is one line in sentence case without a full stop.
 	Summary string
-	// Usage is the one-line synopsis after "kb ".
+	// Usage is the one-line synopsis after "knowledgebase ".
 	Usage string
 	// Input and Output are records, <format> or empty (chainable-tools §5).
 	Input  string

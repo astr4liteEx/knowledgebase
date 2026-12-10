@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 var testNow = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 
 // switchRow is a row as the source sends one, with invented content: the
-// members kb reads, some it does not, and the bulky CVE text it drops.
+// members knowledgebase reads, some it does not, and the bulky CVE text it drops.
 const switchRow = `{
   "vendor": "example", "vendor_slug": "example", "vendor_name": "Example",
   "product_id": "SW-100/24", "product_name": "Example 100 switch, 24 ports",
@@ -115,7 +115,7 @@ type world struct {
 
 func newWorld(t *testing.T, opts Options) *world {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestRequestSaysOnlyWhatItMust(t *testing.T) {
 		t.Fatalf("headers = %v", r.Header)
 	}
 	// The default identifies neither the software nor who runs it.
-	if strings.Contains(strings.ToLower(DefaultUserAgent), "kb") {
+	if strings.Contains(strings.ToLower(DefaultUserAgent), "knowledgebase") {
 		t.Fatalf("the default user agent names the deployment: %q", DefaultUserAgent)
 	}
 

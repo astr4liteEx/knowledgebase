@@ -10,11 +10,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
 )
 
 // managedCookiePath gives each settings file and server URL its own file.
-// Separate kb profiles must never overwrite one another's proxy cookies.
+// Separate knowledgebase profiles must never overwrite one another's proxy cookies.
 func managedCookiePath(configDir, settingsPath, serverURL string) string {
 	if abs, err := filepath.Abs(settingsPath); err == nil {
 		settingsPath = abs
@@ -26,7 +26,7 @@ func managedCookiePath(configDir, settingsPath, serverURL string) string {
 	return filepath.Join(configDir, fmt.Sprintf("cookies-%x", digest[:16]))
 }
 
-// savedManagedCookie identifies only a cookie file kb itself created for
+// savedManagedCookie identifies only a cookie file knowledgebase itself created for
 // this settings file. Environment and flag overrides are deliberately not
 // considered when deciding what logout may remove.
 func savedManagedCookie(cfg *Config, target string) (string, error) {
@@ -69,11 +69,11 @@ func savedManagedCookie(cfg *Config, target string) (string, error) {
 
 // Cookies resolves explicit overrides before a saved cookie file. A file
 // remembered at login is bound to that exact server URL, so changing --server
-// or KB_URL does not silently send its credentials somewhere else.
+// or KNOWLEDGEBASE_URL does not silently send its credentials somewhere else.
 func (c *Config) Cookies(serverURL string) (string, error) {
 	s := c.settings["server.cookie_file"]
 	if !c.cookieFlag {
-		if raw := c.getenv("KB_COOKIE"); raw != "" {
+		if raw := c.getenv("KNOWLEDGEBASE_COOKIE"); raw != "" {
 			return client.ValidateCookieHeader(raw)
 		}
 	}
@@ -83,11 +83,11 @@ func (c *Config) Cookies(serverURL string) (string, error) {
 	if !c.cookieFlag && s.Source != SourceEnv {
 		bound := c.Get("server.cookie_url")
 		if bound == "" {
-			return "", errors.New("saved cookies have no server URL binding: log in again with kb server login --cookie, or --cookie-file <file>")
+			return "", errors.New("saved cookies have no server URL binding: log in again with knowledgebase server login --cookie, or --cookie-file <file>")
 		}
 		if bound != serverURL {
-			return "", fmt.Errorf("saved cookies belong to %s, not %s: run kb server login --cookie (or --cookie-file <file>) "+
-				"for %s, or forget them with kb config unset server.cookie_file server.cookie_url server.cookie_managed",
+			return "", fmt.Errorf("saved cookies belong to %s, not %s: run knowledgebase server login --cookie (or --cookie-file <file>) "+
+				"for %s, or forget them with knowledgebase config unset server.cookie_file server.cookie_url server.cookie_managed",
 				bound, serverURL, serverURL)
 		}
 	}

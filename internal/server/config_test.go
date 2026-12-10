@@ -25,7 +25,7 @@ func TestLoadConfigFileAndEnv(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	data := []byte(`
 listen: 127.0.0.1:9090
-data_dir: /tmp/kb-data
+data_dir: /tmp/knowledgebase-data
 x-plugin: {anything: true}
 log:
   level: debug
@@ -42,7 +42,7 @@ backup:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Listen != "127.0.0.1:9090" || cfg.DataDir != "/tmp/kb-data" || cfg.Log.Format != "json" {
+	if cfg.Listen != "127.0.0.1:9090" || cfg.DataDir != "/tmp/knowledgebase-data" || cfg.Log.Format != "json" {
 		t.Fatalf("config = %#v", cfg)
 	}
 	if cfg.RequestBodyLimit() != 1024*1024 {
@@ -54,8 +54,8 @@ backup:
 	if cfg.Backup.Keep != 14 || cfg.Backup.Every != "24h" {
 		t.Fatalf("backup defaults lost: %#v", cfg.Backup)
 	}
-	t.Setenv("KB_LISTEN", "127.0.0.1:9191")
-	t.Setenv("KB_LOG_LEVEL", "warn")
+	t.Setenv("KNOWLEDGEBASE_LISTEN", "127.0.0.1:9191")
+	t.Setenv("KNOWLEDGEBASE_LOG_LEVEL", "warn")
 	cfg, err = LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -146,11 +146,11 @@ func TestAIConfiguration(t *testing.T) {
 	if err := os.WriteFile(path, []byte("ai:\n  enabled: true\n  model: example-model\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KB_AI_OPENAI_API_KEY", "")
+	t.Setenv("KNOWLEDGEBASE_AI_OPENAI_API_KEY", "")
 	if _, err := LoadConfig(path); err == nil {
 		t.Fatal("enabled drafting accepted a missing provider credential")
 	}
-	t.Setenv("KB_AI_OPENAI_API_KEY", "fake-provider-credential")
+	t.Setenv("KNOWLEDGEBASE_AI_OPENAI_API_KEY", "fake-provider-credential")
 	cfg, err := LoadConfig(path)
 	if err != nil || !cfg.AI.Enabled || cfg.AI.Model != "example-model" {
 		t.Fatalf("could not load AI configuration: %v", err)
@@ -160,7 +160,7 @@ func TestAIConfiguration(t *testing.T) {
 			t.Fatal("settings exposed the provider credential")
 		}
 	}
-	t.Setenv("KB_AI_ENABLED", "false")
+	t.Setenv("KNOWLEDGEBASE_AI_ENABLED", "false")
 	cfg, err = LoadConfig(path)
 	if err != nil || cfg.AI.Enabled {
 		t.Fatalf("environment did not disable drafting: %v", err)
@@ -187,10 +187,10 @@ func TestSecureCookies(t *testing.T) {
 
 func TestConfigSourcesAndSettingsBase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte("backup:\n  every: 12h\n  dir: /srv/kb-backups\n  after: restic backup \"$1\"\nchecks:\n  workers: 3\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("backup:\n  every: 12h\n  dir: /srv/knowledgebase-backups\n  after: restic backup \"$1\"\nchecks:\n  workers: 3\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KB_LOG_LEVEL", "debug")
+	t.Setenv("KNOWLEDGEBASE_LOG_LEVEL", "debug")
 	cfg, err := LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -244,7 +244,7 @@ func TestChecksDisabledFromEnv(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KB_CHECKS_DISABLED", "1")
+	t.Setenv("KNOWLEDGEBASE_CHECKS_DISABLED", "1")
 	cfg, err := LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -264,14 +264,14 @@ func TestChecksDisabledFromEnv(t *testing.T) {
 	if !found {
 		t.Fatalf("no checks.disabled process item: %+v", cfg.ProcessItems())
 	}
-	t.Setenv("KB_CHECKS_DISABLED", "maybe")
-	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "KB_CHECKS_DISABLED") {
+	t.Setenv("KNOWLEDGEBASE_CHECKS_DISABLED", "maybe")
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "KNOWLEDGEBASE_CHECKS_DISABLED") {
 		t.Fatalf("bad bool = %v", err)
 	}
 }
 
 func TestLifecycleConfiguration(t *testing.T) {
-	for _, name := range []string{"KB_LIFECYCLE_ENABLED", "KB_LIFECYCLE_SOFTWARE_ENABLED", "KB_LIFECYCLE_USER_AGENT", "KB_LIFECYCLE_API_KEY"} {
+	for _, name := range []string{"KNOWLEDGEBASE_LIFECYCLE_ENABLED", "KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED", "KNOWLEDGEBASE_LIFECYCLE_USER_AGENT", "KNOWLEDGEBASE_LIFECYCLE_API_KEY"} {
 		t.Setenv(name, "")
 	}
 	path := filepath.Join(t.TempDir(), "config.yaml")
@@ -290,8 +290,8 @@ func TestLifecycleConfiguration(t *testing.T) {
 	if cfg, err := LoadConfig(path); err != nil || !cfg.Lifecycle.Enabled || cfg.Lifecycle.APIKey != "" {
 		t.Fatalf("could not enable lifecycle lookups: %v", err)
 	}
-	t.Setenv("KB_LIFECYCLE_API_KEY", "fake-lifecycle-credential")
-	t.Setenv("KB_LIFECYCLE_USER_AGENT", "inventory (+https://ops.example.test)")
+	t.Setenv("KNOWLEDGEBASE_LIFECYCLE_API_KEY", "fake-lifecycle-credential")
+	t.Setenv("KNOWLEDGEBASE_LIFECYCLE_USER_AGENT", "inventory (+https://ops.example.test)")
 	cfg, err := LoadConfig(path)
 	if err != nil || cfg.Lifecycle.APIKey != "fake-lifecycle-credential" || cfg.Lifecycle.UserAgent != "inventory (+https://ops.example.test)" ||
 		cfg.Source("lifecycle.enabled") != "file" || cfg.Source("lifecycle.user_agent") != "env" {
@@ -302,21 +302,21 @@ func TestLifecycleConfiguration(t *testing.T) {
 			t.Fatal("settings exposed the lifecycle API key")
 		}
 	}
-	t.Setenv("KB_LIFECYCLE_ENABLED", "0")
+	t.Setenv("KNOWLEDGEBASE_LIFECYCLE_ENABLED", "0")
 	if cfg, err := LoadConfig(path); err != nil || cfg.Lifecycle.Enabled {
 		t.Fatalf("the environment did not disable lifecycle lookups: %v", err)
 	}
-	t.Setenv("KB_LIFECYCLE_ENABLED", "")
-	t.Setenv("KB_LIFECYCLE_SOFTWARE_ENABLED", "true")
+	t.Setenv("KNOWLEDGEBASE_LIFECYCLE_ENABLED", "")
+	t.Setenv("KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED", "true")
 	if cfg, err := LoadConfig(path); err != nil || !cfg.Lifecycle.SoftwareEnabled || cfg.Source("lifecycle.software_enabled") != "env" {
 		t.Fatalf("could not enable software lifecycle independently: %v", err)
 	}
-	t.Setenv("KB_LIFECYCLE_SOFTWARE_ENABLED", "")
+	t.Setenv("KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED", "")
 	for name, value := range map[string]string{
-		"KB_LIFECYCLE_ENABLED":          "perhaps",
-		"KB_LIFECYCLE_SOFTWARE_ENABLED": "perhaps",
-		"KB_LIFECYCLE_USER_AGENT":       "two\nlines",
-		"KB_LIFECYCLE_API_KEY":          "fake-lifecycle-credential with a space",
+		"KNOWLEDGEBASE_LIFECYCLE_ENABLED":          "perhaps",
+		"KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED": "perhaps",
+		"KNOWLEDGEBASE_LIFECYCLE_USER_AGENT":       "two\nlines",
+		"KNOWLEDGEBASE_LIFECYCLE_API_KEY":          "fake-lifecycle-credential with a space",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, value)

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/live"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/live"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // Live streams are read-only defaults in v1; see .design/09-api.md.

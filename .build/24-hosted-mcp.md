@@ -16,9 +16,9 @@ without weakening account, token or review boundaries.
       SDK transport behaviour; do not rely on an old protocol draft.
 - [ ] Add an opt-in endpoint to the existing server process, off by default.
       Use the same read-only-default surface and proposal opt-in as step 18,
-      the existing service layer and per-request kb authorization.
-- [ ] Initially support explicitly provisioned, least-privilege kb bearer
-      tokens over TLS on a trusted network. GitHub OAuth tokens are not kb
+      the existing service layer and per-request knowledgebase authorization.
+- [ ] Initially support explicitly provisioned, least-privilege knowledgebase bearer
+      tokens over TLS on a trusted network. GitHub OAuth tokens are not knowledgebase
       access tokens. Never accept credentials in a URL or grant anonymous
       access.
 - [ ] If delegated OAuth is required for a particular client, separately

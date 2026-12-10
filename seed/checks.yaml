@@ -6,10 +6,10 @@ definitions:
     required: true
     timeout: 120s
     config:
-      command: themis
+      command: prosecheck
       args: [secrets, --input, markdown]
       format: markdown
-      env_from: [THEMIS_BACKENDS]
+      env_from: [PROSECHECK_BACKENDS]
   - name: spell
     title: Spelling
     kind: command
@@ -17,10 +17,10 @@ definitions:
     required: true
     timeout: 120s
     config:
-      command: themis
+      command: prosecheck
       args: [spell, --input, markdown]
       format: markdown
-      env_from: [THEMIS_BACKENDS]
+      env_from: [PROSECHECK_BACKENDS]
   - name: style
     title: House style
     kind: command
@@ -28,10 +28,10 @@ definitions:
     required: true
     timeout: 120s
     config:
-      command: themis
+      command: prosecheck
       args: [style, --input, markdown]
       format: markdown
-      env_from: [THEMIS_BACKENDS]
+      env_from: [PROSECHECK_BACKENDS]
   - name: lint
     title: Prose lint
     kind: command
@@ -39,10 +39,10 @@ definitions:
     required: true
     timeout: 120s
     config:
-      command: themis
+      command: prosecheck
       args: [lint, --input, markdown]
       format: markdown
-      env_from: [THEMIS_BACKENDS]
+      env_from: [PROSECHECK_BACKENDS]
   - name: required-tags
     title: Required tags
     kind: builtin

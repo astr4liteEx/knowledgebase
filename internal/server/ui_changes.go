@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func (s *Server) renderFragment(w http.ResponseWriter, r *http.Request, name string, data any) {

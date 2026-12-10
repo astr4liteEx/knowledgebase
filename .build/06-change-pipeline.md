@@ -8,7 +8,7 @@ Owner: agent
 
 The core review path: propose a change, validate it structurally, run policy
 checks in stages, approve/reject/force it, apply it atomically, record history
-and audit, and revert it. Includes the check runner and the themis preset
+and audit, and revert it. Includes the check runner and the prosecheck preset
 configuration (the UI comes in step 07).
 
 ## Suggested order
@@ -53,7 +53,7 @@ configuration (the UI comes in step 07).
 - [x] Seed check definitions and sets:
   - `secrets`, `spell`, `style`, `lint` command presets;
   - `baseline`, `full`, `commands`, `minimal`;
-  - themis binary/backends pinned later in step 13; tests use a fake.
+  - prosecheck binary/backends pinned later in step 13; tests use a fake.
 - [x] Tests:
   - state transition matrix including illegal transitions;
   - stale at creation/apply; atomic rollback;
@@ -88,7 +88,7 @@ configuration (the UI comes in step 07).
   a separate function usable without the check runner.
 - Checks run against the resulting state, not just the new entries; a removal
   that breaks a link is caught by structure, not a policy check.
-- The themis preset in this step configures commands; the actual binary and
+- The prosecheck preset in this step configures commands; the actual binary and
   backends arrive with the image in step 13. A fake checker covers tests.
 
 ### Implementation notes
@@ -104,11 +104,11 @@ configuration (the UI comes in step 07).
   with unfinished runs are re-queued on start.
 - Command checks get a temp directory with `change.json`, `entries/<id>.json`,
   `.md` and `.txt`. The environment is scrubbed to PATH, HOME/TMPDIR inside the
-  temp directory, C/UTF-8 locale, NO_COLOR, TERM=dumb, KB_CHECK=1 and explicit
+  temp directory, C/UTF-8 locale, NO_COLOR, TERM=dumb, KNOWLEDGEBASE_CHECK=1 and explicit
   `env`/`env_from` entries. No shell is used; the process group is killed on
   timeout. Output is capped at 4 MiB per stream and problems at 10,000.
 - Seed files are `seed/checks.yaml`; `internal/seedstore.Ensure` seeds missing
-  keys, types, checks and sets on `init` and `serve`. The themis command
+  keys, types, checks and sets on `init` and `serve`. The prosecheck command
   definitions are configuration only until step 13 supplies the binary.
 - API changes accept the design's compact op body (`op`, `entry_id`,
   `base_rev`, `entry`); the service loads before snapshots and base revisions.

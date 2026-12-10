@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// LifecycleSourceName is the service kb-server asks for lifecycle data.
+// LifecycleSourceName is the service knowledgebase-server asks for lifecycle data.
 const LifecycleSourceName = "eol.network"
 
 // LifecycleMatch says how a lifecycle record answers its query.
@@ -20,7 +20,7 @@ const (
 	LifecycleSimilar LifecycleMatch = "similar"
 )
 
-// Lifecycle statuses kb derives from a record's dates. A record without a
+// Lifecycle statuses knowledgebase derives from a record's dates. A record without a
 // date that has passed keeps the status its source gives, such as supported,
 // legacy or discontinued.
 const (
@@ -32,7 +32,7 @@ const (
 
 // Lifecycle is what the lifecycle source says about one hardware product: the
 // dates its vendor published for the end of its sale and support. It is
-// reference data kb-server looks up and caches, not an entry: it has no
+// reference data knowledgebase-server looks up and caches, not an entry: it has no
 // revision, no review and no place in sync. The vendor's own notice is the
 // authority. See docs/lifecycle.md.
 type Lifecycle struct {
@@ -60,7 +60,7 @@ type Lifecycle struct {
 	Replacement string          `json:"replacement,omitempty"`
 	Notes       string          `json:"notes,omitempty"`
 	Source      LifecycleSource `json:"source"`
-	// FetchedAt is when kb-server asked the source.
+	// FetchedAt is when knowledgebase-server asked the source.
 	FetchedAt string `json:"fetched_at"`
 	// Stale marks a cached record past its age because the source could not
 	// be asked again.

@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-// ReadPassword needs a Unix terminal; kb ships for Linux.
+// ReadPassword needs a Unix terminal; knowledgebase ships for Linux.
 func ReadPassword(*os.File, io.Writer, string) (string, error) {
 	return "", errors.New("not a terminal")
 }

@@ -1,1 +1,1 @@
-{"kind":"problem","path":"@server","rule":"exists","level":"error","message":"no entry no-such-entry","command":"kb"}
+{"kind":"problem","path":"@server","rule":"exists","level":"error","message":"no entry no-such-entry","command":"knowledgebase"}

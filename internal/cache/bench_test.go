@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
-// benchBatches is a 20,000-entry knowledge base as kb sync receives it: in
+// benchBatches is a 20,000-entry knowledge base as knowledgebase sync receives it: in
 // batches of 2,000, the client's batch size.
 func benchBatches() []*api.SyncResponse {
 	const total, size = 20000, 2000

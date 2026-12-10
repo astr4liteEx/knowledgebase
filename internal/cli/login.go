@@ -10,16 +10,16 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func serverLoginCommand() *Command {
 	return &Command{
 		Name:    "server login",
-		Summary: "Log in to a kb-server and remember it",
+		Summary: "Log in to a knowledgebase-server and remember it",
 		Usage:   "server login [--url <url>] [--token-file <file>] [--cookie | --cookie-file <file>]",
 		Output:  "records",
 		Flags: []Flag{
@@ -28,11 +28,11 @@ func serverLoginCommand() *Command {
 		},
 		Notes: "Asks for the token on the terminal without showing it, or reads it from --token-file (mode 0600). " +
 			"It checks the server's API and record versions and the token, and only then writes: server.url to the " +
-			"settings file, and the token to the token file (server.token_file, ~/.config/kb/token by default) with " +
+			"settings file, and the token to the token file (server.token_file, ~/.config/knowledgebase/token by default) with " +
 			"mode 0600, or, with --token-file, that file's path as server.token_file. The token never goes on the " +
 			"command line or into the settings.\n\n" +
 			"For a proxy such as Pangolin, --cookie asks for Cookie header pairs without echo and saves them in " +
-			"a private file under ~/.config/kb. Alternatively --cookie-file reads a private file containing " +
+			"a private file under ~/.config/knowledgebase. Alternatively --cookie-file reads a private file containing " +
 			"one Cookie header and remembers its path without copying it. These cookies are sent with the token " +
 			"on every request, including login and live streams. Saved cookies are bound to this server URL. " +
 			"Never put their values in command arguments. Prints the server's kb-server-info record with who you are.",
@@ -141,7 +141,7 @@ func runServerLogin(c *Context) int {
 	}
 	// Checked; now remember it.
 	if tokenFile == "" {
-		// The file kb reads the token from when nothing overrides it.
+		// The file knowledgebase reads the token from when nothing overrides it.
 		base, err := LoadConfig(c.Env.getenv, c.Flags.String("config"), nil)
 		if err != nil {
 			return c.Fail(err)
@@ -199,17 +199,17 @@ func runServerLogin(c *Context) int {
 	}); err != nil {
 		return c.Fail(err)
 	}
-	if v := c.Env.getenv("KB_URL"); v != "" && v != serverURL {
-		c.Diag.Warnf("KB_URL is set and wins over the settings file: unset it to use %s", serverURL)
+	if v := c.Env.getenv("KNOWLEDGEBASE_URL"); v != "" && v != serverURL {
+		c.Diag.Warnf("KNOWLEDGEBASE_URL is set and wins over the settings file: unset it to use %s", serverURL)
 	}
-	if c.Env.getenv("KB_TOKEN") != "" {
-		c.Diag.Warnf("KB_TOKEN is set and wins over the token file: unset it to use the token just checked")
+	if c.Env.getenv("KNOWLEDGEBASE_TOKEN") != "" {
+		c.Diag.Warnf("KNOWLEDGEBASE_TOKEN is set and wins over the token file: unset it to use the token just checked")
 	}
 	if c.Flags.Bool("cookie") || c.Flags.Has("cookie-file") {
-		if c.Env.getenv("KB_COOKIE") != "" {
-			c.Diag.Warnf("KB_COOKIE is set and wins over the saved cookie file: unset it to use the cookies just checked")
-		} else if c.Env.getenv("KB_COOKIE_FILE") != "" {
-			c.Diag.Warnf("KB_COOKIE_FILE is set and wins over the saved cookie file: unset it to use the cookies just checked")
+		if c.Env.getenv("KNOWLEDGEBASE_COOKIE") != "" {
+			c.Diag.Warnf("KNOWLEDGEBASE_COOKIE is set and wins over the saved cookie file: unset it to use the cookies just checked")
+		} else if c.Env.getenv("KNOWLEDGEBASE_COOKIE_FILE") != "" {
+			c.Diag.Warnf("KNOWLEDGEBASE_COOKIE_FILE is set and wins over the saved cookie file: unset it to use the cookies just checked")
 		}
 	}
 	if ch, err := cache.OpenReadOnly(cfg.Get("cache.path"), defaultCacheWait); err == nil {
@@ -228,7 +228,7 @@ func scalar(value string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
 }
 
-// writeTokenFile writes a token where kb reads it: mode 0600 from the
+// writeTokenFile writes a token where knowledgebase reads it: mode 0600 from the
 // start, in a 0700 directory, replacing the old one in one rename.
 func writeTokenFile(path, token string) error {
 	return writeSecretFile(path, token, "token")
@@ -281,7 +281,7 @@ func serverInfoCommand() *Command {
 		Usage:   "server info",
 		Output:  "records",
 		Roles:   []string{"source"},
-		Notes: "Prints the server's kb-server-info record, with the URL kb uses, the token's name, role and scopes, " +
+		Notes: "Prints the server's kb-server-info record, with the URL knowledgebase uses, the token's name, role and scopes, " +
 			"and how many entries, types and key definitions it can read. Without a token it shows the server alone.",
 		Run: runServerInfo,
 	}
@@ -315,7 +315,7 @@ func runServerInfo(c *Context) int {
 	info.ServerURL = cl.BaseURL()
 	code := ExitOK
 	if !authed {
-		c.Diag.Notef("not logged in: run kb server login")
+		c.Diag.Notef("not logged in: run knowledgebase server login")
 	} else if me, err := cl.Me(c.Ctx); err != nil {
 		code = c.Report(err)
 	} else {
@@ -356,9 +356,9 @@ func serverLogoutCommand() *Command {
 		Flags: []Flag{
 			{Name: "yes", Help: "Log out without asking"},
 		},
-		Notes: "Asks first on a terminal; elsewhere it needs --yes. Deletes the token and cookie files kb login " +
-			"writes in ~/.config/kb and removes their settings. Files of your own named in settings are left in " +
-			"place, and kb says so; environment credentials stay too. The server URL and cache stay.",
+		Notes: "Asks first on a terminal; elsewhere it needs --yes. Deletes the token and cookie files knowledgebase login " +
+			"writes in ~/.config/knowledgebase and removes their settings. Files of your own named in settings are left in " +
+			"place, and knowledgebase says so; environment credentials stay too. The server URL and cache stay.",
 		Run: runServerLogout,
 	}
 }
@@ -459,19 +459,19 @@ func (c *Context) logoutNotes(cfg *Config, own, ownCookies string) int {
 			c.Diag.Notef("%s still holds a token; delete it if you no longer need it", path)
 		}
 	}
-	if c.Env.getenv("KB_TOKEN") != "" {
-		c.Diag.Notef("KB_TOKEN still holds a token in this environment")
+	if c.Env.getenv("KNOWLEDGEBASE_TOKEN") != "" {
+		c.Diag.Notef("KNOWLEDGEBASE_TOKEN still holds a token in this environment")
 	}
 	if path := cfg.Get("server.cookie_file"); path != "" && path != ownCookies {
 		if _, err := os.Stat(path); err == nil {
 			c.Diag.Notef("%s still holds cookies; delete it if you no longer need it", path)
 		}
 	}
-	if c.Env.getenv("KB_COOKIE") != "" {
-		c.Diag.Notef("KB_COOKIE still holds cookies in this environment")
+	if c.Env.getenv("KNOWLEDGEBASE_COOKIE") != "" {
+		c.Diag.Notef("KNOWLEDGEBASE_COOKIE still holds cookies in this environment")
 	}
-	if c.Env.getenv("KB_COOKIE_FILE") != "" {
-		c.Diag.Notef("KB_COOKIE_FILE still names a cookie file in this environment")
+	if c.Env.getenv("KNOWLEDGEBASE_COOKIE_FILE") != "" {
+		c.Diag.Notef("KNOWLEDGEBASE_COOKIE_FILE still names a cookie file in this environment")
 	}
 	return ExitOK
 }

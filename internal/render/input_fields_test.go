@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
 )
 
 func TestInputFields(t *testing.T) {

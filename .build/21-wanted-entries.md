@@ -11,7 +11,7 @@ transmitting raw scans or engagement context.
 
 ## Work
 
-- [ ] Add an opt-in way for `kb match` to submit unmatched normalized key
+- [ ] Add an opt-in way for `knowledgebase match` to submit unmatched normalized key
       values and key-definition names. Default matching, `--report-missing`
       and offline mode remain read-only; no background reporting.
 - [ ] Show exactly what will be sent and require explicit consent, including

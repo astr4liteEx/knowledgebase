@@ -1,7 +1,7 @@
 # Local names for the software lifecycle dataset. The tables came from the
 # cross-tool snapshot's assetcycle checker, which mapped what scanners report
-# to what endoflife.date calls the product. kb is their single home now:
-# assetcycle and other tools ask kb instead of carrying copies.
+# to what endoflife.date calls the product. knowledgebase is their single home now:
+# assetcycle and other tools ask knowledgebase instead of carrying copies.
 #
 # A product alias is matched case-insensitively after white space is
 # collapsed. A CPE alias maps a product key the dataset does not list to a CPE

@@ -4,7 +4,7 @@
 
 Reusable knowledge is scattered across the tools around a penetration test:
 
-- rpt findings hold report prose, but every report starts by copying and
+- report findings hold report prose, but every report starts by copying and
   re-editing the same findings;
 - nessie knows scanner plugin IDs, but not what a finding for a plugin should
   say;
@@ -17,16 +17,16 @@ changed what or whether it was reviewed.
 
 ## The product
 
-`kb` is a central, typed knowledge base with a client/server split:
+`knowledgebase` is a central, typed knowledge base with a client/server split:
 
-- **`kb-server`** owns the entries, types, keys, links, history, review
+- **`knowledgebase-server`** owns the entries, types, keys, links, history, review
   pipeline and backups. It serves a JSON API and an admin web UI, and runs
   configured checks.
-- **`kb`** queries the server, keeps a local cache, renders outputs and
+- **`knowledgebase`** queries the server, keeps a local cache, renders outputs and
   submits additions or edits as proposals. It emits records that chain with
   other tools.
 
-The KB stores knowledge, not engagement data. A client name, a scan or a
+The KNOWLEDGEBASE stores knowledge, not engagement data. A client name, a scan or a
 report belongs to the tool that owns it.
 
 ## Users
@@ -45,28 +45,28 @@ for them.
 
 ### 1. Scanner output to report findings
 
-A client turns Nessus results into rpt findings without copying prose:
+A client turns Nessus results into report findings without copying prose:
 
 ```sh
 set -o pipefail
 nessie results --min-severity low scan.nessus \
-  | kb match --key nessus.plugin_id --type report-finding --emit finding \
-  | rpt scope match --drop-out-of-scope \
-  | rpt finding add
+  | knowledgebase match --key nessus.plugin_id --type report-finding --emit finding \
+  | report scope match --drop-out-of-scope \
+  | report finding add
 ```
 
-`kb match` extracts the plugin ID from each record, groups the records by key,
+`knowledgebase match` extracts the plugin ID from each record, groups the records by key,
 looks up the entries the key points at, and runs the type's `finding` emit
 with the entry and the matched records. The emit builds the finding's
 `sections` from the entry's fields and its `targets` from the records' hosts
-and ports. rpt attributes the targets to scope and writes the report.
+and ports. report attributes the targets to scope and writes the report.
 
 The brief's shorter form also works:
 
 ```sh
 nessie results --min-severity low scan.nessus | jq .plugin_id \
-  | kb match --key nessus.plugin_id --type report-finding --emit finding \
-  | rpt finding add
+  | knowledgebase match --key nessus.plugin_id --type report-finding --emit finding \
+  | report finding add
 ```
 
 It emits the same finding text with no targets, because a bare ID carries no
@@ -79,8 +79,8 @@ A `command` entry holds one command, its description and tags. A selection of
 entries renders as a navi cheat file or an Arsenal YAML list:
 
 ```sh
-kb render --type command --tag git --format navi > ~/.local/share/navi/cheats/git.cheat
-kb render --type command --format arsenal > arsenal.yml
+knowledgebase render --type command --tag git --format navi > ~/.local/share/navi/cheats/git.cheat
+knowledgebase render --type command --format arsenal > arsenal.yml
 ```
 
 ### 3. A reviewed correction
@@ -88,8 +88,8 @@ kb render --type command --format arsenal > arsenal.yml
 A client fixes wording in a finding template:
 
 ```sh
-kb entry set reflected-xss content.remediation "Validate and encode..."
-kb change get            # pending, then checking, then ready
+knowledgebase entry set reflected-xss content.remediation "Validate and encode..."
+knowledgebase change get            # pending, then checking, then ready
 ```
 
 An admin reviews the diff and the check results and approves it. The entry is
@@ -107,11 +107,11 @@ its entries whenever it changes.
 
 ## Design principles
 
-- **One job, one data source.** The KB stores reusable knowledge. It does not
+- **One job, one data source.** The KNOWLEDGEBASE stores reusable knowledge. It does not
   parse scans, assemble reports, apply scope, render PDFs or store engagement
   data.
 - **Records at the boundaries.** The CLI, API and checks exchange JSON Lines
-  and rpt `problem` records. Other tools can chain without importing kb.
+  and report `problem` records. Other tools can chain without importing knowledgebase.
 - **Typed, not fixed.** A new knowledge kind is a type definition, not a
   release. Types are constrained enough that forms, validation, search and
   output work generically.
@@ -129,8 +129,8 @@ its entries whenever it changes.
 
 ## Success criteria for v1
 
-- A fresh server and client can complete the Nessus-to-rpt pipeline above
-  using hand-written fixtures, with valid rpt finding records and no client
+- A fresh server and client can complete the Nessus-to-report pipeline above
+  using hand-written fixtures, with valid report finding records and no client
   data in the repository.
 - An admin can create a type, an entry and a check set entirely in the admin
   UI, and a client can see and render them after sync.
@@ -149,5 +149,5 @@ its entries whenever it changes.
 ## What this is not
 
 See [17 — Non-goals and roadmap](17-non-goals-and-roadmap.md) for the full
-list. In one line: kb is not a report engine, scanner parser, document
+list. In one line: knowledgebase is not a report engine, scanner parser, document
 manager, secrets store, wiki or multi-tenant SaaS.

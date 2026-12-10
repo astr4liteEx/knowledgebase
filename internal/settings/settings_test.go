@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func testResolver(t *testing.T, base Base) (*Resolver, *store.Store) {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestPrecedenceDefaultFileDatabase(t *testing.T) {
 	ctx := context.Background()
 	r, _ := testResolver(t, Base{
 		BackupEvery: {Value: "12h", Source: SourceFile},
-		BackupDir:   {Value: "/srv/kb-backups", Source: SourceFile},
+		BackupDir:   {Value: "/srv/knowledgebase-backups", Source: SourceFile},
 	})
 	snap, err := r.Snapshot(ctx)
 	if err != nil {
@@ -106,10 +106,10 @@ func TestUpdateValidatesAtomically(t *testing.T) {
 		t.Fatal("an invalid update wrote a valid key")
 	}
 	// A fixed setting set to its own value is accepted as a no-op.
-	if _, err := r.Update(ctx, map[string]*string{SiteName: ptr("kb")}, admin); err != nil {
+	if _, err := r.Update(ctx, map[string]*string{SiteName: ptr("knowledgebase")}, admin); err != nil {
 		t.Fatalf("fixed no-op = %v", err)
 	}
-	snap, err := r.Update(ctx, map[string]*string{ChecksGlobalSet: ptr("none"), BackupEnabled: ptr("FALSE"), BackupDir: ptr("/srv/kb/../backups/")}, admin)
+	snap, err := r.Update(ctx, map[string]*string{ChecksGlobalSet: ptr("none"), BackupEnabled: ptr("FALSE"), BackupDir: ptr("/srv/knowledgebase/../backups/")}, admin)
 	if err != nil {
 		t.Fatal(err)
 	}

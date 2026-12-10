@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func reviewToken(t *testing.T, ts *testServer) string {
@@ -144,14 +144,14 @@ func TestBackupAPIAndDownload(t *testing.T) {
 	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="`+name+`"` {
 		t.Fatalf("content-disposition = %q", got)
 	}
-	if rec.Header().Get("X-KB-SHA256") != created.Run.SHA256 || rec.Header().Get("Content-Type") != "application/vnd.sqlite3" {
+	if rec.Header().Get("X-KNOWLEDGEBASE-SHA256") != created.Run.SHA256 || rec.Header().Get("Content-Type") != "application/vnd.sqlite3" {
 		t.Fatalf("download headers = %v", rec.Header())
 	}
 	onDisk, err := os.ReadFile(filepath.Join(ts.backupDir, name))
 	if err != nil || !bytes.Equal(onDisk, rec.Body.Bytes()) {
 		t.Fatalf("downloaded bytes differ from the backup (%v)", err)
 	}
-	for _, bad := range []string{"kb-20990101T000000Z.sqlite", "..%2Fkb.sqlite", "kb.sqlite"} {
+	for _, bad := range []string{"kb-20990101T000000Z.sqlite", "..%2Fkb.sqlite", "knowledgebase.sqlite"} {
 		if rec := ts.call(t, "GET", "/api/v1/backups/"+bad, ts.admin, nil); rec.Code != http.StatusNotFound {
 			t.Fatalf("download %s = %d", bad, rec.Code)
 		}

@@ -19,18 +19,18 @@ README and guides, seed data and a demo.
 ## Work
 
 - [x] `versions` file:
-  - kb version source note; themis release version, per-arch URL and sha256;
-  - backend set/version references (themis's own pin file);
+  - knowledgebase version source note; prosecheck release version, per-arch URL and sha256;
+  - backend set/version references (prosecheck's own pin file);
   - no version named anywhere else.
 - [x] `Dockerfile`:
   - Go build stage (CGO off, trimpath, ldflags version);
-  - optional checks stage: download themis, verify sha256, `themis setup`
+  - optional checks stage: download prosecheck, verify sha256, `prosecheck setup`
     into a fixed backend directory;
   - runtime `debian:bookworm-slim`, CA certs, non-root UID/GID 10001, copy
     binaries/schema/seed/assets/backends;
   - `WITH_CHECKS=1` full image; `WITH_CHECKS=0` slim image;
-  - `HOME`/`THEMIS_BACKENDS` set so checks find backends;
-  - healthcheck via `kb-server healthcheck`.
+  - `HOME`/`PROSECHECK_BACKENDS` set so checks find backends;
+  - healthcheck via `knowledgebase-server healthcheck`.
 - [x] `compose.yaml` and `.env.example`:
   - image tag, data/backups volumes, config mount, read-only rootfs,
     tmpfs, cap drop, no-new-privileges, healthcheck, restart policy;
@@ -49,7 +49,7 @@ README and guides, seed data and a demo.
     proposal, check, approve, sync, backup/restore smoke;
   - a slim-image job that starts with checks disabled.
 - [x] Seed and demo:
-  - `kb-server seed --demo` (or init flag) loads the seeded types/keys and
+  - `knowledgebase-server seed --demo` (or init flag) loads the seeded types/keys and
     hand-written sample entries;
   - `docs/demo/*.tape` and `setup.sh` for quick start, proposal, pipeline and
     render; re-record after output stabilises.
@@ -77,11 +77,11 @@ README and guides, seed data and a demo.
 - [x] The demo tape shows the Nessus fixture pipeline and the admin review
       without real data.
 - [x] Seed data contains no client content and uses documentation addresses.
-- [x] `kb help` lists `kb-stats`; install puts it on `PATH`.
+- [x] `knowledgebase help` lists `knowledgebase-stats`; install puts it on `PATH`.
 
 ## Notes
 
-- themis 0.1.0 is the current release at design time; verify the tag, URL,
+- prosecheck 0.1.0 is the current release at design time; verify the tag, URL,
   sha256 and backend set before pinning. The image build is the only place
   that downloads it.
 - The full image is the default because the review pipeline is the product;
@@ -104,20 +104,20 @@ Tests run on 2026-11-30:
   all passed.
 - `docker compose up -d` built the full image from a clean volume, `/readyz`
   became green, and the README login → read → propose → approve → sync flow
-  passed. `scripts/container-smoke.sh` added a check with real themis,
+  passed. `scripts/container-smoke.sh` added a check with real prosecheck,
   approved it and completed a backup/restore drill.
 - `WITH_CHECKS=0 docker compose up -d` built the slim image; it logged the
   warning, reported `checks.disabled` and `checks-disabled`, recorded one
   skipped check, and passed the same smoke flow with `--slim`.
 - A local annotated `v0.1.0` tag on the step commit produced
   `kb_0.1.0_linux_amd64.tar.gz` and `..._arm64.tar.gz` twice with identical
-  `dist/SHA256SUMS`. `kb version` and `kb-server version` reported `0.1.0`,
-  and the stamped `kb-stats` reported `0.1.0`. `scripts/release.sh --images`
+  `dist/SHA256SUMS`. `knowledgebase version` and `knowledgebase-server version` reported `0.1.0`,
+  and the stamped `knowledgebase-stats` reported `0.1.0`. `scripts/release.sh --images`
   built both image variants from the same tag; both report `0.1.0`, run as
   `10001:10001` and carry the version label. The test tag was deleted after
   the check; the release workflow creates the real one.
-- `scripts/install.sh --prefix <tmp>` put `kb`, `kb-server` and `kb-stats` on
-  the prefix's `bin`; `kb help` listed the extension and its version.
+- `scripts/install.sh --prefix <tmp>` put `knowledgebase`, `knowledgebase-server` and `knowledgebase-stats` on
+  the prefix's `bin`; `knowledgebase help` listed the extension and its version.
 - The demo tapes were recorded from `docs/demo/setup.sh` with invented data:
   quick start, proposal, admin review/approval, the Nessus pipeline and navi
   and Arsenal renders.
@@ -125,10 +125,10 @@ Tests run on 2026-11-30:
 Notes:
 
 - The numeric release version is the tag without its `v` (ADR 0012), so
-  archives and images use `0.1.0` and `kb version` matches the acceptance.
+  archives and images use `0.1.0` and `knowledgebase version` matches the acceptance.
 - The slim image's disabled state is deliberate, not a missing-binary side
   effect (ADR 0011). The full image's entrypoint finds
-  `/usr/local/bin/themis`; the slim one sets `KB_CHECKS_DISABLED=1`.
+  `/usr/local/bin/prosecheck`; the slim one sets `KNOWLEDGEBASE_CHECKS_DISABLED=1`.
 - The source `compose.yaml` uses `pull_policy: build` so `docker compose up -d`
   builds the checkout. Release archives get a generated compose without the
   build section and pull the pinned image.

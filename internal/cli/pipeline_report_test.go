@@ -11,8 +11,8 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// TestMatchFindingPipeline is the Nessus-to-rpt slice: hand-written
-// nessus-result records become finding records, then rpt validates them in a
+// TestMatchFindingPipeline is the Nessus-to-report slice: hand-written
+// nessus-result records become finding records, then report validates them in a
 // temporary report. The report's scope rows use documentation addresses and
 // example.test names; no real scan is committed.
 func TestMatchFindingPipeline(t *testing.T) {
@@ -38,7 +38,7 @@ func TestMatchFindingPipeline(t *testing.T) {
 		t.Fatalf("port zero or unsupported protocol retained: %v", last)
 	}
 
-	// The finding schema, independent of rpt being installed.
+	// The finding schema, independent of report being installed.
 	schemas := recordSchemas(t)
 	for i, line := range lines {
 		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(line))
@@ -50,13 +50,13 @@ func TestMatchFindingPipeline(t *testing.T) {
 		}
 	}
 
-	rpt, err := exec.LookPath("rpt")
+	report, err := exec.LookPath("report")
 	if err != nil {
-		t.Skip("rpt is not on PATH")
+		t.Skip("report is not on PATH")
 	}
 	dir := t.TempDir()
-	runRPT(t, rpt, "", "new", dir)
-	writeFile(t, filepath.Join(dir, "rpt.yaml"), "format: 2\nrequired_sections: []\n")
+	runRPT(t, report, "", "new", dir)
+	writeFile(t, filepath.Join(dir, "report.yaml"), "format: 2\nrequired_sections: []\n")
 	writeFile(t, filepath.Join(dir, "scope.csv"),
 		"id,host,port,protocol\n"+
 			"S-1,app.example.test,443,tcp\n"+
@@ -64,30 +64,30 @@ func TestMatchFindingPipeline(t *testing.T) {
 			"S-3,192.0.2.20,445,tcp\n"+
 			"S-4,web.example.test,443,tcp\n"+
 			"S-5,no-port.example.test,,\n")
-	scoped := runRPT(t, rpt, r.stdout, "scope", "match", "--report", dir)
+	scoped := runRPT(t, report, r.stdout, "scope", "match", "--report", dir)
 	if strings.TrimSpace(scoped) == "" {
 		t.Fatalf("scope match produced nothing")
 	}
-	runRPT(t, rpt, scoped, "finding", "add", "--report", dir)
-	findings := runRPT(t, rpt, "", "finding", "get", "--report", dir)
+	runRPT(t, report, scoped, "finding", "add", "--report", dir)
+	findings := runRPT(t, report, "", "finding", "get", "--report", dir)
 	if !strings.Contains(findings, `"x-kb":{"id":"`+entryID(1)+`","slug":"reflected-xss"}`) {
 		t.Fatalf("nested provenance lost: %s", findings)
 	}
 	// runRPT fails on a non-zero exit, which is how validate reports a
 	// problem it considers an error.
-	_ = runRPT(t, rpt, "", "validate", "--report", dir)
+	_ = runRPT(t, report, "", "validate", "--report", dir)
 }
 
-// runRPT runs rpt with input on stdin and returns stdout, failing on a
+// runRPT runs report with input on stdin and returns stdout, failing on a
 // non-zero exit.
-func runRPT(t *testing.T, rpt, input string, args ...string) string {
+func runRPT(t *testing.T, report, input string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command(rpt, args...)
+	cmd := exec.Command(report, args...)
 	cmd.Stdin = strings.NewReader(input)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		t.Fatalf("rpt %s: %v\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), err, stdout.String(), stderr.String())
+		t.Fatalf("report %s: %v\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), err, stdout.String(), stderr.String())
 	}
 	return stdout.String()
 }

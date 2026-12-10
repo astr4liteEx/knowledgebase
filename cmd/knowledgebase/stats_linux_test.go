@@ -27,13 +27,13 @@ func TestStatsExtension(t *testing.T) {
 {"kind":"kb-entry","type":"note","tags":["a","b"]}
 {"kind":"kb-entry","type":"command","tags":[]}
 `
-	cmd := kb(t, "stats")
+	cmd := knowledgebase(t, "stats")
 	cmd.Env = append(cmd.Env, statsEnv(t))
 	cmd.Stdin = strings.NewReader(input)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		t.Fatalf("kb stats: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+		t.Fatalf("knowledgebase stats: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
 	}
 	for _, want := range []string{"TYPE", "ENTRIES", "note", "command", "3 entries", "TAG", "a", "b"} {
 		if !strings.Contains(stdout.String(), want) {
@@ -45,15 +45,15 @@ func TestStatsExtension(t *testing.T) {
 	}
 
 	// --describe is one line and no work.
-	cmd = kb(t, "stats", "--describe")
+	cmd = knowledgebase(t, "stats", "--describe")
 	cmd.Env = append(cmd.Env, statsEnv(t))
 	out, err := cmd.Output()
 	if err != nil || strings.Count(string(out), "\n") != 1 || !strings.HasPrefix(string(out), `{"summary":`) {
 		t.Fatalf("stats --describe = %q, %v", out, err)
 	}
 
-	// The extension is listed by kb help as an extension.
-	cmd = kb(t, "help", "--json")
+	// The extension is listed by knowledgebase help as an extension.
+	cmd = knowledgebase(t, "help", "--json")
 	cmd.Env = append(cmd.Env, statsEnv(t))
 	out, err = cmd.Output()
 	if err != nil || !strings.Contains(string(out), `"name":"stats"`) || !strings.Contains(string(out), `"source":"extension"`) {
@@ -63,7 +63,7 @@ func TestStatsExtension(t *testing.T) {
 
 func TestStatsRefusesTerminalStdin(t *testing.T) {
 	master, slave := openPTY(t, 100)
-	cmd := kb(t, "stats")
+	cmd := knowledgebase(t, "stats")
 	cmd.Env = append(cmd.Env, statsEnv(t))
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	if err := cmd.Start(); err != nil {
@@ -83,7 +83,7 @@ func TestStatsRefusesTerminalStdin(t *testing.T) {
 		t.Fatal("the terminal's output did not end")
 	}
 	if code := cmd.ProcessState.ExitCode(); code != 2 {
-		t.Fatalf("kb stats on a terminal = exit %d, want 2\n%s", code, out.String())
+		t.Fatalf("knowledgebase stats on a terminal = exit %d, want 2\n%s", code, out.String())
 	}
 	if !strings.Contains(out.String(), "no input") {
 		t.Fatalf("terminal refusal = %q", out.String())

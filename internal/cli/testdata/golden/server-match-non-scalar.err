@@ -1,1 +1,1 @@
-kb: -:1: the value at "plugin_id" is an array; explode it with jq first
+knowledgebase: -:1: the value at "plugin_id" is an array; explode it with jq first

@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: kb API
+  title: knowledgebase API
   version: "1"
   description: |
-    The kb-server JSON API. Records use the shapes published in `schema/`;
+    The knowledgebase-server JSON API. Records use the shapes published in `schema/`;
     this file describes the HTTP surface and the payload envelopes. Records
     and schema_version are separate from the `/api/v1` path version.
 servers:
@@ -90,7 +90,7 @@ paths:
       description: The entry as it was at the revision. A revert restores it; the revision list alone has no content.
       parameters:
         - { name: id, in: path, required: true, description: An entry ID or slug, schema: { type: string } }
-        - { name: rev, in: path, required: true, description: The revision, as `kb entry history` prints it, schema: { type: string } }
+        - { name: rev, in: path, required: true, description: The revision, as `knowledgebase entry history` prints it, schema: { type: string } }
       responses:
         "200": { description: A kb-entry record at that revision }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -296,7 +296,7 @@ paths:
         The server retrieves and validates the complete endoflife.date v1
         dataset, not an individual inventory query. See docs/lifecycle.md.
       parameters:
-        - { name: product, in: query, schema: { type: string }, description: Canonical endoflife.date product ID or a product alias kb knows }
+        - { name: product, in: query, schema: { type: string }, description: Canonical endoflife.date product ID or a product alias knowledgebase knows }
         - { name: cpe, in: query, schema: { type: string }, description: CPE 2.2 URI or 2.3 formatted string }
         - { name: version, in: query, required: true, schema: { type: string } }
       responses:
@@ -376,7 +376,7 @@ paths:
   /api/v1/backups/{name}:
     get:
       summary: Download one backup file
-      description: The name must be a backup file name in the backup directory. The response is an attachment; X-KB-SHA256 carries the sidecar's hash. Downloads are audited.
+      description: The name must be a backup file name in the backup directory. The response is an attachment; X-KNOWLEDGEBASE-SHA256 carries the sidecar's hash. Downloads are audited.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string, pattern: "^kb-[0-9]{8}T[0-9]{6}Z(-pre-migration-[0-9]+-to-[0-9]+)?\\.sqlite$" } }
       responses:

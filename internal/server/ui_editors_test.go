@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 var (
@@ -277,7 +277,7 @@ func TestUICheckEditor(t *testing.T) {
 		"name": {"ui-command"}, "title": {"UI command"}, "kind": {"command"},
 		"enabled": {"1"}, "required": {"1"}, "timeout": {"30s"},
 		"command.command": {"/bin/true"}, "command.args": {"--quiet\r\n--input\r\nmarkdown"},
-		"command.format": {"markdown"}, "command.env": {"LANG_HINT=en"}, "command.env_from": {"THEMIS_BACKENDS"},
+		"command.format": {"markdown"}, "command.env": {"LANG_HINT=en"}, "command.env_from": {"PROSECHECK_BACKENDS"},
 		"http.url": {"https://ignored.example.test"},
 		"extra":    {`{"x-note":"kept"}`},
 	}, nil)
@@ -329,7 +329,7 @@ func TestUICheckEditor(t *testing.T) {
 	// HTTP kind, a test run, a set and the global binding.
 	rec = uiCall(t, ts, "POST", "/admin/checks", session, csrf, url.Values{
 		"_csrf": {csrf.Value}, "_ui": {"1"}, "name": {"ui-http"}, "kind": {"http"}, "enabled": {"1"},
-		"http.url": {"https://policy.example.test/check"}, "http.headers": {"X-Team: kb"}, "http.headers_from": {"POLICY_TOKEN"},
+		"http.url": {"https://policy.example.test/check"}, "http.headers": {"X-Team: knowledgebase"}, "http.headers_from": {"POLICY_TOKEN"},
 	}, nil)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("create http check = %d: %s", rec.Code, rec.Body.String())

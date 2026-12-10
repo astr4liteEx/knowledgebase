@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 const (
@@ -25,7 +25,7 @@ var ctx = context.Background()
 
 func newCache(t *testing.T) *Cache {
 	t.Helper()
-	c, err := Open(filepath.Join(t.TempDir(), "kb", "cache.sqlite"))
+	c, err := Open(filepath.Join(t.TempDir(), "knowledgebase", "cache.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func syncFixture(t *testing.T, c *Cache) {
 }
 
 func TestOpenCreatesAPrivateFile(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "data", "kb")
+	dir := filepath.Join(t.TempDir(), "data", "knowledgebase")
 	path := filepath.Join(dir, "cache.sqlite")
 	if _, err := OpenExisting(path); !errors.Is(err, ErrNoCache) {
 		t.Fatalf("open missing = %v", err)
@@ -182,7 +182,7 @@ func TestBindingRefusesAnotherServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	var foreign *ForeignError
-	if err := c.CheckServer(ctx, serverB); !errors.As(err, &foreign) || foreign.Bound != serverA || !strings.Contains(err.Error(), "kb cache clear") {
+	if err := c.CheckServer(ctx, serverB); !errors.As(err, &foreign) || foreign.Bound != serverA || !strings.Contains(err.Error(), "knowledgebase cache clear") {
 		t.Fatalf("check = %v", err)
 	}
 	if err := c.PutEntries(ctx, serverB, fixture()[1:2]); !errors.As(err, &foreign) {
@@ -235,7 +235,7 @@ func TestSyncBatchesTombstonesAndReset(t *testing.T) {
 	if err != nil || info.Entries != 3 || info.Deleted != 1 || info.Types != 2 || info.Keys != 2 || info.Cursor != 12 || info.LastSync != "2026-11-30T09:00:00Z" {
 		t.Fatalf("info = %+v %v", info, err)
 	}
-	// A record of a kind or version this kb does not know stops the batch,
+	// A record of a kind or version this knowledgebase does not know stops the batch,
 	// and nothing of it lands.
 	bad := *fixture()[0]
 	bad.SchemaVersion = 2
@@ -690,14 +690,14 @@ func TestApplyBatchCursorOnlyMovesForward(t *testing.T) {
 	}
 }
 
-// Several kb processes may open a new cache at the same moment, as two kb
+// Several knowledgebase processes may open a new cache at the same moment, as two knowledgebase
 // sync --watch started together do; it is migrated once and every open
 // works.
 func TestConcurrentOpensMigrateOnce(t *testing.T) {
 	// The race is in a new file's first moments, so try many new files.
 	const files, opens = 25, 8
 	for f := 0; f < files; f++ {
-		path := filepath.Join(t.TempDir(), "kb", "cache.sqlite")
+		path := filepath.Join(t.TempDir(), "knowledgebase", "cache.sqlite")
 		errs := make(chan error, opens)
 		var wg sync.WaitGroup
 		for i := 0; i < opens; i++ {

@@ -1,12 +1,12 @@
-{"kind":"kb-config","schema_version":1,"key":"server.url","value":"https://kb.example.test","source":"file","from":"@home/.config/kb/config.yaml:3"}
-{"kind":"kb-config","schema_version":1,"key":"server.token_file","value":"@home/.config/kb/token","source":"default"}
+{"kind":"kb-config","schema_version":1,"key":"server.url","value":"https://kb.example.test","source":"file","from":"@home/.config/knowledgebase/config.yaml:3"}
+{"kind":"kb-config","schema_version":1,"key":"server.token_file","value":"@home/.config/knowledgebase/token","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"server.cookie_file","value":"","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"server.cookie_url","value":"","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"server.cookie_managed","value":"false","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"server.ca_file","value":"","source":"default"}
-{"kind":"kb-config","schema_version":1,"key":"cache.path","value":"@home/kb/cache.sqlite","source":"env","from":"KB_CACHE"}
+{"kind":"kb-config","schema_version":1,"key":"cache.path","value":"@home/knowledgebase/cache.sqlite","source":"env","from":"KNOWLEDGEBASE_CACHE"}
 {"kind":"kb-config","schema_version":1,"key":"defaults.emit","value":"kb-entry","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"defaults.format","value":"","source":"default"}
-{"kind":"kb-config","schema_version":1,"key":"network.timeout","value":"10s","source":"file","from":"@home/.config/kb/config.yaml:5"}
+{"kind":"kb-config","schema_version":1,"key":"network.timeout","value":"10s","source":"file","from":"@home/.config/knowledgebase/config.yaml:5"}
 {"kind":"kb-config","schema_version":1,"key":"network.retry_reads","value":"false","source":"default"}
-{"kind":"kb-config","schema_version":1,"key":"x-team","value":"{\"channel\":\"kb-review\"}","source":"file","from":"@home/.config/kb/config.yaml:7"}
+{"kind":"kb-config","schema_version":1,"key":"x-team","value":"{\"channel\":\"kb-review\"}","source":"file","from":"@home/.config/knowledgebase/config.yaml:7"}

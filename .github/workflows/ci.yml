@@ -27,7 +27,7 @@ jobs:
         run: |
           umask 077
           token=$(printf 'kb_%s_%s' "$(openssl rand -hex 4)" "$(openssl rand -hex 24)")
-          printf 'KB_ADMIN_TOKEN=%s\nKB_PORT=8080\n' "$token" >.env
+          printf 'KNOWLEDGEBASE_ADMIN_TOKEN=%s\nKB_PORT=8080\n' "$token" >.env
       - run: docker compose up -d --wait --wait-timeout 600
       - run: scripts/container-smoke.sh
       - if: always()
@@ -48,7 +48,7 @@ jobs:
         run: |
           umask 077
           token=$(printf 'kb_%s_%s' "$(openssl rand -hex 4)" "$(openssl rand -hex 24)")
-          printf 'KB_ADMIN_TOKEN=%s\nKB_PORT=8080\n' "$token" >.env
+          printf 'KNOWLEDGEBASE_ADMIN_TOKEN=%s\nKB_PORT=8080\n' "$token" >.env
       - run: docker compose up -d --wait --wait-timeout 600
       - run: scripts/container-smoke.sh --slim
       - if: always()

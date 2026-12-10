@@ -1,6 +1,6 @@
 # Build plan
 
-This is the implementation plan for `kb`. The design is in
+This is the implementation plan for `knowledgebase`. The design is in
 [`.design/`](../.design/README.md); the steps here add order, scope and
 acceptance criteria. A step is done only when its acceptance commands pass
 and the work is committed.

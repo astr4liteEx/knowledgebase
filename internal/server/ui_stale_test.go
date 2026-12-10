@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // An editor opened before another edit landed keeps its text and is refused

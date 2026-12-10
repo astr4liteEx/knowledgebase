@@ -13,16 +13,16 @@ SQLite cache, read-through, offline mode and search/filters.
 ## Work
 
 - [x] `internal/cache`:
-  - SQLite at `$XDG_DATA_HOME/kb/cache.sqlite`, `0600`, migrations;
+  - SQLite at `$XDG_DATA_HOME/knowledgebase/cache.sqlite`, `0600`, migrations;
   - tables/indexes from `.design/11-client-cache-and-sync.md`;
   - FTS5 if available, `LIKE` fallback;
   - server URL binding; schema mismatch/rebuild;
   - read-through upserts and pending tables (pending commands in step 11).
 - [x] Sync:
-  - `kb sync [--full] [--quiet]`, cursor batching, `more`, tombstones;
+  - `knowledgebase sync [--full] [--quiet]`, cursor batching, `more`, tombstones;
   - transaction per batch; resumable; `kb-sync` record;
   - full sync preserves pending changes; foreign URL refusal.
-- [x] `kb server login/info/logout`:
+- [x] `knowledgebase server login/info/logout`:
   - login prompts without echo or reads a token file; validates `/info`;
     writes config + `0600` token; logout confirms.
 - [x] Commands:
@@ -49,9 +49,9 @@ SQLite cache, read-through, offline mode and search/filters.
 
 ## Acceptance
 
-- [x] `kb server login`, `entry get`, `type get`, `key get`, `log`, `status`,
-      `sync` work against a running `kb-server`.
-- [x] `kb sync` then `kb entry get --offline` returns the same records as an
+- [x] `knowledgebase server login`, `entry get`, `type get`, `key get`, `log`, `status`,
+      `sync` work against a running `knowledgebase-server`.
+- [x] `knowledgebase sync` then `knowledgebase entry get --offline` returns the same records as an
       online read for the same state.
 - [x] A second sync with no server changes is a no-op; a change/tombstone
       syncs exactly once.
@@ -79,16 +79,16 @@ SQLite cache, read-through, offline mode and search/filters.
   verify|clear`) and `login.go` hold the commands. `internal/term` gained
   `ReadPassword`, which turns echo off before the prompt shows and restores
   the terminal on an interrupt too.
-- Acceptance, as run: the cache and CLI tests drive a real `kb-server`
+- Acceptance, as run: the cache and CLI tests drive a real `knowledgebase-server`
   behind `httptest` with a temp cache (`internal/cli/reads_test.go`:
   offline equals online for 17 selections, deltas and tombstones once, an
   interrupted multi-batch sync resumed, read-through, a foreign cache, pending
   changes through `cache clear` and `sync --full`, a corrupt cache rebuilt,
   log filters, status, login/logout with token file modes, 401/403 problems,
-  completion, and no token in the cache's files). `cmd/kb/login_linux_test.go`
+  completion, and no token in the cache's files). `cmd/knowledgebase/login_linux_test.go`
   types a token at the prompt on a real pseudo-terminal and checks it is not
   shown, the file is `0600` and echo comes back. The binaries built from this
-  tree ran the acceptance commands against a running `kb-server` (login,
+  tree ran the acceptance commands against a running `knowledgebase-server` (login,
   status, sync twice, entry get online and offline byte-identical, type get,
   key get, log, history, cache verify), and with that server stopped: an
   online read exits 3 with the hint, an offline read answers with the age.
@@ -102,11 +102,11 @@ SQLite cache, read-through, offline mode and search/filters.
   its other half never sent), and the last batch ends at the store's cursor
   (a full snapshot leaves tombstones out, so the next delta sent the last
   removal again). `TestSyncEndsAtTheStoreCursor` fails without the fix.
-- New record kind `kb-cache` (`kb cache verify` and `clear`); `kb-server-info`
+- New record kind `kb-cache` (`knowledgebase cache verify` and `clear`); `kb-server-info`
   gained `server_url`, `auth` and `counts`, which the client fills and
   `/info` never sends. Schemas, the domain golden, `.design/02`, `09`, `10`,
   `11` and the glossary (Cache, Read-through, Tombstone) follow. ADR 0008 is
-  amended: a cache bound to another URL is reset by `kb cache clear`, never
+  amended: a cache bound to another URL is reset by `knowledgebase cache clear`, never
   automatically, so pending changes are not lost to a changed setting.
 - Decisions recorded in `.design/10-cli.md` and `11`: naming entries and
   filtering them in one command is a usage error; `--key` values OR within a
@@ -114,10 +114,10 @@ SQLite cache, read-through, offline mode and search/filters.
   about a read name the server URL, or offline the cache file, as their
   path; the offline age line is a note, so `--strict` pipelines survive a
   recent cache, and a never-synced cache is a warning; online reads beside a
-  foreign or corrupt cache still answer, warn once and do not write; `kb
+  foreign or corrupt cache still answer, warn once and do not write; `knowledgebase
   status` never creates the cache and exits 3 when the server does not
   answer; `login --token-file` records the file rather than copying the
-  secret, and `logout` deletes only kb's own token file and says what still
+  secret, and `logout` deletes only knowledgebase's own token file and says what still
   holds a token; completion reads the cache read-only within 300 ms. The
   read-through merge (newer copy wins: by sequence, else `updated_at`, a read
   never beating a synced copy on a tie or reviving a tombstone) is in `11`.
@@ -128,8 +128,8 @@ SQLite cache, read-through, offline mode and search/filters.
   `UNINDEXED` `entry_id` column, a scan per write. Search rows now share the
   entry row's `rowid`. The store has the same pattern (issue 10).
 - `scripts/check.sh`: the stub-era extra govulncheck scans of `render` and
-  `store` are gone (both binaries link them, and `kb` links the cache), and
-  the static `kb` is checked offline: `--offline status` answers without
+  `store` are gone (both binaries link them, and `knowledgebase` links the cache), and
+  the static `knowledgebase` is checked offline: `--offline status` answers without
   making a cache, and `--offline sync` exits 3.
 - Open questions 8 (tag metadata), 9 (FTS5 fallback warning) and 17 (history
   pagination) are answered in the design and their rows deleted; 13 is

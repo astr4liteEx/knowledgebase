@@ -1,7 +1,7 @@
 # 06 — Correlation and matching
 
-The KB does not know about Nessus, nuclei, nmap or rpt. Correlation is a
-generic idea: entries carry external **keys**, and `kb match` turns a stream of
+The KNOWLEDGEBASE does not know about Nessus, nuclei, nmap or report. Correlation is a
+generic idea: entries carry external **keys**, and `knowledgebase match` turns a stream of
 records or values into the entries those keys point at.
 
 ## Key definitions
@@ -56,7 +56,7 @@ deleted until those entries and types stop using it.
 
 ## Input forms
 
-`kb match` accepts files or stdin. Input is detected per the house rules:
+`knowledgebase match` accepts files or stdin. Input is detected per the house rules:
 
 - The first non-blank byte of each source's first data line `{` means JSON
   Lines records. Upstream `problem` records do not determine the input mode.
@@ -68,12 +68,12 @@ deleted until those entries and types stop using it.
 
 A malformed JSON line is a `problem` (rule `input`), skipped, and the run
 exits 1 at the end. Upstream `problem` records are passed on unchanged after
-the results, not matched or counted as kb's own errors (ADR 0025). Other
-records are read as data; kb does not require a particular `kind`, because
+the results, not matched or counted as knowledgebase's own errors (ADR 0025). Other
+records are read as data; knowledgebase does not require a particular `kind`, because
 scanner tools own their own kinds.
 
 An `observation` record chooses its own key from `scanner`; see the shared
-`observation` kind in `chainkit/docs/protocol.md`. The mapping is fixed in kb:
+`observation` kind in `chainkit/docs/protocol.md`. The mapping is fixed in knowledgebase:
 
 | `scanner` | Key | Value member |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ and exit 1; a missing or empty `scanner` is skipped with a warning.
 
 ## The algorithm
 
-`kb match [--key <key>] --type <type> [--emit <name>]`:
+`knowledgebase match [--key <key>] --type <type> [--emit <name>]`:
 
 1. Parse flags and resolve the type, and the key definition when `--key` is
    given (online or from the cache). `--type` is always required. There is no
@@ -128,7 +128,7 @@ and exit 1; a missing or empty `scanner` is skipped with a warning.
    - `--emit <type emit>`: the emit template with `.entry`, `.inputs` and
      `.input`.
 9. Emit the upstream and kb-generated problems after the good records, then
-   exit according to kb's own result.
+   exit according to knowledgebase's own result.
 
 The algorithm is deterministic for a given server state and input order.
 
@@ -140,30 +140,30 @@ The algorithm is deterministic for a given server state and input order.
   inputs in `.inputs`.
 - A value may appear several times in the input. Each occurrence is in
   `.inputs` unless `--dedupe` collapses exact duplicates.
-- A type may have other keys; `kb match` only uses the requested key.
+- A type may have other keys; `knowledgebase match` only uses the requested key.
 
-`kb match` does not pass its input data records through: it is a converter
+`knowledgebase match` does not pass its input data records through: it is a converter
 whose output is entries, not the scanner stream. Upstream `problem` records
 are the exception and pass through unchanged. If a downstream tool needs the
 data records as well, run it separately.
 
 ## Missing keys
 
-Scanner output contains plenty of plugins with no KB entry. The default is
+Scanner output contains plenty of plugins with no KNOWLEDGEBASE entry. The default is
 quiet:
 
 - Values with no entry are skipped.
-- At the end, if any were skipped, kb prints one stderr summary:
-  `kb: 37 values had no entry`.
+- At the end, if any were skipped, knowledgebase prints one stderr summary:
+  `knowledgebase: 37 values had no entry`.
 - `--report-missing` emits one warning `problem` per missing value (rule
   `no-entry`), after the good records.
 - `--require-all` makes any missing value an error-level problem and exits 1.
 - `--quiet` suppresses the summary, the missing warnings and the pending
   warning, but not errors.
 
-Warnings do not change the exit code unless `--strict` is given. rpt writers
+Warnings do not change the exit code unless `--strict` is given. report writers
 stop only on error-level problems, so the default pipeline continues when the
-KB is incomplete.
+KNOWLEDGEBASE is incomplete.
 
 ## The exact pipeline
 
@@ -172,9 +172,9 @@ Full records preserve host and port context:
 ```sh
 set -o pipefail
 nessie results --min-severity low scan.nessus \
-  | kb match --key nessus.plugin_id --type report-finding --emit finding \
-  | rpt scope match --drop-out-of-scope \
-  | rpt finding add
+  | knowledgebase match --key nessus.plugin_id --type report-finding --emit finding \
+  | report scope match --drop-out-of-scope \
+  | report finding add
 ```
 
 The seeded finding emit builds:
@@ -192,11 +192,11 @@ Bare IDs work but carry no context:
 
 ```sh
 nessie results --min-severity low scan.nessus | jq .plugin_id \
-  | kb match --key nessus.plugin_id --type report-finding --emit finding \
-  | rpt finding add
+  | knowledgebase match --key nessus.plugin_id --type report-finding --emit finding \
+  | report finding add
 ```
 
-This produces finding templates with empty `targets`; rpt validation will
+This produces finding templates with empty `targets`; report validation will
 complain until targets are added. It is useful for extracting the prose, not
 for a finished report.
 
@@ -208,7 +208,7 @@ add Nessie-specific code to the core.
 
 ## The lookup API
 
-One batch request per `kb match` invocation:
+One batch request per `knowledgebase match` invocation:
 
 ```json
 POST /api/v1/lookup
@@ -236,7 +236,7 @@ per batch.
 - An entry that matches an earlier group is not emitted again later; its
   `.inputs` already includes all groups.
 - Records are one complete line each, with LF endings.
-- `kb match` never merges duplicate records produced by the emit; if two
+- `knowledgebase match` never merges duplicate records produced by the emit; if two
   entries emit the same finding, both are emitted. Deduplicate downstream
   with jq or fix the keys.
 - `.inputs` holds the raw JSON objects for records and strings for values;
@@ -253,7 +253,7 @@ per batch.
 | No entry for a value | Skip; summary; `--require-all` makes it an error. |
 | Invalid key value | `problem` rule `key`, skip, exit 1. |
 | Malformed input line | `problem` rule `input`, skip, exit 1. |
-| Upstream `problem` | Pass it on unchanged; the exit code reflects kb's own result, even with `--strict`. |
+| Upstream `problem` | Pass it on unchanged; the exit code reflects knowledgebase's own result, even with `--strict`. |
 | Emit template error / wrong kind | `problem` rule `render`, exit 1, no partial record. |
 | Server unreachable and no `--offline` | stderr line, exit 3. |
 | Bad flags | usage, exit 2. |
@@ -265,7 +265,7 @@ per batch.
   can be at most 100,000 distinct values per run. There is no total input
   size cap.
 - Matching without an emit does not retain the input records. For an emit,
-  kb retains only members it can prove the template needs; templates that
+  knowledgebase retains only members it can prove the template needs; templates that
   inspect whole inputs or use dynamic access retain complete records.
 - The cache path uses an index on `(key_name, value, entry_id)`.
 - Emitting is O(entries × inputs for that entry); the template sees only its
@@ -276,8 +276,8 @@ per batch.
 - Fixture `nessus-result` records with two hosts, three plugin IDs, one
   missing and one duplicate, all on documentation addresses and
   `example.test` names.
-- Golden `kb match` output for `--emit kb-entry` and `--emit finding`, and
-  the same pipeline validated with rpt in a temporary report when rpt is on
+- Golden `knowledgebase match` output for `--emit kb-entry` and `--emit finding`, and
+  the same pipeline validated with report in a temporary report when report is on
   `PATH`.
 - A malformed line, a missing key, `--report-missing`, `--require-all`.
 - Offline and online results identical for the same cache state.

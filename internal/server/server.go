@@ -1,4 +1,4 @@
-// Package server implements the kb-server HTTP surface: health, the JSON API
+// Package server implements the knowledgebase-server HTTP surface: health, the JSON API
 // (read, changes, checks, admin configuration), bearer and session auth, and
 // the server-rendered admin UI whose templates and assets live in web/.
 package server
@@ -16,16 +16,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/assist"
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/lifecycle"
-	"github.com/astr4liteEx/kb/internal/live"
-	"github.com/astr4liteEx/kb/internal/render"
-	"github.com/astr4liteEx/kb/internal/settings"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/assist"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/lifecycle"
+	"github.com/astr4liteEx/knowledgebase/internal/live"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 const (

@@ -11,15 +11,15 @@ whether the cache should be opt-in.
 ## Decision
 
 The client always has a local SQLite cache under
-`$XDG_DATA_HOME/kb/cache.sqlite`. Reads are online by default and written
-through to the cache; `kb sync` pulls deltas by cursor and `kb sync --full`
+`$XDG_DATA_HOME/knowledgebase/cache.sqlite`. Reads are online by default and written
+through to the cache; `knowledgebase sync` pulls deltas by cursor and `knowledgebase sync --full`
 rebuilds. `--offline` reads only the cache. Pending changes and their overlay
 always live locally. The cache is bound to the server URL and reset if the
 URL changes.
 
 Amended 2026-11-30 (build step 10): the reset is the user's, not automatic.
 A cache bound to another URL is refused by sync and offline reads until
-`kb cache clear`, which asks before it deletes pending changes, so they are
+`knowledgebase cache clear`, which asks before it deletes pending changes, so they are
 never lost by changing a setting. Online reads still answer, without writing
 through.
 
@@ -38,7 +38,7 @@ through.
 
 - Read-through cache writes are best-effort; a read must not fail because the
   cache is locked or unwritable, except in `--offline` mode.
-- `kb status` reports the cursor, cache age, pending count and server health.
+- `knowledgebase status` reports the cursor, cache age, pending count and server health.
 - The cache is not encrypted; it inherits the data directory's permissions.
   Content is not assumed secret, and the server remains the source of truth.
 - Sync never includes another author's pending change, check logs, tokens,
@@ -56,9 +56,9 @@ This also makes a deletion publish the usual live sync invalidation.
 The server migration backfills still-deleted names from the append-only audit
 log at new cursor positions. Old clients ignore the new response members and
 must be upgraded. When an old cache containing definitions migrates, the new
-client requires one explicit `kb sync --full` before incremental sync, because
+client requires one explicit `knowledgebase sync --full` before incremental sync, because
 an older client may already have advanced past a deletion it ignored. Stop
-older kb processes that share the cache before upgrading it. The reset
+older knowledgebase processes that share the cache before upgrading it. The reset
 preserves pending changes and commits with the first batch; it clears the
 requirement in that transaction, so an interrupted sync resumes. A new
 client warns when an older server lacks the capability: it cannot guarantee

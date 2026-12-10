@@ -16,7 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// openPTY opens a pseudo-terminal cols wide. kb writes to the slave as it
+// openPTY opens a pseudo-terminal cols wide. knowledgebase writes to the slave as it
 // would to a terminal; the test reads what it drew from the master.
 func openPTY(t *testing.T, cols uint16) (master, slave *os.File) {
 	t.Helper()
@@ -44,25 +44,25 @@ func openPTY(t *testing.T, cols uint16) (master, slave *os.File) {
 	return master, slave
 }
 
-// onTerminal runs kb with stdout and stderr on a pseudo-terminal 100
+// onTerminal runs knowledgebase with stdout and stderr on a pseudo-terminal 100
 // columns wide and returns what the terminal received, without the line
 // discipline's carriage returns, and the exit code.
 func onTerminal(t *testing.T, stdin string, env []string, args ...string) (string, int) {
 	t.Helper()
 	master, slave := openPTY(t, 100)
-	cmd := kb(t, args...)
+	cmd := knowledgebase(t, args...)
 	cmd.Env = append(cmd.Env, env...)
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = slave, slave
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	// kb holds its own copy; once it exits, reading the master ends.
+	// knowledgebase holds its own copy; once it exits, reading the master ends.
 	slave.Close()
 	var out bytes.Buffer
 	done := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(&out, master) // ends with EIO when kb has gone
+		_, _ = io.Copy(&out, master) // ends with EIO when knowledgebase has gone
 		close(done)
 	}()
 	_ = cmd.Wait()

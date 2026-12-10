@@ -1,4 +1,4 @@
-kb 0.0.0-dev at @server
+knowledgebase 0.0.0-dev at @server
 api 1 · schema 1 · cursor 15
 capabilities: agent-assistance-v1, live, lookup, sync, sync-definition-tombstones, fts5
 logged in as: laptop (client: read, propose)

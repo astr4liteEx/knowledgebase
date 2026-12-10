@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/live"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/live"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // TestLivePerformance measures what step 16 asks of live updates: with
@@ -29,15 +29,15 @@ import (
 // again as live.js does (the browser's parse and swap are not included).
 // It runs only on request, with the production stream timings:
 //
-//	KB_LIVE_PERF=1 go test -run TestLivePerformance -v ./internal/server
+//	KNOWLEDGEBASE_LIVE_PERF=1 go test -run TestLivePerformance -v ./internal/server
 func TestLivePerformance(t *testing.T) {
-	if os.Getenv("KB_LIVE_PERF") == "" {
-		t.Skip("set KB_LIVE_PERF=1 to measure live updates")
+	if os.Getenv("KNOWLEDGEBASE_LIVE_PERF") == "" {
+		t.Skip("set KNOWLEDGEBASE_LIVE_PERF=1 to measure live updates")
 	}
-	entries := perfEnv("KB_LIVE_PERF_ENTRIES", 20000)
-	streams := perfEnv("KB_LIVE_PERF_STREAMS", 100)
-	changes := perfEnv("KB_LIVE_PERF_CHANGES", 30)
-	settle := time.Duration(perfEnv("KB_LIVE_PERF_SETTLE_MS", 2000)) * time.Millisecond
+	entries := perfEnv("KNOWLEDGEBASE_LIVE_PERF_ENTRIES", 20000)
+	streams := perfEnv("KNOWLEDGEBASE_LIVE_PERF_STREAMS", 100)
+	changes := perfEnv("KNOWLEDGEBASE_LIVE_PERF_CHANGES", 30)
+	settle := time.Duration(perfEnv("KNOWLEDGEBASE_LIVE_PERF_SETTLE_MS", 2000)) * time.Millisecond
 	const spacing = 300 * time.Millisecond
 	ts := newTestServer(t)
 	ctx := context.Background()
@@ -61,7 +61,7 @@ func TestLivePerformance(t *testing.T) {
 	defer ts.server.Close()
 	session, _ := uiLogin(t, ts, ts.admin)
 	client := &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 2 * streams}}
-	query := os.Getenv("KB_LIVE_PERF_VIEW")
+	query := os.Getenv("KNOWLEDGEBASE_LIVE_PERF_VIEW")
 	if query == "" {
 		query = "type=note"
 	}

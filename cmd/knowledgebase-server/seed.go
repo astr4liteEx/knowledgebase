@@ -7,10 +7,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/seed"
 )
 
 // runSeed loads the built-in types, keys and checks, and with --demo the

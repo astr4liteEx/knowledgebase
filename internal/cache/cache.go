@@ -1,5 +1,5 @@
-// Package cache is kb's local SQLite cache: the types, key definitions and
-// published entries of one kb-server, filled by kb sync and by online reads,
+// Package cache is knowledgebase's local SQLite cache: the types, key definitions and
+// published entries of one knowledgebase-server, filled by knowledgebase sync and by online reads,
 // plus the client's own pending changes. It is derived data, never
 // authoritative for a write, and it never mixes two servers: the first write
 // binds it to a server URL and every later write and read checks that URL.
@@ -24,7 +24,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 //go:embed migrations/*.sql
@@ -39,23 +39,23 @@ var (
 	// ErrNoCache: OpenExisting found no cache file.
 	ErrNoCache = errors.New("no cache")
 	// ErrCorrupt: the file is not a SQLite database, or SQLite found it
-	// damaged. kb sync --full moves it aside and builds a new one.
+	// damaged. knowledgebase sync --full moves it aside and builds a new one.
 	ErrCorrupt = errors.New("cache is corrupt")
-	// ErrSchemaAhead: a newer kb wrote the cache.
-	ErrSchemaAhead = errors.New("cache schema is newer than this kb")
-	// ErrBusy: another kb holds the cache's write lock.
-	ErrBusy = errors.New("cache is locked by another kb")
+	// ErrSchemaAhead: a newer knowledgebase wrote the cache.
+	ErrSchemaAhead = errors.New("cache schema is newer than this knowledgebase")
+	// ErrBusy: another knowledgebase holds the cache's write lock.
+	ErrBusy = errors.New("cache is locked by another knowledgebase")
 	// ErrNotFound: the cache does not hold what was asked for.
 	ErrNotFound = errors.New("not in the cache")
 	// ErrDeleted: the cache holds a tombstone for the entry.
 	ErrDeleted = errors.New("deleted")
 	// ErrDefinitionsNeedFullSync prevents migrated caches from advancing past
 	// definition deletions an older client may have ignored.
-	ErrDefinitionsNeedFullSync = errors.New("cached definitions may be stale after the upgrade; run kb sync --full")
+	ErrDefinitionsNeedFullSync = errors.New("cached definitions may be stale after the upgrade; run knowledgebase sync --full")
 )
 
 // ForeignError is a cache bound to one server used with another. The client
-// never mixes two servers' data, so it refuses until kb cache clear.
+// never mixes two servers' data, so it refuses until knowledgebase cache clear.
 type ForeignError struct {
 	Path  string
 	Bound string
@@ -63,7 +63,7 @@ type ForeignError struct {
 }
 
 func (e *ForeignError) Error() string {
-	return fmt.Sprintf("the cache %s holds %s, not %s: run kb cache clear to empty it, or set cache.path to keep both",
+	return fmt.Sprintf("the cache %s holds %s, not %s: run knowledgebase cache clear to empty it, or set cache.path to keep both",
 		e.Path, e.Bound, e.Want)
 }
 
@@ -83,7 +83,7 @@ const (
 )
 
 // Cache is one open cache file. It is not safe for concurrent use by
-// several goroutines; one kb command uses it at a time. Several kb processes
+// several goroutines; one knowledgebase command uses it at a time. Several knowledgebase processes
 // may share the file: SQLite's locks serialise their writes.
 type Cache struct {
 	path     string
@@ -207,7 +207,7 @@ func dsn(path string, wait time.Duration, queryOnly bool) string {
 	return u.String()
 }
 
-// defaultWait is how long a write waits for another kb's lock.
+// defaultWait is how long a write waits for another knowledgebase's lock.
 const defaultWait = 5 * time.Second
 
 func open(path string, queryOnly bool) (*Cache, error) {
@@ -215,13 +215,13 @@ func open(path string, queryOnly bool) (*Cache, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cache: %w", err)
 	}
-	// One connection: kb is one command at a time, and per-connection
+	// One connection: knowledgebase is one command at a time, and per-connection
 	// state (the busy timeout, query_only) then holds for every query.
 	db.SetMaxOpenConns(1)
 	c := &Cache{path: path, db: db}
-	// While another kb creates the same cache, switching the new file to
+	// While another knowledgebase creates the same cache, switching the new file to
 	// WAL, SQLite can answer busy at once rather than through its busy
-	// handler; that kb is done within moments, so try again for as long as
+	// handler; that knowledgebase is done within moments, so try again for as long as
 	// a write would wait.
 	deadline := time.Now().Add(defaultWait)
 	for {
@@ -271,10 +271,10 @@ func (c *Cache) userVersion() (int, error) {
 
 func schemaError(path string, version int) error {
 	if version > SchemaVersion {
-		return fmt.Errorf("%w: %s has schema %d and this kb reads %d: upgrade kb, or set cache.path to a new file",
+		return fmt.Errorf("%w: %s has schema %d and this knowledgebase reads %d: upgrade knowledgebase, or set cache.path to a new file",
 			ErrSchemaAhead, path, version, SchemaVersion)
 	}
-	return fmt.Errorf("cache %s has schema %d and this kb reads %d: run any kb command that writes it, such as kb sync, to migrate it",
+	return fmt.Errorf("cache %s has schema %d and this knowledgebase reads %d: run any knowledgebase command that writes it, such as knowledgebase sync, to migrate it",
 		path, version, SchemaVersion)
 }
 
@@ -311,7 +311,7 @@ func latestMigration() int {
 // migrate brings an older schema up to date, one migration per
 // transaction. Pending changes survive every migration; the rest is
 // derived and a later sync refills it. Each transaction takes the write
-// lock and reads the version again, so two kb processes opening a cache
+// lock and reads the version again, so two knowledgebase processes opening a cache
 // at once migrate it once.
 func (c *Cache) migrate() error {
 	current, err := c.userVersion()
@@ -347,7 +347,7 @@ func (c *Cache) migrate() error {
 			return schemaError(c.path, now)
 		}
 		if now >= file.version {
-			// Another kb migrated it while this one waited for the lock.
+			// Another knowledgebase migrated it while this one waited for the lock.
 			tx.Rollback()
 			continue
 		}
@@ -386,7 +386,7 @@ func stripComments(statement string) string {
 }
 
 // ensureFTS creates the FTS5 index when SQLite has FTS5, and records which
-// search the cache uses. The columns and their text match kb-server's, so
+// search the cache uses. The columns and their text match knowledgebase-server's, so
 // an offline --query finds what an online one does.
 func (c *Cache) ensureFTS() error {
 	_, err := c.db.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
@@ -437,7 +437,7 @@ type State struct {
 	// first write.
 	ServerURL string
 	Cursor    int64
-	// LastSync is when kb sync last finished; zero when it never has.
+	// LastSync is when knowledgebase sync last finished; zero when it never has.
 	LastSync time.Time
 	// DefinitionsNeedFullSync marks a migrated cache whose old client may
 	// have missed a type or key deletion.
@@ -530,7 +530,7 @@ func (c *Cache) write(ctx context.Context, fn func(*sql.Tx) error) error {
 }
 
 // PendingCount is the number of the client's own open changes in the cache:
-// what `kb status` shows and what the overlay applies.
+// what `knowledgebase status` shows and what the overlay applies.
 func (c *Cache) PendingCount(ctx context.Context) (int, error) {
 	var n int
 	err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pending_changes WHERE status IN
@@ -538,7 +538,7 @@ func (c *Cache) PendingCount(ctx context.Context) (int, error) {
 	return n, classify(c.path, err)
 }
 
-// Info describes the cache as kb cache verify and clear print it.
+// Info describes the cache as knowledgebase cache verify and clear print it.
 func (c *Cache) Info(ctx context.Context) (*domain.CacheInfo, error) {
 	state, err := c.State(ctx)
 	if err != nil {

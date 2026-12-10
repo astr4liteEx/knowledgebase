@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/settings"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/transfer"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/transfer"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // Long transfers outlive the server's default deadlines: a backup download,
@@ -279,7 +279,7 @@ func (s *Server) serveBackup(w http.ResponseWriter, r *http.Request, name string
 	w.Header().Set("Content-Type", "application/vnd.sqlite3")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+info.Name+`"`)
 	if info.SHA256 != "" {
-		w.Header().Set("X-KB-SHA256", info.SHA256)
+		w.Header().Set("X-KNOWLEDGEBASE-SHA256", info.SHA256)
 	}
 	http.ServeContent(w, r, "", stat.ModTime(), file)
 }
@@ -356,7 +356,7 @@ func (s *Server) importReport(ctx context.Context, bundle *store.ImportBundle, h
 }
 
 func importMessage(h *domain.ExportHeader) string {
-	return fmt.Sprintf("Import %d entries from a kb %s export of %s", h.Counts.Entries, h.Server.Version, h.ExportedAt)
+	return fmt.Sprintf("Import %d entries from a knowledgebase %s export of %s", h.Counts.Entries, h.Server.Version, h.ExportedAt)
 }
 
 // importStatus maps a refused import's problems to an HTTP status and code:
@@ -390,7 +390,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			writeError(w, r, http.StatusRequestEntityTooLarge, api.CodeLimit, "import body is larger than the request limit; use kb-server import for large exports", nil)
+			writeError(w, r, http.StatusRequestEntityTooLarge, api.CodeLimit, "import body is larger than the request limit; use knowledgebase-server import for large exports", nil)
 			return
 		}
 		writeError(w, r, http.StatusBadRequest, api.CodeInput, "could not read the import body", nil)

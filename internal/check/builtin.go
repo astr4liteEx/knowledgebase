@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func (r *Runner) runBuiltin(ctx context.Context, run domain.CheckRun, def Definition, change *domain.Change, staged *stagedChange, snapshot *domain.MapWorld) domain.CheckRun {

@@ -1,6 +1,6 @@
 # Authoring types
 
-A type tells `kb` what a kind of entry means: its fields, lookup keys,
+A type tells `knowledgebase` what a kind of entry means: its fields, lookup keys,
 relations, renderers, record projections and checks. Adding a type adds a
 kind of knowledge; it does not add code.
 
@@ -13,7 +13,7 @@ An admin creates and edits a type in **Admin → Types**. The form covers
 fields, keys, relations, renderers, emits and the check binding; the YAML tab
 shows the whole definition and validates it before saving. The same
 definition can be sent to `POST /api/v1/types` or added to an export and
-loaded with `kb-server import`. A type change is an audited admin
+loaded with `knowledgebase-server import`. A type change is an audited admin
 configuration write, not an entry change; it is revalidated against every
 live entry before it is accepted.
 
@@ -131,7 +131,7 @@ keys:
   - {name: cve}
 ```
 
-A type cannot declare a key inline. Use `kb key get <name>` to see the
+A type cannot declare a key inline. Use `knowledgebase key get <name>` to see the
 registry, and the admin Keys page to add a global key. A required key must be
 present on every published entry. Key collisions across entries are warnings,
 not errors: several findings can address one plugin.
@@ -190,23 +190,23 @@ Functions are deliberately small and free of side effects: `toJSON`,
 work as usual. There are no environment, file, network, process, reflection
 or random functions. A missing map key is empty, not an error.
 
-If a type has no `markdown` template, `kb` generates one from the title,
+If a type has no `markdown` template, `knowledgebase` generates one from the title,
 summary and fields in order. If it has no `text` template, it generates the
 plain-text form. A new type is useful before anyone writes a template.
 
-`kb render --type <type> --format <name>` uses a renderer. `kb render
+`knowledgebase render --type <type> --format <name>` uses a renderer. `knowledgebase render
 --type <type> --json` emits records instead of the document.
 
 ## Emits
 
-An emit projects the KB into another tool's record. The template owns the
-whole record; `kb` adds nothing.
+An emit projects the KNOWLEDGEBASE into another tool's record. The template owns the
+whole record; `knowledgebase` adds nothing.
 
 ```yaml
 emit:
   - name: finding
     kind: finding
-    description: An rpt finding record.
+    description: An report finding record.
     template: |
       {
         "kind": "finding",
@@ -237,7 +237,7 @@ emit:
 - Its `kind` must equal the declaration's `kind`.
 - The template receives `.inputs`, the records or values that matched. It may
   be empty; guard for that.
-- `kb entry get --emit <name>` and `kb match --emit <name>` choose an emit.
+- `knowledgebase entry get --emit <name>` and `knowledgebase match --emit <name>` choose an emit.
   They default to `kb-entry`, never to the first emit.
 - A failed template produces an error-level `problem` and exits 1; no partial
   record is written.

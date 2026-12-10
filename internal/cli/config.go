@@ -53,23 +53,23 @@ const (
 	kindName     = "name"
 )
 
-// configKeys are kb's settings (.design/10-cli.md). Credentials themselves
+// configKeys are knowledgebase's settings (.design/10-cli.md). Credentials themselves
 // come from files or the environment, never from settings or argv.
 var configKeys = []configKey{
-	{path: "server.url", kind: kindURL, env: "KB_URL", flag: "server", help: "The kb-server URL"},
-	{path: "server.token_file", kind: kindPath, env: "KB_TOKEN_FILE", flag: "token-file", help: "A file holding the token, mode 0600",
+	{path: "server.url", kind: kindURL, env: "KNOWLEDGEBASE_URL", flag: "server", help: "The knowledgebase-server URL"},
+	{path: "server.token_file", kind: kindPath, env: "KNOWLEDGEBASE_TOKEN_FILE", flag: "token-file", help: "A file holding the token, mode 0600",
 		def: func(d dirs) string { return filepath.Join(d.config, "token") }},
-	{path: "server.cookie_file", kind: kindPath, env: "KB_COOKIE_FILE", flag: "cookie-file", help: "A file holding the Cookie header, mode 0600"},
+	{path: "server.cookie_file", kind: kindPath, env: "KNOWLEDGEBASE_COOKIE_FILE", flag: "cookie-file", help: "A file holding the Cookie header, mode 0600"},
 	{path: "server.cookie_url", kind: kindURL, help: "The server URL the saved cookies are bound to"},
-	{path: "server.cookie_managed", kind: kindBool, help: "Whether kb owns the saved cookie file",
+	{path: "server.cookie_managed", kind: kindBool, help: "Whether knowledgebase owns the saved cookie file",
 		def: func(dirs) string { return "false" }},
 	{path: "server.ca_file", kind: kindPath, help: "PEM certificates that sign the server's TLS certificate"},
-	{path: "cache.path", kind: kindPath, env: "KB_CACHE", help: "The local cache database",
+	{path: "cache.path", kind: kindPath, env: "KNOWLEDGEBASE_CACHE", help: "The local cache database",
 		def: func(d dirs) string { return filepath.Join(d.data, "cache.sqlite") }},
 	{path: "defaults.emit", kind: kindName, help: "The record entry get and match emit",
 		def: func(dirs) string { return "kb-entry" }},
 	{path: "defaults.format", kind: kindName, help: "The format render uses when the type gives none"},
-	{path: "network.timeout", kind: kindDuration, env: "KB_TIMEOUT", help: "How long one request may take",
+	{path: "network.timeout", kind: kindDuration, env: "KNOWLEDGEBASE_TIMEOUT", help: "How long one request may take",
 		def: func(dirs) string { return "30s" }},
 	{path: "network.retry_reads", kind: kindBool, help: "Retry a failed read once (writes are never retried)",
 		def: func(dirs) string { return "false" }},
@@ -84,7 +84,7 @@ func keyFor(path string) (configKey, bool) {
 	return configKey{}, false
 }
 
-// dirs are the XDG directories kb uses.
+// dirs are the XDG directories knowledgebase uses.
 type dirs struct {
 	home   string
 	config string
@@ -104,11 +104,11 @@ func xdgDirs(getenv func(string) string) dirs {
 	if dataHome == "" || !filepath.IsAbs(dataHome) {
 		dataHome = filepath.Join(home, ".local", "share")
 	}
-	return dirs{home: home, config: filepath.Join(configHome, "kb"), data: filepath.Join(dataHome, "kb")}
+	return dirs{home: home, config: filepath.Join(configHome, "knowledgebase"), data: filepath.Join(dataHome, "knowledgebase")}
 }
 
-// Config is kb's effective settings: built-in defaults, then the user's
-// file ($KB_CONFIG or $XDG_CONFIG_HOME/kb/config.yaml), then --config, then
+// Config is knowledgebase's effective settings: built-in defaults, then the user's
+// file ($KNOWLEDGEBASE_CONFIG or $XDG_CONFIG_HOME/knowledgebase/config.yaml), then --config, then
 // the environment, then the flags. A later layer replaces a value.
 type Config struct {
 	settings map[string]Setting
@@ -135,7 +135,7 @@ func LoadConfig(getenv func(string) string, overlay string, flags map[string]str
 		}
 		c.settings[k.path] = Setting{Key: k.path, Value: value, Source: SourceDefault}
 	}
-	c.UserFile = getenv("KB_CONFIG")
+	c.UserFile = getenv("KNOWLEDGEBASE_CONFIG")
 	if c.UserFile == "" {
 		c.UserFile = filepath.Join(d.config, "config.yaml")
 	} else {
@@ -428,10 +428,10 @@ func (c *Config) Timeout() time.Duration {
 }
 
 // ErrNoServer means no server URL is configured.
-var ErrNoServer = errors.New("no server: run kb server login --url <url>, set KB_URL or pass --server")
+var ErrNoServer = errors.New("no server: run knowledgebase server login --url <url>, set KNOWLEDGEBASE_URL or pass --server")
 
 // ErrNoToken means no token is configured.
-var ErrNoToken = errors.New("no token: run kb server login, set KB_TOKEN or pass --token-file")
+var ErrNoToken = errors.New("no token: run knowledgebase server login, set KNOWLEDGEBASE_TOKEN or pass --token-file")
 
 // ServerURL is server.url, or ErrNoServer.
 func (c *Config) ServerURL() (string, error) {
@@ -441,13 +441,13 @@ func (c *Config) ServerURL() (string, error) {
 	return "", ErrNoServer
 }
 
-// Token finds the token: --token-file, else KB_TOKEN, else the token file
-// from KB_TOKEN_FILE, the settings or the default location. A token file
+// Token finds the token: --token-file, else KNOWLEDGEBASE_TOKEN, else the token file
+// from KNOWLEDGEBASE_TOKEN_FILE, the settings or the default location. A token file
 // readable by group or others is refused. The token is never part of an
 // error message.
 func (c *Config) Token() (string, error) {
 	if !c.tokenFlag {
-		if t := strings.TrimSpace(c.getenv("KB_TOKEN")); t != "" {
+		if t := strings.TrimSpace(c.getenv("KNOWLEDGEBASE_TOKEN")); t != "" {
 			return t, nil
 		}
 	}

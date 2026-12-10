@@ -9,10 +9,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
-	kbrender "github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
 )
 
 // matchMaxValues is the per-run distinct-value limit.
@@ -79,7 +79,7 @@ func matchCommand() *Command {
 			"one warning; --published-only leaves them out. A value with no entry is quiet by default with one " +
 			"summary; --report-missing makes each a warning and --require-all an error. --quiet drops the summary and " +
 			"warnings, not errors. Online one lookup request carries up to 10,000 values; --offline reads the cache " +
-			"and gives the same records after kb sync.",
+			"and gives the same records after knowledgebase sync.",
 		Run: runMatch,
 	}
 }

@@ -14,7 +14,7 @@ var (
 	cpeHasAlnum      = regexp.MustCompile(`[A-Za-z0-9]`)
 )
 
-// SoftwareQuery contains only the identifiers sent to kb-server.
+// SoftwareQuery contains only the identifiers sent to knowledgebase-server.
 type SoftwareQuery struct {
 	Product string
 	CPE     string

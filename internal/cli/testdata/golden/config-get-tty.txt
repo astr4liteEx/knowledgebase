@@ -1,17 +1,17 @@
-╭───────────────────────┬────────────────────────────┬─────────╮
-│ KEY                   │ VALUE                      │ SOURCE  │
-├───────────────────────┼────────────────────────────┼─────────┤
-│ server.url            │ https://kb.example.test    │ file    │
-│ server.token_file     │ /run/secrets/kb-token      │ env     │
-│ server.cookie_file    │                            │ default │
-│ server.cookie_url     │                            │ default │
-│ server.cookie_managed │ false                      │ default │
-│ server.ca_file        │                            │ default │
-│ cache.path            │ /var/cache/kb/cache.sqlite │ env     │
-│ defaults.emit         │ kb-entry                   │ default │
-│ defaults.format       │                            │ default │
-│ network.timeout       │ 10s                        │ file    │
-│ network.retry_reads   │ false                      │ default │
-│ x-team                │ {"channel":"kb-review"}    │ file    │
-╰───────────────────────┴────────────────────────────┴─────────╯
+╭───────────────────────┬───────────────────────────────────────┬─────────╮
+│ KEY                   │ VALUE                                 │ SOURCE  │
+├───────────────────────┼───────────────────────────────────────┼─────────┤
+│ server.url            │ https://kb.example.test               │ file    │
+│ server.token_file     │ /run/secrets/knowledgebase-token      │ env     │
+│ server.cookie_file    │                                       │ default │
+│ server.cookie_url     │                                       │ default │
+│ server.cookie_managed │ false                                 │ default │
+│ server.ca_file        │                                       │ default │
+│ cache.path            │ /var/cache/knowledgebase/cache.sqlite │ env     │
+│ defaults.emit         │ kb-entry                              │ default │
+│ defaults.format       │                                       │ default │
+│ network.timeout       │ 10s                                   │ file    │
+│ network.retry_reads   │ false                                 │ default │
+│ x-team                │ {"channel":"kb-review"}               │ file    │
+╰───────────────────────┴───────────────────────────────────────┴─────────╯
 12 settings

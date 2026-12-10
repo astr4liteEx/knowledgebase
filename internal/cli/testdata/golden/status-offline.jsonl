@@ -1,1 +1,1 @@
-{"kind":"kb-status","schema_version":1,"server_url":"https://kb.example.test","reachable":false,"cache_path":"@home/kb/cache.sqlite","cursor":0,"pending_changes":0,"error":"not asked: --offline"}
+{"kind":"kb-status","schema_version":1,"server_url":"https://kb.example.test","reachable":false,"cache_path":"@home/knowledgebase/cache.sqlite","cursor":0,"pending_changes":0,"error":"not asked: --offline"}

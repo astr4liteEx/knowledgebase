@@ -33,10 +33,10 @@ func TestTablePassesRecordsThroughOffATerminal(t *testing.T) {
 	if len(lines) != 5 || strings.Join(lines[:4], "\n") != strings.Join(want, "\n") {
 		t.Fatalf("stdout =\n%s", r.stdout)
 	}
-	if !strings.Contains(lines[4], `"kind":"problem"`) || !strings.Contains(lines[4], `"line":2`) || !strings.Contains(lines[4], `"command":"kb"`) {
+	if !strings.Contains(lines[4], `"kind":"problem"`) || !strings.Contains(lines[4], `"line":2`) || !strings.Contains(lines[4], `"command":"knowledgebase"`) {
 		t.Fatalf("problem record = %s", lines[4])
 	}
-	if r.stderr != "kb: -:2: line is not a JSON object\n" {
+	if r.stderr != "knowledgebase: -:2: line is not a JSON object\n" {
 		t.Fatalf("stderr = %q", r.stderr)
 	}
 	// Two runs give the same bytes.
@@ -272,7 +272,7 @@ func TestCleanEscapesWhatCouldDriveTheTerminal(t *testing.T) {
 
 func TestVerticalTablesOnePerRecord(t *testing.T) {
 	tables := NewTables()
-	tables.Add([]byte(`{"kind":"version","name":"kb","version":"1.0.0","schema_version":1}`))
+	tables.Add([]byte(`{"kind":"version","name":"knowledgebase","version":"1.0.0","schema_version":1}`))
 	tables.Add([]byte(`{"kind":"version","name":"other` + "\\u001b[31m" + `","version":"2.0.0","schema_version":1}`))
 	out := tables.Render(Style{})
 	if strings.Count(out, "╭") != 2 {

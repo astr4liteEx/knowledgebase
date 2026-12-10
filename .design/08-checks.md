@@ -9,7 +9,7 @@ The review pipeline has two layers with different jobs:
   per type, run in stages, and gate approval unless the change is forced.
 
 This document defines policy checks, their configuration, the checker
-protocol, the seeded themis checks and the failure semantics.
+protocol, the seeded prosecheck checks and the failure semantics.
 
 ## Check definitions
 
@@ -23,7 +23,7 @@ enabled: true
 required: true
 timeout: 120s
 config:
-  command: themis
+  command: prosecheck
   args: ["all", "--input", "markdown"]
   format: markdown
   env: {}
@@ -150,10 +150,10 @@ Environment is scrubbed and set to:
 - `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`;
 - `NO_COLOR=1`, `TERM=dumb`;
 - variables named in `config.env_from`, copied from the server's environment
-  (never from the database, so secrets do not live in the KB);
-- `KB_CHECK=1`.
+  (never from the database, so secrets do not live in the KNOWLEDGEBASE);
+- `KNOWLEDGEBASE_CHECK=1`.
 
-The checker writes rpt `problem` records to stdout, one JSON object per line.
+The checker writes report `problem` records to stdout, one JSON object per line.
 It may write human logs to stderr. The server:
 
 - accepts `problem` records and ignores other records with a warning in the
@@ -216,41 +216,41 @@ by the admin. The response:
 The URL is admin-configured. The server never follows a redirect to a
 different host by default; redirects are disabled.
 
-## The themis preset
+## The prosecheck preset
 
-themis is the first real checker. The image includes a pinned `themis` binary
-and its backends (`~/.local/share/themis/backends` or `THEMIS_BACKENDS`). The
+prosecheck is the first real checker. The image includes a pinned `prosecheck` binary
+and its backends (`~/.local/share/prosecheck/backends` or `PROSECHECK_BACKENDS`). The
 seed creates checks:
 
 | Check | Command | Set |
 | --- | --- | --- |
-| `spell` | `themis spell --input markdown <files>` | `full`, `commands` |
-| `style` | `themis style --input markdown <files>` | `full` |
-| `lint` | `themis lint --input markdown <files>` | `full` |
-| `secrets` | `themis secrets --input markdown <files>` | `baseline` |
+| `spell` | `prosecheck spell --input markdown <files>` | `full`, `commands` |
+| `style` | `prosecheck style --input markdown <files>` | `full` |
+| `lint` | `prosecheck lint --input markdown <files>` | `full` |
+| `secrets` | `prosecheck secrets --input markdown <files>` | `baseline` |
 
-Why split them instead of `themis all`: a type can take spelling and secrets
+Why split them instead of `prosecheck all`: a type can take spelling and secrets
 but not house style, or lint without grammar. Each check's problems use
-themis's own rule names (`spell/SpellCheck`, `secrets/github-pat`), which the
+prosecheck's own rule names (`spell/SpellCheck`, `secrets/github-pat`), which the
 UI shows verbatim.
 
 The staged Markdown is the type's `markdown` renderer, so checks see what a
 reader would see, including titles and field headings. Secrets are checked on
 that rendered text, so a secret in a command field is still found.
 
-If a backend is missing, themis exits 3 and the run is `failed` with its
+If a backend is missing, prosecheck exits 3 and the run is `failed` with its
 stderr; it is not silently skipped. The admin UI says which backend and the
 install step.
 
-The seeded command checks pass `THEMIS_BACKENDS` through `config.env_from`,
-so the container's backend directory reaches themis after the checker
+The seeded command checks pass `PROSECHECK_BACKENDS` through `config.env_from`,
+so the container's backend directory reaches prosecheck after the checker
 environment is scrubbed.
 
 ## A deployment without policy checks
 
-The slim container has no themis. Rather than let every change fail on a
+The slim container has no prosecheck. Rather than let every change fail on a
 missing checker, the deployment turns policy checks off deliberately:
-`checks.disabled: true` in the configuration or `KB_CHECKS_DISABLED=1` in the
+`checks.disabled: true` in the configuration or `KNOWLEDGEBASE_CHECKS_DISABLED=1` in the
 environment. Structural validation is unchanged. Each change records one
 `checks` run with status `skipped` and the message `policy checks are
 disabled in this deployment`, then goes `ready`; a forced change records
@@ -260,8 +260,8 @@ banner, settings report the value and `/api/v1/info` adds the
 
 This is not a fallback for a broken checker. With checks enabled, a missing
 binary is still a `failed` run. The entrypoint sets the variable only when
-the image has no `/usr/local/bin/themis`; mounting a binary or setting
-`KB_CHECKS_DISABLED=0` turns policy checks back on.
+the image has no `/usr/local/bin/prosecheck`; mounting a binary or setting
+`KNOWLEDGEBASE_CHECKS_DISABLED=0` turns policy checks back on.
 
 ## Sandbox and limits
 
@@ -313,6 +313,6 @@ difference and can fix and recheck.
 - Problem mapping from filenames to entry IDs; unmapped paths stay
   change-level.
 - Stage ordering, stop-on-error, strict, optional checks, disabled checks.
-- themis preset smoke test with a hand-written entry (no client data).
+- prosecheck preset smoke test with a hand-written entry (no client data).
 - HTTP checker with `httptest`: pass, problems, 500, timeout, redirect.
 - Worker restart mid-check; no duplicate apply.

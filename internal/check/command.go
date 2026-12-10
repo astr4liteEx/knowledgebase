@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func (r *Runner) runCommand(ctx context.Context, run domain.CheckRun, def Definition, change *domain.Change, snapshot *domain.MapWorld, staged *stagedChange) domain.CheckRun {
@@ -161,7 +161,7 @@ func (r *Runner) environment(def Definition, dir string) []string {
 		"LC_ALL=C.UTF-8",
 		"NO_COLOR=1",
 		"TERM=dumb",
-		"KB_CHECK=1",
+		"KNOWLEDGEBASE_CHECK=1",
 	}
 	if values, ok := def.Config["env"].(map[string]any); ok {
 		for key, value := range values {

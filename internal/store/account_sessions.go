@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // AccountSession is a GitHub-authenticated browser session. A pending

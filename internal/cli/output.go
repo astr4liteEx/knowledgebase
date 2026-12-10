@@ -6,8 +6,8 @@ import (
 	"io"
 	"syscall"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
 )
 
 // Output is where a command writes its records. Off a terminal, or with
@@ -27,7 +27,7 @@ type Output struct {
 	broken bool
 }
 
-// queuedProblem is either a problem found by kb or an unchanged input line.
+// queuedProblem is either a problem found by knowledgebase or an unchanged input line.
 type queuedProblem struct {
 	problem domain.Problem
 	raw     []byte
@@ -77,7 +77,7 @@ func (o *Output) queue(p domain.Problem) {
 }
 
 // queueRaw passes an upstream problem on after the good records, without
-// changing its members or counting it as a problem found by kb.
+// changing its members or counting it as a problem found by knowledgebase.
 func (o *Output) queueRaw(raw []byte) {
 	if !o.tables {
 		o.queued = append(o.queued, queuedProblem{raw: bytes.Clone(raw)})
@@ -108,7 +108,7 @@ func (o *Output) finish() error {
 }
 
 // Flush draws the records buffered for a terminal so far. A command that
-// keeps running, such as kb sync --watch, calls it after each record so the
+// keeps running, such as knowledgebase sync --watch, calls it after each record so the
 // record shows when it happens; off a terminal records are written at once.
 func (o *Output) Flush() error {
 	if !o.tables || o.broken {
@@ -136,7 +136,7 @@ func (o *Output) draw() error {
 	return o.check(err)
 }
 
-// isBrokenPipe reports whether err is a write to a closed pipe. kb catches
+// isBrokenPipe reports whether err is a write to a closed pipe. knowledgebase catches
 // SIGPIPE, so such a write fails with EPIPE instead of killing the process.
 func isBrokenPipe(err error) bool {
 	return errors.Is(err, syscall.EPIPE)

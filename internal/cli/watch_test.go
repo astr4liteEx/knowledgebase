@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
-// fastWatch shortens kb sync --watch's pauses for a test.
+// fastWatch shortens knowledgebase sync --watch's pauses for a test.
 func fastWatch(t *testing.T) {
 	t.Helper()
 	settle, retry, retryMax := syncSettle, watchRetry, watchRetryMax
@@ -43,7 +43,7 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// watchRun is kb running in the background until stopped.
+// watchRun is knowledgebase running in the background until stopped.
 type watchRun struct {
 	t      *testing.T
 	cancel context.CancelFunc
@@ -68,7 +68,7 @@ func startWatch(t *testing.T, te *testEnv, stdout io.Writer, args ...string) *wa
 	return w
 }
 
-// wait returns kb's exit code once it ends by itself.
+// wait returns knowledgebase's exit code once it ends by itself.
 func (w *watchRun) wait() int {
 	w.t.Helper()
 	if !w.ended {
@@ -76,13 +76,13 @@ func (w *watchRun) wait() int {
 		case w.code = <-w.done:
 			w.ended = true
 		case <-time.After(10 * time.Second):
-			w.t.Fatalf("kb did not end; stderr:\n%s", w.stderr.String())
+			w.t.Fatalf("knowledgebase did not end; stderr:\n%s", w.stderr.String())
 		}
 	}
 	return w.code
 }
 
-// stop interrupts kb and returns its exit code.
+// stop interrupts knowledgebase and returns its exit code.
 func (w *watchRun) stop() int {
 	w.t.Helper()
 	w.cancel()
@@ -279,7 +279,7 @@ func fakeLiveServer(t *testing.T, stream string) *testEnv {
 		switch r.URL.Path {
 		case "/api/v1/info":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":0,"capabilities":["live","lookup","sync"]}`)
+			_, _ = io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":0,"capabilities":["live","lookup","sync"]}`)
 		case "/api/v1/sync":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"cursor":0,"more":false,"types":[],"keys":[],"entries":[],"deleted":[]}`)
@@ -329,7 +329,7 @@ type brokenPipe struct{}
 
 func (brokenPipe) Write([]byte) (int, error) { return 0, syscall.EPIPE }
 
-// A reader that goes away, as kb sync --watch | head -1 does, ends the
+// A reader that goes away, as knowledgebase sync --watch | head -1 does, ends the
 // watch quietly.
 func TestSyncWatchEndsQuietlyOnABrokenPipe(t *testing.T) {
 	fastWatch(t)
@@ -350,7 +350,7 @@ func TestSyncWatchRefusals(t *testing.T) {
 	// A server from before live updates.
 	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":0,"capabilities":["lookup","sync"]}`)
+		_, _ = io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":0,"capabilities":["lookup","sync"]}`)
 	}))
 	t.Cleanup(old.Close)
 	te = newTestEnv(t)

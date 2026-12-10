@@ -9,54 +9,54 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/cli"
+	"github.com/astr4liteEx/knowledgebase/internal/cli"
 )
 
-// The test binary runs as kb when KB_TEST_MAIN is set, so these tests see
+// The test binary runs as knowledgebase when KNOWLEDGEBASE_TEST_MAIN is set, so these tests see
 // the real process: its file descriptors, SIGPIPE and exit code.
 func TestMain(m *testing.M) {
-	if os.Getenv("KB_TEST_MAIN") == "1" {
+	if os.Getenv("KNOWLEDGEBASE_TEST_MAIN") == "1" {
 		os.Exit(cli.Main(os.Args[1:]))
 	}
 	os.Exit(m.Run())
 }
 
-// kb is this test binary run as kb, in an empty home of its own with no
-// KB_* variables and nothing on PATH.
-func kb(t *testing.T, args ...string) *exec.Cmd {
+// knowledgebase is this test binary run as knowledgebase, in an empty home of its own with no
+// KNOWLEDGEBASE_* variables and nothing on PATH.
+func knowledgebase(t *testing.T, args ...string) *exec.Cmd {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], args...)
 	home := t.TempDir()
-	cmd.Env = []string{"KB_TEST_MAIN=1", "HOME=" + home, "PATH=", "XDG_CONFIG_HOME=" + home + "/.config", "XDG_DATA_HOME=" + home + "/.local/share"}
+	cmd.Env = []string{"KNOWLEDGEBASE_TEST_MAIN=1", "HOME=" + home, "PATH=", "XDG_CONFIG_HOME=" + home + "/.config", "XDG_DATA_HOME=" + home + "/.local/share"}
 	return cmd
 }
 
 func TestVersionAndDescribe(t *testing.T) {
-	out, err := kb(t, "version").Output()
-	if err != nil || !strings.HasPrefix(string(out), "kb 0.0.0-dev\n") {
+	out, err := knowledgebase(t, "version").Output()
+	if err != nil || !strings.HasPrefix(string(out), "knowledgebase 0.0.0-dev\n") {
 		t.Fatalf("version = %q %v", out, err)
 	}
-	out, err = kb(t, "--describe").Output()
+	out, err = knowledgebase(t, "--describe").Output()
 	if err != nil || strings.Count(string(out), "\n") != 1 || !strings.Contains(string(out), `"summary"`) {
 		t.Fatalf("describe = %q %v", out, err)
 	}
-	cmd := kb(t)
+	cmd := knowledgebase(t)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err == nil || cmd.ProcessState.ExitCode() != 2 || !strings.Contains(strings.ToLower(stderr.String()), "usage:") {
-		t.Fatalf("bare kb = %v %q", err, stderr.String())
+		t.Fatalf("bare knowledgebase = %v %q", err, stderr.String())
 	}
 }
 
-// TestHeadOneIsQuiet is `kb table < many | head -1`: the reader goes after
-// one line; kb must end quietly with exit 0, not die of SIGPIPE or print an
+// TestHeadOneIsQuiet is `knowledgebase table < many | head -1`: the reader goes after
+// one line; knowledgebase must end quietly with exit 0, not die of SIGPIPE or print an
 // error.
 func TestHeadOneIsQuiet(t *testing.T) {
 	var input bytes.Buffer
 	for i := 0; i < 20000; i++ {
 		input.WriteString(`{"kind":"kb-key","name":"key","title":"` + strings.Repeat("x", 64) + `"}` + "\n")
 	}
-	cmd := kb(t, "table")
+	cmd := knowledgebase(t, "table")
 	cmd.Stdin = &input
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -81,7 +81,7 @@ func TestHeadOneIsQuiet(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		_ = cmd.Process.Kill()
-		t.Fatal("kb kept running after its reader left")
+		t.Fatal("knowledgebase kept running after its reader left")
 	}
 }
 
@@ -89,7 +89,7 @@ func TestHeadOneIsQuiet(t *testing.T) {
 // output is JSON Lines, and /dev/null as stdin is not mistaken for a
 // terminal.
 func TestPipedOutputIsRecords(t *testing.T) {
-	cmd := kb(t, "table")
+	cmd := knowledgebase(t, "table")
 	cmd.Stdin = strings.NewReader(`{"kind":"kb-key","name":"cve"}` + "\n")
 	out, err := cmd.Output()
 	if err != nil || string(out) != `{"kind":"kb-key","name":"cve"}`+"\n" {
@@ -100,7 +100,7 @@ func TestPipedOutputIsRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer devnull.Close()
-	cmd = kb(t, "table")
+	cmd = knowledgebase(t, "table")
 	cmd.Stdin = devnull
 	if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
 		t.Fatalf("/dev/null stdin = %q %v", out, err)

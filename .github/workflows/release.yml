@@ -13,7 +13,7 @@ jobs:
   archives:
     uses: astr4liteEx/chainkit/.github/workflows/reusable-release.yml@rebuild
     with:
-      release-name: kb
+      release-name: knowledgebase
       publish: false
       artifact-name: archives
       chainkit-repository: astr4liteEx/chainkit
@@ -74,4 +74,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --notes-from-tag \
-            --title "kb ${GITHUB_REF_NAME#v}"
+            --title "knowledgebase ${GITHUB_REF_NAME#v}"

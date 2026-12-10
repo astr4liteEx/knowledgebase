@@ -8,10 +8,10 @@ import (
 	"os"
 	"sort"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // commands is the command table. Commands are built by functions rather
@@ -20,11 +20,11 @@ func commands() *registry {
 	r := &registry{nouns: []Noun{
 		{Name: "cache", Summary: "Check and empty the local cache"},
 		{Name: "change", Summary: "Read changes and decide on them"},
-		{Name: "config", Summary: "Read and change kb's settings"},
+		{Name: "config", Summary: "Read and change knowledgebase's settings"},
 		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
 		{Name: "key", Summary: "Read key definitions"},
 		{Name: "lifecycle", Summary: "Look up hardware and software lifecycle evidence"},
-		{Name: "server", Summary: "Log in to a kb-server and show it"},
+		{Name: "server", Summary: "Log in to a knowledgebase-server and show it"},
 		{Name: "type", Summary: "Read type definitions"},
 	}}
 	for _, c := range []*Command{
@@ -53,11 +53,11 @@ func tableCommand() *Command {
 		Output:  "records",
 		Roles:   []string{"filter"},
 		Args:    CompleteFiles,
-		Notes: "Reads records from the files named, or from stdin. On a terminal each kind kb knows becomes a table, " +
+		Notes: "Reads records from the files named, or from stdin. On a terminal each kind knowledgebase knows becomes a table, " +
 			"other records follow as lines, and problem records are shown on stderr. Anywhere else every record passes " +
 			"through byte for byte. Upstream problems do not change this command's exit status, even with --strict. " +
 			"A malformed line is reported with its line number and makes the exit code 1; the other records still come out. " +
-			"Example: kb entry get --json | jq -c 'select(.type==\"command\")' | kb table",
+			"Example: knowledgebase entry get --json | jq -c 'select(.type==\"command\")' | knowledgebase table",
 		Run: runTable,
 	}
 }
@@ -132,7 +132,7 @@ func (c *Context) tableStream(name string, r io.Reader) bool {
 			var p domain.Problem
 			if json.Unmarshal(line.Raw, &p) == nil {
 				if c.Out.Tables() {
-					// On a terminal a problem is stderr text, as kb's own are.
+					// On a terminal a problem is stderr text, as knowledgebase's own are.
 					c.Diag.forwardedProblem(p)
 					continue
 				}
@@ -151,18 +151,18 @@ func (c *Context) tableStream(name string, r io.Reader) bool {
 func versionCommand() *Command {
 	return &Command{
 		Name:    "version",
-		Summary: "Print kb's version, its API version and its record schema versions",
+		Summary: "Print knowledgebase's version, its API version and its record schema versions",
 		Usage:   "version [--json]",
 		Output:  "records",
 		Roles:   []string{"source"},
-		Notes: "--json prints rpt's version record: version, schema_version, format (the API version kb speaks), " +
-			"and kb's name, api and the schema_version of each record kind it owns.",
+		Notes: "--json prints report's version record: version, schema_version, format (the API version knowledgebase speaks), " +
+			"and knowledgebase's name, api and the schema_version of each record kind it owns.",
 		Run: runVersion,
 	}
 }
 
-// versionRecord is rpt's version record as kb fills it (nessie does the
-// same): format is the API version kb reads.
+// versionRecord is report's version record as knowledgebase fills it (scanparse does the
+// same): format is the API version knowledgebase reads.
 type versionRecord struct {
 	Kind           string         `json:"kind"`
 	Name           string         `json:"name"`
@@ -178,11 +178,11 @@ func runVersion(c *Context) int {
 		return c.Usage("version takes no arguments")
 	}
 	if !c.JSON {
-		fmt.Fprintf(c.Env.Stdout, "kb %s\napi %d, record schemas %d\n", version.Get(), api.Version, domain.SchemaVersion)
+		fmt.Fprintf(c.Env.Stdout, "knowledgebase %s\napi %d, record schemas %d\n", version.Get(), api.Version, domain.SchemaVersion)
 		return ExitOK
 	}
 	kinds := domain.SchemaVersions()
-	// kb also newly produces the shared command and version records, and
+	// knowledgebase also newly produces the shared command and version records, and
 	// the problems it finds itself. Advertise their schema versions too;
 	// version's own is fixed at 1 by the chainkit schema.
 	for kind, v := range map[string]int{"command": 1, "problem": 1, "version": 1} {
@@ -194,7 +194,7 @@ func runVersion(c *Context) int {
 	}
 	sort.Strings(names)
 	_ = c.Out.Record(versionRecord{
-		Kind: "version", Name: "kb", Version: version.Get(), SchemaVersion: domain.SchemaVersion,
+		Kind: "version", Name: "knowledgebase", Version: version.Get(), SchemaVersion: domain.SchemaVersion,
 		Format: api.Version, API: api.Version, SchemaVersions: kinds,
 	})
 	return ExitOK

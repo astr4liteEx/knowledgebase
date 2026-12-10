@@ -9,11 +9,11 @@ import (
 	"net/url"
 	"unicode/utf8"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
-	"github.com/astr4liteEx/kb/internal/lifecycle"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/lifecycle"
 )
 
 // decodeLifecycleQuery rejects duplicate keys as well as unrecognised fields.

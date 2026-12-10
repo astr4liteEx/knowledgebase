@@ -1,17 +1,17 @@
 #!/bin/sh
-# The kb image entrypoint. The slim image (no themis) starts kb-server with
+# The knowledgebase image entrypoint. The slim image (no prosecheck) starts knowledgebase-server with
 # policy checks disabled unless the operator says otherwise; a full image, or
-# a slim one with themis mounted, runs them. A command that names a kb-server
-# subcommand is run by kb-server; anything else (kb, sh, ...) is exec'd.
+# a slim one with prosecheck mounted, runs them. A command that names a knowledgebase-server
+# subcommand is run by knowledgebase-server; anything else (knowledgebase, sh, ...) is exec'd.
 set -eu
 
-if [ -z "${KB_CHECKS_DISABLED:-}" ] && [ ! -x /usr/local/bin/themis ]; then
-	export KB_CHECKS_DISABLED=1
+if [ -z "${KNOWLEDGEBASE_CHECKS_DISABLED:-}" ] && [ ! -x /usr/local/bin/prosecheck ]; then
+	export KNOWLEDGEBASE_CHECKS_DISABLED=1
 fi
 
 case "${1:-}" in
 serve | init | seed | token | backup | restore | verify | export | import | healthcheck | version | --version | help | -h | --help | --describe)
-	set -- /usr/local/bin/kb-server "$@"
+	set -- /usr/local/bin/knowledgebase-server "$@"
 	;;
 esac
 exec "$@"

@@ -19,7 +19,7 @@ relations:
 emit:
   - name: page
     kind: page
-    description: An rpt page record.
+    description: An report page record.
     template: |
       {
         "kind": "page",

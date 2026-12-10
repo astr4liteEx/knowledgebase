@@ -1,1 +1,1 @@
-kb: no cache at @home/kb/cache.sqlite: --offline reads the cache, so run kb sync first
+knowledgebase: no cache at @home/knowledgebase/cache.sqlite: --offline reads the cache, so run knowledgebase sync first

@@ -24,7 +24,7 @@ type tuiChainParam struct {
 
 func tuiChains(t *testing.T) map[string]tuiChain {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "integrations", "rpt-tui", "kb.yaml"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "integrations", "report-tui", "knowledgebase.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func tuiChains(t *testing.T) map[string]tuiChain {
 
 func TestRPTTUIChainDefinitions(t *testing.T) {
 	chains := tuiChains(t)
-	for _, name := range []string{"kb-browse", "kb-add-finding", "kb-add-page", "kb-match-nessus"} {
+	for _, name := range []string{"knowledgebase-browse", "knowledgebase-add-finding", "knowledgebase-add-page", "knowledgebase-match-nessus"} {
 		c, ok := chains[name]
 		if !ok || c.Description == "" || len(c.Steps) == 0 || c.Params["OFFLINE"].Kind != "flag" {
 			t.Fatalf("invalid chain %s: %+v", name, c)
@@ -51,35 +51,35 @@ func TestRPTTUIChainDefinitions(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"kb-add-finding", "kb-add-page", "kb-match-nessus"} {
+	for _, name := range []string{"knowledgebase-add-finding", "knowledgebase-add-page", "knowledgebase-match-nessus"} {
 		steps := strings.Join(chains[name].Steps, "\n")
 		if !strings.Contains(steps, "--published-only") || !strings.Contains(steps, `"$RUN_TMP/`) || strings.Contains(steps, "jq ") {
 			t.Errorf("%s does not stage published entries without rewriting them: %s", name, steps)
 		}
 	}
-	if len(chains) != 4 || chains["kb-match-nessus"].Params["RESULTS"].Kind != "file" {
+	if len(chains) != 4 || chains["knowledgebase-match-nessus"].Params["RESULTS"].Kind != "file" {
 		t.Fatalf("unexpected chains: %+v", chains)
 	}
 }
 
 func TestRPTTUIProvenancePassesThrough(t *testing.T) {
 	tmp := t.TempDir()
-	rpt := filepath.Join(tmp, "rpt")
+	report := filepath.Join(tmp, "report")
 	script := "#!/bin/sh\ncase \"$1 $2\" in\n" +
 		"  'scope match') cat ;;\n  'finding add'|'page add') cat > \"$CAPTURE\" ;;\n" +
 		"  *) exit 1 ;;\nesac\n"
-	if err := os.WriteFile(rpt, []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(report, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
 		chain, file, kind string
 	}{
-		{"kb-add-finding", "kb-finding.jsonl", "finding"},
-		{"kb-add-page", "kb-page.jsonl", "page"},
-		{"kb-match-nessus", "kb-findings.jsonl", "finding"},
+		{"knowledgebase-add-finding", "knowledgebase-finding.jsonl", "finding"},
+		{"knowledgebase-add-page", "knowledgebase-page.jsonl", "page"},
+		{"knowledgebase-match-nessus", "knowledgebase-findings.jsonl", "finding"},
 	} {
 		t.Run(test.chain, func(t *testing.T) {
-			input := `{"kind":"` + test.kind + `","x-kb":{"id":"kb-example","custom":{"keep":true}},"x-kb-id":"existing","x-other":"retained"}` + "\n"
+			input := `{"kind":"` + test.kind + `","x-kb":{"id":"knowledgebase-example","custom":{"keep":true}},"x-kb-id":"existing","x-other":"retained"}` + "\n"
 			if err := os.WriteFile(filepath.Join(tmp, test.file), []byte(input), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -115,17 +115,17 @@ func TestRPTTUIOptInInstaller(t *testing.T) {
 		}
 	}
 	installTestPackage(t, archive)
-	copyFile(filepath.Join("..", "..", "integrations", "rpt-tui", "kb.yaml"), filepath.Join(archive, "integrations", "rpt-tui", "kb.yaml"), 0o644)
+	copyFile(filepath.Join("..", "..", "integrations", "report-tui", "knowledgebase.yaml"), filepath.Join(archive, "integrations", "report-tui", "knowledgebase.yaml"), 0o644)
 	if err := os.MkdirAll(filepath.Join(archive, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"kb", "kb-server"} {
-		if err := os.WriteFile(filepath.Join(archive, "bin", name), []byte("#!/bin/sh\nprintf 'kb 0.1.0\\n'\n"), 0o755); err != nil {
+	for _, name := range []string{"knowledgebase", "knowledgebase-server"} {
+		if err := os.WriteFile(filepath.Join(archive, "bin", name), []byte("#!/bin/sh\nprintf 'knowledgebase 0.1.0\\n'\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	home := t.TempDir()
-	target := filepath.Join(home, "config", "rpt-tui", "chains.d", "kb.yaml")
+	target := filepath.Join(home, "config", "report-tui", "chains.d", "knowledgebase.yaml")
 	install := func(args ...string) (string, error) {
 		t.Helper()
 		cmd := exec.Command("bash", append([]string{filepath.Join(archive, "install.sh"), "--prefix", filepath.Join(home, "prefix")}, args...)...)
@@ -137,10 +137,10 @@ func TestRPTTUIOptInInstaller(t *testing.T) {
 		t.Fatalf("ordinary install: %v: %s", err, out)
 	}
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
-		t.Fatalf("ordinary install changed rpt-tui config: %v", err)
+		t.Fatalf("ordinary install changed report-tui config: %v", err)
 	}
 	for range 2 {
-		if out, err := install("--rpt-tui"); err != nil {
+		if out, err := install("--report-tui"); err != nil {
 			t.Fatalf("opt-in install: %v: %s", err, out)
 		}
 	}
@@ -148,7 +148,7 @@ func TestRPTTUIOptInInstaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := os.ReadFile(filepath.Join(archive, "integrations", "rpt-tui", "kb.yaml"))
+	want, err := os.ReadFile(filepath.Join(archive, "integrations", "report-tui", "knowledgebase.yaml"))
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("installed chain differs: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestRPTTUIOptInInstaller(t *testing.T) {
 	if err := os.WriteFile(target, []byte(userFile), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := install("--rpt-tui")
+	out, err := install("--report-tui")
 	if err == nil || !strings.Contains(out, "left it unchanged") {
 		t.Fatalf("different chain was not refused: %v: %s", err, out)
 	}

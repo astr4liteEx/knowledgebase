@@ -2,7 +2,7 @@ package domain
 
 import "encoding/json"
 
-// Revision is one entry revision shown by `kb entry history`. The change
+// Revision is one entry revision shown by `knowledgebase entry history`. The change
 // message is the human summary; slug, title and type are display conveniences
 // and may be absent in older records.
 type Revision struct {
@@ -93,8 +93,8 @@ func (l *LogEntry) UnmarshalJSON(data []byte) error {
 }
 
 // ServerInfo is the unauthenticated /info record: identity, versions, cursor
-// and capabilities. kb server info and kb server login fill in the members
-// the server cannot know about the caller: the URL kb used, the token it
+// and capabilities. knowledgebase server info and knowledgebase server login fill in the members
+// the server cannot know about the caller: the URL knowledgebase used, the token it
 // authenticated as and what that token can read.
 type ServerInfo struct {
 	Kind          string   `json:"kind"`
@@ -153,7 +153,7 @@ func (s *ServerInfo) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Status is `kb status`: server reachability plus local cache and overlay
+// Status is `knowledgebase status`: server reachability plus local cache and overlay
 // state. It works offline, with reachable false.
 type Status struct {
 	Kind           string `json:"kind"`
@@ -198,7 +198,7 @@ func (s *Status) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Sync is the record `kb sync` prints after a successful run.
+// Sync is the record `knowledgebase sync` prints after a successful run.
 type Sync struct {
 	Kind          string `json:"kind"`
 	SchemaVersion int    `json:"schema_version"`
@@ -237,7 +237,7 @@ func (s *Sync) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// CacheInfo is the record kb cache verify and kb cache clear print: where the
+// CacheInfo is the record knowledgebase cache verify and knowledgebase cache clear print: where the
 // cache is, the server it is bound to, its sync cursor, what it holds and,
 // from verify, SQLite's integrity verdict. See
 // .design/11-client-cache-and-sync.md.
@@ -262,7 +262,7 @@ type CacheInfo struct {
 	// PendingChanges are the client's own open changes kept in the cache.
 	PendingChanges int `json:"pending_changes"`
 	// Integrity is "ok", or what PRAGMA integrity_check found; set only by
-	// kb cache verify.
+	// knowledgebase cache verify.
 	Integrity string `json:"integrity,omitempty"`
 
 	Extra map[string]json.RawMessage `json:"-"`
@@ -294,7 +294,7 @@ func (c *CacheInfo) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Render is one `kb render --json` record: a rendered document, not a path.
+// Render is one `knowledgebase render --json` record: a rendered document, not a path.
 type Render struct {
 	Kind          string `json:"kind"`
 	SchemaVersion int    `json:"schema_version"`

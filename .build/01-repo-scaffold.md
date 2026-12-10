@@ -13,8 +13,8 @@ compiling stubs and a green `scripts/check.sh`. No feature implementation.
 
 - [x] `git init -b main`; delete the stray `microsoft.gpg`; no remote.
 - [x] `.gitignore`, `.gitattributes`, MIT `LICENSE`, README stub.
-- [x] `go.mod` with module `github.com/astr4liteEx/kb`, Go 1.27.
-- [x] Stub `cmd/kb` and `cmd/kb-server` with `help`, `version`, `--describe`.
+- [x] `go.mod` with module `github.com/astr4liteEx/knowledgebase`, Go 1.27.
+- [x] Stub `cmd/knowledgebase` and `cmd/knowledgebase-server` with `help`, `version`, `--describe`.
 - [x] `internal/version` with the link-time `Value`.
 - [x] `scripts/check.sh`: gofmt, `go mod tidy -diff`, vet, race tests,
       static build and version smoke.
@@ -29,7 +29,7 @@ compiling stubs and a green `scripts/check.sh`. No feature implementation.
 
 - [x] `scripts/check.sh` passes from a clean clone.
 - [x] `go build ./...` and `go test ./...` pass.
-- [x] `kb help`, `kb version`, `kb --describe` and the server equivalents
+- [x] `knowledgebase help`, `knowledgebase version`, `knowledgebase --describe` and the server equivalents
       work and exit 0; bare names exit 2.
 - [x] `.design/` and `.build/` are tracked, not ignored.
 - [x] `git status` is clean; the scaffold, design and build commits are

@@ -55,11 +55,11 @@ requests do not need CSRF.
 
 ### Bootstrap
 
-`kb-server init` (or `KB_ADMIN_TOKEN` on a fresh database) creates the first
+`knowledgebase-server init` (or `KNOWLEDGEBASE_ADMIN_TOKEN` on a fresh database) creates the first
 admin token. `serve` refuses to start without an admin token. Tokens are
 shown once; the server stores a hash. The UI and `/api/v1/tokens` manage the
-rest while the server runs. `kb-server token create|revoke` are offline
-writers and refuse beside the server; `kb-server token list` is read-only.
+rest while the server runs. `knowledgebase-server token create|revoke` are offline
+writers and refuse beside the server; `knowledgebase-server token list` is read-only.
 
 ## Errors
 
@@ -76,7 +76,7 @@ Non-2xx responses use:
 }
 ```
 
-`problems` is present when the failure is about content, with rpt's `problem`
+`problems` is present when the failure is about content, with report's `problem`
 schema. The CLI maps the HTTP status and code to its own `problem` output and
 exit code:
 
@@ -97,7 +97,7 @@ exit code:
 An unreachable server is exit 3, not a problem record (there is no response to
 record).
 
-kb-server sends every API error with the envelope above. A redirect (code
+knowledgebase-server sends every API error with the envelope above. A redirect (code
 `redirect`), or a 401, 403 or 407 (`auth`, `permission`) without the envelope,
 came from something in front of the server, such as an authenticating proxy
 whose session cookie is missing or expired. The CLI never follows the
@@ -138,7 +138,7 @@ not at the token.
 | GET | `/api/v1/log` | read | Changelog. |
 | GET | `/api/v1/sync` | read | Delta or full snapshot. |
 | GET | `/api/v1/live` | read, propose, review or admin | Live invalidations as Server-Sent Events; see [Live updates](#live-updates). |
-| POST | `/api/v1/lookup` | read | Batch key lookup for `kb match`. |
+| POST | `/api/v1/lookup` | read | Batch key lookup for `knowledgebase match`. |
 | GET | `/api/v1/lifecycle` | read | One hardware product's lifecycle records; see [Lifecycle](#lifecycle). |
 | GET | `/api/v1/lifecycle/software` | read | One software identifier and version, without a local correlation ID. |
 
@@ -218,7 +218,7 @@ POST /api/v1/lookup
 
 `GET /api/v1/lifecycle/software?product=tomcat&version=8.5.62` accepts
 exactly one `product` or `cpe`, plus `version`; `product` may be a canonical
-endoflife.date ID or a local alias kb knows. Extra or repeated parameters are
+endoflife.date ID or a local alias knowledgebase knows. Extra or repeated parameters are
 refused. It returns the ID-free lookup fields of a
 `kb-lifecycle-answer`. This endpoint is independently enabled and advertises
 `lifecycle-software-v1`; disabled is 404, unavailable with no dataset is 503.
@@ -306,7 +306,7 @@ the source of truth.
 - Limits are read-only defaults in v1: 256 open streams and 16 per
   principal (429 `rate` with `Retry-After`). A reader that does not take a
   write within 10 seconds is dropped. The stream asks clients to reconnect
-  after 3 seconds; `kb sync --watch` backs off up to a minute. A server
+  after 3 seconds; `knowledgebase sync --watch` backs off up to a minute. A server
   shutting down ends its streams first and refuses new ones (503).
 - `/api/v1/info` lists the `live` capability.
 
@@ -350,7 +350,7 @@ Marked changes require approval or rejection through an approved reviewer
 account's web session, not the bearer-token API, which answers a decision or
 force with 403 `permission`; apply-when-ready is unavailable.
 `/api/v1/info` advertises `agent-assistance-v1` when this contract is
-supported, even when the optional model provider is disabled; `kb mcp`
+supported, even when the optional model provider is disabled; `knowledgebase mcp`
 offers proposals only to a server that advertises it (see
 [10 — CLI](10-cli.md#kb-mcp)). Receipt-bound web drafts additionally record
 provider, model and generation time; neither prompts nor responses are
@@ -415,7 +415,7 @@ Settings, backups, export and import:
   starts a backup and answers 202; with `?wait=1` it answers 201 with the run,
   or 500 when the backup failed. A backup already running is 409 `busy`.
   `GET /api/v1/backups/{name}` is the file as `application/vnd.sqlite3` with
-  `Content-Disposition` and `X-KB-SHA256`; downloads are audited.
+  `Content-Disposition` and `X-KNOWLEDGEBASE-SHA256`; downloads are audited.
 - `GET /api/v1/export` is the JSONL export as `application/x-ndjson`, an
   attachment named `kb-export-<time>.jsonl`; exports are audited.
 - `POST /api/v1/import` takes the JSONL export as its body (at most the
@@ -464,23 +464,23 @@ problem requires it.
 Submit a proposal:
 
 ```sh
-curl -fsS -H "Authorization: Bearer $KB_TOKEN" -H 'Content-Type: application/json' \
-  -d @change.json "$KB_URL/api/v1/changes"
+curl -fsS -H "Authorization: Bearer $KNOWLEDGEBASE_TOKEN" -H 'Content-Type: application/json' \
+  -d @change.json "$KNOWLEDGEBASE_URL/api/v1/changes"
 ```
 
 Approve:
 
 ```sh
-curl -fsS -X POST -H "Authorization: Bearer $KB_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"note":"looks good"}' "$KB_URL/api/v1/changes/chg_.../approve"
+curl -fsS -X POST -H "Authorization: Bearer $KNOWLEDGEBASE_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"note":"looks good"}' "$KNOWLEDGEBASE_URL/api/v1/changes/chg_.../approve"
 ```
 
 Lookup:
 
 ```sh
-curl -fsS -H "Authorization: Bearer $KB_TOKEN" -H 'Content-Type: application/json' \
+curl -fsS -H "Authorization: Bearer $KNOWLEDGEBASE_TOKEN" -H 'Content-Type: application/json' \
   -d '{"key":"nessus.plugin_id","type":"report-finding","values":["12345"]}' \
-  "$KB_URL/api/v1/lookup"
+  "$KNOWLEDGEBASE_URL/api/v1/lookup"
 ```
 
 ## Compatibility

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // seedPerfEntries seeds n notes, the workload the live update measurement
@@ -37,7 +37,7 @@ func seedPerfEntries(b *testing.B, ts *testServer, n int) {
 // full-text search; a narrow one matches a single entry.
 func BenchmarkUIEntriesFragment(b *testing.B) {
 	ts := newTestServer(b)
-	seedPerfEntries(b, ts, perfEnv("KB_LIVE_PERF_ENTRIES", 20000))
+	seedPerfEntries(b, ts, perfEnv("KNOWLEDGEBASE_LIVE_PERF_ENTRIES", 20000))
 	session, csrf := uiLogin(b, ts, ts.admin)
 	for _, tc := range []struct{ name, query string }{
 		{"all", ""},

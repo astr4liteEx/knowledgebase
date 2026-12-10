@@ -36,7 +36,7 @@ func chainkitDir(t *testing.T) string {
 			return abs
 		}
 	}
-	t.Fatal("chainkit not found; set CHAINKIT_DIR or check it out beside kb")
+	t.Fatal("chainkit not found; set CHAINKIT_DIR or check it out beside knowledgebase")
 	return ""
 }
 
@@ -91,22 +91,22 @@ func TestInstallerSelectsReleaseBinaries(t *testing.T) {
 		rptTUI        bool
 	}{
 		{name: "default", client: true, server: true, archiveClient: true, archiveServer: true},
-		{name: "client-only", args: []string{"--client-only"}, client: true, keep: []string{"kb-server"}, archiveClient: true},
-		{name: "server-only", args: []string{"--server-only"}, server: true, keep: []string{"kb", "kb-stats"}, archiveServer: true},
-		{name: "client-with-tui", args: []string{"--client-only", "--rpt-tui"}, client: true, archiveClient: true, rptTUI: true},
+		{name: "client-only", args: []string{"--client-only"}, client: true, keep: []string{"knowledgebase-server"}, archiveClient: true},
+		{name: "server-only", args: []string{"--server-only"}, server: true, keep: []string{"knowledgebase", "knowledgebase-stats"}, archiveServer: true},
+		{name: "client-with-tui", args: []string{"--client-only", "--report-tui"}, client: true, archiveClient: true, rptTUI: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			archive, home := t.TempDir(), t.TempDir()
 			script := filepath.Join(archive, "install.sh")
 			installTestPackage(t, archive)
 			if tc.archiveClient {
-				installTestFile(t, filepath.Join(archive, "bin", "kb"), "#!/bin/sh\nprintf 'kb 1.2.3\\n'\n", 0o755)
+				installTestFile(t, filepath.Join(archive, "bin", "knowledgebase"), "#!/bin/sh\nprintf 'knowledgebase 1.2.3\\n'\n", 0o755)
 			}
 			if tc.archiveServer {
-				installTestFile(t, filepath.Join(archive, "bin", "kb-server"), "#!/bin/sh\nprintf 'kb-server 1.2.3\\n'\n", 0o755)
+				installTestFile(t, filepath.Join(archive, "bin", "knowledgebase-server"), "#!/bin/sh\nprintf 'knowledgebase-server 1.2.3\\n'\n", 0o755)
 			}
-			installTestFile(t, filepath.Join(archive, "bin", "kb-stats"), "#!/bin/sh\n", 0o755)
-			installTestFile(t, filepath.Join(archive, "integrations", "rpt-tui", "kb.yaml"), "chains: {}\n", 0o644)
+			installTestFile(t, filepath.Join(archive, "bin", "knowledgebase-stats"), "#!/bin/sh\n", 0o755)
+			installTestFile(t, filepath.Join(archive, "integrations", "report-tui", "knowledgebase.yaml"), "chains: {}\n", 0o644)
 			prefix := filepath.Join(home, "prefix with spaces")
 			for _, name := range tc.keep {
 				installTestFile(t, filepath.Join(prefix, "bin", name), "existing "+name, 0o600)
@@ -118,9 +118,9 @@ func TestInstallerSelectsReleaseBinaries(t *testing.T) {
 			if !strings.Contains(out, "1.2.3") {
 				t.Fatalf("missing installed version: %s", out)
 			}
-			_, err = os.Stat(filepath.Join(home, "config", "rpt-tui", "chains.d", "kb.yaml"))
+			_, err = os.Stat(filepath.Join(home, "config", "report-tui", "chains.d", "knowledgebase.yaml"))
 			if (tc.rptTUI && err != nil) || (!tc.rptTUI && !errors.Is(err, os.ErrNotExist)) {
-				t.Fatalf("rpt-tui chains: wanted %t: %v", tc.rptTUI, err)
+				t.Fatalf("report-tui chains: wanted %t: %v", tc.rptTUI, err)
 			}
 			for _, name := range tc.keep {
 				data, err := os.ReadFile(filepath.Join(prefix, "bin", name))
@@ -129,14 +129,14 @@ func TestInstallerSelectsReleaseBinaries(t *testing.T) {
 				}
 			}
 			if len(tc.keep) == 0 {
-				assertInstalled(t, prefix, "kb", tc.client)
-				assertInstalled(t, prefix, "kb-server", tc.server)
-				assertInstalled(t, prefix, "kb-stats", tc.client)
+				assertInstalled(t, prefix, "knowledgebase", tc.client)
+				assertInstalled(t, prefix, "knowledgebase-server", tc.server)
+				assertInstalled(t, prefix, "knowledgebase-stats", tc.client)
 			} else if tc.client {
-				assertInstalled(t, prefix, "kb", true)
-				assertInstalled(t, prefix, "kb-stats", true)
+				assertInstalled(t, prefix, "knowledgebase", true)
+				assertInstalled(t, prefix, "knowledgebase-stats", true)
 			} else {
-				assertInstalled(t, prefix, "kb-server", true)
+				assertInstalled(t, prefix, "knowledgebase-server", true)
 			}
 		})
 	}
@@ -158,7 +158,7 @@ func TestInstallerBuildsOnlySelectedSourceBinaries(t *testing.T) {
 			script := filepath.Join(root, "install.sh")
 			installTestPackage(t, root)
 			installTestFile(t, filepath.Join(root, "go.mod"), "module example.test/kb\n", 0o644)
-			installTestFile(t, filepath.Join(root, "extensions", "kb-stats"), "#!/bin/sh\nVERSION=0.0.0-dev # stamped\n", 0o755)
+			installTestFile(t, filepath.Join(root, "extensions", "knowledgebase-stats"), "#!/bin/sh\nVERSION=0.0.0-dev # stamped\n", 0o755)
 			fakeBin := filepath.Join(home, "fake-bin")
 			fakeGo := `#!/bin/sh
 printf 'CGO_ENABLED=%s %s\n' "$CGO_ENABLED" "$*" >> "$GO_BUILD_LOG"
@@ -176,9 +176,9 @@ chmod +x "$out"
 			if err != nil {
 				t.Fatalf("source install: %v\n%s", err, out)
 			}
-			assertInstalled(t, prefix, "kb", tc.client)
-			assertInstalled(t, prefix, "kb-server", tc.server)
-			assertInstalled(t, prefix, "kb-stats", tc.client)
+			assertInstalled(t, prefix, "knowledgebase", tc.client)
+			assertInstalled(t, prefix, "knowledgebase-server", tc.server)
+			assertInstalled(t, prefix, "knowledgebase-stats", tc.client)
 			data, err := os.ReadFile(log)
 			if err != nil {
 				t.Fatal(err)
@@ -191,7 +191,7 @@ chmod +x "$out"
 				fields := strings.Fields(line)
 				targets[fields[len(fields)-1]] = true
 			}
-			if targets["./cmd/kb"] != tc.client || targets["./cmd/kb-server"] != tc.server ||
+			if targets["./cmd/knowledgebase"] != tc.client || targets["./cmd/knowledgebase-server"] != tc.server ||
 				len(targets) != boolCount(tc.client)+boolCount(tc.server) {
 				t.Fatalf("unexpected builds: %s", data)
 			}
@@ -213,8 +213,8 @@ func TestInstallerRejectsConflictingSelectionsBeforeWriting(t *testing.T) {
 	for _, args := range [][]string{
 		{"--client-only", "--server-only"},
 		{"--server-only", "--client-only"},
-		{"--server-only", "--rpt-tui"},
-		{"--rpt-tui", "--server-only"},
+		{"--server-only", "--report-tui"},
+		{"--report-tui", "--server-only"},
 	} {
 		prefix := filepath.Join(home, "not-created")
 		out, err := runInstaller(t, script, home, prefix, "/usr/bin:/bin", nil, args...)
@@ -232,11 +232,11 @@ func TestInstallerRejectsMissingRequestedArchiveBinary(t *testing.T) {
 	archive, home := t.TempDir(), t.TempDir()
 	script := filepath.Join(archive, "install.sh")
 	installTestPackage(t, archive)
-	installTestFile(t, filepath.Join(archive, "bin", "kb"), "#!/bin/sh\n", 0o755)
+	installTestFile(t, filepath.Join(archive, "bin", "knowledgebase"), "#!/bin/sh\n", 0o755)
 	prefix := filepath.Join(home, "prefix")
 	out, err := runInstaller(t, script, home, prefix, "/usr/bin:/bin", nil)
-	if err == nil || !strings.Contains(out, "missing executable bin/kb-server") {
+	if err == nil || !strings.Contains(out, "missing executable bin/knowledgebase-server") {
 		t.Fatalf("missing server: %v: %s", err, out)
 	}
-	assertInstalled(t, prefix, "kb", false)
+	assertInstalled(t, prefix, "knowledgebase", false)
 }

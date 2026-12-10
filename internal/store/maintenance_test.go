@@ -12,7 +12,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // withExtraMigration adds a fake migration after the real ones for one test,
@@ -42,7 +42,7 @@ func withExtraMigration(t *testing.T) int {
 
 func TestOpenRunsBeforeMigrateOnExistingDatabase(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "kb.sqlite")
+	path := filepath.Join(t.TempDir(), "knowledgebase.sqlite")
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestOpenRunsBeforeMigrateOnExistingDatabase(t *testing.T) {
 }
 
 func TestOpenRefusesNewerSchema(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "kb.sqlite")
+	path := filepath.Join(t.TempDir(), "knowledgebase.sqlite")
 	withExtraMigration(t)
 	s, err := Open(path)
 	if err != nil {
@@ -504,7 +504,7 @@ func TestImportStructuralProblemsRefuseEverything(t *testing.T) {
 func TestRelativePaths(t *testing.T) {
 	t.Chdir(t.TempDir())
 	ctx := context.Background()
-	s, err := Open(filepath.Join("data", "kb.sqlite"))
+	s, err := Open(filepath.Join("data", "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatalf("open relative = %v", err)
 	}
@@ -515,7 +515,7 @@ func TestRelativePaths(t *testing.T) {
 	if report, err := CheckFile(ctx, "copy.sqlite"); err != nil || !report.OK() {
 		t.Fatalf("check relative = %+v %v", report, err)
 	}
-	ro, err := OpenReadOnly(filepath.Join("data", "kb.sqlite"))
+	ro, err := OpenReadOnly(filepath.Join("data", "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatalf("read-only relative = %v", err)
 	}

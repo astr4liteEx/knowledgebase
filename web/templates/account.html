@@ -24,7 +24,7 @@
   <section class="widget" aria-labelledby="w-register-token">
     <div class="widget-header"><h2 id="w-register-token">Register a personal token</h2></div>
     <div class="widget-content">
-      <p class="help">Generate a random kb token locally and save it securely before registering it. It will not be displayed or recoverable here. Select only the scopes needed.</p>
+      <p class="help">Generate a random knowledgebase token locally and save it securely before registering it. It will not be displayed or recoverable here. Select only the scopes needed.</p>
       <form method="post" action="/admin/account/tokens" class="stack">
         <input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="_ui" value="1">
         {{template "account_offsets" .}}

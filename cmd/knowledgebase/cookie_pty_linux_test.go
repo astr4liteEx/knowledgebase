@@ -27,7 +27,7 @@ func TestLoginCookiePromptDoesNotEcho(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/info":
-			_, _ = io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1}`)
+			_, _ = io.WriteString(w, `{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1}`)
 		case "/api/v1/me":
 			_, _ = io.WriteString(w, `{"name":"client","role":"client","scopes":["read"]}`)
 		default:
@@ -40,7 +40,7 @@ func TestLoginCookiePromptDoesNotEcho(t *testing.T) {
 		t.Fatal(err)
 	}
 	master, slave := openPTY(t, 100)
-	cmd := kb(t, "server", "login", "--url", srv.URL, "--token-file", tokenFile, "--cookie")
+	cmd := knowledgebase(t, "server", "login", "--url", srv.URL, "--token-file", tokenFile, "--cookie")
 	cmd.Stdin, cmd.Stderr = slave, slave
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout

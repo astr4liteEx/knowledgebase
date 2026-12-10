@@ -1,1 +1,1 @@
-{"kind":"problem","path":"@home/.local/share/kb/cache.sqlite","rule":"not-synced","level":"error","message":"entry no-such-entry is not in the cache; run kb sync, or read it online","command":"kb"}
+{"kind":"problem","path":"@home/.local/share/knowledgebase/cache.sqlite","rule":"not-synced","level":"error","message":"entry no-such-entry is not in the cache; run knowledgebase sync, or read it online","command":"knowledgebase"}

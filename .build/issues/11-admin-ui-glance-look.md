@@ -17,7 +17,7 @@ Done between steps 13 and 14, at the owner's request:
   layout, dashboard, review queue and visual design), the decision register,
   `web/README.md`, the admin UI checklist and the glossary (**Widget**)
   follow it.
-- `web/static/app.css` is a new stylesheet in Glance's look, written for kb:
+- `web/static/app.css` is a new stylesheet in Glance's look, written for knowledgebase:
   Glance is AGPL-3.0, so no Glance code, markup or asset is copied. The
   palette was measured from Glance's own screenshots.
 - JetBrains Mono 2.304 (Regular and Bold woff2, SIL OFL 1.1) is vendored

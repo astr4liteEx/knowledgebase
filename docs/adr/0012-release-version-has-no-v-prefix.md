@@ -6,7 +6,7 @@ Status: accepted (2026-11-30)
 
 Release tags are `v0.1.0`, but the binaries and images name the version
 `0.1.0`. The tag is a git ref; the version is a value users read in
-`kb version`, archive names and image tags. Keeping the `v` in both makes
+`knowledgebase version`, archive names and image tags. Keeping the `v` in both makes
 archive names `kb_v0.1.0_linux_amd64.tar.gz` and image tags `:v0.1.0`, which
 do not match the house examples or the acceptance for v0.1.
 
@@ -14,14 +14,14 @@ do not match the house examples or the acceptance for v0.1.
 
 A `v*` tag is the release trigger. `scripts/release.sh` strips the `v` for
 `internal/version.Value`, archive names, extension versions, image tags and
-the compose default. `kb version` and `kb-server version` report `0.1.0`; the
+the compose default. `knowledgebase version` and `knowledgebase-server version` report `0.1.0`; the
 GitHub release is tagged `v0.1.0`. The release script accepts
 `internal/version.Value` as `0.0.0-dev`, `0.1.0` or `v0.1.0` so an
 intermediate source tree is not a trap, but stamps the numeric form.
 
 ## Alternatives
 
-- **Keep the `v` everywhere.** One string, but it produces `kb v0.1.0` and
+- **Keep the `v` everywhere.** One string, but it produces `knowledgebase v0.1.0` and
   `kb_v0.1.0_…`, against the accepted output and naming.
 - **Tag without the `v`.** Loses the common git convention and the release
   workflow's simple `v*` filter.

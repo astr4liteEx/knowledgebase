@@ -15,7 +15,7 @@ behaviour.
 | --- | --- |
 | Teams, generic OIDC, local passwords | v1 has GitHub-approved accounts (ADR 0014) and token scopes. Organisation mapping and other identity providers are out of scope. |
 | Force limited by tag or type | `force` is a token scope or an explicit per-account grant; it applies to any change. |
-| Attachments and binary blobs | v1 is text. Report screenshots belong to rpt, not to a finding template. |
+| Attachments and binary blobs | v1 is text. Report screenshots belong to report, not to a finding template. |
 | Postgres, HA, multiple replicas | One admin, one writer. SQLite is enough; the store interface keeps the door open. |
 | Serverless/local-only mode | The server owns review, checks, history and backup. A local-only mode would duplicate it. |
 | Tag rename/merge/descriptions, bulk tag edit | Freeform tags and type groups cover v1. |
@@ -65,8 +65,8 @@ Ordered roughly by value and cost:
 
 ## Won't do
 
-- Parse Nessus/nuclei/nmap in kb. Scanner tools own their formats.
-- Assemble, validate or render reports. rpt does that.
+- Parse Nessus/nuclei/nmap in knowledgebase. Scanner tools own their formats.
+- Assemble, validate or render reports. report does that.
 - Store credentials, private keys or client engagement data.
 - Execute arbitrary renderer code in a client or server template.
 - Become a general wiki/CMS with comments, likes or page hierarchies.

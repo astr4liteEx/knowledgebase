@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
 )
 
 func queryLimit(r *http.Request) (int, error) {

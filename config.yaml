@@ -1,7 +1,7 @@
-# The container configuration mounted at /etc/kb/config.yaml. Process settings
+# The container configuration mounted at /etc/knowledgebase/config.yaml. Process settings
 # here need a restart; application settings (backups, checks) are edited in
-# the admin UI and live in the database. KB_* environment variables win over
-# this file: KB_BASE_URL and KB_ADMIN_TOKEN come from .env in compose.
+# the admin UI and live in the database. KNOWLEDGEBASE_* environment variables win over
+# this file: KNOWLEDGEBASE_BASE_URL and KNOWLEDGEBASE_ADMIN_TOKEN come from .env in compose.
 listen: 0.0.0.0:8080
 data_dir: /data
 log:

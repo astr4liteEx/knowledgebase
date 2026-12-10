@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // InputOp is one proposed operation from a client. Entry is the desired entry
@@ -42,7 +42,7 @@ type CreateRequest struct {
 }
 
 // ApplyWhenReadyMember is the change member holding an approval given at
-// submission. It is a kb extension member, so the change record schema does
+// submission. It is a knowledgebase extension member, so the change record schema does
 // not change; it is never set from the client API.
 const ApplyWhenReadyMember = "x-kb-apply-when-ready"
 

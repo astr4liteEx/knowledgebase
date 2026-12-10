@@ -9,7 +9,7 @@ import (
 // other format rather than guessing.
 const ExportFormat = "kb-export"
 
-// ExportHeader is the first record of a kb export: a JSON Lines stream of the
+// ExportHeader is the first record of a knowledgebase export: a JSON Lines stream of the
 // header, then kb-type, kb-key and published kb-entry records. The counts let
 // an importer detect a truncated stream. An export is for portability and
 // review; it is not a backup (no history, changes, checks, audit, settings

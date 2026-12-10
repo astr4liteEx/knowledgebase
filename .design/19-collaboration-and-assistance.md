@@ -71,7 +71,7 @@ See [ADR 0014](../docs/adr/0014-github-accounts.md) and
   audited admin-import path is a separate exception under ADR 0003; the
   setting and import UI must not imply that imports received independent
   review. The setting defaults off to preserve existing deployments.
-- Keep the existing high-entropy kb tokens and token login. Existing tokens
+- Keep the existing high-entropy knowledgebase tokens and token login. Existing tokens
   remain independent service principals with their existing scopes and
   sessions; do not guess a human owner or rewrite historical authorship.
   Accounts may create personal tokens whose effective scopes are the
@@ -116,7 +116,7 @@ after `COMMIT`; each stream coalesces and bounds its pending invalidations,
 rechecks its credential before every delivery and every heartbeat, and
 replays recent invalidations from `Last-Event-ID` or resets. The admin UI
 refreshes a view only when it changed and nobody is using it, and
-`kb sync --watch` syncs by its cursor on each invalidation and after every
+`knowledgebase sync --watch` syncs by its cursor on each invalidation and after every
 reconnect. See [09 — API](09-api.md#live-updates).
 
 - An open entries list, including its active query and filters, refreshes
@@ -139,7 +139,7 @@ reconnect. See [09 — API](09-api.md#live-updates).
   event rate and retries; send heartbeats and configure server/proxy timeouts
   for streams. Session cookies are used only on the UI path; API bearer
   credentials are headers, never query parameters.
-- `kb sync --watch` performs a normal incremental sync at startup, on
+- `knowledgebase sync --watch` performs a normal incremental sync at startup, on
   relevant invalidations and after every reconnect. Its stored sync cursor,
   not stream delivery, is the source of truth. It emits `kb-sync` JSON Lines
   when piped, supports `--quiet`, handles interruption and broken pipes, and
@@ -157,11 +157,11 @@ links. The result fills an editable form, not the entry store. The person
 reviews the result and explicitly submits a normal change; structural
 validation, the deployment's policy checks and human review still apply.
 Show the actual checks-disabled state in slim deployments; do not imply that
-themis ran when it did not.
+prosecheck ran when it did not.
 
 Built as designed with one provider: OpenAI Chat Completions at a fixed
 endpoint, off until an operator sets `ai.enabled`, `ai.model` and the
-environment-only `KB_AI_OPENAI_API_KEY`; no local-model adapter yet. The
+environment-only `KNOWLEDGEBASE_AI_OPENAI_API_KEY`; no local-model adapter yet. The
 new-entry editor of an approved account session discloses the provider and
 model and needs consent per request, offers an optional local pattern scan,
 and fills only empty fields. A 30-minute receipt, stored hashed and bound to
@@ -198,7 +198,7 @@ the same mark. Token decisions and force on a marked change answer 403
   all constraints again on submission. A valid schema is not evidence of
   factual accuracy; reviewers verify claims and references.
 - Record minimal provenance (provider, model, generation time and principal,
-  not prompt/response) when kb's generation is used. A server-issued,
+  not prompt/response) when knowledgebase's generation is used. A server-issued,
   short-lived receipt binds provenance to the session and submission without
   treating generated content as approved; authors can edit it. An expired
   receipt or failed submission must not discard that work. The API can also
@@ -215,7 +215,7 @@ the same mark. Token decisions and force on a marked change answer 403
 
 ## Local and hosted MCP
 
-[Step 18](../.build/18-local-mcp.md) adds `kb mcp` over standard input/output,
+[Step 18](../.build/18-local-mcp.md) adds `knowledgebase mcp` over standard input/output,
 using the existing configured server and token. It is read-only by default:
 search/read published entries, types and key definitions, lookup, and render.
 It may locally prepare a draft without mutation. A deliberate
@@ -238,7 +238,7 @@ credentials or content. An MCP client can use its own model; this does not
 require the web server to configure one.
 
 Built as designed with the official Go SDK, pinned at v1.9.0 (licence in
-[dependencies](../docs/dependencies.md)). `kb mcp` builds its API client from
+[dependencies](../docs/dependencies.md)). `knowledgebase mcp` builds its API client from
 the ordinary settings and never touches the cache, so every call is checked
 by the server and `--offline` is refused. The read tools are
 `search_entries`, `get_entries`, `list_types`, `get_type`, `get_keys`,
@@ -255,8 +255,8 @@ call. See [10 — CLI](10-cli.md#kb-mcp) and the [MCP guide](../docs/mcp.md).
 [Step 24](../.build/24-hosted-mcp.md) considers an opt-in hosted endpoint
 after accounts, the local server and release. Use the same restricted tool
 surface and underlying service authorization. A GitHub OAuth token is not a
-kb API credential and GitHub sign-in alone is not an MCP authorization
-server. Start with explicitly configured kb bearer credentials on a trusted
+knowledgebase API credential and GitHub sign-in alone is not an MCP authorization
+server. Start with explicitly configured knowledgebase bearer credentials on a trusted
 network; if interoperable delegated OAuth is wanted, design its authorization
 server, resource/audience binding, metadata, PKCE and revocation separately
 before advertising it. Never promise anonymous access or put credentials in
@@ -282,7 +282,7 @@ not assumed from a particular draft or deprecation.
   selected meaning of real time. Add Auto/Dark/Light (respect existing saved
   dark/light choices), keyboard shortcuts and an accessible help view.
 - **Wanted entries** (step 21): opt-in recording of unmatched key values
-  from `kb match`, with a list ranked by explicitly reported occurrences.
+  from `knowledgebase match`, with a list ranked by explicitly reported occurrences.
   Transmit only an explicitly allowed key definition and normalized value,
   never raw input records or host/port context. Even key values can be
   sensitive: show what will be sent and require explicit consent. Dedupe

@@ -1,4 +1,4 @@
-// Command kb-server is the knowledge base server: API, admin UI, review
+// Command knowledgebase-server is the knowledge base server: API, admin UI, review
 // pipeline, checks and backups, plus the offline maintenance commands
 // (backup, restore, verify, export, import). See .design/02-architecture.md
 // and .design/13-operations.md.
@@ -19,19 +19,19 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/backup"
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/datalock"
-	"github.com/astr4liteEx/kb/internal/render"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/server"
-	"github.com/astr4liteEx/kb/internal/settings"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/backup"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/datalock"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
-const prog = "kb-server"
+const prog = "knowledgebase-server"
 
 func main() {
 	os.Exit(runWithInput(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
@@ -55,7 +55,7 @@ func runWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		fmt.Fprintf(stdout, "%s %s\n", prog, version.Get())
 		return 0
 	case "--describe":
-		fmt.Fprintf(stdout, `{"summary":"Serve a knowledge base API, admin UI and review pipeline","usage":"kb-server <command> [flags]","version":"%s"}`+"\n", version.Get())
+		fmt.Fprintf(stdout, `{"summary":"Serve a knowledge base API, admin UI and review pipeline","usage":"knowledgebase-server <command> [flags]","version":"%s"}`+"\n", version.Get())
 		return 0
 	case "init":
 		return runInit(args[1:], stdout, stderr)
@@ -87,21 +87,21 @@ func usage(w io.Writer) {
 	fmt.Fprintf(w, `%s %s: serve a knowledge base API and admin UI
 
 usage:
-  kb-server serve [--config file] [--listen addr] [--data dir] [--base-url url]
-  kb-server init [--config file] [--data dir] [--admin-name name] [--demo]
-  kb-server seed [--config file] [--data dir] [--demo]
-  kb-server token create --name name [--role admin|client|custom] [--scope scope]...
-  kb-server token list [--config file] [--data dir]
-  kb-server token revoke <id> [--config file] [--data dir]
-  kb-server backup now [--config file] [--data dir] [--dir dir]
-  kb-server backup list [--config file] [--data dir] [--dir dir]
-  kb-server backup verify [--config file] [--data dir] [--dir dir] [name|path]...
-  kb-server restore --from file --data dir [--config file]
-  kb-server verify [--config file] [--data dir]
-  kb-server export [--config file] [--data dir] [--out file]
-  kb-server import [--config file] [--data dir] [--dry-run] <file|->
-  kb-server healthcheck --url url
-  kb-server help | version | --describe
+  knowledgebase-server serve [--config file] [--listen addr] [--data dir] [--base-url url]
+  knowledgebase-server init [--config file] [--data dir] [--admin-name name] [--demo]
+  knowledgebase-server seed [--config file] [--data dir] [--demo]
+  knowledgebase-server token create --name name [--role admin|client|custom] [--scope scope]...
+  knowledgebase-server token list [--config file] [--data dir]
+  knowledgebase-server token revoke <id> [--config file] [--data dir]
+  knowledgebase-server backup now [--config file] [--data dir] [--dir dir]
+  knowledgebase-server backup list [--config file] [--data dir] [--dir dir]
+  knowledgebase-server backup verify [--config file] [--data dir] [--dir dir] [name|path]...
+  knowledgebase-server restore --from file --data dir [--config file]
+  knowledgebase-server verify [--config file] [--data dir]
+  knowledgebase-server export [--config file] [--data dir] [--out file]
+  knowledgebase-server import [--config file] [--data dir] [--dry-run] <file|->
+  knowledgebase-server healthcheck --url url
+  knowledgebase-server help | version | --describe
 
 The server stores only token hashes. A token is shown once, by init or
 token create. serve holds the data directory's lock, so offline writers,
@@ -142,7 +142,7 @@ func openTokenWriter(cfg server.Config) (*store.Store, *datalock.Lock, error) {
 	lock, err := datalock.Acquire(cfg.DataDir)
 	if err != nil {
 		if errors.Is(err, datalock.ErrLocked) {
-			return nil, nil, fmt.Errorf("%w; stop kb-server or use the admin UI or /api/v1/tokens while it is running", err)
+			return nil, nil, fmt.Errorf("%w; stop knowledgebase-server or use the admin UI or /api/v1/tokens while it is running", err)
 		}
 		return nil, nil, err
 	}
@@ -384,16 +384,16 @@ func runServeContext(ctx context.Context, args []string, stdout, stderr io.Write
 // bootstrapToken reads and validates an operator-supplied recovery token. It
 // never puts the credential in an error or log.
 func bootstrapToken() (string, error) {
-	plain := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN"))
-	if file := strings.TrimSpace(os.Getenv("KB_ADMIN_TOKEN_FILE")); plain == "" && file != "" {
+	plain := strings.TrimSpace(os.Getenv("KNOWLEDGEBASE_ADMIN_TOKEN"))
+	if file := strings.TrimSpace(os.Getenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE")); plain == "" && file != "" {
 		data, err := os.ReadFile(file)
 		if err != nil {
-			return "", fmt.Errorf("read KB_ADMIN_TOKEN_FILE: %w", err)
+			return "", fmt.Errorf("read KNOWLEDGEBASE_ADMIN_TOKEN_FILE: %w", err)
 		}
 		plain = strings.TrimSpace(string(data))
 	}
 	if plain == "" {
-		return "", fmt.Errorf("no admin token: run %s init or set KB_ADMIN_TOKEN", prog)
+		return "", fmt.Errorf("no admin token: run %s init or set KNOWLEDGEBASE_ADMIN_TOKEN", prog)
 	}
 	if err := store.ValidateTokenValue(plain); err != nil {
 		return "", fmt.Errorf("create first admin token: %w", err)
@@ -469,7 +469,7 @@ func runTokenCreate(args []string, stdout, stderr io.Writer) int {
 	}
 	defer lock.Release()
 	defer st.Close()
-	plain, _, err := st.CreateToken(context.Background(), *name, *role, []string(scopes), store.Actor{ID: "cli", Name: "kb-server"})
+	plain, _, err := st.CreateToken(context.Background(), *name, *role, []string(scopes), store.Actor{ID: "cli", Name: "knowledgebase-server"})
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 1
@@ -530,7 +530,7 @@ func runTokenRevoke(args []string, stdout, stderr io.Writer) int {
 	}
 	defer lock.Release()
 	defer st.Close()
-	if err := st.RevokeToken(context.Background(), fs.Arg(0), store.Actor{ID: "cli", Name: "kb-server"}); err != nil {
+	if err := st.RevokeToken(context.Background(), fs.Arg(0), store.Actor{ID: "cli", Name: "knowledgebase-server"}); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 1
 	}

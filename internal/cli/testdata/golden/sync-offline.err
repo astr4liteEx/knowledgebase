@@ -1,1 +1,1 @@
-kb: sync needs the server, so it cannot run with --offline
+knowledgebase: sync needs the server, so it cannot run with --offline

@@ -26,7 +26,7 @@ made elsewhere without requiring a manual reload.
 - [x] Preserve manual refresh and polling fallback for JavaScript-off and
       disconnected clients. Avoid duplicate handlers and excess requests
       across htmx swaps and browser tabs.
-- [x] Add `kb sync --watch`: normal sync at startup, after relevant hints
+- [x] Add `knowledgebase sync --watch`: normal sync at startup, after relevant hints
       and after reconnect, using the existing cursor for correctness.
       Document JSON Lines/quiet, interrupt, EPIPE, retry and offline behaviour.
 - [x] Re-evaluate permissions on open streams and terminate or restrict
@@ -68,7 +68,7 @@ made elsewhere without requiring a manual reload.
   unknown.
 - `web/static/live.js` refreshes marked views only when they changed and
   nobody is using them, and offers a refresh otherwise; one tab per browser
-  holds the stream. `kb sync --watch` follows the same stream by cursor.
+  holds the stream. `knowledgebase sync --watch` follows the same stream by cursor.
 - An htmx fragment now skips the exact match count, which cost a scan of
   every match on each live refresh; the full page still counts. A full-text
   list joins the FTS index so the match drives the query instead of being
@@ -80,7 +80,7 @@ made elsewhere without requiring a manual reload.
   stale warning. The test skips only where no browser is installed.
 - CI run 46654659838 on `9b8736a` passed the check, full container and slim
   container jobs; `scripts/check.sh` passed on a copy identical to that tree.
-- Measurement, `KB_LIVE_PERF=1 KB_LIVE_PERF_VIEW='q=needle00001&type=note'
+- Measurement, `KNOWLEDGEBASE_LIVE_PERF=1 KNOWLEDGEBASE_LIVE_PERF_VIEW='q=needle00001&type=note'
   go test -run TestLivePerformance ./internal/server`, with the production
   stream timings: an Intel Xeon E5-2690 v4 with 2 CPUs and Go 1.27.4; 20,000
   published notes; 100 concurrent admin UI streams of a filtered search with

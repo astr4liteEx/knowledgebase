@@ -34,9 +34,9 @@ canonical bytes and validation. No database, HTTP or rendering.
 - [x] Change shape validation:
   - op kinds, before/after consistency, base revisions, limits,
     duplicate entry IDs, add/set/remove ordering.
-- [x] Local `Problem` struct and helpers matching rpt's `problem` record
-      (fields and levels), with a note that rpt owns the kind. Do not depend
-      on an unpublished module; if `rpt/sdk` is importable, use it behind a
+- [x] Local `Problem` struct and helpers matching report's `problem` record
+      (fields and levels), with a note that report owns the kind. Do not depend
+      on an unpublished module; if `report/sdk` is importable, use it behind a
       small adapter.
 - [x] `schema/` JSON Schemas (2020-12, `additionalProperties: true`):
   - `kb-entry`, `kb-type`, `kb-key`, `kb-change`, `kb-revision`, `kb-log`,
@@ -78,8 +78,8 @@ canonical bytes and validation. No database, HTTP or rendering.
 - Canonical entry bytes include the fixed members from design 03, then sorted
   `x-*` members. They exclude `rev` and `status`; a tombstone therefore keeps
   the revision of its last published content.
-- `Problem` mirrors rpt's `problem` members and adds explicit `x-kb-entry`
-  and `x-kb-field` pointers. rpt still owns the kind and schema.
+- `Problem` mirrors report's `problem` members and adds explicit `x-kb-entry`
+  and `x-kb-field` pointers. report still owns the kind and schema.
 - The `kb-status`, `kb-sync`, `kb-render` and `kb-server-info` shapes are
   pinned from the CLI and API documents so steps 09-12 have one target.
 - `tools/go.mod` pins staticcheck 0.8.2 and govulncheck 1.10.0. govulncheck

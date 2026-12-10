@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
 )
 
 // lifecycleSource is a fake eol.network with invented products. Like the real
@@ -92,7 +92,7 @@ func (k *kbServer) advance(d time.Duration) {
 }
 
 // recordPauses makes rate-limit waits instant: each moves the server's clock
-// by the time kb would have waited.
+// by the time knowledgebase would have waited.
 func recordPauses(t *testing.T, k *kbServer) *[]time.Duration {
 	t.Helper()
 	var waits []time.Duration
@@ -246,7 +246,7 @@ func TestLifecycleGivesUpOnALongWait(t *testing.T) {
 	}))
 	defer srv.Close()
 	te := newTestEnv(t)
-	te.vars["KB_URL"], te.vars["KB_TOKEN"] = srv.URL, "kb_abcd1234_"+strings.Repeat("s", 32)
+	te.vars["KNOWLEDGEBASE_URL"], te.vars["KNOWLEDGEBASE_TOKEN"] = srv.URL, "kb_abcd1234_"+strings.Repeat("s", 32)
 	waited := []time.Duration{}
 	real := lifecyclePause
 	lifecyclePause = func(_ context.Context, d time.Duration) error { waited = append(waited, d); return nil }
@@ -314,7 +314,7 @@ func TestLifecycleNotOffered(t *testing.T) {
 	old := httptest.NewServer(http.NotFoundHandler())
 	defer old.Close()
 	te := newTestEnv(t)
-	te.vars["KB_URL"], te.vars["KB_TOKEN"] = old.URL, "kb_abcd1234_"+strings.Repeat("s", 32)
+	te.vars["KNOWLEDGEBASE_URL"], te.vars["KNOWLEDGEBASE_TOKEN"] = old.URL, "kb_abcd1234_"+strings.Repeat("s", 32)
 	for name, r := range map[string]result{
 		"off": newKBServer(t).clientEnv(t).run("lifecycle", "get", "SW-100"),
 		"old": te.run("lifecycle", "get", "SW-100"),

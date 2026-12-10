@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/server"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // contextFor builds the Context a command would get, for the helpers that
@@ -30,7 +30,7 @@ func contextFor(te *testEnv, args ...string) *Context {
 }
 
 func TestClientAgainstTheServer(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestClientAgainstTheServer(t *testing.T) {
 	defer ts.Close()
 
 	te := newTestEnv(t)
-	te.vars["KB_URL"] = ts.URL
+	te.vars["KNOWLEDGEBASE_URL"] = ts.URL
 	te.writeFile(filepath.Join(te.configDir(), "token"), token+"\n", 0o600)
 
 	c := contextFor(te)
@@ -59,7 +59,7 @@ func TestClientAgainstTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := client.Info(c.Ctx)
-	if err != nil || info.Name != "kb" {
+	if err != nil || info.Name != "knowledgebase" {
 		t.Fatalf("info = %+v %v", info, err)
 	}
 	me, err := client.Me(c.Ctx)
@@ -69,7 +69,7 @@ func TestClientAgainstTheServer(t *testing.T) {
 
 	// A wrong token is a problem about the request: exit 1, a problem
 	// record, and the token nowhere.
-	te.vars["KB_TOKEN"] = "kb_" + strings.Repeat("x", 8) + "_" + strings.Repeat("y", 43)
+	te.vars["KNOWLEDGEBASE_TOKEN"] = "kb_" + strings.Repeat("x", 8) + "_" + strings.Repeat("y", 43)
 	c = contextFor(te)
 	client, err = c.Client(true)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestClientAgainstTheServer(t *testing.T) {
 	}
 	_ = c.Out.finish()
 	out := te.stdout.String() + te.stderr.String()
-	if !strings.Contains(te.stdout.String(), `"rule":"auth"`) || strings.Contains(out, te.vars["KB_TOKEN"]) {
+	if !strings.Contains(te.stdout.String(), `"rule":"auth"`) || strings.Contains(out, te.vars["KNOWLEDGEBASE_TOKEN"]) {
 		t.Fatalf("bad token output = %q", out)
 	}
 
@@ -102,8 +102,8 @@ func TestClientAgainstTheServer(t *testing.T) {
 	}
 
 	// No server configured, and no token, are settings failures.
-	delete(te.vars, "KB_URL")
-	delete(te.vars, "KB_TOKEN")
+	delete(te.vars, "KNOWLEDGEBASE_URL")
+	delete(te.vars, "KNOWLEDGEBASE_TOKEN")
 	if _, err := contextFor(te).Client(false); err != ErrNoServer {
 		t.Fatalf("no server = %v", err)
 	}

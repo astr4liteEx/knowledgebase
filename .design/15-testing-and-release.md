@@ -7,21 +7,21 @@
 | Unit | Domain validation, IDs/slugs, canonical bytes, diffs, template functions, defaults, key extraction, config parsing, table rendering. | `internal/domain`, `internal/render`, `internal/cli` |
 | Store | Migrations, entries/types/keys/links, revisions, changes, apply atomicity, FTS, tombstones, sync cursor, tokens, audit. | `internal/store` with temp SQLite |
 | Check runner | Staged directories, env scrub, exit codes, problem mapping, stages, timeouts, force-after-apply, the workers bound. | `internal/check` with fake scripts |
-| Operations | Backups while serving, sidecars, retention, hooks, the scheduler, restore drills, export goldens, import round trips and conflicts, settings precedence, the data directory lock. | `internal/backup`, `internal/transfer`, `internal/settings`, `internal/datalock`, `cmd/kb-server` |
+| Operations | Backups while serving, sidecars, retention, hooks, the scheduler, restore drills, export goldens, import round trips and conflicts, settings precedence, the data directory lock. | `internal/backup`, `internal/transfer`, `internal/settings`, `internal/datalock`, `cmd/knowledgebase-server` |
 | API | Handlers, auth matrix, CSRF, pagination, lookup, sync, error mapping, idempotency, limits. | `internal/server` with `httptest` |
 | CLI in-process | `run` with in-memory streams, flags, config precedence, records, exit codes, table vs JSON. | `internal/cli` |
 | Client/server | A real `httptest` server and a real client with a temp cache: propose, check, approve, sync, match, offline. | `internal/client`, `testdata` |
 | Admin UI | Template rendering and key states, permission tests, form validation, XSS fixtures. | `internal/server` (`ui_*_test.go`); templates in `web/` |
 | Conformance | The `.design/10-cli.md` checklist for every command and extension. | `scripts/check.sh` / tests |
 | Container | Build the image, start compose, `/readyz`, one client flow, backup/restore. | CI container job |
-| Pipeline | `nessie` fixture → `kb match --emit finding` → validate against rpt's schema (or run `rpt validate -` when rpt is present). | `testdata`, optional CI |
+| Pipeline | `nessie` fixture → `knowledgebase match --emit finding` → validate against report's schema (or run `report validate -` when report is present). | `testdata`, optional CI |
 
 ## Fixtures and safety
 
 - Never commit real scans, reports or client content. Use documentation
   addresses and `example.test`.
 - A Nessus `nessus-result` fixture is hand-written in JSON Lines (not XML);
-  kb reads records, not scans.
+  knowledgebase reads records, not scans.
 - Seed entries are generic examples written for the repository.
 - Provider-shaped tokens in tests are built at run time, never committed as
   literals, so secret scanners stay quiet.
@@ -41,7 +41,7 @@ Everything CI runs, in order:
 6. Schema tests: every record kind emitted validates against `schema/`.
 7. Golden tests for CLI records, API responses and seeded renders/emits.
 8. `govulncheck ./...`.
-9. Static build smoke: `kb version`, `kb-server version`, `--describe`.
+9. Static build smoke: `knowledgebase version`, `knowledgebase-server version`, `--describe`.
 10. Container smoke (separate CI job): build, compose up, `/readyz`, a
     client login/add/approve/sync/restore flow.
 
@@ -75,7 +75,7 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 - Problem mapping and dedupe; path with no entry stays change-level.
 - Force: structural failure refused; policy failure applied with post-run
   problems; audit reason.
-- Themis preset against a hand-written entry; missing backend → failed.
+- Prosecheck preset against a hand-written entry; missing backend → failed.
 - HTTP checker pass/problems/500/timeout/redirect refusal.
 
 ### API
@@ -103,11 +103,11 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 - `lifecycle get` against a fake eol.network: exact, similar and missing
   products, refused addresses and records, waiting out a limit, stale answers,
   and a server without lookups. No test contacts the real service.
-- `kb mcp` with the SDK's in-process client against a test server: every
+- `knowledgebase mcp` with the SDK's in-process client against a test server: every
   tool, schema refusals, result and message bounds, concurrency and
   cancellation; read-only mode without write tools; proposals marked,
   rev-checked and refused to token decisions; revoked and downgraded tokens;
-  a server without `agent-assistance-v1`; and through `kb`'s entry point on
+  a server without `agent-assistance-v1`; and through `knowledgebase`'s entry point on
   in-process pipes, stdout that is only MCP messages and the exits on EOF,
   signals, a closed stdout and bad input.
 
@@ -147,23 +147,23 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 `scripts/check.sh`, and has full and slim container jobs. Each builds its
 image, starts compose, waits for `/readyz` and runs the same client flow;
 the slim job also checks the disabled-checks report. No job needs a real scan
-or a network service. themis is either installed from the pinned release in
+or a network service. prosecheck is either installed from the pinned release in
 the image or faked in unit tests; the full container job uses the real
-bundled themis.
+bundled prosecheck.
 
 ## Release
 
 - One version source: `internal/version.Value`, stamped by
   `scripts/release.sh` from the `v*` tag without its `v` with
-  `-ldflags "-X github.com/astr4liteEx/kb/internal/version.Value=<version>"`.
+  `-ldflags "-X github.com/astr4liteEx/knowledgebase/internal/version.Value=<version>"`.
   A `v0.1.0` tag makes both binaries report `0.1.0`.
 - `release.sh` refuses a dirty tree, a non-`v*` tag, or a tag mismatch.
 - Archives: `kb_<version>_linux_<arch>.tar.gz` for `amd64` and `arm64`,
-  containing `bin/kb`, `bin/kb-server`, `schema/`, `seed/`, `compose.yaml`,
+  containing `bin/knowledgebase`, `bin/knowledgebase-server`, `schema/`, `seed/`, `compose.yaml`,
   `install.sh`, `README.md`, `LICENSE` and `SHA256SUMS`.
 - Build static with `CGO_ENABLED=0 -trimpath`; reproducible tar flags.
-- Container images `ghcr.io/astr4liteex/kb:<version>` and
-  `:<version>-slim`, multi-arch, with the themis pins baked in the full image.
+- Container images `ghcr.io/astr4liteex/knowledgebase:<version>` and
+  `:<version>-slim`, multi-arch, with the prosecheck pins baked in the full image.
   The release workflow builds and pushes both. `scripts/release.sh` builds the
   archives and, with `--images`, the same two images locally for a check.
 - A GitHub release publishes the archives, checksums and notes from the
@@ -175,9 +175,9 @@ bundled themis.
 
 Record VHS tapes from `docs/demo/*.tape`:
 
-- quick start: `kb-server init`, `kb server login`, `kb entry get`;
-- proposal: `kb entry set`, `kb change get`, approval, sync;
-- pipeline: nessie fixture → `kb match` → rpt;
+- quick start: `knowledgebase-server init`, `knowledgebase server login`, `knowledgebase entry get`;
+- proposal: `knowledgebase entry set`, `knowledgebase change get`, approval, sync;
+- pipeline: nessie fixture → `knowledgebase match` → report;
 - render: navi and Arsenal exports;
 - admin: the review queue, its checks and an approval. The recorded tape uses
   the CLI; the admin UI calls the same service.
@@ -189,7 +189,7 @@ shared settings. Re-record when output changes.
 
 - [ ] `scripts/check.sh` green from a clean clone.
 - [ ] Container image starts with compose, `/readyz` green, one client flow.
-- [ ] The Nessus-to-rpt pipeline produces valid findings with targets.
+- [ ] The Nessus-to-report pipeline produces valid findings with targets.
 - [ ] A type, key, check set and entry can be created entirely in the UI.
 - [ ] Proposal → checks → approve → sync → offline read works.
 - [ ] Force refuses a structural failure and audits a policy bypass.

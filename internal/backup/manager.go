@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // Triggers name what started a backup.
@@ -250,7 +250,7 @@ func auditDetail(run store.BackupRun) string {
 	return string(data)
 }
 
-// record stores the run and audits it. A read-only store (kb-server backup
+// record stores the run and audits it. A read-only store (knowledgebase-server backup
 // now) keeps no status; its output is the record.
 func (m *Manager) record(ctx context.Context, run store.BackupRun, actor store.Actor) {
 	if m.store == nil || m.store.ReadOnly() {

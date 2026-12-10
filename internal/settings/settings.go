@@ -1,4 +1,4 @@
-// Package settings resolves kb-server's settings and says where each value
+// Package settings resolves knowledgebase-server's settings and says where each value
 // comes from. Application settings (the backup schedule, check defaults and
 // the global check set) are stored in the database and edited in the admin
 // UI; they lie over the process configuration, which is built-in defaults,
@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // Source is the layer that set a value.
@@ -73,7 +73,7 @@ const (
 	SiteName            = "site_name"
 	defaultBackupDir    = "/backups"
 	defaultGlobalSet    = "baseline"
-	defaultSiteName     = "kb"
+	defaultSiteName     = "knowledgebase"
 	minimumBackupPeriod = time.Hour
 )
 

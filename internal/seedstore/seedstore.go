@@ -8,9 +8,9 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/seed"
 )
 
 // Ensure seeds missing built-ins. Existing records are left alone.

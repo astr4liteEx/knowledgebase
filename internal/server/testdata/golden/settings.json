@@ -121,7 +121,7 @@
       "value": "false"
     },
     {
-      "default": "kb",
+      "default": "knowledgebase",
       "description": "Fixed in v1.",
       "editable": false,
       "group": "site",
@@ -130,7 +130,7 @@
       "scope": "application",
       "source": "fixed",
       "title": "Site name",
-      "value": "kb"
+      "value": "knowledgebase"
     },
     {
       "default": "127.0.0.1:8080",
@@ -231,7 +231,7 @@
     },
     {
       "default": "false",
-      "description": "The slim image has no themis: changes pass structural validation and record one skipped check.",
+      "description": "The slim image has no prosecheck: changes pass structural validation and record one skipped check.",
       "editable": false,
       "group": "checks",
       "key": "checks.disabled",
@@ -332,6 +332,6 @@
     "log.format": "text",
     "log.level": "info",
     "review.four_eyes": "false",
-    "site_name": "kb"
+    "site_name": "knowledgebase"
   }
 }

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func pending(id string, status domain.ChangeStatus, updated string, ops ...domain.Op) *domain.Change {

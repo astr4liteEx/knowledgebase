@@ -10,7 +10,7 @@
   ],
   "cursor": 12,
   "kind": "kb-server-info",
-  "name": "kb",
+  "name": "knowledgebase",
   "schema_version": 1,
   "version": "0.0.0-dev"
 }

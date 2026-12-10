@@ -12,7 +12,7 @@ lifecycle phases and labels.
 
 ## Decision
 
-Add a separately enabled endoflife.date source, fetched by kb-server as a
+Add a separately enabled endoflife.date source, fetched by knowledgebase-server as a
 complete dataset. Validate its supported major schema and the fields used
 before atomically replacing one persistent shared cache. Fetch on demand,
 no more often than every seven days after success; serve the old dataset as

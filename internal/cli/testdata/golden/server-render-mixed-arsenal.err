@@ -1,2 +1,2 @@
-kb: render: format "arsenal" is a selection format in type "command"; render one type at a time
-usage: kb render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--format <name>] [--out <file>] [--include-pending|--published-only]
+knowledgebase: render: format "arsenal" is a selection format in type "command"; render one type at a time
+usage: knowledgebase render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--format <name>] [--out <file>] [--include-pending|--published-only]

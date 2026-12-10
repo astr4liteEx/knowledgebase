@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/search"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/search"
 )
 
 const ftsRebuildKey = "fts_rebuild_required"

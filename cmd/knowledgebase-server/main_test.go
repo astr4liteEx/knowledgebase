@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/datalock"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/datalock"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 func emptyConfig(t *testing.T) string {
@@ -44,7 +44,7 @@ func TestBareUsage(t *testing.T) {
 
 func TestVersion(t *testing.T) {
 	code, stdout, _ := call("version")
-	if code != 0 || stdout != "kb-server "+version.Get()+"\n" {
+	if code != 0 || stdout != "knowledgebase-server "+version.Get()+"\n" {
 		t.Fatalf("version: exit %d, stdout %q", code, stdout)
 	}
 }
@@ -137,7 +137,7 @@ func TestTokenCommandsRespectTheSingleWriter(t *testing.T) {
 
 	// Observe commits made by other connections. A read-only list must not
 	// even update the store's FTS metadata when another process owns it.
-	db, err := sql.Open("sqlite", filepath.Join(dir, "kb.sqlite"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,13 +198,13 @@ func TestTokenCommandsRequireAnExistingCurrentDatabase(t *testing.T) {
 			t.Fatalf("%s without database: exit %d, stdout empty %t", args[1], code, stdout == "")
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "kb.sqlite")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "knowledgebase.sqlite")); !os.IsNotExist(err) {
 		t.Fatalf("token commands created a database: %v", err)
 	}
 	if code, _, stderr := call("init", "--config", cfg, "--data", dir); code != 0 {
 		t.Fatalf("init = %d: %s", code, stderr)
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dir, "kb.sqlite"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestInitTokenAuthenticates(t *testing.T) {
 		t.Fatalf("init = %d: %s", code, stderr)
 	}
 	token := strings.TrimSpace(stdout)
-	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
+	st, err := store.Open(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,12 +286,12 @@ func TestServeRequiresAdmin(t *testing.T) {
 		{"whitespace", " \n", "", "no admin token"},
 		{"malformed", "not-a-token", "", "token must look like"},
 		{"empty token file", "", emptyFile, "no admin token"},
-		{"unreadable token file", "", filepath.Join(t.TempDir(), "missing"), "read KB_ADMIN_TOKEN_FILE"},
+		{"unreadable token file", "", filepath.Join(t.TempDir(), "missing"), "read KNOWLEDGEBASE_ADMIN_TOKEN_FILE"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("KB_ADMIN_TOKEN", tc.value)
-			t.Setenv("KB_ADMIN_TOKEN_FILE", tc.file)
+			t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", tc.value)
+			t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", tc.file)
 			code, _, stderr := call("serve", "--config", cfg, "--data", dir, "--listen", "127.0.0.1:0")
 			if code != 3 || !strings.Contains(stderr, tc.want) {
 				t.Fatalf("serve without admin = %d: %s", code, stderr)
@@ -308,8 +308,8 @@ func TestServeRequiresAdmin(t *testing.T) {
 }
 
 func TestServeWithoutAdminDoesNotCreateDataDirectory(t *testing.T) {
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", "")
 	dir := filepath.Join(t.TempDir(), "not-created")
 	if code, _, stderr := call("serve", "--config", emptyConfig(t), "--data", dir); code != 3 || !strings.Contains(stderr, "no admin token") {
 		t.Fatalf("serve without admin = %d: %s", code, stderr)
@@ -320,8 +320,8 @@ func TestServeWithoutAdminDoesNotCreateDataDirectory(t *testing.T) {
 }
 
 func TestServeExistingAdminDoesNotRequireBootstrapFile(t *testing.T) {
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
 	cfg, dir := emptyConfig(t), t.TempDir()
 	if code, _, stderr := call("init", "--config", cfg, "--data", dir); code != 0 {
 		t.Fatalf("init = %d: %s", code, stderr)
@@ -350,14 +350,14 @@ func TestOpenOwnedReleasesLockAfterPreflightFailure(t *testing.T) {
 }
 
 func TestEnsureAdminFromEnv(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
 	plain := "kb_abcdefgh_secret"
-	t.Setenv("KB_ADMIN_TOKEN", plain)
-	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", plain)
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", "")
 	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil)), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestEnsureAdminFromEnv(t *testing.T) {
 }
 
 func TestEnsureAdminFromFile(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,8 +381,8 @@ func TestEnsureAdminFromFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(plain+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", path)
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", path)
 	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil)), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -397,12 +397,12 @@ func TestServeBootstrapsFromFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(plain+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", path)
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", path)
 	cfg, dir := emptyConfig(t), filepath.Join(t.TempDir(), "data")
 	stop := startServe(t, cfg, dir)
 	stop()
-	st, err := store.Open(filepath.Join(dir, "kb.sqlite"))
+	st, err := store.Open(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,14 +413,14 @@ func TestServeBootstrapsFromFile(t *testing.T) {
 }
 
 func TestEnsureAdminUsesPreflightToken(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
 	plain := "kb_abcd1234_secret"
-	t.Setenv("KB_ADMIN_TOKEN", "")
-	t.Setenv("KB_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "removed-token-file"))
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "removed-token-file"))
 	if err := ensureAdmin(st, slog.New(slog.NewTextHandler(io.Discard, nil)), &plain); err != nil {
 		t.Fatal(err)
 	}
@@ -439,8 +439,8 @@ func TestServeStartsAndReady(t *testing.T) {
 	addr := ln.Addr().String()
 	ln.Close()
 	plain := "kb_abcdefgh_secret"
-	t.Setenv("KB_ADMIN_TOKEN", plain)
-	t.Setenv("KB_ADMIN_TOKEN_FILE", "")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", plain)
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN_FILE", "")
 	var stdout, stderr bytes.Buffer
 	ctx, cancel := context.WithCancel(context.Background())
 	codeCh := make(chan int, 1)

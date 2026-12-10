@@ -5,12 +5,12 @@ Status: accepted (2026-12-03)
 ## Context
 
 A knowledge base can sit behind an authenticating proxy such as Pangolin.
-The proxy can require a session cookie even for `/api/v1/info`, before kb
+The proxy can require a session cookie even for `/api/v1/info`, before knowledgebase
 gets to use its own bearer token.
 
 ## Decision
 
-`kb server login --cookie` prompts without echo for Cookie request-header
+`knowledgebase server login --cookie` prompts without echo for Cookie request-header
 pairs and, after the server and token checks succeed, saves them in a private
 client-owned file, separate for each settings file and server URL.
 `--cookie-file` reads a private user-owned file instead. Login records only
@@ -19,7 +19,7 @@ Later requests, including live streams and MCP calls, send the cookies
 alongside the bearer token.
 
 Saved cookies are bound to the exact checked server URL. An explicit
-`--cookie-file`, `KB_COOKIE` or `KB_COOKIE_FILE` is a deliberate override
+`--cookie-file`, `KNOWLEDGEBASE_COOKIE` or `KNOWLEDGEBASE_COOKIE_FILE` is a deliberate override
 for the requested server. Redirects remain disabled. Logout deletes the
 currently configured kb-owned cookie file and settings, not another profile's
 file, a user-owned file or an environment variable.
@@ -33,13 +33,13 @@ an error envelope that echoes credentials is withheld.
   expose session credentials through config output, shell history or process
   lists.
 - An automatic cookie jar or browser login would add session acquisition and
-  expiry rules to kb. These are static, explicitly supplied request cookies;
+  expiry rules to knowledgebase. These are static, explicitly supplied request cookies;
   when they expire, the user supplies new ones and restarts long-lived
   commands.
-- When a cookie is missing or expired, the proxy, not kb-server, answers:
-  with a redirect to its login page, or a refusal without kb-server's error
-  envelope. kb reports that answer as a problem (exit 1) that points at the
+- When a cookie is missing or expired, the proxy, not knowledgebase-server, answers:
+  with a redirect to its login page, or a refusal without knowledgebase-server's error
+  envelope. knowledgebase reports that answer as a problem (exit 1) that points at the
   proxy cookie rather than the token, and still never follows the redirect.
-- A cookie can grant proxy access but never replaces the kb token or changes
-  kb-server's authorization. HTTP sends both credentials without transport
+- A cookie can grant proxy access but never replaces the knowledgebase token or changes
+  knowledgebase-server's authorization. HTTP sends both credentials without transport
   encryption; use HTTPS except for trusted local development.

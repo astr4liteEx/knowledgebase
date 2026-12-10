@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // writer is one write command's world: the server it submits to, the source
@@ -298,7 +298,7 @@ func (w *writer) reportWrite(err error) int {
 		}
 		w.c.Problem(domain.Problem{
 			Path: w.src.where(), Rule: domain.RuleRev, Level: domain.LevelError,
-			Message: message + "; run kb sync, then make the change again",
+			Message: message + "; run knowledgebase sync, then make the change again",
 		})
 		return ExitProblems
 	}
@@ -350,7 +350,7 @@ func (w *writer) print(change *domain.Change) {
 	}
 	_ = w.c.Out.Record(change)
 	if w.c.Out.Tables() && change != nil {
-		w.c.Diag.Notef("%s %s; run kb change get %s to follow it", changeStatusVerb(change.Status), change.ID, change.ID)
+		w.c.Diag.Notef("%s %s; run knowledgebase change get %s to follow it", changeStatusVerb(change.Status), change.ID, change.ID)
 	}
 }
 
@@ -485,7 +485,7 @@ func (p *pendingStore) get(id string) *domain.Change {
 // refresh asks the server about every open local change and keeps what it
 // says: an applied one leaves the cache, a rejected or withdrawn one keeps
 // its record and reason, and one the server no longer has is marked unknown
-// with its draft kept. kb sync and kb change get both call it
+// with its draft kept. knowledgebase sync and knowledgebase change get both call it
 // (.design/11-client-cache-and-sync.md).
 func (p *pendingStore) refresh(cl *client.Client) error {
 	ch := p.open()

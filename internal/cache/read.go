@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/search"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/search"
 )
 
 // Entry reads one published entry by ID or slug. A tombstone is
@@ -390,7 +390,7 @@ func (c *Cache) EntryCandidates(ctx context.Context, ids bool) ([]Candidate, err
 	return out, classify(c.path, rows.Err())
 }
 
-// FormatCandidates are the formats kb render knows: json, markdown and
+// FormatCandidates are the formats knowledgebase render knows: json, markdown and
 // text, and every renderer a cached type defines.
 func (c *Cache) FormatCandidates(ctx context.Context) ([]Candidate, error) {
 	types, err := c.Types(ctx)
@@ -408,7 +408,7 @@ func (c *Cache) FormatCandidates(ctx context.Context) ([]Candidate, error) {
 	}), nil
 }
 
-// EmitCandidates are the emits kb entry get --emit knows: kb-entry, and
+// EmitCandidates are the emits knowledgebase entry get --emit knows: kb-entry, and
 // every emit a cached type defines.
 func (c *Cache) EmitCandidates(ctx context.Context) ([]Candidate, error) {
 	types, err := c.Types(ctx)

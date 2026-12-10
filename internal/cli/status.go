@@ -4,8 +4,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func statusCommand() *Command {

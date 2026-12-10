@@ -1,6 +1,6 @@
 # 13 — Operations
 
-`kb-server` is one process with one SQLite database and one data volume. This
+`knowledgebase-server` is one process with one SQLite database and one data volume. This
 document covers configuration, first run, containers, backups, upgrades and
 disaster recovery.
 
@@ -10,7 +10,7 @@ Configuration has three layers: built-in defaults, a YAML file, environment
 variables, then command-line flags. Unknown YAML keys are errors (except
 `x-*`), with the file and key named.
 
-`/etc/kb/config.yaml`:
+`/etc/knowledgebase/config.yaml`:
 
 ```yaml
 listen: 127.0.0.1:8080
@@ -46,7 +46,7 @@ each effective value.
 
 The application settings are `backup.enabled`, `backup.dir`, `backup.every`,
 `backup.keep`, `backup.on_start`, `checks.workers`, `checks.timeout`,
-`checks.change_budget` and `checks.global_set`; `site_name` is fixed at `kb`
+`checks.change_budget` and `checks.global_set`; `site_name` is fixed at `knowledgebase`
 in v1. `review.four_eyes` is an application setting, off by default. Each
 one's effective value is the database value if an admin set one,
 else the file's or the environment's, else the built-in default. The file's
@@ -67,25 +67,25 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 
 | Variable | Meaning |
 | --- | --- |
-| `KB_CONFIG` | Config file path. |
-| `KB_LISTEN` | Listen address. |
-| `KB_BASE_URL` | Public URL used in links and cookies. |
-| `KB_DATA_DIR` | Data directory. |
-| `KB_LOG_LEVEL`, `KB_LOG_FORMAT` | Logging. |
-| `KB_LIMITS_REQUEST_BODY` | Largest API request body, such as `32MiB`. |
-| `KB_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks. Structural validation still runs. |
-| `KB_ADMIN_TOKEN` | First-run admin token; used only when no token exists. Never logged. |
-| `KB_ADMIN_TOKEN_FILE` | First-run admin token read from a `0600` file; used only when no token exists. |
-| `KB_GITHUB_CLIENT_ID` | Optional GitHub OAuth App client ID; also configurable as `github.client_id` in YAML. |
-| `KB_GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret; environment only, not shown in settings. |
-| `KB_AI_ENABLED` | Explicitly enable optional OpenAI drafting; off by default. |
-| `KB_AI_MODEL` | Operator-selected OpenAI model. |
-| `KB_AI_OPENAI_API_KEY` | Provider credential; environment only, not shown in settings. |
-| `KB_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network; off by default. |
-| `KB_LIFECYCLE_SOFTWARE_ENABLED` | Independently enable the endoflife.date software dataset; off by default. |
-| `KB_LIFECYCLE_USER_AGENT` | How the server names itself to the lifecycle sources. |
-| `KB_LIFECYCLE_API_KEY` | Optional eol.network key; environment only, not shown in settings. |
-| `THEMIS_BACKENDS` | Backend directory for the bundled themis, passed to its checks through `env_from`. |
+| `KNOWLEDGEBASE_CONFIG` | Config file path. |
+| `KNOWLEDGEBASE_LISTEN` | Listen address. |
+| `KNOWLEDGEBASE_BASE_URL` | Public URL used in links and cookies. |
+| `KNOWLEDGEBASE_DATA_DIR` | Data directory. |
+| `KNOWLEDGEBASE_LOG_LEVEL`, `KNOWLEDGEBASE_LOG_FORMAT` | Logging. |
+| `KNOWLEDGEBASE_LIMITS_REQUEST_BODY` | Largest API request body, such as `32MiB`. |
+| `KNOWLEDGEBASE_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks. Structural validation still runs. |
+| `KNOWLEDGEBASE_ADMIN_TOKEN` | First-run admin token; used only when no token exists. Never logged. |
+| `KNOWLEDGEBASE_ADMIN_TOKEN_FILE` | First-run admin token read from a `0600` file; used only when no token exists. |
+| `KNOWLEDGEBASE_GITHUB_CLIENT_ID` | Optional GitHub OAuth App client ID; also configurable as `github.client_id` in YAML. |
+| `KNOWLEDGEBASE_GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret; environment only, not shown in settings. |
+| `KNOWLEDGEBASE_AI_ENABLED` | Explicitly enable optional OpenAI drafting; off by default. |
+| `KNOWLEDGEBASE_AI_MODEL` | Operator-selected OpenAI model. |
+| `KNOWLEDGEBASE_AI_OPENAI_API_KEY` | Provider credential; environment only, not shown in settings. |
+| `KNOWLEDGEBASE_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network; off by default. |
+| `KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED` | Independently enable the endoflife.date software dataset; off by default. |
+| `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT` | How the server names itself to the lifecycle sources. |
+| `KNOWLEDGEBASE_LIFECYCLE_API_KEY` | Optional eol.network key; environment only, not shown in settings. |
+| `PROSECHECK_BACKENDS` | Backend directory for the bundled prosecheck, passed to its checks through `env_from`. |
 
 A token is never read from argv. The admin token is hashed on first use and
 the environment value is not stored.
@@ -112,11 +112,11 @@ See the guide and ADR 0024.
 
 ```sh
 # On a host
-kb-server init --data /var/lib/kb --admin-name admin
+knowledgebase-server init --data /var/lib/kb --admin-name admin
 # prints the admin token once
 
 # Or in a container with the environment set
-KB_ADMIN_TOKEN=... kb-server serve
+KNOWLEDGEBASE_ADMIN_TOKEN=... knowledgebase-server serve
 ```
 
 `init` creates the data directory, database, migrations and one admin token,
@@ -130,15 +130,15 @@ captures it from `init`'s stdout.
 
 ```text
 /data/
-├── kb.sqlite          the database
-├── kb.sqlite-wal      WAL (while running)
-├── kb.sqlite-shm
-├── kb.lock            the data directory lock (holder's PID)
+├── knowledgebase.sqlite          the database
+├── knowledgebase.sqlite-wal      WAL (while running)
+├── knowledgebase.sqlite-shm
+├── knowledgebase.lock            the data directory lock (holder's PID)
 ├── checks/            per-run temporary directories (removed after)
 └── backups/           if backup.dir is under data (default uses /backups)
 ```
 
-`serve` holds an exclusive lock on `kb.lock` for its whole life, so a second
+`serve` holds an exclusive lock on `knowledgebase.lock` for its whole life, so a second
 server on the same data directory refuses to start. `init`, `seed`, `restore`,
 `import`, `token create` and `token revoke` take the same lock and refuse to
 run beside a server; the lock is also the migration lock. Manage tokens
@@ -156,44 +156,44 @@ post-backup hook.
 
 The image is a multi-stage build:
 
-- a Go stage builds `kb` and `kb-server` with `CGO_ENABLED=0`, `-trimpath` and
+- a Go stage builds `knowledgebase` and `knowledgebase-server` with `CGO_ENABLED=0`, `-trimpath` and
   version ldflags;
-- an optional checks stage downloads the pinned themis release, verifies its
-  sha256 and runs `themis setup` into a fixed backend directory;
+- an optional checks stage downloads the pinned prosecheck release, verifies its
+  sha256 and runs `prosecheck setup` into a fixed backend directory;
 - the runtime is `debian:bookworm-slim` with CA certificates and a non-root
-  `kb` user (UID/GID 10001), copying both binaries, the schema and seed
+  `knowledgebase` user (UID/GID 10001), copying both binaries, the schema and seed
   files; the admin UI assets are embedded in the server binary;
-- `WITH_CHECKS=0` builds a slim image with no themis. Its entrypoint sets
-  `KB_CHECKS_DISABLED=1` when `/usr/local/bin/themis` is absent. The server
+- `WITH_CHECKS=0` builds a slim image with no prosecheck. Its entrypoint sets
+  `KNOWLEDGEBASE_CHECKS_DISABLED=1` when `/usr/local/bin/prosecheck` is absent. The server
   logs a warning, shows a UI banner, reports `checks.disabled` in settings and
   adds the `checks-disabled` capability to `/api/v1/info`. Every change then
   records one `skipped` check and goes ready; force records
   `skipped-after-force`. Structural validation still runs. To turn checks
   back on, mount a compatible binary and backends and set
-  `KB_CHECKS_DISABLED=0`.
+  `KNOWLEDGEBASE_CHECKS_DISABLED=0`.
 
-Pins live in `versions` at the repository root: the themis release, its URL
-and sha256 per architecture. The backends are pinned by the themis release's
+Pins live in `versions` at the repository root: the prosecheck release, its URL
+and sha256 per architecture. The backends are pinned by the prosecheck release's
 own embedded versions file. A version is never named elsewhere.
 
 `compose.yaml` example:
 
 ```yaml
 services:
-  kb:
-    image: ghcr.io/astr4liteex/kb:0.1.0
+  knowledgebase:
+    image: ghcr.io/astr4liteex/knowledgebase:0.1.0
     build:
       context: .
       args:
         WITH_CHECKS: "1"
     environment:
-      KB_BASE_URL: ${KB_BASE_URL:-http://localhost:8080}
-      KB_ADMIN_TOKEN: ${KB_ADMIN_TOKEN:?set KB_ADMIN_TOKEN in .env}
-      KB_LOG_FORMAT: json
+      KNOWLEDGEBASE_BASE_URL: ${KNOWLEDGEBASE_BASE_URL:-http://localhost:8080}
+      KNOWLEDGEBASE_ADMIN_TOKEN: ${KNOWLEDGEBASE_ADMIN_TOKEN:?set KNOWLEDGEBASE_ADMIN_TOKEN in .env}
+      KNOWLEDGEBASE_LOG_FORMAT: json
     volumes:
-      - kb-data:/data
+      - knowledgebase-data:/data
       - ./backups:/backups
-      - ./config.yaml:/etc/kb/config.yaml:ro
+      - ./config.yaml:/etc/knowledgebase/config.yaml:ro
     ports:
       - "127.0.0.1:8080:8080"
     user: "10001:10001"
@@ -203,13 +203,13 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "/usr/local/bin/kb-server", "healthcheck", "--url", "http://127.0.0.1:8080/readyz"]
+      test: ["CMD", "/usr/local/bin/knowledgebase-server", "healthcheck", "--url", "http://127.0.0.1:8080/readyz"]
       interval: 30s
       timeout: 5s
       retries: 3
 
 volumes:
-  kb-data:
+  knowledgebase-data:
 ```
 
 The compose file pins an image tag, not `latest`. `docker compose up -d` and
@@ -220,7 +220,7 @@ replica; do not scale it.
 
 - `GET /healthz` — process alive, no DB access.
 - `GET /readyz` — DB ping, migrations current, not in read-only maintenance.
-- `kb-server healthcheck --url ...` exits 0/1 for container healthchecks
+- `knowledgebase-server healthcheck --url ...` exits 0/1 for container healthchecks
   without requiring curl or wget in the image.
 
 ## Network and TLS
@@ -238,7 +238,7 @@ tailscale serve --bg http://127.0.0.1:8080
 Caddy example:
 
 ```caddyfile
-kb.example.ts.net {
+knowledgebase.example.ts.net {
     reverse_proxy 127.0.0.1:8080
 }
 ```
@@ -258,7 +258,7 @@ heartbeat: `tailscale serve` and Caddy do so as configured above; nginx needs
 `proxy_buffering off` (the server also sends `X-Accel-Buffering: no`),
 `proxy_http_version 1.1` and a `proxy_read_timeout` above 20 seconds. A proxy
 that buffers or times streams out does not break the UI: pages fall back to
-polling and manual refresh, and `kb sync --watch` keeps reconnecting. Each
+polling and manual refresh, and `knowledgebase sync --watch` keeps reconnecting. Each
 stream is one connection; one browser shares one stream between its tabs.
 On shutdown the server ends its streams first, so clients reconnect to the
 next process and start with a reset.
@@ -301,11 +301,11 @@ Settings:
 - A manual "Back up now" (UI, `POST /api/v1/backups`) uses the same path and
   lock, and works when the schedule is off. A second backup while one runs
   is refused with `busy`.
-- `kb-server backup now` takes the same backup from a read-only connection,
+- `knowledgebase-server backup now` takes the same backup from a read-only connection,
   prunes and runs the hook. It records no status in the database, which it
   does not write; its output is the record.
 - Downloads (`GET /api/v1/backups/{name}`, and the UI link) are admin only,
-  audited, and carry `Content-Disposition` and `X-KB-SHA256`. Only a regular
+  audited, and carry `Content-Disposition` and `X-KNOWLEDGEBASE-SHA256`. Only a regular
   file with a backup name in the backup directory is served.
 - Backups are not encrypted. Use the post-backup hook to copy with
   `age`/`gpg`/`restic` if the backup medium is not trusted.
@@ -313,7 +313,7 @@ Settings:
 The post-backup hook (`backup.after`, configuration file only) runs as
 `/bin/sh -c "<command>" kb-backup-hook <path>`, so the backup path is `$1`.
 Its working directory is the backup directory and its environment is the
-server's without `KB_*` variables, so the first-run admin token never reaches
+server's without `KNOWLEDGEBASE_*` variables, so the first-run admin token never reaches
 it. It may run 10 minutes; then its process group is killed. Its output is
 logged line by line and the first 4 KiB are kept with the last run. The
 settings page and `GET /api/v1/backups` show the command to admins, so keep
@@ -329,16 +329,16 @@ deletes it; remove it by hand once the new version has proved itself.
 Live restore is not supported in v1. The documented procedure:
 
 1. Stop the server.
-2. Run `kb-server restore --from <backup> --data <dir>`. It refuses while a
+2. Run `knowledgebase-server restore --from <backup> --data <dir>`. It refuses while a
    server holds the data directory, verifies the backup (its sidecar hash
    when there is one, and the integrity check), moves the current
-   `kb.sqlite`, `-wal` and `-shm` aside as `kb.sqlite.before-restore-<stamp>`,
+   `knowledgebase.sqlite`, `-wal` and `-shm` aside as `knowledgebase.sqlite.before-restore-<stamp>`,
    copies the backup into place (`0600`), checks the result and records the
    restore in its audit log. Set the data directory's ownership if the
    command ran as another user.
-3. Start the server, watch `/readyz`, run `kb-server verify` (integrity and
+3. Start the server, watch `/readyz`, run `knowledgebase-server verify` (integrity and
    migration check).
-4. Run a smoke read (`kb server info`, `kb entry get --limit 1`).
+4. Run a smoke read (`knowledgebase server info`, `knowledgebase entry get --limit 1`).
 5. Re-point clients if the URL changed; otherwise sync.
 
 `serve` runs `PRAGMA integrity_check` before it serves and refuses a damaged
@@ -350,10 +350,10 @@ record counts and a sample of entries.
 
 ### Export and import
 
-- `GET /api/v1/export` and `kb-server export` write JSONL records: a header,
+- `GET /api/v1/export` and `knowledgebase-server export` write JSONL records: a header,
   types, keys, then current entries. It is for portability and review, not a
   substitute for a backup (no history, check logs or audit).
-- `kb-server import` validates and applies records in one admin operation
+- `knowledgebase-server import` validates and applies records in one admin operation
   with a dry-run. IDs and slugs are preserved; conflicts are refused.
 - Import is admin-only and audited.
 
@@ -386,11 +386,11 @@ stream) refuse it, with each problem's line. Then, in one write transaction:
 Any conflict or invalid record refuses the whole import and nothing is
 written; `--dry-run` (CLI), `?dry_run=1` (API) and the UI's first step report
 the same problems without writing. The API and UI take at most the request
-body limit (32 MiB); `kb-server import` takes any size but only while the
+body limit (32 MiB); `knowledgebase-server import` takes any size but only while the
 server is stopped. The UI keeps an uploaded export in memory for 30 minutes
 between its dry run and the admin's confirmation, for the uploading token
 only. To move a knowledge base, import into an empty data directory
-(`kb-server import --data <new>`), then run `init` for an admin token; `init`
+(`knowledgebase-server import --data <new>`), then run `init` for an admin token; `init`
 and `serve` add the built-in checks and any built-in type the export lacks.
 
 ## Upgrades
@@ -407,7 +407,7 @@ and `serve` add the built-in checks and any built-in type the export lacks.
 6. Roll back by stopping and restoring the pre-migration backup; the new
    binary's schema is not readable by the old one.
 
-The API version and record schema versions are printed by `kb-server version`
+The API version and record schema versions are printed by `knowledgebase-server version`
 and `/api/v1/info`. A client refuses an unknown major rather than guessing.
 
 ## Monitoring
@@ -436,33 +436,33 @@ and `/api/v1/info`. A client refuses an unknown major rather than guessing.
 | Disk | Database plus 2× backups; text data is small. |
 | File descriptors | One SQLite writer, a read pool and check subprocesses, plus one connection per live stream (at most 256); defaults are fine. |
 
-The check worker defaults to 2 parallel checks to keep themis/Vale memory
+The check worker defaults to 2 parallel checks to keep prosecheck/Vale memory
 predictable. Raise it only after measuring.
 
 ## systemd (host install)
 
 ```ini
 [Unit]
-Description=kb server
+Description=knowledgebase server
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=kb
-Group=kb
-ExecStart=/usr/local/bin/kb-server serve --config /etc/kb/config.yaml
+User=knowledgebase
+Group=knowledgebase
+ExecStart=/usr/local/bin/knowledgebase-server serve --config /etc/knowledgebase/config.yaml
 Restart=on-failure
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/kb /var/backups/kb
-Environment=KB_ADMIN_TOKEN_FILE=/etc/kb/admin-token
+Environment=KNOWLEDGEBASE_ADMIN_TOKEN_FILE=/etc/knowledgebase/admin-token
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-The token file is `0600`, owned by `kb`, and read at first start only. Keep
+The token file is `0600`, owned by `knowledgebase`, and read at first start only. Keep
 the environment file out of the repository.
 
 ## Disaster recovery checklist

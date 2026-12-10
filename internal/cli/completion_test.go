@@ -10,9 +10,9 @@ import (
 func TestCompletionScripts(t *testing.T) {
 	te := newTestEnv(t)
 	for shell, want := range map[string]string{
-		"bash": "complete -o default -F __start_kb kb",
-		"zsh":  "#compdef kb",
-		"fish": "complete -c kb",
+		"bash": "complete -o default -F __start_knowledgebase knowledgebase",
+		"zsh":  "#compdef knowledgebase",
+		"fish": "complete -c knowledgebase",
 	} {
 		r := mustRun(t, te, ExitOK, "completion", shell)
 		if !strings.Contains(r.stdout, "__complete") || !strings.Contains(r.stdout, want) || r.stderr != "" {
@@ -20,7 +20,7 @@ func TestCompletionScripts(t *testing.T) {
 		}
 	}
 	// The bash script parses.
-	path := te.writeFile(filepath.Join(te.vars["HOME"], "kb.bash"), mustRun(t, te, ExitOK, "completion", "bash").stdout, 0o600)
+	path := te.writeFile(filepath.Join(te.vars["HOME"], "knowledgebase.bash"), mustRun(t, te, ExitOK, "completion", "bash").stdout, 0o600)
 	if out, err := exec.Command("bash", "-n", path).CombinedOutput(); err != nil {
 		t.Fatalf("bash -n: %v\n%s", err, out)
 	}

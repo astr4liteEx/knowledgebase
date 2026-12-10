@@ -11,23 +11,23 @@ The cache is derived data. The server is the source of truth.
 
 ## Location and lifecycle
 
-- Default: `$XDG_DATA_HOME/kb/cache.sqlite` (`~/.local/share/kb/cache.sqlite`).
-- `cache.path` overrides it; `KB_CACHE` overrides config.
+- Default: `$XDG_DATA_HOME/knowledgebase/cache.sqlite` (`~/.local/share/knowledgebase/cache.sqlite`).
+- `cache.path` overrides it; `KNOWLEDGEBASE_CACHE` overrides config.
 - File mode `0600` from creation (the empty file is made before SQLite opens
   it); the directory `0700` where possible. An existing cache readable by
   others is tightened to `0600`.
-- Created by the first write: `kb sync` or an online read. `kb status`,
-  `kb cache verify` and completion open it read-only and never create,
+- Created by the first write: `knowledgebase sync` or an online read. `knowledgebase status`,
+  `knowledgebase cache verify` and completion open it read-only and never create,
   migrate or write it; an offline read with no cache exits 3 with a hint to
   sync.
 - Migrations run on open and keep pending changes. A cache with a newer
-  schema than the build is refused (upgrade kb, or point `cache.path`
-  elsewhere); kb never guesses. A file SQLite cannot read, or whose check
-  fails, is corrupt: `kb sync --full` moves it, with its WAL, to
+  schema than the build is refused (upgrade knowledgebase, or point `cache.path`
+  elsewhere); knowledgebase never guesses. A file SQLite cannot read, or whose check
+  fails, is corrupt: `knowledgebase sync --full` moves it, with its WAL, to
   `<path>.corrupt-<time>` and builds a new one, so its pending changes can
   still be recovered by hand.
 - Bound to one server URL: the first write records it. A different
-  `server.url` requires `kb cache clear` (or a separate `cache.path`); until
+  `server.url` requires `knowledgebase cache clear` (or a separate `cache.path`); until
   then sync and offline reads are refused (exit 3), and online reads still
   answer from the server but are not written through, with a warning. The
   client never mixes two servers' data.
@@ -63,21 +63,21 @@ entry stays as a tombstone (`status` deleted, `deleted_seq` set, no tag, key,
 link or search rows), so a read that began before the deletion cannot bring
 it back.
 
-The text the cache indexes and the FTS5 query a search becomes are kb-server's
+The text the cache indexes and the FTS5 query a search becomes are knowledgebase-server's
 own (`internal/search`), and a list orders as the server's does, so an
 offline `--query` or `--sort` finds and orders what the same read finds
 online. If FTS5 is unavailable, `--query` falls back to `LIKE` over title,
-summary and the search body; `kb status` warns when the server or the cache
+summary and the search body; `knowledgebase status` warns when the server or the cache
 searches that way.
 
 ## Sync
 
-`kb sync` pulls types, key definitions and published entries changed after the
+`knowledgebase sync` pulls types, key definitions and published entries changed after the
 cursor, plus entry and definition tombstones (ADR 0008):
 
 1. Check the binding, then call `/api/v1/info`: an API or record schema the
    client does not know is refused, and a cache cursor ahead of the server's
-   (a server restored or replaced) is refused with a hint to `kb sync
+   (a server restored or replaced) is refused with a hint to `knowledgebase sync
    --full`.
 2. Read `cursor` from `meta` (0 if absent) and call
    `/api/v1/sync?since=...&limit=2000`.
@@ -101,29 +101,29 @@ first sync are removed. The last batch ends at the server's cursor; a
 no-change follow-up sync sends no rows again. Intermediate versions may be
 superseded by newer ones before they are fetched (ADR 0008).
 
-`kb sync --watch` repeats this sync: once at start, then after every
+`knowledgebase sync --watch` repeats this sync: once at start, then after every
 reconnect of the server's live stream and whenever the stream sends a
 `sync` invalidation, gathering a burst into one run. The stream only says
 when to sync; the stored cursor says what. A missed, coalesced or
 duplicated invalidation therefore costs at most a delay or a no-op sync,
 never a gap.
 
-Several kb processes may sync one cache at once, such as two watchers.
+Several knowledgebase processes may sync one cache at once, such as two watchers.
 SQLite serialises their batches; rows are kept by sequence (below); and a
 batch moves the cursor only forward and only when the batch began at or
-below it, so the cursor never claims a row the cache lacks. Two kb opening
+below it, so the cursor never claims a row the cache lacks. Two knowledgebase opening
 a new cache together migrate it once.
 
 `--full` clears synced tables (not pending changes) and refetches from cursor
 0; the clearing commits with the first batch, so an interrupted `--full`
 leaves the old cache as it was until that commit, then can resume by cursor.
 A cache migrated from the old schema while holding definitions requires one
-explicit `kb sync --full`: an older client may have advanced past deletion
-notifications it did not understand. Stop older kb processes sharing the
+explicit `knowledgebase sync --full`: an older client may have advanced past deletion
+notifications it did not understand. Stop older knowledgebase processes sharing the
 cache before upgrading it. The requirement clears with the first full batch,
 in the same transaction. `--full` is also the recovery path for
 a corrupt cache or one out of step with its server. A cache bound to another
-server needs `kb cache clear` first. A server without the
+server needs `knowledgebase cache clear` first. A server without the
 `sync-definition-tombstones` capability cannot keep definition deletions
 current incrementally; the client warns until it is upgraded.
 
@@ -144,7 +144,7 @@ Online reads write through to the cache best-effort:
   at most a second.
 - Read-through does not advance the sync cursor; only `sync` does. The cache
   may contain entries newer than the cursor; that is fine.
-- History is kept from online `kb entry history` reads only; `kb sync` does
+- History is kept from online `knowledgebase entry history` reads only; `knowledgebase sync` does
   not fetch it.
 
 When a sync or a read writes what the cache already holds, the newer copy
@@ -184,7 +184,7 @@ Rules:
 - `entry get` includes pending entries by default and marks them; one
   warning names each entry and its change. `--published-only` excludes them
   and silences the warning; `--status pending` shows only them.
-- `kb match` includes them by default with the same marker and the same
+- `knowledgebase match` includes them by default with the same marker and the same
   warning. In online mode the server lookup returns only published entries,
   so the client merges its local pending overlay into the lookup result
   before emitting.
@@ -192,19 +192,19 @@ Rules:
   An edit of a pending view sends the published entry as `before` and the
   published `rev` as the base. A pending add is not editable in v1: withdraw
   its change and add it again.
-- `kb change get` and `kb sync` refresh the local statuses from the server:
+- `knowledgebase change get` and `knowledgebase sync` refresh the local statuses from the server:
   `applied` deletes the row (a sync that sees it does so before its entry
   batches, so the published entry arrives in that run),
   and `rejected`, `withdrawn` and `stale` keep their record and reason but
   stop overlaying. A local open change the server no longer has is marked
   `unknown`, its draft kept, with a warning.
-- `kb status` counts open changes; `kb cache clear` counts every local change
+- `knowledgebase status` counts open changes; `knowledgebase cache clear` counts every local change
   row, finished ones included, before it deletes any.
 - If a sync brings a published entry that the pending change was based on,
-  the pending overlay remains but `kb change get` will show the stale/blocked
+  the pending overlay remains but `knowledgebase change get` will show the stale/blocked
   result after the server revalidates. The client does not auto-rebase.
 
-`kb cache clear` refuses while any local change record exists (open or
+`knowledgebase cache clear` refuses while any local change record exists (open or
 finished) unless `--yes`; even then, it reports how many it is deleting.
 Pending changes are not silently lost.
 
@@ -214,7 +214,7 @@ Pending changes are not silently lost.
 
 | Command | Offline behaviour |
 | --- | --- |
-| `entry get`, `entry pick`, `match`, `render`, `type get`, `key get` | Read the cache; a missing entry, type or key is a `not-synced` problem with a hint to run `kb sync`; a tombstoned entry is an `exists` problem. |
+| `entry get`, `entry pick`, `match`, `render`, `type get`, `key get` | Read the cache; a missing entry, type or key is a `not-synced` problem with a hint to run `knowledgebase sync`; a tombstoned entry is an `exists` problem. |
 | `entry history` | Reads the revisions online history reads kept; none kept is a `not-synced` problem. |
 | `log` | Unsupported in v1; prints a hint and exits 3. |
 | `status` | Shows cache state and marks the server not asked. |
@@ -223,7 +223,7 @@ Pending changes are not silently lost.
 | `cache verify/clear`, `server logout` | Work offline. |
 
 An offline read says how old the cache is on one stderr line, as the
-prototype shows: `kb: cache is 2h old; run kb sync for the latest entries`.
+prototype shows: `knowledgebase: cache is 2h old; run knowledgebase sync for the latest entries`.
 The line is a note, not a warning, so `--strict` pipelines keep working on a
 recent cache. A cache that no sync has finished, which holds only what online
 reads kept, is a warning instead.
@@ -236,7 +236,7 @@ silently fall back; stale data must be a deliberate choice.
 
 - Reads use `rev` from the server/cache; an edit sends it as the base.
 - A 409/`rev` from the server marks the affected change `stale` and keeps the
-  overlay, flagged, so the author can inspect the diff and resubmit. `kb
+  overlay, flagged, so the author can inspect the diff and resubmit. `knowledgebase
   change get` shows the server's message. In v1 there is no rebase command;
   the author edits again.
 - Two pending changes touching the same entry are allowed locally; the server
@@ -246,7 +246,7 @@ silently fall back; stale data must be a deliberate choice.
 
 ## Cache integrity and privacy
 
-- `kb cache verify` runs `PRAGMA integrity_check` without changing the cache
+- `knowledgebase cache verify` runs `PRAGMA integrity_check` without changing the cache
   and prints a `kb-cache` record: path, bound server, schema, cursor, last
   sync, search mode and the counts of types, keys, entries, tombstones,
   revisions and pending changes. A damaged cache is a `cache` problem, exit 1;
@@ -266,7 +266,7 @@ silently fall back; stale data must be a deliberate choice.
 - Incremental sync in batches of 2,000; a full sync of 20,000 entries should
   finish in a few seconds on a local SSD (step 10 measured 2.6 s into an
   empty cache).
-- Lookup by key is indexed; `kb match` with 10,000 values is one or a few
+- Lookup by key is indexed; `knowledgebase match` with 10,000 values is one or a few
   SQL statements.
 - Read-through uses short transactions; a locked cache warns and proceeds.
 - No eviction in v1; the data is text and expected to be small. If the cache
@@ -280,7 +280,7 @@ silently fall back; stale data must be a deliberate choice.
 | Cache locked | Online reads warn and continue; offline fails with exit 3. |
 | Cache path unwritable | Online works without caching; offline fails with a clear message. |
 | Cache schema older | Migrate on open, keeping pending changes. |
-| Cache schema newer | Refuse; upgrade kb or use another `cache.path`. |
+| Cache schema newer | Refuse; upgrade knowledgebase or use another `cache.path`. |
 | Cache file corrupt | Refuse with a hint; `sync --full` moves it aside and rebuilds. |
 | Server schema newer | Refuse to sync; upgrade the client. |
 | Sync interrupted | Cursor stays at the last committed batch; rerun resumes. |
@@ -293,10 +293,10 @@ silently fall back; stale data must be a deliberate choice.
 ## API interaction
 
 ```text
-kb entry get  ──► GET /entries or cache ──► write-through ──► records
-kb match      ──► POST /lookup or cache ──► emit ──► records
-kb sync       ──► GET /sync?since=cursor ──► transaction ──► cursor
-kb sync --watch ─► GET /live (invalidations) ──► kb sync on each ──► cursor
-kb entry set  ──► GET entry ──► local edit ──► POST /changes ──► pending
-kb change get ──► GET /changes/{id} ──► update pending status
+knowledgebase entry get  ──► GET /entries or cache ──► write-through ──► records
+knowledgebase match      ──► POST /lookup or cache ──► emit ──► records
+knowledgebase sync       ──► GET /sync?since=cursor ──► transaction ──► cursor
+knowledgebase sync --watch ─► GET /live (invalidations) ──► knowledgebase sync on each ──► cursor
+knowledgebase entry set  ──► GET entry ──► local edit ──► POST /changes ──► pending
+knowledgebase change get ──► GET /changes/{id} ──► update pending status
 ```

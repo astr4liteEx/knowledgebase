@@ -6,13 +6,13 @@ Owner: agent
 
 ## Goal
 
-The correlation and rendering commands that make the KB useful in pipelines:
-`kb match`, `kb render`, navi/Arsenal output, the starter extension and an
-end-to-end Nessus-to-rpt test using fixtures.
+The correlation and rendering commands that make the KNOWLEDGEBASE useful in pipelines:
+`knowledgebase match`, `knowledgebase render`, navi/Arsenal output, the starter extension and an
+end-to-end Nessus-to-report test using fixtures.
 
 ## Work
 
-- [x] `kb match`:
+- [x] `knowledgebase match`:
   - input detection (JSONL records vs values; JSON scalar lines);
   - key extraction (`input` path, `--input-field`), normalisation, pattern
     errors; a non-scalar (array/object) is a `key` problem;
@@ -22,7 +22,7 @@ end-to-end Nessus-to-rpt test using fixtures.
   - emit selection, `.entry`/`.inputs`/`.input`, output validation;
   - missing policy: summary, `--report-missing`, `--require-all`, `--quiet`;
   - problems and exit codes; deterministic output.
-- [x] `kb render`:
+- [x] `knowledgebase render`:
   - selections like `entry get`; `--format`, defaults, `json`;
   - entry-scope concatenation and selection-scope documents;
   - `--out` atomic write; `--json` `kb-render` records;
@@ -30,36 +30,36 @@ end-to-end Nessus-to-rpt test using fixtures.
 - [x] Seeded outputs:
   - `command` → `navi` and `arsenal` in the seed type;
   - verify with a selection of hand-written entries.
-- [x] Starter extension `extensions/kb-stats` (bash + jq 1.7):
+- [x] Starter extension `extensions/knowledgebase-stats` (bash + jq 1.7):
   - `--describe`, `--help`, terminal-stdin refusal, jq version check;
-  - counts entries by type/tag using `kb entry get --json`;
+  - counts entries by type/tag using `knowledgebase entry get --json`;
   - tested in `scripts/check.sh`.
 - [x] End-to-end fixtures:
   - hand-written `nessus-result` JSONL (documentation hosts, generic plugins);
-  - `kb match --emit finding` output;
-  - validate against rpt's finding schema; when `rpt` is on `PATH`, run
-    `rpt validate -` or a temp report import;
+  - `knowledgebase match --emit finding` output;
+  - validate against report's finding schema; when `report` is on `PATH`, run
+    `report validate -` or a temp report import;
   - bare-value variant produces no targets and a clear note.
 - [x] Goldens for match, render, navi, arsenal, missing-key modes.
 - [x] A performance check: 10,000 values, one batch, under the guardrail.
 
 ## Acceptance
 
-- [x] The fixture pipeline `cat results.jsonl | kb match --key
+- [x] The fixture pipeline `cat results.jsonl | knowledgebase match --key
       nessus.plugin_id --type report-finding --emit finding` emits valid
       finding records with the expected targets and sections.
 - [x] Grouping works: one entry with two key values gets both inputs; two
       entries for one value are both emitted once.
 - [x] A missing entry is quiet by default with a summary; `--report-missing`
       emits warnings; `--require-all` exits 1.
-- [x] `kb render --type command --format navi` and `--format arsenal` match
+- [x] `knowledgebase render --type command --format navi` and `--format arsenal` match
       their goldens; `--out` writes atomically.
-- [x] `kb match --offline` after sync produces the same output as online.
-- [x] `kb-stats` is dispatched, works standalone, and lists in `kb help`.
+- [x] `knowledgebase match --offline` after sync produces the same output as online.
+- [x] `knowledgebase-stats` is dispatched, works standalone, and lists in `knowledgebase help`.
 - [x] No scanner-specific code is added to the core; only the starter
       extension and fixtures know Nessie.
 - [x] `scripts/check.sh` green, including the end-to-end test when the pinned
-      rpt is available.
+      report is available.
 
 ## Notes
 
@@ -67,7 +67,7 @@ end-to-end Nessus-to-rpt test using fixtures.
   record). A grouped `items` stream needs a template that ranges over hosts;
   keep that in an extension unless it becomes common.
 - Missing keys are warnings, not failures, by default; a pipeline should not
-  break because the KB is incomplete.
+  break because the KNOWLEDGEBASE is incomplete.
 - The end-to-end test must not commit a real scan. Use JSON records, not XML.
 
 ### Implementation
@@ -103,22 +103,22 @@ end-to-end Nessus-to-rpt test using fixtures.
   directory, the old mode kept, then rename. Render is all or nothing: any
   missing entry/type/format or template error leaves stdout with only the
   problem records and writes no file.
-- `kb match` is a pipeline source, so `internal/cli/command.go` gained
+- `knowledgebase match` is a pipeline source, so `internal/cli/command.go` gained
   `NoTables`: its records stay JSON Lines on a terminal. `CompleteKey` and
   `Cache.KeyCandidates` complete key names for `match --key` and `key get`.
-- The starter extension `extensions/kb-stats` (bash + jq 1.7) reads records
+- The starter extension `extensions/knowledgebase-stats` (bash + jq 1.7) reads records
   from files or stdin, refuses a terminal stdin with exit 2, checks jq's
   version (exit 3 when missing or old), counts `kb-entry` records by type and
-  tag, and prints one `kb-stats` record with `--json`. It is dispatched as
-  `kb stats` and listed by `kb help`; `scripts/check.sh` and
-  `cmd/kb/stats_linux_test.go` (with a pseudo-terminal) cover it.
+  tag, and prints one `knowledgebase-stats` record with `--json`. It is dispatched as
+  `knowledgebase stats` and listed by `knowledgebase help`; `scripts/check.sh` and
+  `cmd/knowledgebase/stats_linux_test.go` (with a pseudo-terminal) cover it.
 - The end-to-end fixture is `internal/cli/testdata/nessus-results.jsonl`:
   documentation addresses, `example.test` names, two hosts for one plugin, a
   missing plugin and a repeated record. `TestMatchFindingPipeline` validates
-  the three findings against the copied rpt finding schema, then, when `rpt`
-  is on `PATH`, creates a temporary report, runs `rpt scope match` and
-  `rpt finding add`, and `rpt validate`. The test imports the nested `x-kb`
-  member unchanged; this requires an rpt version that accepts nested extras.
+  the three findings against the copied report finding schema, then, when `report`
+  is on `PATH`, creates a temporary report, runs `report scope match` and
+  `report finding add`, and `report validate`. The test imports the nested `x-kb`
+  member unchanged; this requires an report version that accepts nested extras.
 - Goldens: match finding, entry, dedupe, the three missing modes, bare
   values, a non-scalar and a malformed line; render navi, arsenal, default
   markdown, json, the `kb-render` records for navi and arsenal, a mixed-type
@@ -130,10 +130,10 @@ end-to-end Nessus-to-rpt test using fixtures.
   batch guardrail. The grouping test covers one entry with two key values and
   two entries for one value.
 - `scripts/check.sh` is green, including the starter extension checks and the
-  end-to-end test when rpt is installed. A live run of the built binaries
-  against a real `kb-server` passed: admin-forced command and finding entries,
+  end-to-end test when report is installed. A live run of the built binaries
+  against a real `knowledgebase-server` passed: admin-forced command and finding entries,
   navi, Arsenal and json renders, a match finding with its target, offline
-  match and render equal to online, and `kb stats` dispatched with the
+  match and render equal to online, and `knowledgebase stats` dispatched with the
   extension on PATH.
 
 ## References

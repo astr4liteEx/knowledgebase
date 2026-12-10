@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // MaxQueryChars bounds a query. The longest product IDs are about 60
@@ -65,7 +65,7 @@ func ParseQuery(text, vendor string) (Query, error) {
 	}
 	for _, word := range strings.Fields(q.Text) {
 		if isAddress(word) {
-			return Query{}, inputf("the query holds an address or a host name, which kb does not send to %s; ask for a product ID or model", sourceName)
+			return Query{}, inputf("the query holds an address or a host name, which knowledgebase does not send to %s; ask for a product ID or model", sourceName)
 		}
 	}
 	if strings.TrimSpace(vendor) != "" {

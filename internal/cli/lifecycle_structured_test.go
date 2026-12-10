@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
-	"github.com/astr4liteEx/kb/internal/server"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/server"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 

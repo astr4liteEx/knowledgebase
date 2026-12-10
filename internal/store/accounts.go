@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Account states and roles are distinct from the legacy token roles.
@@ -156,7 +156,7 @@ func (s *Store) RegisterGitHubAccount(ctx context.Context, githubID int64, login
 	return result, err
 }
 
-// Account returns an account by its kb ID.
+// Account returns an account by its knowledgebase ID.
 func (s *Store) Account(ctx context.Context, id string) (*Account, error) {
 	return scanAccount(s.read.QueryRowContext(ctx, accountSelect+" WHERE id = ?", id))
 }

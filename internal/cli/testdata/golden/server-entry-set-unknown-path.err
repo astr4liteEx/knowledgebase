@@ -1,2 +1,2 @@
-kb: entry set: path bogus is not one entry set takes: title, summary, tags, keys.<name>, content.<field> or links.<relation>
-usage: kb entry set [flags] <id|slug> [<path> [<value>...]]
+knowledgebase: entry set: path bogus is not one entry set takes: title, summary, tags, keys.<name>, content.<field> or links.<relation>
+usage: knowledgebase entry set [flags] <id|slug> [<path> [<value>...]]

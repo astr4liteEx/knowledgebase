@@ -22,7 +22,7 @@ const (
 	RuleRender = "render"
 )
 
-// Level is how serious a problem is. rpt owns the vocabulary.
+// Level is how serious a problem is. report owns the vocabulary.
 type Level string
 
 const (
@@ -30,9 +30,9 @@ const (
 	LevelWarning Level = "warning"
 )
 
-// Problem is one rpt problem record. rpt owns the kind and its schema; this
-// struct mirrors rpt's fields so kb can emit and read problems without
-// depending on an unpublished module. x-kb-entry and x-kb-field are kb's
+// Problem is one report problem record. report owns the kind and its schema; this
+// struct mirrors report's fields so knowledgebase can emit and read problems without
+// depending on an unpublished module. x-kb-entry and x-kb-field are knowledgebase's
 // optional pointers inside an entry (see .design/08-checks.md).
 type Problem struct {
 	Kind        string   `json:"kind"`
@@ -58,7 +58,7 @@ var problemKeys = []string{
 }
 
 // NewProblem builds an error-level problem with path "-", which is the
-// rpt convention for a record read from a stream.
+// report convention for a record read from a stream.
 func NewProblem(rule string, format string, args ...any) Problem {
 	return Problem{
 		Kind:    KindProblem,
@@ -121,8 +121,8 @@ func (p *Problem) UnmarshalJSON(data []byte) error {
 // declaration order.
 type Problems []Problem
 
-// ValidateProblem checks the shape of one rpt problem record. rpt owns the
-// schema; this is the subset kb needs before it stores or re-emits a problem.
+// ValidateProblem checks the shape of one report problem record. report owns the
+// schema; this is the subset knowledgebase needs before it stores or re-emits a problem.
 func ValidateProblem(prob Problem) Problems {
 	var p Problems
 	if prob.Kind != KindProblem {

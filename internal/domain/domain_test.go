@@ -66,7 +66,7 @@ func fixtureType() *Type {
 			"text":     {Scope: ScopeEntry},
 		},
 		Emits: []Emit{
-			{Name: "finding", Kind: "finding", Description: "An rpt finding.", Template: `{"kind":"finding"}`},
+			{Name: "finding", Kind: "finding", Description: "An report finding.", Template: `{"kind":"finding"}`},
 		},
 		Checks: CheckBinding{Inherit: boolPtr(true), Set: "full"},
 	}
@@ -422,7 +422,7 @@ func TestSchemaVersionCompatibility(t *testing.T) {
 	if err := CheckSchemaVersion(KindEntry, 2); err == nil {
 		t.Fatal("accepted schema_version 2")
 	}
-	if err := CheckSchemaVersion("kb-nope", 1); err == nil {
+	if err := CheckSchemaVersion("knowledgebase-nope", 1); err == nil {
 		t.Fatal("accepted unknown kind")
 	}
 	if !Compatible(KindChange, 1) || Compatible(KindChange, 2) {

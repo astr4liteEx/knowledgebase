@@ -80,7 +80,7 @@ reusable entry suggestion, then edit and submit it for normal human review.
 - The drafting portion of ADR 0016 selects OpenAI Chat Completions
   (`internal/assist`). The endpoint is fixed in code and redirects are
   refused; the operator sets only `ai.enabled`, `ai.model` and the
-  environment-only `KB_AI_OPENAI_API_KEY`. The optional locally hosted
+  environment-only `KNOWLEDGEBASE_AI_OPENAI_API_KEY`. The optional locally hosted
   endpoint is not implemented. The MCP portion of the ADR remains for step 18.
 - The provider receives the prompt, the type's generated schema without
   field defaults, its relation constraints and the excerpts the author typed,

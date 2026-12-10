@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
 )
 
 func logCommand() *Command {
@@ -91,7 +91,7 @@ func runLog(c *Context) int {
 	return ExitOK
 }
 
-// parseWhen reads a time as kb log takes one: an RFC 3339 time, a date
+// parseWhen reads a time as knowledgebase log takes one: an RFC 3339 time, a date
 // (midnight UTC), or a duration ago, such as 30m, 24h, 7d or 2w. The answer
 // is UTC RFC 3339, as the changelog keeps its times.
 func parseWhen(s string, now time.Time) (string, error) {

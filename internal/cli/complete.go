@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/astr4liteEx/kb/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
 )
 
 type candidate struct{ name, help string }

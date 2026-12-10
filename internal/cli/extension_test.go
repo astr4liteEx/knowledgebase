@@ -35,12 +35,12 @@ func runTestExtension(ctx context.Context, ext extension.Extension, args, env []
 	return ExitOK, nil
 }
 
-// extensionDir puts scripts named kb-<name> in a fresh folder on PATH.
+// extensionDir puts scripts named knowledgebase-<name> in a fresh folder on PATH.
 func extensionDir(t *testing.T, te *testEnv, scripts map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, body := range scripts {
-		if err := os.WriteFile(filepath.Join(dir, "kb-"+name), []byte(body), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "knowledgebase-"+name), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -50,7 +50,7 @@ func extensionDir(t *testing.T, te *testEnv, scripts map[string]string) string {
 
 const echoScript = `#!/bin/sh
 if [ "$1" = "--describe" ]; then
-  echo '{"summary":"Echo the arguments","usage":"kb echo [args]","version":"1.2.3","input":"records","output":"text"}'
+  echo '{"summary":"Echo the arguments","usage":"knowledgebase echo [args]","version":"1.2.3","input":"records","output":"text"}'
   exit 0
 fi
 if [ "$1" = "__complete" ]; then
@@ -58,7 +58,7 @@ if [ "$1" = "__complete" ]; then
   exit 0
 fi
 echo "args:$*"
-echo "bin:$KB_BIN"
+echo "bin:$KNOWLEDGEBASE_BIN"
 exit 7
 `
 
@@ -71,10 +71,10 @@ func TestExtensionDispatchAndExitCode(t *testing.T) {
 		"broken": "#!/nonexistent/interpreter\n",
 	})
 	r := te.run("echo", "a", "--json", "b")
-	if r.code != 7 || !strings.Contains(r.stdout, "args:a --json b\n") || !strings.Contains(r.stdout, "bin:/usr/local/bin/kb\n") {
+	if r.code != 7 || !strings.Contains(r.stdout, "args:a --json b\n") || !strings.Contains(r.stdout, "bin:/usr/local/bin/knowledgebase\n") {
 		t.Fatalf("echo = %+v", r)
 	}
-	// Global flags before the extension name are kb's, not the extension's.
+	// Global flags before the extension name are knowledgebase's, not the extension's.
 	if r := te.run("--strict", "echo", "x"); !strings.Contains(r.stdout, "args:x\n") {
 		t.Fatalf("leading flags = %+v", r)
 	}
@@ -105,7 +105,7 @@ func TestExtensionAnswersHaveTimeLimits(t *testing.T) {
 	te.env.DescribeTimeout = 300 * time.Millisecond
 	extensionDir(t, te, map[string]string{
 		"slow": "#!/bin/sh\nsleep 5\necho late\n",
-		"junk": "#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then echo 'Usage: kb junk'; echo 'oops' >&2; exit 4; fi\necho 'not a completion'\n",
+		"junk": "#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then echo 'Usage: knowledgebase junk'; echo 'oops' >&2; exit 4; fi\necho 'not a completion'\n",
 		"good": "#!/bin/sh\nread line\nprintf 'one\\ttwo\\n:4\\n'\n",
 	})
 	start := time.Now()
@@ -200,7 +200,7 @@ echo '{"kind":"problem","path":"-","rule":"x","level":"warning","message":"caref
 `})
 	te.env.StdoutTTY = true
 	// chainkit dispatches extensions untouched: records stay JSON Lines
-	// rather than becoming kb's tables.
+	// rather than becoming knowledgebase's tables.
 	r := te.run("recs")
 	if r.code != ExitOK || !strings.HasPrefix(r.stdout, `{"kind":"kb-key"`) {
 		t.Fatalf("terminal = %+v", r)
@@ -247,7 +247,7 @@ func TestCompletion(t *testing.T) {
 		t.Fatalf("no-desc completion has descriptions: %q", r.stdout)
 	}
 	r = te.run("__complete", "")
-	if !strings.Contains(r.stdout, "config\tRead and change kb's settings\n") {
+	if !strings.Contains(r.stdout, "config\tRead and change knowledgebase's settings\n") {
 		t.Fatalf("descriptions = %q", r.stdout)
 	}
 }

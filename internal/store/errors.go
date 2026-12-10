@@ -3,7 +3,7 @@ package store
 import (
 	"fmt"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // ValidationError carries domain problems from a store write.

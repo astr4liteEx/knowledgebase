@@ -28,7 +28,7 @@ tag v0.1.0 with documentation that matches behaviour.
   - kill the server during checks and during apply;
   - corrupt the cache; rebuild;
   - full disk (backup/check temp);
-  - missing themis backend; recheck after install;
+  - missing prosecheck backend; recheck after install;
   - revoke a token mid-session; 401 and session invalidation.
   - revoke/disable an account while its stream is open; test GitHub and model
     provider outages without losing the bootstrap recovery path.
@@ -37,7 +37,7 @@ tag v0.1.0 with documentation that matches behaviour.
   - compare counts, types, keys, sample entries, changelog tail;
   - start a second instance on another port and run a client flow.
 - [ ] CLI conformance:
-  - run the `.design/10-cli.md` checklist on every command and `kb-stats`;
+  - run the `.design/10-cli.md` checklist on every command and `knowledgebase-stats`;
   - terminal table/detail, pipe, EPIPE, malformed input, `--describe`,
     completion, exit codes.
 - [ ] Admin UI review (the Glance look of ADR 0013, issue 11):

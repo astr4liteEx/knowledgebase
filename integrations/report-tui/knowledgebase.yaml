@@ -1,0 +1,36 @@
+chains:
+  knowledgebase-browse:
+    description: Choose and read a knowledge base entry
+    display: takeover
+    params:
+      OFFLINE: { kind: flag }
+    steps:
+      - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; knowledgebase entry pick "${args[@]}"'
+
+  knowledgebase-add-finding:
+    description: Choose a published knowledge base finding and add it to the report
+    display: takeover
+    params:
+      OFFLINE: { kind: flag }
+    steps:
+      - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; knowledgebase entry pick "${args[@]}" --type report-finding --published-only --emit finding > "$RUN_TMP/knowledgebase-finding.jsonl"'
+      - 'report finding add < "$RUN_TMP/knowledgebase-finding.jsonl"'
+
+  knowledgebase-add-page:
+    description: Choose a published knowledge base page and add it to the report
+    display: takeover
+    params:
+      OFFLINE: { kind: flag }
+    steps:
+      - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; knowledgebase entry pick "${args[@]}" --type report-page --published-only --emit page > "$RUN_TMP/knowledgebase-page.jsonl"'
+      - 'report page add < "$RUN_TMP/knowledgebase-page.jsonl"'
+
+  knowledgebase-match-nessus:
+    description: Match Nessus result records to published findings and add them to the report
+    params:
+      RESULTS: { kind: file, glob: "*.jsonl" }
+      OFFLINE: { kind: flag }
+    steps:
+      - 'args=(); if [ "$OFFLINE" = yes ]; then args+=(--offline); fi; knowledgebase match "${args[@]}" --key nessus.plugin_id --type report-finding --published-only --emit finding --dedupe "$RESULTS" > "$RUN_TMP/knowledgebase-findings.jsonl"'
+      - 'report scope match < "$RUN_TMP/knowledgebase-findings.jsonl" > "$RUN_TMP/knowledgebase-scoped.jsonl"'
+      - 'report finding add < "$RUN_TMP/knowledgebase-scoped.jsonl"'

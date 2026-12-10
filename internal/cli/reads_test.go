@@ -16,15 +16,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func mustRun(t *testing.T, te *testEnv, code int, args ...string) result {
 	t.Helper()
 	r := te.run(args...)
 	if r.code != code {
-		t.Fatalf("kb %s = exit %d, want %d\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), r.code, code, r.stdout, r.stderr)
+		t.Fatalf("knowledgebase %s = exit %d, want %d\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), r.code, code, r.stdout, r.stderr)
 	}
 	return r
 }
@@ -42,7 +42,7 @@ func counts(rec map[string]any) [4]float64 {
 	return [4]float64{rec["types"].(float64), rec["keys"].(float64), rec["entries"].(float64), rec["deleted"].(float64)}
 }
 
-// TestOfflineReadsEqualOnline is the step's first acceptance: after kb
+// TestOfflineReadsEqualOnline is the step's first acceptance: after knowledgebase
 // sync, every selection read with --offline prints the records an online
 // read prints.
 func TestOfflineReadsEqualOnline(t *testing.T) {
@@ -77,7 +77,7 @@ func TestOfflineReadsEqualOnline(t *testing.T) {
 		if online.stderr != "" {
 			t.Errorf("%v: online stderr %q", args, online.stderr)
 		}
-		if offline.stderr != "kb: cache is less than a minute old; run kb sync for the latest entries\n" {
+		if offline.stderr != "knowledgebase: cache is less than a minute old; run knowledgebase sync for the latest entries\n" {
 			t.Errorf("%v: offline stderr %q", args, offline.stderr)
 		}
 	}
@@ -281,7 +281,7 @@ func TestSyncWarnsForOlderServer(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/info":
-			_, _ = w.Write([]byte(`{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.0.9","api":1,"cursor":1,"capabilities":["sync"]}`))
+			_, _ = w.Write([]byte(`{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.0.9","api":1,"cursor":1,"capabilities":["sync"]}`))
 		case "/api/v1/sync":
 			_, _ = w.Write([]byte(`{"cursor":1,"more":false,"types":[],"keys":[],"entries":[],"deleted":[]}`))
 		default:
@@ -293,7 +293,7 @@ func TestSyncWarnsForOlderServer(t *testing.T) {
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "server:\n  url: "+old.URL+"\n", 0o600)
 	te.writeFile(filepath.Join(te.configDir(), "token"), "kb_abcdefgh_secret\n", 0o600)
 	r := mustRun(t, te, ExitOK, "sync", "--quiet")
-	if r.stdout != "" || !strings.Contains(r.stderr, "does not report type or key deletions") || !strings.Contains(r.stderr, "kb sync --full") {
+	if r.stdout != "" || !strings.Contains(r.stderr, "does not report type or key deletions") || !strings.Contains(r.stderr, "knowledgebase sync --full") {
 		t.Fatalf("old-server warning = stdout %q, stderr %q", r.stdout, r.stderr)
 	}
 }
@@ -330,7 +330,7 @@ func TestMigratedCacheRequiresFullSync(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if r := mustRun(t, te, ExitFailed, "sync"); !strings.Contains(r.stderr, "kb sync --full") {
+	if r := mustRun(t, te, ExitFailed, "sync"); !strings.Contains(r.stderr, "knowledgebase sync --full") {
 		t.Fatalf("migration hint = %q", r.stderr)
 	}
 	mustRun(t, te, ExitOK, "sync", "--full")
@@ -359,7 +359,7 @@ func TestReadThroughKeepsOnlineReads(t *testing.T) {
 	mustRun(t, te, ExitOK, "type", "get", "command")
 	mustRun(t, te, ExitOK, "--offline", "type", "get", "command")
 	r := mustRun(t, te, ExitProblems, "--offline", "type", "get", "note")
-	if !strings.Contains(r.stdout, `"rule":"not-synced"`) || !strings.Contains(r.stderr, "run kb sync") {
+	if !strings.Contains(r.stdout, `"rule":"not-synced"`) || !strings.Contains(r.stderr, "run knowledgebase sync") {
 		t.Fatalf("an unsynced type = %+v", r)
 	}
 	// History is kept from online reads only.
@@ -397,7 +397,7 @@ func TestEntryGetProblemsAndUsage(t *testing.T) {
 		{"entry", "get", "--limit", "0"},
 		{"entry", "get", "--all-tags"},
 	} {
-		if r := te.run(args...); r.code != ExitUsage || !strings.Contains(r.stderr, "usage: kb entry get") {
+		if r := te.run(args...); r.code != ExitUsage || !strings.Contains(r.stderr, "usage: knowledgebase entry get") {
 			t.Errorf("%v = %+v", args, r)
 		}
 	}
@@ -430,7 +430,7 @@ func TestServerDownAndOfflineWithoutCache(t *testing.T) {
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
 	r := mustRun(t, te, ExitFailed, "--offline", "entry", "get")
-	if !strings.Contains(r.stderr, "no cache at") || !strings.Contains(r.stderr, "run kb sync first") {
+	if !strings.Contains(r.stderr, "no cache at") || !strings.Contains(r.stderr, "run knowledgebase sync first") {
 		t.Fatalf("offline with no cache = %q", r.stderr)
 	}
 	if _, err := os.Stat(te.cachePath()); !errors.Is(err, os.ErrNotExist) {
@@ -468,11 +468,11 @@ func TestForeignCacheIsRefusedUntilCleared(t *testing.T) {
 	mustRun(t, te, ExitOK, "sync")
 	// The same cache with server B: sync and offline reads refuse; online
 	// reads work but are not cached.
-	te.vars["KB_URL"] = b.url
-	te.vars["KB_TOKEN"] = b.client
+	te.vars["KNOWLEDGEBASE_URL"] = b.url
+	te.vars["KNOWLEDGEBASE_TOKEN"] = b.client
 	for _, args := range [][]string{{"sync"}, {"--offline", "entry", "get"}} {
 		r := mustRun(t, te, ExitFailed, args...)
-		if !strings.Contains(r.stderr, "holds "+a.url+", not "+b.url) || !strings.Contains(r.stderr, "kb cache clear") {
+		if !strings.Contains(r.stderr, "holds "+a.url+", not "+b.url) || !strings.Contains(r.stderr, "knowledgebase cache clear") {
 			t.Fatalf("%v = %q", args, r.stderr)
 		}
 	}
@@ -563,11 +563,11 @@ func TestCorruptCacheIsRebuilt(t *testing.T) {
 	mustRun(t, te, ExitOK, "sync")
 	te.writeFile(te.cachePath(), strings.Repeat("not a cache ", 500), 0o600)
 	r := mustRun(t, te, ExitProblems, "cache", "verify")
-	if !strings.Contains(r.stdout, `"rule":"cache"`) || !strings.Contains(r.stderr, "kb sync --full") {
+	if !strings.Contains(r.stdout, `"rule":"cache"`) || !strings.Contains(r.stderr, "knowledgebase sync --full") {
 		t.Fatalf("verify a corrupt cache = %+v", r)
 	}
 	for _, args := range [][]string{{"sync"}, {"--offline", "entry", "get"}, {"cache", "clear"}} {
-		if r := mustRun(t, te, ExitFailed, args...); !strings.Contains(r.stderr, "run kb sync --full to rebuild it") {
+		if r := mustRun(t, te, ExitFailed, args...); !strings.Contains(r.stderr, "run knowledgebase sync --full to rebuild it") {
 			t.Errorf("%v on a corrupt cache = %q", args, r.stderr)
 		}
 	}
@@ -690,7 +690,7 @@ func TestLoginLogout(t *testing.T) {
 	}
 
 	// From a file: the settings name it; the token is not copied.
-	own := te.writeFile(filepath.Join(te.vars["HOME"], "kb-token"), k.client+"\n", 0o600)
+	own := te.writeFile(filepath.Join(te.vars["HOME"], "knowledgebase-token"), k.client+"\n", 0o600)
 	r = mustRun(t, te, ExitOK, "server", "login", "--url", k.url+"/", "--token-file", own)
 	rec := records(t, r.stdout)[0]
 	auth, _ := rec["auth"].(map[string]any)
@@ -760,13 +760,13 @@ func TestAuthAndScopeProblems(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	te.vars["KB_TOKEN"] = "kb_" + strings.Repeat("x", 8) + "_" + strings.Repeat("y", 43)
+	te.vars["KNOWLEDGEBASE_TOKEN"] = "kb_" + strings.Repeat("x", 8) + "_" + strings.Repeat("y", 43)
 	r := mustRun(t, te, ExitProblems, "entry", "get")
 	recs := records(t, r.stdout)
-	if len(recs) != 1 || recs[0]["rule"] != "auth" || recs[0]["path"] != k.url || !strings.Contains(r.stderr, "log in again with kb server login") {
+	if len(recs) != 1 || recs[0]["rule"] != "auth" || recs[0]["path"] != k.url || !strings.Contains(r.stderr, "log in again with knowledgebase server login") {
 		t.Fatalf("401 = %+v", r)
 	}
-	if strings.Contains(r.stdout+r.stderr, te.vars["KB_TOKEN"]) {
+	if strings.Contains(r.stdout+r.stderr, te.vars["KNOWLEDGEBASE_TOKEN"]) {
 		t.Fatal("a 401 printed the token")
 	}
 	// A token without the read scope.
@@ -774,14 +774,14 @@ func TestAuthAndScopeProblems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	te.vars["KB_TOKEN"] = reviewer
+	te.vars["KNOWLEDGEBASE_TOKEN"] = reviewer
 	r = mustRun(t, te, ExitProblems, "entry", "get")
 	if recs := records(t, r.stdout); len(recs) != 1 || recs[0]["rule"] != "permission" || !strings.Contains(recs[0]["message"].(string), "scope") {
 		t.Fatalf("403 = %+v", r)
 	}
 	// server info shows the server without a token, and who is logged in
 	// with one.
-	delete(te.vars, "KB_TOKEN")
+	delete(te.vars, "KNOWLEDGEBASE_TOKEN")
 	r = mustRun(t, te, ExitOK, "server", "info")
 	rec := records(t, r.stdout)[0]
 	if counts, _ := rec["counts"].(map[string]any); counts["entries"].(float64) != 5 || counts["types"].(float64) != 4 {

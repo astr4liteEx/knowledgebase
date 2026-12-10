@@ -37,8 +37,8 @@ FTS5 powers search, with a `LIKE` fallback if the driver build lacks it.
 
 ## Amended 2026-11-29
 
-Build step 08 makes the single writer a lock, not only a rule. `kb-server
-serve` holds an exclusive advisory lock on `<data>/kb.lock` for its whole
+Build step 08 makes the single writer a lock, not only a rule. `knowledgebase-server
+serve` holds an exclusive advisory lock on `<data>/knowledgebase.lock` for its whole
 life. `init`, `restore` and `import` take it and refuse to run beside a
 server; it is also the migration lock. Commands that only read (`backup now`,
 `backup list`, `backup verify`, `verify`, `export`) open the database
@@ -59,7 +59,7 @@ from configuration the offline command may not share.
 Consequences:
 
 - Two servers cannot share a data directory by mistake.
-- The lock is advisory and Linux-only (flock); kb-server ships for Linux.
+- The lock is advisory and Linux-only (flock); knowledgebase-server ships for Linux.
 
 ## Amended 2026-12-01
 

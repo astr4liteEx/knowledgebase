@@ -8,12 +8,12 @@ Scanners and inventories name products in their own vocabulary. The
 cross-tool snapshot's checker carried two small tables that mapped those names
 to the software dataset: one from a scanner product name to an endoflife.date
 product ID, and one from a CPE product key to the one the source lists. The
-same knowledge is useful to every tool that asks kb, and a copy in each tool
+same knowledge is useful to every tool that asks knowledgebase, and a copy in each tool
 would drift.
 
 ## Decision
 
-Keep product aliases in kb-server as reference data, alongside the cached
+Keep product aliases in knowledgebase-server as reference data, alongside the cached
 endoflife.date dataset. The built-in aliases are seeded from
 `seed/lifecycle-aliases.yaml` into the `lifecycle_aliases` table when the
 server is initialised or seeded. They are not entries, have no revisions, and
@@ -48,7 +48,7 @@ addresses, host names, control characters and length apply to aliases too.
 ## Consequences
 
 - assetcycle and other callers send the scanner's own product name or CPE and
-  let kb resolve it; they carry no alias table.
+  let knowledgebase resolve it; they carry no alias table.
 - An operator can change a built-in alias only by changing the seed and
   reseeding; there is no admin editor in this version.
 - The answer vocabulary grows by two exact match values; existing canonical

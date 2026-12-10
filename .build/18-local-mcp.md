@@ -7,14 +7,14 @@ Owner: OpenCode
 ## Goal
 
 Let a local MCP client read knowledge and, when explicitly enabled, submit
-proposals under a kb principal without granting it review or admin tools.
+proposals under a knowledgebase principal without granting it review or admin tools.
 
 ## Work
 
 - [x] Resolve the local MCP portion of
       [ADR 0016](../docs/adr/0016-ai-assistance-and-mcp.md); pin and audit
       the official Go SDK version supported at implementation time.
-- [x] Add `kb mcp` over stdio with bounded, read-only tools for entry search,
+- [x] Add `knowledgebase mcp` over stdio with bounded, read-only tools for entry search,
       entry/type/key reads, key lookup and rendering. Define schemas, clear
       tool descriptions, input/output limits, permissions and errors.
 - [x] Add explicit `--enable-proposals` for add/set/remove and change status.
@@ -63,12 +63,12 @@ proposals under a kb principal without granting it review or admin tools.
   stable release on 2026-12-01. Audit: pure Go (static `CGO_ENABLED=0`
   builds), needs Go 1.25 or later, Apache-2.0 and MIT during its licence
   transition, and links `jsonschema-go`, two `segmentio` modules,
-  `uritemplate` and `golang.org/x/oauth2`, `sync` and `time` into `kb` only;
-  `kb-server` is unchanged. `kb` grows by about 2.5 MB. `govulncheck` is
+  `uritemplate` and `golang.org/x/oauth2`, `sync` and `time` into `knowledgebase` only;
+  `knowledgebase-server` is unchanged. `knowledgebase` grows by about 2.5 MB. `govulncheck` is
   clean. `docs/dependencies.md` lists every linked module with its licence,
   and a new `scripts/check.sh` step fails when it differs from what the
   binaries link.
-- `kb mcp` is in `internal/cli` (`mcp.go`, `mcp_read.go`, `mcp_propose.go`,
+- `knowledgebase mcp` is in `internal/cli` (`mcp.go`, `mcp_read.go`, `mcp_propose.go`,
   `mcp_schema.go`). It builds its client with `Context.Client(true)` and
   never opens the cache. Read tools: `search_entries` (summaries, 1–100 a
   page, a cursor for one type), `get_entries` and `render_entries` (up to 20
@@ -81,7 +81,7 @@ proposals under a kb principal without granting it review or admin tools.
   output).
 - Input schemas are written out with bounds and the domain's name patterns;
   the SDK refuses arguments outside them, unknown members included. Output
-  schemas are inferred from the result types, with kb's records as open
+  schemas are inferred from the result types, with knowledgebase's records as open
   objects. Bounds: 4 MiB a client message (a longer one ends the session),
   256 KiB a result, four calls at once, two minutes a call. Tool failures
   are error results with the API's code, status, request ID and problems.
@@ -102,7 +102,7 @@ proposals under a kb principal without granting it review or admin tools.
   `TestMCPInputSchemasMatchInputs`, `TestMCPPatternsAgreeWithDomain`,
   `TestMCPStdioCarriesOnlyProtocol`, `TestMCPEndsOnSignalClosedPipeAndBadInput`,
   `TestMCPStartChecks` and `TestMCPHelpAndDescribeStartNothing`.
-  `scripts/e2e.sh` also drives the built `kb mcp` on OS pipes against a real
+  `scripts/e2e.sh` also drives the built `knowledgebase mcp` on OS pipes against a real
   server, and checks that the admin token cannot approve its proposal.
 - Verification: the step's `go test` command and `scripts/check.sh` passed
   on a copy identical to this tree. The full and slim images were built with
@@ -111,5 +111,5 @@ proposals under a kb principal without granting it review or admin tools.
   steps the CI container jobs run, locally. GitHub Actions has not yet run
   on this commit.
 - Not built: a local draft validation tool (design 19 allows one) and
-  withdrawing from MCP; the user withdraws with `kb change withdraw`.
+  withdrawing from MCP; the user withdraws with `knowledgebase change withdraw`.
   Hosted MCP is step 24.

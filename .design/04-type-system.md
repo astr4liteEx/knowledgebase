@@ -62,7 +62,7 @@ render:
 emit:
   - name: finding
     kind: finding
-    description: An rpt finding record.
+    description: An report finding record.
     template: "..."
 
 checks:
@@ -197,7 +197,7 @@ Emits turn entries into records for downstream tools:
 emit:
   - name: finding
     kind: finding
-    description: An rpt finding record.
+    description: An report finding record.
     template: |
       {
         "kind": "finding",
@@ -241,7 +241,7 @@ that flattens `host` to a string needs a small template change. The template
 must produce exactly one JSON object. Its `kind` must equal the declared
 `kind`. The server and client validate the JSON and its size before emitting
 it. Emits receive `.inputs`, the records matched to the entry; with no inputs
-(for example `kb entry get`) the array is empty. See
+(for example `knowledgebase entry get`) the array is empty. See
 [05 — Rendering and projections](05-rendering-and-projections.md).
 The example omits zero ports and protocols other than `tcp` and `udp`; a
 `json.Number` needs an explicit zero check because its underlying string is

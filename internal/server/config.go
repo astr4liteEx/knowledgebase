@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/lifecycle"
-	"github.com/astr4liteEx/kb/internal/settings"
+	"github.com/astr4liteEx/knowledgebase/internal/lifecycle"
+	"github.com/astr4liteEx/knowledgebase/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -179,19 +179,19 @@ func DefaultConfig() Config {
 }
 
 // LoadConfig reads defaults, a YAML file and environment overrides in that
-// order. An explicitly named file must exist; the default /etc/kb/config.yaml
+// order. An explicitly named file must exist; the default /etc/knowledgebase/config.yaml
 // is optional. Unknown keys are errors except x-*.
 func LoadConfig(path string) (Config, error) {
 	cfg := DefaultConfig()
 	explicit := path != ""
 	if path == "" {
-		path = os.Getenv("KB_CONFIG")
+		path = os.Getenv("KNOWLEDGEBASE_CONFIG")
 		if path != "" {
 			explicit = true
 		}
 	}
 	if path == "" {
-		path = "/etc/kb/config.yaml"
+		path = "/etc/knowledgebase/config.yaml"
 	}
 	data, err := os.ReadFile(path)
 	switch {
@@ -215,53 +215,53 @@ func LoadConfig(path string) (Config, error) {
 			cfg.SetSource(key, settings.SourceEnv)
 		}
 	}
-	setIf("KB_LISTEN", "listen", &cfg.Listen)
-	setIf("KB_BASE_URL", "base_url", &cfg.BaseURL)
-	setIf("KB_DATA_DIR", "data_dir", &cfg.DataDir)
-	setIf("KB_LOG_LEVEL", "log.level", &cfg.Log.Level)
-	setIf("KB_LOG_FORMAT", "log.format", &cfg.Log.Format)
-	setIf("KB_GITHUB_CLIENT_ID", "github.client_id", &cfg.GitHub.ClientID)
-	cfg.GitHub.ClientSecret = os.Getenv("KB_GITHUB_CLIENT_SECRET")
-	setIf("KB_AI_MODEL", "ai.model", &cfg.AI.Model)
-	cfg.AI.APIKey = os.Getenv("KB_AI_OPENAI_API_KEY")
-	if value := os.Getenv("KB_AI_ENABLED"); value != "" {
+	setIf("KNOWLEDGEBASE_LISTEN", "listen", &cfg.Listen)
+	setIf("KNOWLEDGEBASE_BASE_URL", "base_url", &cfg.BaseURL)
+	setIf("KNOWLEDGEBASE_DATA_DIR", "data_dir", &cfg.DataDir)
+	setIf("KNOWLEDGEBASE_LOG_LEVEL", "log.level", &cfg.Log.Level)
+	setIf("KNOWLEDGEBASE_LOG_FORMAT", "log.format", &cfg.Log.Format)
+	setIf("KNOWLEDGEBASE_GITHUB_CLIENT_ID", "github.client_id", &cfg.GitHub.ClientID)
+	cfg.GitHub.ClientSecret = os.Getenv("KNOWLEDGEBASE_GITHUB_CLIENT_SECRET")
+	setIf("KNOWLEDGEBASE_AI_MODEL", "ai.model", &cfg.AI.Model)
+	cfg.AI.APIKey = os.Getenv("KNOWLEDGEBASE_AI_OPENAI_API_KEY")
+	if value := os.Getenv("KNOWLEDGEBASE_AI_ENABLED"); value != "" {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
-			return cfg, fmt.Errorf("KB_AI_ENABLED: invalid boolean")
+			return cfg, fmt.Errorf("KNOWLEDGEBASE_AI_ENABLED: invalid boolean")
 		}
 		cfg.AI.Enabled = enabled
 		cfg.SetSource("ai.enabled", settings.SourceEnv)
 	}
-	setIf("KB_LIFECYCLE_USER_AGENT", "lifecycle.user_agent", &cfg.Lifecycle.UserAgent)
-	cfg.Lifecycle.APIKey = os.Getenv("KB_LIFECYCLE_API_KEY")
-	if value := os.Getenv("KB_LIFECYCLE_ENABLED"); value != "" {
+	setIf("KNOWLEDGEBASE_LIFECYCLE_USER_AGENT", "lifecycle.user_agent", &cfg.Lifecycle.UserAgent)
+	cfg.Lifecycle.APIKey = os.Getenv("KNOWLEDGEBASE_LIFECYCLE_API_KEY")
+	if value := os.Getenv("KNOWLEDGEBASE_LIFECYCLE_ENABLED"); value != "" {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
-			return cfg, fmt.Errorf("KB_LIFECYCLE_ENABLED: invalid boolean")
+			return cfg, fmt.Errorf("KNOWLEDGEBASE_LIFECYCLE_ENABLED: invalid boolean")
 		}
 		cfg.Lifecycle.Enabled = enabled
 		cfg.SetSource("lifecycle.enabled", settings.SourceEnv)
 	}
-	if value := os.Getenv("KB_LIFECYCLE_SOFTWARE_ENABLED"); value != "" {
+	if value := os.Getenv("KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED"); value != "" {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
-			return cfg, fmt.Errorf("KB_LIFECYCLE_SOFTWARE_ENABLED: invalid boolean")
+			return cfg, fmt.Errorf("KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED: invalid boolean")
 		}
 		cfg.Lifecycle.SoftwareEnabled = enabled
 		cfg.SetSource("lifecycle.software_enabled", settings.SourceEnv)
 	}
-	if value := os.Getenv("KB_CHECKS_DISABLED"); value != "" {
+	if value := os.Getenv("KNOWLEDGEBASE_CHECKS_DISABLED"); value != "" {
 		disabled, err := strconv.ParseBool(value)
 		if err != nil {
-			return cfg, fmt.Errorf("KB_CHECKS_DISABLED: %w", err)
+			return cfg, fmt.Errorf("KNOWLEDGEBASE_CHECKS_DISABLED: %w", err)
 		}
 		cfg.Checks.Disabled = disabled
 		cfg.SetSource("checks.disabled", settings.SourceEnv)
 	}
-	if value := os.Getenv("KB_LIMITS_REQUEST_BODY"); value != "" {
+	if value := os.Getenv("KNOWLEDGEBASE_LIMITS_REQUEST_BODY"); value != "" {
 		size, err := ParseSize(value)
 		if err != nil {
-			return cfg, fmt.Errorf("KB_LIMITS_REQUEST_BODY: %w", err)
+			return cfg, fmt.Errorf("KNOWLEDGEBASE_LIMITS_REQUEST_BODY: %w", err)
 		}
 		cfg.Limits.RequestBody = Size(size)
 		cfg.SetSource("limits.request_body", settings.SourceEnv)
@@ -360,7 +360,7 @@ func (c Config) Validate() error {
 	}
 	if c.GitHub.ClientID != "" || c.GitHub.ClientSecret != "" {
 		if c.GitHub.ClientID == "" || c.GitHub.ClientSecret == "" {
-			return fmt.Errorf("GitHub login needs both github.client_id and KB_GITHUB_CLIENT_SECRET")
+			return fmt.Errorf("GitHub login needs both github.client_id and KNOWLEDGEBASE_GITHUB_CLIENT_SECRET")
 		}
 		u, err := url.Parse(c.BaseURL)
 		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
@@ -374,7 +374,7 @@ func (c Config) Validate() error {
 	}
 	if c.AI.Enabled {
 		if !regexp.MustCompile(`^[a-zA-Z0-9._:-]{1,128}$`).MatchString(c.AI.Model) || c.AI.APIKey == "" {
-			return fmt.Errorf("AI drafting needs ai.model and KB_AI_OPENAI_API_KEY")
+			return fmt.Errorf("AI drafting needs ai.model and KNOWLEDGEBASE_AI_OPENAI_API_KEY")
 		}
 	}
 	if c.Lifecycle.Enabled || c.Lifecycle.SoftwareEnabled {
@@ -384,7 +384,7 @@ func (c Config) Validate() error {
 		}
 	}
 	if c.Lifecycle.Enabled && !regexp.MustCompile(`^[\x21-\x7e]{0,200}$`).MatchString(c.Lifecycle.APIKey) {
-		return fmt.Errorf("KB_LIFECYCLE_API_KEY is not an API key: it has spaces, control characters or more than 200 characters")
+		return fmt.Errorf("KNOWLEDGEBASE_LIFECYCLE_API_KEY is not an API key: it has spaces, control characters or more than 200 characters")
 	}
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":
@@ -451,7 +451,7 @@ func (c Config) ProcessItems() []settings.Item {
 		"Run with /bin/sh after each backup, with the backup path as $1. Configuration file only.")
 	after.Group = "backups"
 	checksDisabled := item("checks.disabled", "Policy checks disabled", strconv.FormatBool(c.Checks.Disabled),
-		"false", settings.KindBool, "The slim image has no themis: changes pass structural validation and record one skipped check.")
+		"false", settings.KindBool, "The slim image has no prosecheck: changes pass structural validation and record one skipped check.")
 	checksDisabled.Group = "checks"
 	aiEnabled := item("ai.enabled", "AI-assisted drafting", strconv.FormatBool(c.AI.Enabled), "false",
 		settings.KindBool, "Optional OpenAI drafting; the credential is environment-only and is never displayed.")
@@ -488,7 +488,7 @@ func (c Config) ProcessItems() []settings.Item {
 }
 
 // DBPath returns the SQLite database path under data_dir.
-func (c Config) DBPath() string { return filepath.Join(c.DataDir, "kb.sqlite") }
+func (c Config) DBPath() string { return filepath.Join(c.DataDir, "knowledgebase.sqlite") }
 
 // RequestBodyLimit returns the body cap in bytes.
 func (c Config) RequestBodyLimit() int64 { return int64(c.Limits.RequestBody) }

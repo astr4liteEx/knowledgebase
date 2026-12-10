@@ -44,8 +44,8 @@ It also has weaknesses, and they shaped the decision:
 The data is good enough to use as a reference that names its source, and not
 as an authority. So:
 
-- `kb-server` asks eol.network; clients ask `kb-server`, through
-  `GET /api/v1/lifecycle` and `kb lifecycle get`. One cache and one rate limit
+- `knowledgebase-server` asks eol.network; clients ask `knowledgebase-server`, through
+  `GET /api/v1/lifecycle` and `knowledgebase lifecycle get`. One cache and one rate limit
   serve the whole team.
 - It is off until the operator enables it, because queries go to a third
   party. No key is needed. An optional key, from the environment only, raises
@@ -61,7 +61,7 @@ as an authority. So:
   similar products and about missing ones.
 - The status follows the dates each time a record is read, so a cached record
   never claims support that has ended.
-- kb drops the CVEs and Fortinet's mislabelled date. A vendor eol.network does
+- knowledgebase drops the CVEs and Fortinet's mislabelled date. A vendor eol.network does
   not know is an error.
 - Every record links to eol.network's page for the product, which links to the
   vendor's notice, and names the notice where the vendor numbers them.
@@ -78,7 +78,7 @@ exported, so the rule that every entry mutation is a change
 
 - **A separate tool.** The house page gives each data source its own tool. A
   shared cache needs something that is always running, and for this team that
-  is `kb-server`.
+  is `knowledgebase-server`.
 - **A cache in each client.** Every client would ask the same questions and
   spend its own limit, against the etiquette.
 - **Copying whole vendors.** The API allows full listings of five vendors a
@@ -94,4 +94,4 @@ exported, so the rule that every entry mutation is a change
   login. **endoflife.date** is a good source for software, which eol.network's
   API does not cover. Either could be added beside this one.
 - eol.network can change or disappear. Cached answers then go stale and new
-  queries fail with a clear message; nothing else in kb depends on it.
+  queries fail with a clear message; nothing else in knowledgebase depends on it.

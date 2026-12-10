@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // ChangeFilter selects changes for the list API.

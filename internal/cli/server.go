@@ -4,12 +4,12 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // Client builds an API client from the settings. Proxy cookies are used
-// even without a kb token, because a proxy may protect the public info API.
+// even without a knowledgebase token, because a proxy may protect the public info API.
 func (c *Context) Client(auth bool) (*client.Client, error) {
 	cfg, err := c.Config()
 	if err != nil {
@@ -57,7 +57,7 @@ func (c *Context) Report(err error) int {
 		}
 		// A proxy's refusal already says what to do; the token was not asked.
 		if apiErr.Status == http.StatusUnauthorized && c.Cmd.Name != "server login" && !apiErr.Proxy {
-			msg += "; log in again with kb server login, or check KB_TOKEN"
+			msg += "; log in again with knowledgebase server login, or check KNOWLEDGEBASE_TOKEN"
 		}
 		path := apiErr.URL
 		if path == "" {

@@ -1,4 +1,4 @@
-// kb admin UI theme. Loaded without defer in <head>, so the saved palette is
+// knowledgebase admin UI theme. Loaded without defer in <head>, so the saved palette is
 // applied before the page paints. Dark is the default; the header toggle in
 // app.js stores "light" or "dark" in localStorage under kb-theme. First-party,
 // served from 'self'; no eval, inline handlers or inline styles.

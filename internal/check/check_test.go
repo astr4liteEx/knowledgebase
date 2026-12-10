@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 var checkClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 
 func runnerStore(t *testing.T) *store.Store {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestCommandCheckExit3AndTimeout(t *testing.T) {
 func TestCommandEnvironmentScrub(t *testing.T) {
 	st := runnerStore(t)
 	ctx := context.Background()
-	t.Setenv("KB_TOKEN", "server-secret")
+	t.Setenv("KNOWLEDGEBASE_TOKEN", "server-secret")
 	script := filepath.Join(t.TempDir(), "env.sh")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\nenv\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -198,8 +198,8 @@ func TestCommandEnvironmentScrub(t *testing.T) {
 	if strings.Contains(outcome.Runs[0].Stdout, "server-secret") {
 		t.Fatal("checker environment leaked the server token")
 	}
-	if !strings.Contains(outcome.Runs[0].Stdout, "KB_CHECK=1") {
-		t.Fatalf("KB_CHECK missing: %s", outcome.Runs[0].Stdout)
+	if !strings.Contains(outcome.Runs[0].Stdout, "KNOWLEDGEBASE_CHECK=1") {
+		t.Fatalf("KNOWLEDGEBASE_CHECK missing: %s", outcome.Runs[0].Stdout)
 	}
 }
 

@@ -8,16 +8,16 @@ The first admin UI (step 07) used system fonts, a light and dark palette that
 followed the operating system, and conventional cards. The owner asked for the
 admin UI to look like [Glance](https://github.com/glanceapp/glance), the
 self-hosted dashboard: a monospace face, a near-black blue-grey page, titled
-widgets in bordered boxes, a tabbed header and a sand accent. kb's admin users
+widgets in bordered boxes, a tabbed header and a sand accent. knowledgebase's admin users
 already live in terminals and dashboards like it, and the review pages are
 dense lists of IDs, statuses and timestamps that a monospace grid reads well.
 
-Glance is licensed under the GNU AGPL 3.0 and kb under MIT, so its CSS,
-templates and icons cannot be copied into kb.
+Glance is licensed under the GNU AGPL 3.0 and knowledgebase under MIT, so its CSS,
+templates and icons cannot be copied into knowledgebase.
 
 ## Decision
 
-The admin UI adopts Glance's visual language, written for kb from scratch:
+The admin UI adopts Glance's visual language, written for knowledgebase from scratch:
 
 - **Type**: JetBrains Mono, the face Glance uses, vendored under
   `web/static/fonts/` (Regular and Bold woff2 from release 2.304) with its SIL
@@ -30,7 +30,7 @@ The admin UI adopts Glance's visual language, written for kb from scratch:
   choice in `localStorage`. `static/theme.js` is a blocking first-party
   script in `<head>` that applies it before the first paint; without
   JavaScript the page is dark and the toggle is hidden.
-- **Layout**: a bordered header bar with the `kb` mark, the navigation as
+- **Layout**: a bordered header bar with the `knowledgebase` mark, the navigation as
   tabs with an accent underline, then the search, theme toggle and user. Pages
   are columns of widgets: an uppercase title above a bordered box. The
   dashboard has Glance's three columns (300 px, flexible, 300 px); detail
@@ -57,7 +57,7 @@ ADR 0005 are unchanged.
 
 ## Consequences
 
-- The binary grows by about 190 KB of fonts. Their licence is embedded beside
+- The binary grows by about 190 KNOWLEDGEBASE of fonts. Their licence is embedded beside
   them and served at `/admin/static/fonts/JetBrainsMono.LICENSE`; release
   notes and attribution must name it with htmx.
 - The theme follows the browser, not the account: another browser starts

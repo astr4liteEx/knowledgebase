@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func softwareFixture(t *testing.T) []byte {
@@ -42,7 +42,7 @@ func TestSoftwareSourceDatasetValidation(t *testing.T) {
 		}
 	}
 	// Optional live-contract check; CI and normal tests never use the network.
-	if path := os.Getenv("KB_TEST_EOL_DATASET"); path != "" {
+	if path := os.Getenv("KNOWLEDGEBASE_TEST_EOL_DATASET"); path != "" {
 		live, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -143,7 +143,7 @@ func TestSoftwareProductAliasQueries(t *testing.T) {
 }
 
 func TestSoftwareSharedCacheAndStaleRefresh(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestSoftwareSharedCacheAndStaleRefresh(t *testing.T) {
 }
 
 func TestSoftwareUnavailableWithoutCache(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestSoftwareUnavailableWithoutCache(t *testing.T) {
 }
 
 func TestSoftwareSourceBackoff(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

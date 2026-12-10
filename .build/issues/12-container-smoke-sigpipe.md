@@ -5,7 +5,7 @@ Status: done
 Found in: 13
 
 `scripts/container-smoke.sh --slim` checked the startup warning with
-`docker compose logs kb | grep -q "policy checks are disabled"` under
+`docker compose logs knowledgebase | grep -q "policy checks are disabled"` under
 `set -o pipefail`. `grep -q` exits at the first match. If `docker compose
 logs` still had lines to write, it died of SIGPIPE (status 141), pipefail
 made the pipeline fail, and the script reported "the slim image did not log
@@ -21,6 +21,6 @@ whether `grep` exits before `docker` has written its last line is timing.
   matching line, the old check failed 10 runs out of 10 and the new one
   passed 10 out of 10; it still fails when the line is missing.
 - The other pipelines in `scripts/` that stop reading early are safe: their
-  writer is `kb`, which catches SIGPIPE and exits 0, or writes all of its
-  output in one write (`kb version`, `kb-server version`,
-  `kb-server backup now`, `sed` on `.env`).
+  writer is `knowledgebase`, which catches SIGPIPE and exits 0, or writes all of its
+  output in one write (`knowledgebase version`, `knowledgebase-server version`,
+  `knowledgebase-server backup now`, `sed` on `.env`).

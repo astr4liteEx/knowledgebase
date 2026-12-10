@@ -3,7 +3,7 @@ package cache
 import (
 	"context"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // LookupBatch is the most values one SQLite lookup query takes. The default

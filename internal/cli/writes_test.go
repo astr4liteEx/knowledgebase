@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // readyChange is the one kb-change record a write printed.
@@ -127,7 +127,7 @@ func TestEntrySetProposalApproveSync(t *testing.T) {
 	if r := mustRun(t, te, ExitOK, "status"); !strings.Contains(r.stdout, `"pending_changes":0`) {
 		t.Fatalf("status after approval = %s", r.stdout)
 	}
-	// kb change get keeps showing it.
+	// knowledgebase change get keeps showing it.
 	got := mustRun(t, te, ExitOK, "change", "get", id)
 	if recs := records(t, got.stdout); len(recs) != 1 || recs[0]["status"] != "applied" {
 		t.Fatalf("change get = %v", recs)
@@ -250,7 +250,7 @@ func TestEntrySetStaleBaseAndTwoPendingEdits(t *testing.T) {
 	rev := before["rev"].(string)
 	k.update(noteID(10), func(e *domain.Entry) { e.Content["body"] = "Deploy on Saturdays." })
 	r := te.run("entry", "set", "--if-rev", rev, "deploy-notes", "content.body", "Mine.")
-	if r.code != ExitProblems || !strings.Contains(r.stderr, "run kb sync and make the change again") {
+	if r.code != ExitProblems || !strings.Contains(r.stderr, "run knowledgebase sync and make the change again") {
 		t.Fatalf("stale --if-rev = %+v", r)
 	}
 	if recs := records(t, r.stdout); len(recs) != 1 || recs[0]["rule"] != "rev" {

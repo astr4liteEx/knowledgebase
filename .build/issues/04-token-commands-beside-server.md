@@ -1,4 +1,4 @@
-# 04 — kb-server token commands write beside a running server
+# 04 — knowledgebase-server token commands write beside a running server
 
 Type: task
 Status: done

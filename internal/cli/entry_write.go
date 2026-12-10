@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/cache"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
 )
 
 // The write flags shared by the entry commands.
@@ -69,7 +69,7 @@ func entryAddCommand() *Command {
 		}, writeCommandFlags()...),
 		Notes: "With files or piped records, reads kb-entry records and proposes every one in a single atomic change; " +
 			"with no records it builds one entry from the flags, which file and piped input must not be mixed with. " +
-			"kb generates the kb_ IDs and the chg_ ID. A new " +
+			"knowledgebase generates the kb_ IDs and the chg_ ID. A new " +
 			"entry's slug is derived from its title unless --slug is given, and the server refuses a collision. " +
 			"--dry-run validates against the cached type and prints the change and its diff, sending nothing; with " +
 			"--offline only --dry-run works. --wait polls until the checks finish: a ready or applied change exits 0, " +
@@ -236,7 +236,7 @@ func (w *writer) prepareNew(entry *domain.Entry, path string, line int) int {
 		return fail(domain.RuleSchema, fmt.Sprintf("kind %q is not %s", entry.Kind, domain.KindEntry))
 	}
 	if entry.SchemaVersion != 0 && entry.SchemaVersion != domain.SchemaVersion {
-		return fail(domain.RuleSchema, fmt.Sprintf("schema_version %d; this kb writes %d", entry.SchemaVersion, domain.SchemaVersion))
+		return fail(domain.RuleSchema, fmt.Sprintf("schema_version %d; this knowledgebase writes %d", entry.SchemaVersion, domain.SchemaVersion))
 	}
 	entry.Kind, entry.SchemaVersion = domain.KindEntry, domain.SchemaVersion
 	if entry.Status != "" && entry.Status != domain.StatusPublished {
@@ -480,7 +480,7 @@ func runEntrySet(c *Context) int {
 	}
 	if rev := c.Flags.String("if-rev"); rev != "" && rev != published.Rev {
 		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleRev, Level: domain.LevelError,
-			Message: fmt.Sprintf("entry %s is at %s, not %s; run kb sync and make the change again", published.Slug, published.Rev, rev)})
+			Message: fmt.Sprintf("entry %s is at %s, not %s; run knowledgebase sync and make the change again", published.Slug, published.Rev, rev)})
 		return ExitProblems
 	}
 	after := stripOverlay(view)
@@ -531,7 +531,7 @@ func settablePath(path string) bool {
 		strings.HasPrefix(path, "links.") && len(path) > 6
 }
 
-// stdinValue reads a lone path's value from stdin, as rpt's set does. A
+// stdinValue reads a lone path's value from stdin, as report's set does. A
 // terminal is never left waiting.
 func (c *Context) stdinValue(path string) ([]string, int) {
 	if c.Env.StdinTTY {
@@ -827,7 +827,7 @@ func runEntryUnset(c *Context) int {
 	}
 	if rev := c.Flags.String("if-rev"); rev != "" && rev != published.Rev {
 		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleRev, Level: domain.LevelError,
-			Message: fmt.Sprintf("entry %s is at %s, not %s; run kb sync and make the change again", published.Slug, published.Rev, rev)})
+			Message: fmt.Sprintf("entry %s is at %s, not %s; run knowledgebase sync and make the change again", published.Slug, published.Rev, rev)})
 		return ExitProblems
 	}
 	after := stripOverlay(view)
@@ -1207,7 +1207,7 @@ func runEntryRevert(c *Context) int {
 func (w *writer) revision(ref, rev string) (*domain.Entry, int) {
 	if w.src.offline {
 		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: RuleNotSynced, Level: domain.LevelError,
-			Message: "kb entry revert needs the server's revision snapshots; run it online"})
+			Message: "knowledgebase entry revert needs the server's revision snapshots; run it online"})
 		return nil, ExitProblems
 	}
 	var entry domain.Entry

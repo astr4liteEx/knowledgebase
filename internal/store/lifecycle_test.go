@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 func lifecycleRecord(id string) domain.Lifecycle {

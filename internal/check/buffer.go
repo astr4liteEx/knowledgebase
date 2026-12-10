@@ -35,5 +35,5 @@ func (b *capBuffer) String() string {
 	if !b.truncated {
 		return b.buf.String()
 	}
-	return b.buf.String() + fmt.Sprintf("\n[kb: output truncated at %d bytes]\n", b.max)
+	return b.buf.String() + fmt.Sprintf("\n[knowledgebase: output truncated at %d bytes]\n", b.max)
 }

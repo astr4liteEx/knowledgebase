@@ -4,7 +4,7 @@
 
 Steps 01–13 and 15–18 are implemented: the server, client, admin UI,
 containers, release scripts, CI, v0.1 docs, GitHub accounts, live updates,
-AI-assisted drafting and the local MCP server (`kb mcp`). Step 14, the
+AI-assisted drafting and the local MCP server (`knowledgebase mcp`). Step 14, the
 hardening and release gate, is next, and steps 19–24 follow it. See
 `.build/README.md` for dependencies. Read, in this order:
 
@@ -25,10 +25,10 @@ design is meant to be reviewed and kept, not hidden. See
 
 ### Conventions
 
-`kb` follows the house tool conventions:
+`knowledgebase` follows the house tool conventions:
 [`../../conventions/chainable-tools.md`](../../conventions/chainable-tools.md)
 and [`../../conventions/cli-tools.md`](../../conventions/cli-tools.md). The
-records it exchanges are JSON Lines, its problems are rpt's `problem` kind,
+records it exchanges are JSON Lines, its problems are report's `problem` kind,
 and every command answers `--describe`.
 
 ### Domain docs

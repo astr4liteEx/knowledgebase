@@ -4,22 +4,22 @@ Status: accepted (2026-11-30)
 
 ## Context
 
-The full image bundles the pinned themis and its backends, so policy checks
+The full image bundles the pinned prosecheck and its backends, so policy checks
 run out of the box. The slim image is for deployments that manage checker
-binaries themselves. Without themis, every change would fail its required
+binaries themselves. Without prosecheck, every change would fail its required
 checks with `checker exited 3`, even though the operator deliberately chose an
 image without them. That is indistinguishable from a broken deployment.
 
 ## Decision
 
 The deployment has a `checks.disabled` process setting, set by
-`KB_CHECKS_DISABLED=1`. The slim image's entrypoint sets it when
-`/usr/local/bin/themis` is absent. Structural validation still runs. Each
+`KNOWLEDGEBASE_CHECKS_DISABLED=1`. The slim image's entrypoint sets it when
+`/usr/local/bin/prosecheck` is absent. Structural validation still runs. Each
 change records one `checks` run with status `skipped` and a message saying
 policy checks are disabled, then goes ready; a forced change records
 `skipped-after-force`. The server logs a warning, the admin UI shows a banner,
 settings report the value, and `/api/v1/info` adds the `checks-disabled`
-capability. Mounting a themis binary or setting `KB_CHECKS_DISABLED=0` turns
+capability. Mounting a prosecheck binary or setting `KNOWLEDGEBASE_CHECKS_DISABLED=0` turns
 policy checks back on; a missing checker with checks enabled is still a failed
 run.
 

@@ -1,6 +1,6 @@
 package api
 
-import "github.com/astr4liteEx/kb/internal/domain"
+import "github.com/astr4liteEx/knowledgebase/internal/domain"
 
 // ChangeOpInput is one submitted op. Add and set carry entry; remove carries
 // only entry_id and base_rev.

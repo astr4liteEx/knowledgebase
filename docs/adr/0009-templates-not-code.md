@@ -5,7 +5,7 @@ Status: accepted (2026-11-28)
 ## Context
 
 Types must produce custom text (Markdown, text, navi, Arsenal YAML) and custom
-records (rpt findings and pages) without a code change. The obvious
+records (report findings and pages) without a code change. The obvious
 extensions are scripts, a template language or a data-transformation
 language.
 

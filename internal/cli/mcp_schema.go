@@ -8,10 +8,10 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
-// kb mcp's input schemas are written out, so that each carries its bounds;
+// knowledgebase mcp's input schemas are written out, so that each carries its bounds;
 // the MCP SDK checks every call's arguments against them before a tool
 // runs, refusing unknown members. TestMCPInputSchemasMatchInputs checks that
 // each names the same members as the Go input it decodes into.
@@ -111,14 +111,14 @@ func mcpJSON(v any) json.RawMessage {
 	return data
 }
 
-// mcpRecordSchemas describe kb's records in tool results as objects. Their
+// mcpRecordSchemas describe knowledgebase's records in tool results as objects. Their
 // full JSON Schemas are in schema/; a schema inferred from the Go types
 // would refuse the x-* members records may carry.
 var mcpRecordSchemas = map[reflect.Type]*jsonschema.Schema{
-	reflect.TypeFor[domain.Entry]():   {Type: "object", Description: "A kb-entry record, as kb entry get --json prints it"},
-	reflect.TypeFor[domain.Type]():    {Type: "object", Description: "A kb-type record, as kb type get --json prints it"},
-	reflect.TypeFor[domain.KeyDef]():  {Type: "object", Description: "A kb-key record, as kb key get --json prints it"},
-	reflect.TypeFor[domain.Problem](): {Type: "object", Description: "An rpt problem record"},
+	reflect.TypeFor[domain.Entry]():   {Type: "object", Description: "A kb-entry record, as knowledgebase entry get --json prints it"},
+	reflect.TypeFor[domain.Type]():    {Type: "object", Description: "A kb-type record, as knowledgebase type get --json prints it"},
+	reflect.TypeFor[domain.KeyDef]():  {Type: "object", Description: "A kb-key record, as knowledgebase key get --json prints it"},
+	reflect.TypeFor[domain.Problem](): {Type: "object", Description: "An report problem record"},
 }
 
 // mcpOutput is the output schema of a tool whose results are T. The SDK
@@ -126,12 +126,12 @@ var mcpRecordSchemas = map[reflect.Type]*jsonschema.Schema{
 func mcpOutput[T any]() *jsonschema.Schema {
 	s, err := jsonschema.For[T](&jsonschema.ForOptions{TypeSchemas: mcpRecordSchemas})
 	if err != nil {
-		panic(fmt.Sprintf("kb mcp: output schema for %v: %v", reflect.TypeFor[T](), err))
+		panic(fmt.Sprintf("knowledgebase mcp: output schema for %v: %v", reflect.TypeFor[T](), err))
 	}
 	return s
 }
 
-// mcpReadOnly marks a read tool: it only reads kb-server, a closed world.
+// mcpReadOnly marks a read tool: it only reads knowledgebase-server, a closed world.
 func mcpReadOnly(title string) *mcp.ToolAnnotations {
 	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: jsonschema.Ptr(false)}
 }

@@ -5,13 +5,13 @@ can proceed; resolve it in the step that first needs the answer.
 
 | # | Question | Default for v1 | Resolve in |
 | --- | --- | --- | --- |
-| 1 | Should check problems point at a field, not just an entry? | Entry-level by default; accept optional `x-kb-entry` and `x-kb-field` from custom checks; themis stays entry-level. | 06 |
+| 1 | Should check problems point at a field, not just an entry? | Entry-level by default; accept optional `x-kb-entry` and `x-kb-field` from custom checks; prosecheck stays entry-level. | 06 |
 | 2 | How does an admin acknowledge problems found after a forced apply? | Dashboard warning until the change is reverted or a later change touches the entry; no explicit "ack" in v1. | 07/12 |
 | 5 | htmx version and pin | Vendor the current stable 2.x at step 07, record version and licence; no CDN. | 07 |
-| 7 | Site name/branding in the UI | Fixed "kb" in v1; `site_name` setting is v1.1. | 07 |
+| 7 | Site name/branding in the UI | Fixed "knowledgebase" in v1; `site_name` setting is v1.1. | 07 |
 | 10 | Check problem count cap | 10,000 per run, then truncate with a problem saying so. | 06 |
 | 15 | Admin UI type YAML: full editor or import only? | Both: structured editor plus an Advanced YAML tab; YAML-only is not acceptable for a v1 admin. | 07 |
-| 16 | `kb-server` OpenAPI file | Hand-maintained `docs/api/openapi.yaml` generated from the shared route/DTO tests; not a runtime endpoint. | 05 |
+| 16 | `knowledgebase-server` OpenAPI file | Hand-maintained `docs/api/openapi.yaml` generated from the shared route/DTO tests; not a runtime endpoint. | 05 |
 
 ## Deliberately accepted risks
 

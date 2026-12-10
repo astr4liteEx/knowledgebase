@@ -1,4 +1,4 @@
-// Package client is kb's HTTP client for kb-server's /api/v1: bearer
+// Package client is knowledgebase's HTTP client for knowledgebase-server's /api/v1: bearer
 // authentication, a user agent, timeouts, the error envelope decoded into
 // problems, and the server's request ID in every error. Writes are never
 // retried; a read is retried once only when the settings ask for it. The
@@ -23,9 +23,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/version"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // Options configure a client.
@@ -46,7 +46,7 @@ type Options struct {
 	Transport http.RoundTripper
 }
 
-// Client calls one kb-server.
+// Client calls one knowledgebase-server.
 type Client struct {
 	base    *url.URL
 	token   string
@@ -122,7 +122,7 @@ func New(opts Options) (*Client, error) {
 			// A redirect could carry the bearer token to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		ua:      fmt.Sprintf("kb/%s (%s; %s)", version.Get(), runtime.GOOS, runtime.GOARCH),
+		ua:      fmt.Sprintf("knowledgebase/%s (%s; %s)", version.Get(), runtime.GOOS, runtime.GOARCH),
 		retry:   opts.RetryReads,
 		timeout: timeout,
 	}, nil
@@ -151,7 +151,7 @@ type Error struct {
 	RequestID  string
 	Problems   []domain.Problem
 	RetryAfter time.Duration
-	// Proxy marks a redirect or refusal without kb-server's error envelope:
+	// Proxy marks a redirect or refusal without knowledgebase-server's error envelope:
 	// something in front of the server, such as an authenticating proxy,
 	// answered instead. Its message points at the proxy cookie, not the
 	// token.
@@ -169,7 +169,7 @@ func (e *Error) Error() string {
 	return msg
 }
 
-// ExitCode maps the answer to kb's exit code (.design/09-api.md): a
+// ExitCode maps the answer to knowledgebase's exit code (.design/09-api.md): a
 // problem in the request or the data is 1, a request the server calls
 // malformed (400 usage) is 2, and rate limits, server errors and
 // unavailability are 3. A proxy's redirect or refusal is 1, like a refused
@@ -316,7 +316,7 @@ func (c *Client) once(ctx context.Context, method, path string, query url.Values
 	return nil
 }
 
-// credentials adds both the kb token and any proxy cookies. Redirects are
+// credentials adds both the knowledgebase token and any proxy cookies. Redirects are
 // disabled, so neither can follow a response to another origin.
 func (c *Client) credentials(req *http.Request) {
 	if c.token != "" {
@@ -358,7 +358,7 @@ func decodeError(resp *http.Response, body io.Reader) *Error {
 		e.Code = "input"
 	}
 	e.Message = strings.ToLower(http.StatusText(resp.StatusCode))
-	// kb-server answers every API error with its envelope, so a bare
+	// knowledgebase-server answers every API error with its envelope, so a bare
 	// redirect or refusal came from something in front of it. An
 	// authenticating proxy, such as Pangolin, sends a request without a
 	// valid session cookie to its login page, or refuses it.
@@ -371,20 +371,20 @@ func decodeError(resp *http.Response, body io.Reader) *Error {
 			// The host only: the rest of a login URL can carry state.
 			e.Message += " to " + loc.Host
 		}
-		e.Message += ", which kb does not follow: " + proxyHint
+		e.Message += ", which knowledgebase does not follow: " + proxyHint
 	case http.StatusUnauthorized, http.StatusProxyAuthRequired:
 		e.Code, e.Proxy = api.CodeAuth, true
-		e.Message += " (not kb-server's answer): " + proxyHint
+		e.Message += " (not knowledgebase-server's answer): " + proxyHint
 	case http.StatusForbidden:
 		e.Code, e.Proxy = api.CodePermission, true
-		e.Message += " (not kb-server's answer): " + proxyHint
+		e.Message += " (not knowledgebase-server's answer): " + proxyHint
 	}
 	return e
 }
 
 // proxyHint ends the message of an answer that came from a proxy in front
-// of kb-server rather than from kb-server.
-const proxyHint = "an authenticating proxy in front of kb-server may want its session cookie; see kb server login --cookie"
+// of knowledgebase-server rather than from knowledgebase-server.
+const proxyHint = "an authenticating proxy in front of knowledgebase-server may want its session cookie; see knowledgebase server login --cookie"
 
 // Info reads /api/v1/info and refuses a server whose API or record schema
 // this client does not know, rather than guessing.
@@ -394,10 +394,10 @@ func (c *Client) Info(ctx context.Context) (*domain.ServerInfo, error) {
 		return nil, err
 	}
 	if info.Kind != domain.KindServerInfo {
-		return nil, fmt.Errorf("%s is not a kb-server (its /api/v1/info has kind %q)", c.base, c.safeText(info.Kind))
+		return nil, fmt.Errorf("%s is not a knowledgebase-server (its /api/v1/info has kind %q)", c.base, c.safeText(info.Kind))
 	}
 	if info.API != api.Version {
-		return nil, fmt.Errorf("%s speaks API %d; this kb speaks %d: upgrade the one that is older", c.base, info.API, api.Version)
+		return nil, fmt.Errorf("%s speaks API %d; this knowledgebase speaks %d: upgrade the one that is older", c.base, info.API, api.Version)
 	}
 	if err := domain.CheckSchemaVersion(info.Kind, info.SchemaVersion); err != nil {
 		return nil, fmt.Errorf("%s: %w", c.base, err)

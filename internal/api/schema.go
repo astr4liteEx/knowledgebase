@@ -3,7 +3,7 @@ package api
 import (
 	"encoding/json"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // GenerateTypeSchema builds the JSON Schema 2020-12 document for one type's

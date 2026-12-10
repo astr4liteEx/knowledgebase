@@ -10,7 +10,7 @@ public. The project already has a Go binary and a JSON API.
 
 ## Decision
 
-The admin UI is `html/template` rendered by `kb-server`, with vendored htmx
+The admin UI is `html/template` rendered by `knowledgebase-server`, with vendored htmx
 for partial updates and a hand-written stylesheet. There is no Node toolchain,
 no SPA and no external asset fetch. The JSON API remains the only interface
 the CLI uses; UI handlers can call the same service layer directly.

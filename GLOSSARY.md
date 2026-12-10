@@ -1,4 +1,4 @@
-# kb glossary
+# knowledgebase glossary
 
 The vocabulary this repository uses in code, docs, records and tests. Words
 shared with other tools are in the [shared glossary](../chainkit/docs/glossary.md).
@@ -6,17 +6,17 @@ Where a word belongs to another tool, it is qualified.
 
 ## The product
 
-**kb**:
+**knowledgebase**:
 The client executable. It queries a server, keeps a cache and submits changes.
 _Avoid_: knowledge base (that is the system), client (alone, unless the role is meant)
 
-**kb-server**:
+**knowledgebase-server**:
 The server executable: API, admin UI, store, check runner and backups.
 _Avoid_: server (alone when the binary is meant), backend
 
 **Knowledge base**:
-One kb-server's stored entries, types, keys and history.
-_Avoid_: KB (in prose), database (that is the implementation)
+One knowledgebase-server's stored entries, types, keys and history.
+_Avoid_: KNOWLEDGEBASE (in prose), database (that is the implementation)
 
 **Entry**:
 One published unit of knowledge: a report finding, a command cheat, a note and so on. It has an ID, a type, a slug, content, keys, tags and links.
@@ -36,7 +36,7 @@ _Avoid_: body (only a `body` field is a body), payload, data
 
 ## Identity and linking
 
-In kb a revision can describe an entry; a client supplies the revision it
+In knowledgebase a revision can describe an entry; a client supplies the revision it
 read as the base revision for a change.
 
 **Key definition**:
@@ -69,7 +69,7 @@ _Avoid_: category, section, folder
 
 ## Output
 
-kb represents entries, types and changes as records. When writing records, it
+knowledgebase represents entries, types and changes as records. When writing records, it
 emits its own problems as records on stdout and diagnostics on stderr.
 
 **Renderer**:
@@ -96,7 +96,7 @@ _Avoid_: request, submission
 
 **Unknown change**:
 A local copy of a change the server no longer has. Its diff and reason stay in
-the client's cache, it stops overlaying reads, and `kb change get` prints it
+the client's cache, it stops overlaying reads, and `knowledgebase change get` prints it
 with `status: unknown`.
 _Avoid_: lost change, orphan, missing change
 
@@ -157,8 +157,8 @@ The admin-only history of security and configuration events: tokens, sessions, t
 _Avoid_: changelog (that is the client-visible history of applied changes)
 
 **Changelog**:
-The client-visible list of applied changes, served by `kb log`.
-_Avoid_: audit log, history (entry history is `kb entry history`)
+The client-visible list of applied changes, served by `knowledgebase log`.
+_Avoid_: audit log, history (entry history is `knowledgebase entry history`)
 
 ## Lifecycle lookups
 
@@ -171,7 +171,7 @@ eol.network for hardware or endoflife.date for software and operating systems, e
 _Avoid_: vendor, provider (that is AI drafting's), feed
 
 **Lifecycle cache**:
-The hardware answers and the complete software dataset kb-server has had from lifecycle sources, kept in its database and shared by every client. Data is fresh for seven days. Older data is served, marked stale, only when the source cannot be asked.
+The hardware answers and the complete software dataset knowledgebase-server has had from lifecycle sources, kept in its database and shared by every client. Data is fresh for seven days. Older data is served, marked stale, only when the source cannot be asked.
 _Avoid_: cache (alone: that is the client's)
 
 **Lifecycle query**:
@@ -185,7 +185,7 @@ _Avoid_: support verdict, finding
 ## Client and operations
 
 **Cache**:
-The client's local SQLite copy of one server's types, keys and published entries, plus its pending changes. It is always present; sync and read-through fill it, and the first write binds it to the server's URL. `kb cache verify` prints it as a `kb-cache` record.
+The client's local SQLite copy of one server's types, keys and published entries, plus its pending changes. It is always present; sync and read-through fill it, and the first write binds it to the server's URL. `knowledgebase cache verify` prints it as a `kb-cache` record.
 _Avoid_: mirror, replica, offline database
 
 **Read-through**:
@@ -208,11 +208,11 @@ _Avoid_: sync event (sync uses its own cursor), change record
 
 **Live stream**:
 The bounded Server-Sent Events connection that carries live invalidations: one
-per browser, shared between its tabs, or one per `kb sync --watch`.
+per browser, shared between its tabs, or one per `knowledgebase sync --watch`.
 _Avoid_: event log (it is not durable), subscription (a notification is not one)
 
 **Match**:
-`kb match`'s job: extract a key from a stream of records or values, group them, look up entries by that key and emit the chosen projection.
+`knowledgebase match`'s job: extract a key from a stream of records or values, group them, look up entries by that key and emit the chosen projection.
 _Avoid_: lookup (one exact query), correlate (the general idea)
 
 **Token**:
@@ -220,10 +220,10 @@ A bearer credential for the API, with a name, a role and scopes. A service token
 _Avoid_: password, API key, secret (a secret is content the secrets check finds)
 
 **Proxy cookie**:
-An optional Cookie request-header credential that kb sends to an authenticating
-proxy, such as Pangolin, in addition to its kb token. It is not a kb session
+An optional Cookie request-header credential that knowledgebase sends to an authenticating
+proxy, such as Pangolin, in addition to its knowledgebase token. It is not a knowledgebase session
 or a substitute for the token.
-_Avoid_: kb token, admin UI session
+_Avoid_: knowledgebase token, admin UI session
 
 **Scope**:
 A permission a principal or token carries: `read`, `propose`, `review`, `admin`, `force`.
@@ -250,11 +250,11 @@ A SQLite snapshot written with `VACUUM INTO`, verified with `PRAGMA integrity_ch
 _Avoid_: dump, export (an export is records, a backup is the database)
 
 **Pre-migration backup**:
-The backup kb-server takes before a schema migration changes an existing database. Retention never deletes it.
+The backup knowledgebase-server takes before a schema migration changes an existing database. Retention never deletes it.
 _Avoid_: upgrade backup, snapshot (alone)
 
 **Restore**:
-Putting a backup in place as a data directory's database with `kb-server restore`, while no server runs.
+Putting a backup in place as a data directory's database with `knowledgebase-server restore`, while no server runs.
 _Avoid_: rollback, revert (a revert is a change), recovery (that is the whole disaster procedure)
 
 **Export**:
@@ -274,23 +274,23 @@ A setting from the configuration file, the environment or a flag, such as the li
 _Avoid_: config (alone), environment (that is one layer)
 
 **Client setting**:
-A setting of kb, the client, such as the server URL or the cache path: a built-in default, a value from the settings file (`$XDG_CONFIG_HOME/kb/config.yaml`) or `--config`, a `KB_*` variable or a flag, the later winning. `kb config` prints and edits them as `kb-config` records. A token is never one.
-_Avoid_: config (alone), preference, option, process setting (that is kb-server's)
+A setting of knowledgebase, the client, such as the server URL or the cache path: a built-in default, a value from the settings file (`$XDG_CONFIG_HOME/knowledgebase/config.yaml`) or `--config`, a `KNOWLEDGEBASE_*` variable or a flag, the later winning. `knowledgebase config` prints and edits them as `kb-config` records. A token is never one.
+_Avoid_: config (alone), preference, option, process setting (that is knowledgebase-server's)
 
 **Data directory lock**:
-The lock `kb-server serve` holds on `kb.lock` in its data directory. It keeps a second server and the offline writers (`init`, `restore`, `import`) away, and serialises migrations.
+The lock `knowledgebase-server serve` holds on `knowledgebase.lock` in its data directory. It keeps a second server and the offline writers (`init`, `restore`, `import`) away, and serialises migrations.
 _Avoid_: PID file, mutex
 
 **Extension**:
-A `kb-<name>` executable on `PATH` that the client runs as `kb <name>`.
-_Avoid_: plugin (that is rpt's word), add-on
+A `kb-<name>` executable on `PATH` that the client runs as `knowledgebase <name>`.
+_Avoid_: plugin (that is report's word), add-on
 
 **Slim image**:
-The container built with `WITH_CHECKS=0`. It has no themis or backends and starts with policy checks disabled.
+The container built with `WITH_CHECKS=0`. It has no prosecheck or backends and starts with policy checks disabled.
 _Avoid_: minimal image, lite image
 
 **Checks-disabled deployment**:
-A server with `checks.disabled` set, through the file or `KB_CHECKS_DISABLED`. Structural validation still runs; each change records one skipped check and goes ready.
+A server with `checks.disabled` set, through the file or `KNOWLEDGEBASE_CHECKS_DISABLED`. Structural validation still runs; each change records one skipped check and goes ready.
 _Avoid_: checks off (ambiguous between a deployment and one disabled check), unchecked mode
 
 **Release version**:
@@ -298,11 +298,11 @@ The numeric version in `internal/version.Value`, archive names and image tags, s
 _Avoid_: build number, tag (the tag is `v0.1.0`)
 
 **Completion script**:
-The shell script printed by `kb completion bash|zsh|fish`, which calls `kb __complete` on each tab.
+The shell script printed by `knowledgebase completion bash|zsh|fish`, which calls `knowledgebase __complete` on each tab.
 _Avoid_: completion, plugin
 
 **Entry picker**:
-The interactive `kb entry pick` menu, which chooses one entry from the server
+The interactive `knowledgebase entry pick` menu, which chooses one entry from the server
 or the cache and prints its record or emit.
 _Avoid_: selector (alone), fzf (the picker has no fzf dependency)
 
@@ -313,7 +313,7 @@ _Avoid_: card, box, panel (in prose about the admin UI)
 ## Collaboration terms
 
 **AI-assisted proposal**:
-A change marked through kb's generation feature or a client's declaration of agent assistance. Generated content is untrusted and remains subject to structural validation and the deployment's configured policy checks.
+A change marked through knowledgebase's generation feature or a client's declaration of agent assistance. Generated content is untrusted and remains subject to structural validation and the deployment's configured policy checks.
 _Avoid_: AI-approved change, generated entry (generation alone publishes nothing)
 
 **Draft receipt**:
@@ -321,12 +321,12 @@ A short-lived server-issued proof binding kb-generated assistance to its origina
 _Avoid_: approval, API token
 
 **MCP server**:
-`kb mcp`: a local process an MCP client starts, which offers kb's tools over stdin and stdout using the configured server and token. It is read-only unless started with `--enable-proposals`, and then submits only AI-assisted proposals. It holds no data and no authority of its own.
+`knowledgebase mcp`: a local process an MCP client starts, which offers knowledgebase's tools over stdin and stdout using the configured server and token. It is read-only unless started with `--enable-proposals`, and then submits only AI-assisted proposals. It holds no data and no authority of its own.
 _Avoid_: MCP endpoint, hosted MCP (a network endpoint is later, separate work), agent (the client and its model are the agent)
 
 **Tool** (MCP tool):
 One named operation an MCP server offers a client, with an input schema and an output schema, such as `search_entries` or `propose_new_entry`.
-_Avoid_: command (a `kb` command line), check
+_Avoid_: command (a `knowledgebase` command line), check
 
 The following collaboration terms describe planned work:
 

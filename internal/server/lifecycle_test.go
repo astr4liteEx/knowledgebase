@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/lifecycle"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/lifecycle"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // lifecycleRow is one row as eol.network sends it, with invented content.

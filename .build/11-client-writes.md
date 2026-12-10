@@ -55,16 +55,16 @@ No `match`/`render` yet.
 
 ## Acceptance
 
-- [x] `kb entry set` on a real entry creates a change; `kb change get`
+- [x] `knowledgebase entry set` on a real entry creates a change; `knowledgebase change get`
       shows its checks and status; approval publishes it and `sync` removes
       the overlay.
-- [x] `kb entry set --dry-run` prints the record/diff and sends nothing.
-- [x] `kb entry add` with three piped records creates one atomic change.
+- [x] `knowledgebase entry set --dry-run` prints the record/diff and sends nothing.
+- [x] `knowledgebase entry add` with three piped records creates one atomic change.
 - [x] A stale edit is refused with a `rev` problem and a sync hint; the
       published entry is unchanged.
 - [x] Pending entries appear in `entry get` marked, and disappear after
       rejection or approval.
-- [x] `kb entry remove` asks on a TTY, needs `--yes` otherwise, and refuses a
+- [x] `knowledgebase entry remove` asks on a TTY, needs `--yes` otherwise, and refuses a
       referenced entry without `--cleanup`.
 - [x] `--force` without the scope or without `--reason` fails; with both, the
       forced change and its reason are visible.
@@ -100,7 +100,7 @@ No `match`/`render` yet.
   retried once with the same change ID; the server returns the stored change.
 - `internal/cli/entry_write.go` holds `entry add|set|unset|remove|revert`.
   `entry set` takes one path and its values (from stdin when none), like
-  rpt's set; `--link`/`--unlink`/`--links` change links by ID or slug. An
+  report's set; `--link`/`--unlink`/`--links` change links by ID or slug. An
   edit of a pending view sends the published `before` and revision as the
   base. A pending add is withdrawn, not amended (v1 has no in-place
   amendment). `entry remove` asks on a terminal, needs `--yes` elsewhere, and
@@ -132,8 +132,8 @@ No `match`/`render` yet.
   said 0 only if the change applies. A client cannot approve, so a ready
   change is the successful end of a client's wait; the exit table now says
   so. The change is a clarification recorded here, not a new ADR.
-- `kb sync` and `kb change get` refresh the local statuses: applied rows go,
-  terminal ones keep their reason, and a missing one is `unknown`. `kb sync`
+- `knowledgebase sync` and `knowledgebase change get` refresh the local statuses: applied rows go,
+  terminal ones keep their reason, and a missing one is `unknown`. `knowledgebase sync`
   refreshes before its entry batches, so an applied change's row goes before
   the batch that brings its published entry, and a change that applies during
   the sync stays pending until the next one. A read-only token's 403 on its
@@ -156,7 +156,7 @@ No `match`/`render` yet.
   local draft; and completion of change IDs and statuses.
 - `scripts/check.sh` is green: gofmt, tidy, vet, staticcheck, the race tests,
   the static build, govulncheck and the conformance basics. A live run of the
-  built binaries against a real `kb-server` (`serve`, init, a client token)
+  built binaries against a real `knowledgebase-server` (`serve`, init, a client token)
   passed the acceptance: add → ready → approve → sync; a pending view and
   `--published-only`; reject and sync; two pending edits where the second went
   stale; force with and without the scope/reason; three piped records in one

@@ -21,10 +21,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 var (
@@ -41,7 +41,7 @@ func mcpTestClient(t *testing.T, url, token string) *client.Client {
 	return cl
 }
 
-// mcpSession connects an in-process MCP client to kb mcp's tools on cl.
+// mcpSession connects an in-process MCP client to knowledgebase mcp's tools on cl.
 func mcpSession(t *testing.T, cl *client.Client, proposals bool) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
@@ -51,7 +51,7 @@ func mcpSession(t *testing.T, cl *client.Client, proposals bool) *mcp.ClientSess
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ss.Close() })
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "kb-test", Version: "0"}, nil).Connect(ctx, clientEnd, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "knowledgebase-test", Version: "0"}, nil).Connect(ctx, clientEnd, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func mcpFailed(t *testing.T, res *mcp.CallToolResult) mcpErrorBody {
 		Error mcpErrorBody `json:"error"`
 	}
 	if err := json.Unmarshal([]byte(mcpResultText(res)), &env); err != nil || env.Error.Code == "" {
-		t.Fatalf("error result is not kb's error JSON: %s", mcpResultText(res))
+		t.Fatalf("error result is not knowledgebase's error JSON: %s", mcpResultText(res))
 	}
 	return env.Error
 }
@@ -573,7 +573,7 @@ func TestMCPScopesRevocationAndDowngrade(t *testing.T) {
 	}
 }
 
-// fakeMCPServer stands in for kb-server where the fixture cannot: an old
+// fakeMCPServer stands in for knowledgebase-server where the fixture cannot: an old
 // server, one that drops the agent-assisted mark, or a slow one. handle
 // answers what /info and /me do not.
 func fakeMCPServer(t *testing.T, capabilities []string, scopes []string, handle http.HandlerFunc) *httptest.Server {
@@ -584,7 +584,7 @@ func fakeMCPServer(t *testing.T, capabilities []string, scopes []string, handle 
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/info":
-			fmt.Fprintf(w, `{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.0.9","api":1,"cursor":0,"capabilities":%s}`, caps)
+			fmt.Fprintf(w, `{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.0.9","api":1,"cursor":0,"capabilities":%s}`, caps)
 		case "/api/v1/me":
 			fmt.Fprintf(w, `{"name":"agent","role":"custom","scopes":%s}`, scopeList)
 		default:
@@ -783,7 +783,7 @@ func TestMCPPatternsAgreeWithDomain(t *testing.T) {
 	}
 }
 
-// mcpBuffer is a buffer the kb mcp goroutine writes while a test reads.
+// mcpBuffer is a buffer the knowledgebase mcp goroutine writes while a test reads.
 type mcpBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -801,7 +801,7 @@ func (m *mcpBuffer) String() string {
 	return m.b.String()
 }
 
-// mcpProcess is kb mcp run through Run with pipes, as an MCP client starts
+// mcpProcess is knowledgebase mcp run through Run with pipes, as an MCP client starts
 // it: the test writes its stdin and reads its stdout.
 type mcpProcess struct {
 	stdinR     *io.PipeReader
@@ -832,11 +832,11 @@ func startMCP(t *testing.T, te *testEnv, ctx context.Context, args ...string) *m
 }
 
 // connect starts an MCP session with the SDK's client, keeping a copy of
-// everything kb writes to stdout.
+// everything knowledgebase writes to stdout.
 func (p *mcpProcess) connect(t *testing.T) *mcp.ClientSession {
 	t.Helper()
 	transport := &mcp.IOTransport{Reader: io.NopCloser(io.TeeReader(p.stdout, p.transcript)), Writer: p.stdin}
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "kb-test", Version: "0"}, nil).Connect(context.Background(), transport, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "knowledgebase-test", Version: "0"}, nil).Connect(context.Background(), transport, nil)
 	if err != nil {
 		t.Fatalf("connect: %v; stderr %s", err, p.stderr.String())
 	}
@@ -850,12 +850,12 @@ func (p *mcpProcess) wait(t *testing.T) int {
 	case code := <-p.done:
 		return code
 	case <-time.After(10 * time.Second):
-		t.Fatal("kb mcp did not end")
+		t.Fatal("knowledgebase mcp did not end")
 		return -1
 	}
 }
 
-// send writes one raw line to kb mcp's stdin.
+// send writes one raw line to knowledgebase mcp's stdin.
 func (p *mcpProcess) send(t *testing.T, line string) {
 	t.Helper()
 	if _, err := io.WriteString(p.stdin, line+"\n"); err != nil {
@@ -892,7 +892,7 @@ func TestMCPStdioCarriesOnlyProtocol(t *testing.T) {
 		}
 	}
 	stderr := p.stderr.String()
-	if !strings.Contains(stderr, "kb: mcp: serving "+k.url+" read-only on stdin and stdout") ||
+	if !strings.Contains(stderr, "knowledgebase: mcp: serving "+k.url+" read-only on stdin and stdout") ||
 		strings.Contains(stderr, k.client) || strings.Contains(transcript, k.client) ||
 		strings.Contains(stderr, "Reflected cross-site scripting") {
 		t.Fatalf("stderr = %q", stderr)
@@ -958,10 +958,10 @@ func TestMCPStartChecks(t *testing.T) {
 		start := time.Now()
 		r := te.run(append([]string{"mcp"}, args...)...)
 		if time.Since(start) > 5*time.Second {
-			t.Fatalf("kb mcp %v took %s", args, time.Since(start))
+			t.Fatalf("knowledgebase mcp %v took %s", args, time.Since(start))
 		}
 		if r.stdout != "" {
-			t.Fatalf("kb mcp %v wrote stdout before a session: %q", args, r.stdout)
+			t.Fatalf("knowledgebase mcp %v wrote stdout before a session: %q", args, r.stdout)
 		}
 		return r
 	}
@@ -1034,7 +1034,7 @@ func TestMCPHelpAndDescribeStartNothing(t *testing.T) {
 	}
 	var describe map[string]any
 	if err := json.Unmarshal([]byte(te.run("mcp", "--describe").stdout), &describe); err != nil ||
-		describe["input"] != "jsonrpc/mcp" || describe["output"] != "jsonrpc/mcp" || describe["usage"] != "kb mcp [--enable-proposals]" {
+		describe["input"] != "jsonrpc/mcp" || describe["output"] != "jsonrpc/mcp" || describe["usage"] != "knowledgebase mcp [--enable-proposals]" {
 		t.Fatalf("describe = %v, %v", describe, err)
 	}
 }

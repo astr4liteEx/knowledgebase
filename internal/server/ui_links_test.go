@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // An entry page lists outgoing links by the target's slug and title, and the

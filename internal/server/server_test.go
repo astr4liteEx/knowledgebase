@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/change"
-	"github.com/astr4liteEx/kb/internal/check"
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/render"
-	"github.com/astr4liteEx/kb/internal/store"
-	"github.com/astr4liteEx/kb/seed"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/change"
+	"github.com/astr4liteEx/knowledgebase/internal/check"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
+	"github.com/astr4liteEx/knowledgebase/seed"
 )
 
 var testClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
@@ -38,7 +38,7 @@ type testServer struct {
 
 func newTestServer(t testing.TB) *testServer {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -583,7 +583,7 @@ func TestAdminConfigEndpoints(t *testing.T) {
 	if tokenResponse.Token == "" || strings.Contains(rec.Body.String(), "hash") {
 		t.Fatalf("token response = %s", rec.Body.String())
 	}
-	rec = ts.call(t, "PUT", "/api/v1/settings", ts.admin, map[string]any{"settings": map[string]string{"site_name": "kb"}})
+	rec = ts.call(t, "PUT", "/api/v1/settings", ts.admin, map[string]any{"settings": map[string]string{"site_name": "knowledgebase"}})
 	if rec.Code != 200 {
 		t.Fatalf("settings = %d: %s", rec.Code, rec.Body.String())
 	}

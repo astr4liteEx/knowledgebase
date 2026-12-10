@@ -1,6 +1,6 @@
 # API
 
-`kb-server` exposes a JSON API for `kb` and other clients. The admin UI uses
+`knowledgebase-server` exposes a JSON API for `knowledgebase` and other clients. The admin UI uses
 the same service layer internally, not HTTP calls to this API. The full
 machine-readable description is in
 [`docs/api/openapi.yaml`](api/openapi.yaml); this page is the map and the
@@ -44,7 +44,7 @@ session cookie, `Secure` when `base_url` is HTTPS. Unsafe UI requests need
 `X-CSRF-Token` or a `_csrf` form field. The JSON API uses bearer tokens, not
 the UI cookie. See [deployment](deployment.md#github-sign-in-and-account-approval).
 
-The first admin token comes from `kb-server init` or `KB_ADMIN_TOKEN` on a
+The first admin token comes from `knowledgebase-server init` or `KNOWLEDGEBASE_ADMIN_TOKEN` on a
 fresh database. `serve` refuses to start without an admin token.
 
 ## Errors
@@ -106,7 +106,7 @@ admins from `/api/v1/backups`; see [ADR 0019](adr/0019-public-info-and-monitorin
 off, and `lifecycle` when lifecycle lookups are on. Example:
 
 ```json
-{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["agent-assistance-v1","live","lookup","sync","fts5"]}
+{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":42,"capabilities":["agent-assistance-v1","live","lookup","sync","fts5"]}
 ```
 
 ### Reads
@@ -363,7 +363,7 @@ Backups:
 - `POST /api/v1/backups` starts a backup and answers 202; `?wait=1` answers
   201 with the run, or 500 when it failed. A second backup is 409 `busy`.
 - `GET /api/v1/backups/{name}` is the file as `application/vnd.sqlite3` with
-  `Content-Disposition` and `X-KB-SHA256`; downloads are audited.
+  `Content-Disposition` and `X-KNOWLEDGEBASE-SHA256`; downloads are audited.
 
 Export and import:
 
@@ -381,7 +381,7 @@ The API returns the same shapes as the JSON Lines records:
 - `kb-entry`, `kb-type`, `kb-key`, `kb-change`, `kb-log`, `kb-problem`,
   `kb-server-info`, `kb-sync`, `kb-lifecycle` and the rest are in [`schema/`](../schema/).
 - Unknown members are preserved.
-- A `problem` is rpt's kind, with `command` naming `kb`, a `rule`, a `level`,
+- A `problem` is report's kind, with `command` naming `knowledgebase`, a `rule`, a `level`,
   and optional `path`, `line`, `column` and `x-kb-*` members.
 
 ## Caching and transport

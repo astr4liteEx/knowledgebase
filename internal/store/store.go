@@ -1,4 +1,4 @@
-// Package store is the kb-server SQLite store: migrations, entries, types,
+// Package store is the knowledgebase-server SQLite store: migrations, entries, types,
 // keys, changes, history, sync, tokens, sessions, audit and settings. It is
 // the only package that opens the database; handlers and the CLI never do.
 // See .design/03-domain-model.md and ADR 0006.
@@ -128,8 +128,8 @@ func dataSourceName(path string) string {
 }
 
 // fileURI builds a SQLite file: URI. The path is made absolute first: a
-// relative path such as the default ./data/kb.sqlite would otherwise become
-// file://data/kb.sqlite, which SQLite reads as a URI authority and refuses.
+// relative path such as the default ./data/knowledgebase.sqlite would otherwise become
+// file://data/knowledgebase.sqlite, which SQLite reads as a URI authority and refuses.
 func fileURI(path string, values url.Values) string {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs

@@ -5,8 +5,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
 )
 
 func TestKeys(t *testing.T) {

@@ -35,7 +35,7 @@ four-eyes policy for review and force. Details and tests are in
   configuration not needed for the chosen provider. GitHub OAuth is not OIDC.
 - GitHub must be reachable for a new GitHub login. Existing sessions and the
   independent bootstrap token provide limited recovery. A compromised GitHub
-  account can act with the corresponding kb account's grants until disabled;
+  account can act with the corresponding knowledgebase account's grants until disabled;
   role changes and revocation must take effect on sessions, tokens and streams.
 - This changes the original token-only identity decision and web permission
   matrix. Migrations, backup/restore, the threat model, operator docs and

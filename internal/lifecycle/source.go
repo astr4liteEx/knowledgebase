@@ -14,7 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 const (
@@ -27,11 +27,11 @@ const (
 	DefaultUserAgent = "lifecycle-lookup/1.0"
 
 	// pageSize is the most products one query returns, and the source's own
-	// default. kb never asks for a second page: a query with more products
+	// default. knowledgebase never asks for a second page: a query with more products
 	// than this needs narrowing, not a copy of the source's data.
 	pageSize = 50
 
-	// A row can be tens of kilobytes, nearly all of it CVE text kb drops.
+	// A row can be tens of kilobytes, nearly all of it CVE text knowledgebase drops.
 	maxResponse    = 16 << 20
 	maxErrorBody   = 64 << 10
 	requestTimeout = 15 * time.Second
@@ -46,14 +46,14 @@ const (
 	maxSeries    = 20
 )
 
-// The source's error codes kb acts on; its documentation calls them stable.
+// The source's error codes knowledgebase acts on; its documentation calls them stable.
 const (
 	codeBadUserAgent   = "bad_user_agent"
 	codeQuotaExhausted = "quota_exhausted"
 )
 
 // refusal is a non-2xx answer. Code is the source's error code, or empty when
-// it gave none kb can repeat safely.
+// it gave none knowledgebase can repeat safely.
 type refusal struct {
 	status     int
 	code       string
@@ -112,7 +112,7 @@ func (s *Service) search(ctx context.Context, q Query) ([]domain.Lifecycle, int,
 			records = append(records, rec)
 		}
 	}
-	// Rows kb can read none of are a changed format, not an empty answer,
+	// Rows knowledgebase can read none of are a changed format, not an empty answer,
 	// which would be cached as "no record".
 	if len(records) == 0 && len(page.Data) > 0 {
 		return nil, 0, errUnexpected
@@ -150,7 +150,7 @@ func (t *text) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// row is the part of the source's product record kb uses. The names are what
+// row is the part of the source's product record knowledgebase uses. The names are what
 // the API sends, which is not quite what its documentation lists.
 //
 // known_exploited_cves is left out on purpose. The source attaches those CVEs

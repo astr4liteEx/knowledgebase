@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/seedstore"
-	"github.com/astr4liteEx/kb/internal/store"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 var fixed = time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 func seededStore(t *testing.T) *store.Store {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "data", "kb.sqlite"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "data", "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestPruneKeepsNewestAndPreMigration(t *testing.T) {
 
 func TestFindRefusesTraversalAndSymlinks(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"../kb.sqlite", "kb-20261129T120000Z.sqlite/../x", "kb.sqlite", ""} {
+	for _, name := range []string{"../knowledgebase.sqlite", "kb-20261129T120000Z.sqlite/../x", "knowledgebase.sqlite", ""} {
 		if _, err := Find(dir, name); err == nil {
 			t.Fatalf("Find(%q) succeeded", name)
 		}
@@ -245,9 +245,9 @@ func TestHookSuccessFailureAndTimeout(t *testing.T) {
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KB_ADMIN_TOKEN", "must-not-leak")
+	t.Setenv("KNOWLEDGEBASE_ADMIN_TOKEN", "must-not-leak")
 	out := filepath.Join(dir, "hook.out")
-	ok := RunHook(ctx, `printf '%s|%s' "$1" "${KB_ADMIN_TOKEN:-unset}" > `+out+`; echo copied`, path, time.Minute)
+	ok := RunHook(ctx, `printf '%s|%s' "$1" "${KNOWLEDGEBASE_ADMIN_TOKEN:-unset}" > `+out+`; echo copied`, path, time.Minute)
 	if ok.Status != "ok" || !strings.Contains(ok.Output, "copied") {
 		t.Fatalf("hook = %+v", ok)
 	}

@@ -14,9 +14,9 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/astr4liteEx/kb/internal/api"
-	"github.com/astr4liteEx/kb/internal/client"
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // The proposal tools exist only with --enable-proposals. Each submits one
@@ -39,7 +39,7 @@ const (
 
 func (t *mcpTools) addProposalTools(s *mcp.Server) {
 	review := " The server validates it against the entry's type and runs the checks the deployment configures; " +
-		"then an approved reviewer approves or rejects it in kb's web UI. Nothing is published before that, and " +
+		"then an approved reviewer approves or rejects it in knowledgebase's web UI. Nothing is published before that, and " +
 		"no tool can approve it. It is marked agent-assisted. Follow it with get_change."
 	baseRev := func(verb string) *jsonschema.Schema {
 		return mcpName("The rev get_entries returned for the entry; if the entry has changed since, nothing is "+
@@ -360,7 +360,7 @@ func (t *mcpTools) linkTargets(ctx context.Context, byRelation map[string][]stri
 // propose submits one op as an agent-assisted change. It asks the server
 // first whether it still offers agent-assisted proposals, and checks that
 // the change it made carries the mark: a server that dropped it would let
-// a token decide the change, so kb mcp withdraws it.
+// a token decide the change, so knowledgebase mcp withdraws it.
 func (t *mcpTools) propose(ctx context.Context, message string, op api.ChangeOpInput) (*domain.Change, error) {
 	info, err := t.cl.Info(ctx)
 	if err != nil {
@@ -378,7 +378,7 @@ func (t *mcpTools) propose(ctx context.Context, message string, op api.ChangeOpI
 	var created domain.Change
 	err = t.cl.Post(ctx, "/changes", body, &created)
 	if err != nil && isNetError(err) {
-		// The answer was lost. The ID is kb mcp's, so sending it again
+		// The answer was lost. The ID is knowledgebase mcp's, so sending it again
 		// returns the change if the server made it.
 		select {
 		case <-time.After(submitRetryDelay):
@@ -400,9 +400,9 @@ func (t *mcpTools) propose(ctx context.Context, message string, op api.ChangeOpI
 	if created.Assistance == nil || created.Assistance.Source != "agent" {
 		if werr := t.cl.Post(ctx, client.Path("changes", created.ID, "withdraw"), nil, nil); werr != nil {
 			return nil, mcpErrorf("server", "the server made change %s without marking it agent-assisted, and "+
-				"withdrawing it failed: the user should withdraw it with kb change withdraw %s", created.ID, created.ID)
+				"withdrawing it failed: the user should withdraw it with knowledgebase change withdraw %s", created.ID, created.ID)
 		}
-		return nil, mcpErrorf("server", "the server made change %s without marking it agent-assisted, so kb mcp "+
+		return nil, mcpErrorf("server", "the server made change %s without marking it agent-assisted, so knowledgebase mcp "+
 			"withdrew it; nothing was proposed", created.ID)
 	}
 	return &created, nil
@@ -420,15 +420,15 @@ func mcpNext(status domain.ChangeStatus) string {
 	switch status {
 	case domain.ChangePending, domain.ChangeChecking:
 		return "Its checks are running: read it again with get_change. Once they pass, it waits for an approved " +
-			"reviewer to approve or reject it in kb's web UI."
+			"reviewer to approve or reject it in knowledgebase's web UI."
 	case domain.ChangeReady:
-		return "Its checks passed. It waits for an approved reviewer to approve or reject it in kb's web UI; " +
+		return "Its checks passed. It waits for an approved reviewer to approve or reject it in knowledgebase's web UI; " +
 			"nothing is published until then."
 	case domain.ChangeBlocked:
 		return "A required check found problems, listed under checks, so it cannot be approved as it is: " +
 			"propose a corrected change, and the user can withdraw this one."
 	case domain.ChangeFailed:
-		return "Its checks could not run; a person can run them again with kb change recheck."
+		return "Its checks could not run; a person can run them again with knowledgebase change recheck."
 	case domain.ChangeApproved, domain.ChangeApplied:
 		return "A reviewer approved it, and it is published."
 	case domain.ChangeRejected:

@@ -10,14 +10,14 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/astr4liteEx/kb/internal/client"
+	"github.com/astr4liteEx/knowledgebase/internal/client"
 )
 
 func testCookie() string {
 	return "proxy_session=" + strings.Repeat("p", 32) + "; access=" + strings.Repeat("a", 24)
 }
 
-// protectWithCookie stands in for a proxy in front of every kb-server route,
+// protectWithCookie stands in for a proxy in front of every knowledgebase-server route,
 // including the public /info endpoint.
 func protectWithCookie(k *kbServer, header string) *atomic.Int32 {
 	var denied atomic.Int32
@@ -191,19 +191,19 @@ func TestCookiePrecedenceAndServerBinding(t *testing.T) {
 			t.Fatalf("saved cookies not bound safely: %v", err)
 		}
 	}
-	te.vars["KB_COOKIE"] = envHeader
-	te.vars["KB_COOKIE_FILE"] = envFile
+	te.vars["KNOWLEDGEBASE_COOKIE"] = envHeader
+	te.vars["KNOWLEDGEBASE_COOKIE_FILE"] = envFile
 	if got, err := load(nil).Cookies("https://other.example.test"); err != nil || got != envHeader {
 		t.Fatalf("environment cookie precedence: %v", err)
 	}
 	if got, err := load(map[string]string{"cookie-file": flagFile}).Cookies("https://other.example.test"); err != nil || got != flagHeader {
 		t.Fatalf("cookie-file flag precedence: %v", err)
 	}
-	delete(te.vars, "KB_COOKIE")
+	delete(te.vars, "KNOWLEDGEBASE_COOKIE")
 	if got, err := load(nil).Cookies("https://other.example.test"); err != nil || got != envFileHeader {
 		t.Fatalf("environment cookie file: %v", err)
 	}
-	delete(te.vars, "KB_COOKIE_FILE")
+	delete(te.vars, "KNOWLEDGEBASE_COOKIE_FILE")
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "server:\n  cookie_file: "+savedFile+"\n", 0o600)
 	if _, err := load(nil).Cookies("https://kb.example.test"); err == nil || !strings.Contains(err.Error(), "no server URL binding") {
 		t.Fatalf("unbound saved cookies accepted: %v", err)
@@ -246,10 +246,10 @@ func TestCookieProfilesKeepSeparateManagedFiles(t *testing.T) {
 	secondConfig := filepath.Join(te.vars["HOME"], "profiles", "second.yaml")
 	firstToken := te.writeFile(filepath.Join(t.TempDir(), "first-token"), first.client, 0o600)
 	secondToken := te.writeFile(filepath.Join(t.TempDir(), "second-token"), second.client, 0o600)
-	te.vars["KB_CONFIG"] = firstConfig
+	te.vars["KNOWLEDGEBASE_CONFIG"] = firstConfig
 	mustRun(t, te, ExitOK, "server", "login", "--url", first.url, "--token-file", firstToken, "--cookie")
 	promptCookie = secondCookie
-	te.vars["KB_CONFIG"] = secondConfig
+	te.vars["KNOWLEDGEBASE_CONFIG"] = secondConfig
 	mustRun(t, te, ExitOK, "server", "login", "--url", second.url, "--token-file", secondToken, "--cookie")
 
 	firstFile := managedCookiePath(te.configDir(), firstConfig, first.url)
@@ -264,13 +264,13 @@ func TestCookieProfilesKeepSeparateManagedFiles(t *testing.T) {
 		}
 	}
 	for _, config := range []string{firstConfig, secondConfig} {
-		te.vars["KB_CONFIG"] = config
+		te.vars["KNOWLEDGEBASE_CONFIG"] = config
 		mustRun(t, te, ExitOK, "entry", "get", "--published-only")
 	}
 	if firstDenied.Load() != 0 || secondDenied.Load() != 0 {
 		t.Fatalf("a profile sent the wrong cookie: %d, %d", firstDenied.Load(), secondDenied.Load())
 	}
-	te.vars["KB_CONFIG"] = firstConfig
+	te.vars["KNOWLEDGEBASE_CONFIG"] = firstConfig
 	mustRun(t, te, ExitOK, "server", "logout", "--yes")
 	if _, err := os.Stat(firstFile); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("logout left the first managed cookie: %v", err)
@@ -278,7 +278,7 @@ func TestCookieProfilesKeepSeparateManagedFiles(t *testing.T) {
 	if _, err := os.Stat(secondFile); err != nil {
 		t.Fatalf("logout removed another profile's cookie: %v", err)
 	}
-	te.vars["KB_CONFIG"] = secondConfig
+	te.vars["KNOWLEDGEBASE_CONFIG"] = secondConfig
 	mustRun(t, te, ExitOK, "entry", "get", "--published-only")
 }
 
@@ -300,7 +300,7 @@ func TestLogoutPreservesExplicitCookieFileAtManagedPath(t *testing.T) {
 }
 
 // TestProxyAnswersPointAtTheCookie: when the proxy answers instead of
-// kb-server, with a redirect to its login page or a bare refusal, kb says
+// knowledgebase-server, with a redirect to its login page or a bare refusal, knowledgebase says
 // so and points at the proxy cookie rather than the token.
 func TestProxyAnswersPointAtTheCookie(t *testing.T) {
 	for _, tc := range []struct {
@@ -324,11 +324,11 @@ func TestProxyAnswersPointAtTheCookie(t *testing.T) {
 			r := mustRun(t, te, ExitProblems, "entry", "get")
 			recs := records(t, r.stdout)
 			if len(recs) != 1 || recs[0]["kind"] != "problem" || recs[0]["rule"] != tc.rule ||
-				!strings.Contains(r.stderr, "kb server login --cookie") || strings.Contains(r.stderr, "KB_TOKEN") {
+				!strings.Contains(r.stderr, "knowledgebase server login --cookie") || strings.Contains(r.stderr, "KNOWLEDGEBASE_TOKEN") {
 				t.Fatalf("entry get = %+v", r)
 			}
 			r = mustRun(t, te, ExitProblems, "mcp")
-			if r.stdout != "" || !strings.Contains(r.stderr, "kb server login --cookie") || strings.Contains(r.stderr, "refused the token") {
+			if r.stdout != "" || !strings.Contains(r.stderr, "knowledgebase server login --cookie") || strings.Contains(r.stderr, "refused the token") {
 				t.Fatalf("mcp = %+v", r)
 			}
 		})
@@ -336,8 +336,8 @@ func TestProxyAnswersPointAtTheCookie(t *testing.T) {
 	// A tool call that meets the proxy says the same, not that the token was
 	// revoked.
 	body := mcpFailed(t, mcpFailure(&client.Error{Status: http.StatusUnauthorized, Code: "auth", Proxy: true,
-		Message: "unauthorized (not kb-server's answer): see kb server login --cookie"}))
-	if !strings.Contains(body.Message, "kb server login --cookie") || strings.Contains(body.Message, "revoked") {
+		Message: "unauthorized (not knowledgebase-server's answer): see knowledgebase server login --cookie"}))
+	if !strings.Contains(body.Message, "knowledgebase server login --cookie") || strings.Contains(body.Message, "revoked") {
 		t.Fatalf("mcp tool failure = %+v", body)
 	}
 }
@@ -425,7 +425,7 @@ func TestPublicServerInfoUsesProxyCookieWithoutToken(t *testing.T) {
 	denied := protectWithCookie(k, header)
 	te := newTestEnv(t)
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "server:\n  url: "+k.url+"\n", 0o600)
-	te.vars["KB_COOKIE"] = header
+	te.vars["KNOWLEDGEBASE_COOKIE"] = header
 	r := mustRun(t, te, ExitOK, "server", "info")
 	assertNoCookie(t, header, r)
 	if denied.Load() != 0 || !strings.Contains(r.stderr, "not logged in") {
@@ -450,7 +450,7 @@ func TestSyncWatchUsesProxyCookies(t *testing.T) {
 		return false
 	})
 	te := k.clientEnv(t)
-	te.vars["KB_COOKIE"] = header
+	te.vars["KNOWLEDGEBASE_COOKIE"] = header
 	w := startWatch(t, te, nil, "sync", "--watch")
 	w.reaches(k)
 	waitUntil(t, func() bool { return live.Load() > 0 }, func() string { return "the cookie-protected live stream" })
@@ -484,10 +484,10 @@ func TestSavedCookiesDoNotFollowServerOverrides(t *testing.T) {
 		_, _ = w.Write([]byte(`{"entries":[],"total":0}`))
 	}))
 	defer other.Close()
-	te.vars["KB_URL"] = other.URL
+	te.vars["KNOWLEDGEBASE_URL"] = other.URL
 	r := mustRun(t, te, ExitFailed, "entry", "get", "--published-only")
 	if calls.Load() != 0 || !strings.Contains(r.stderr, "saved cookies belong to") ||
-		!strings.Contains(r.stderr, "kb config unset server.cookie_file server.cookie_url server.cookie_managed") {
+		!strings.Contains(r.stderr, "knowledgebase config unset server.cookie_file server.cookie_url server.cookie_managed") {
 		t.Fatalf("saved cookies sent to another server: calls %d, %s", calls.Load(), r.stderr)
 	}
 	assertNoCookie(t, header, r)

@@ -13,8 +13,8 @@ import (
 	"io/fs"
 	"sort"
 
-	"github.com/astr4liteEx/kb/internal/domain"
-	"github.com/astr4liteEx/kb/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/render"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -121,8 +121,8 @@ func yamlEOF(dec *yaml.Decoder) error {
 	return err
 }
 
-// Demo returns the hand-written sample entries `kb-server seed --demo` and
-// `kb-server init --demo` add: two commands, three scanner findings, the four
+// Demo returns the hand-written sample entries `knowledgebase-server seed --demo` and
+// `knowledgebase-server init --demo` add: two commands, three scanner findings, the four
 // report-table findings, a report page and a note, over the seeded types and
 // keys. They use documentation names only and are validated against the
 // seeded world before they are returned.

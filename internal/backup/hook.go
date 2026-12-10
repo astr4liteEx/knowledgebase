@@ -29,7 +29,7 @@ type HookResult struct {
 
 // RunHook runs the post-backup command with /bin/sh: the backup's path is $1,
 // the working directory is the backup directory, and the environment is the
-// server's without KB_* variables, so the first-run admin token never reaches
+// server's without KNOWLEDGEBASE_* variables, so the first-run admin token never reaches
 // it. The process group is killed at the timeout. Its output is captured,
 // capped and returned for the log; a failure never deletes the backup.
 func RunHook(ctx context.Context, command, path string, timeout time.Duration) HookResult {
@@ -71,7 +71,7 @@ func RunHook(ctx context.Context, command, path string, timeout time.Duration) H
 func hookEnvironment() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "KB_") {
+		if strings.HasPrefix(kv, "KNOWLEDGEBASE_") {
 			continue
 		}
 		env = append(env, kv)

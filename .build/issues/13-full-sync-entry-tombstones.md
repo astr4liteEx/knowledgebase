@@ -8,7 +8,7 @@ Found in: 14
 snapshot excludes deleted-entry tombstones. `store.Sync` detects a full
 snapshot only when `since=0`; after the first page the client supplies the
 returned cursor, and the next request includes deleted entries whose
-sequence is greater than that cursor. Thus `kb sync --full` can populate
+sequence is greater than that cursor. Thus `knowledgebase sync --full` can populate
 entry tombstones and count them as deletions, depending on the batch size.
 Definition tombstones are deliberately included in full sync after issue 09;
 this issue concerns entry tombstones only.

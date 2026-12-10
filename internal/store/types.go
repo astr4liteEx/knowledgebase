@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/astr4liteEx/kb/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
 
 // PutType creates or replaces a type. A create needs an empty baseRev; an

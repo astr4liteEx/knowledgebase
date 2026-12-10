@@ -13,7 +13,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// A golden run is one kb invocation whose output is kept in
+// A golden run is one knowledgebase invocation whose output is kept in
 // testdata/golden: stdout as <name>.jsonl when it is a pipe or <name>.txt
 // on a terminal, and stderr as <name>.err, each only when not empty.
 // UPDATE_GOLDEN=1 rewrites them. A golden change is a contract change:
@@ -44,7 +44,7 @@ func (r goldenRun) input(t *testing.T) string {
 	return string(data)
 }
 
-// goldenInput mixes kinds kb draws, a kind it does not, a malformed line,
+// goldenInput mixes kinds knowledgebase draws, a kind it does not, a malformed line,
 // a blank line and an upstream problem.
 const goldenInput = `{"kind":"kb-entry","schema_version":1,"id":"kb_01jd0000000000000000000001","type":"report-finding","slug":"reflected-xss","title":"Reflected cross-site scripting","content":{"severity":"high"},"tags":["web","xss"],"keys":{"cve":["CVE-2024-0001"]},"links":[],"updated_at":"2026-11-28T12:00:00Z","status":"published"}
 {"kind":"kb-entry","schema_version":1,"id":"kb_01jd0000000000000000000002","type":"command","slug":"git-branch-show","title":"Show the current branch","content":{"command":"git branch --show-current"},"tags":["git"],"keys":{},"links":[],"updated_at":"2026-11-27T08:30:00Z","status":"pending","pending_change":"chg_01jd0000000000000000000009","x-team":{"keep":true}}
@@ -52,12 +52,12 @@ const goldenInput = `{"kind":"kb-entry","schema_version":1,"id":"kb_01jd00000000
 not a record
 {"kind":"nessus-item","plugin_id":"11219"}
 
-{"kind":"kb-server-info","schema_version":1,"name":"kb","version":"0.1.0","api":1,"cursor":42,"capabilities":["lookup","sync"]}
+{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":42,"capabilities":["lookup","sync"]}
 {"kind":"problem","path":"scan.jsonl","line":7,"rule":"upstream","level":"warning","message":"a value had no entry","command":"other"}
 `
 
 // goldenSettings is the user's settings file in the config runs.
-const goldenSettings = `# kb settings for the golden runs
+const goldenSettings = `# knowledgebase settings for the golden runs
 server:
   url: https://kb.example.test
 network:
@@ -89,19 +89,19 @@ func goldenRuns() []goldenRun {
 	}
 }
 
-// goldenEnv is a test world with the golden settings file and KB_CACHE
+// goldenEnv is a test world with the golden settings file and KNOWLEDGEBASE_CACHE
 // set. On a terminal it has no colour and 80 columns, and the paths a table
 // shows do not depend on the temporary home, whose length would change how
 // a table is cut.
 func goldenEnv(t *testing.T, tty bool) *testEnv {
 	te := newTestEnv(t)
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), goldenSettings, 0o600)
-	te.vars["KB_CACHE"] = "~/kb/cache.sqlite"
+	te.vars["KNOWLEDGEBASE_CACHE"] = "~/knowledgebase/cache.sqlite"
 	if tty {
 		te.env.StdoutTTY, te.env.StderrTTY, te.env.Width = true, true, 80
 		te.vars["NO_COLOR"] = "1"
-		te.vars["KB_CACHE"] = "/var/cache/kb/cache.sqlite"
-		te.vars["KB_TOKEN_FILE"] = "/run/secrets/kb-token"
+		te.vars["KNOWLEDGEBASE_CACHE"] = "/var/cache/knowledgebase/cache.sqlite"
+		te.vars["KNOWLEDGEBASE_TOKEN_FILE"] = "/run/secrets/knowledgebase-token"
 	}
 	return te
 }
@@ -210,7 +210,7 @@ func TestUpdateGoldenRuns(t *testing.T) {
 	writeGolden(t, filepath.Join("testdata", "golden", "describe.jsonl"), describeOutput(t))
 }
 
-// tokenRE is a kb token's shape, kb_<prefix>_<secret>; an entry ID
+// tokenRE is a knowledgebase token's shape, kb_<prefix>_<secret>; an entry ID
 // (kb_ and 26 characters) never matches it.
 var tokenRE = regexp.MustCompile(`kb_[0-9A-Za-z]{8}_[0-9A-Za-z_-]+`)
 
@@ -232,14 +232,14 @@ func TestGoldensHoldNoSecrets(t *testing.T) {
 	}
 }
 
-// recordSchemas compiles kb's schemas from schema/ and the rpt schemas kept
-// in testdata/rpt, by kind.
+// recordSchemas compiles knowledgebase's schemas from schema/ and the report schemas kept
+// in testdata/report, by kind.
 func recordSchemas(t *testing.T) map[string]*jsonschema.Schema {
 	t.Helper()
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
 	ids := map[string]string{}
-	for _, pattern := range []string{filepath.Join("..", "..", "schema", "*.schema.json"), filepath.Join("testdata", "rpt", "*.schema.json")} {
+	for _, pattern := range []string{filepath.Join("..", "..", "schema", "*.schema.json"), filepath.Join("testdata", "report", "*.schema.json")} {
 		files, err := filepath.Glob(pattern)
 		if err != nil || len(files) == 0 {
 			t.Fatalf("no schemas match %s: %v", pattern, err)
@@ -274,11 +274,11 @@ func recordSchemas(t *testing.T) map[string]*jsonschema.Schema {
 	return out
 }
 
-// TestGoldenRecordsValidate checks the records kb prints in the JSON Lines
-// goldens against their kinds' schemas: kb's own, and rpt's problem and
-// version. Records kb table passed through are the input's, kept byte for
-// byte, so only kb's own problems among them are checked. rpt's command
-// schema lags chainable-tools §5 (see testdata/rpt), so a command record is
+// TestGoldenRecordsValidate checks the records knowledgebase prints in the JSON Lines
+// goldens against their kinds' schemas: knowledgebase's own, and report's problem and
+// version. Records knowledgebase table passed through are the input's, kept byte for
+// byte, so only knowledgebase's own problems among them are checked. report's command
+// schema lags chainable-tools §5 (see testdata/report), so a command record is
 // checked for the members it requires.
 func TestGoldenRecordsValidate(t *testing.T) {
 	schemas := recordSchemas(t)
@@ -313,7 +313,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 			if _, isDescribe := obj["summary"]; kind == "" && isDescribe {
 				continue // a --describe answer is not a record
 			}
-			if passThrough[file] && (kind != "problem" || obj["command"] != "kb") {
+			if passThrough[file] && (kind != "problem" || obj["command"] != "knowledgebase") {
 				continue
 			}
 			seen[kind] = true

@@ -1,1 +1,1 @@
-{"kind":"problem","path":"@server","rule":"exists","level":"error","message":"not found (request req_...)","command":"kb"}
+{"kind":"problem","path":"@server","rule":"exists","level":"error","message":"not found (request req_...)","command":"knowledgebase"}

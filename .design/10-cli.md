@@ -1,6 +1,6 @@
 # 10 — CLI
 
-`kb` follows the house CLI conventions
+`knowledgebase` follows the house CLI conventions
 ([cli-tools](../../../conventions/cli-tools.md)). This document is the command
 and behaviour contract; chainkit's shared cli generates the help text,
 `--describe` and completion from the cobra entries built from one command
@@ -9,11 +9,11 @@ table.
 ## Grammar
 
 ```text
-kb <noun> <action> [flags] [args]
+knowledgebase <noun> <action> [flags] [args]
 ```
 
 Nouns are singular. The actions are `get`, `add`, `set`, `unset`, `remove`,
-plus the read-only or administrative actions each noun needs. Bare `kb`
+plus the read-only or administrative actions each noun needs. Bare `knowledgebase`
 prints usage to stderr and exits 2. An unknown command that is not an
 extension exits 2 with a hint.
 
@@ -36,23 +36,23 @@ disable colour; piping never styles output. `--` ends flags.
 
 ## Commands
 
-### `kb entry`
+### `knowledgebase entry`
 
 | Command | Summary | Reads | Emits |
 | --- | --- | --- | --- |
-| `kb entry get [<id\|slug>...]` | Read entries | server/cache | `kb-entry` or `--emit` records |
-| `kb entry pick` | Choose one entry interactively | server/cache | `kb-entry` or `--emit` record |
-| `kb entry add [<file>...]` | Propose new entries | records or flags | `kb-change` |
-| `kb entry set <id> [<path> <value>...]` | Propose changes to one entry | server + flags/stdin | `kb-change` |
-| `kb entry unset <id> <path>...` | Propose removing fields/tags/keys/links | server + flags | `kb-change` |
-| `kb entry remove <id>...` | Propose removing entries | server + flags | `kb-change` |
-| `kb entry history <id>` | List an entry's revisions | server | `kb-revision` |
-| `kb entry revert <id> <rev>` | Propose a revert to a revision (admin) | server + flags | `kb-change` |
+| `knowledgebase entry get [<id\|slug>...]` | Read entries | server/cache | `kb-entry` or `--emit` records |
+| `knowledgebase entry pick` | Choose one entry interactively | server/cache | `kb-entry` or `--emit` record |
+| `knowledgebase entry add [<file>...]` | Propose new entries | records or flags | `kb-change` |
+| `knowledgebase entry set <id> [<path> <value>...]` | Propose changes to one entry | server + flags/stdin | `kb-change` |
+| `knowledgebase entry unset <id> <path>...` | Propose removing fields/tags/keys/links | server + flags | `kb-change` |
+| `knowledgebase entry remove <id>...` | Propose removing entries | server + flags | `kb-change` |
+| `knowledgebase entry history <id>` | List an entry's revisions | server | `kb-revision` |
+| `knowledgebase entry revert <id> <rev>` | Propose a revert to a revision (admin) | server + flags | `kb-change` |
 
 #### `entry get`
 
 ```text
-kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
+knowledgebase entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
              [--key <name>=<value>]... [--query <text>] [--status pending]
              [--include-pending|--published-only] [--limit N]
              [--sort type|title|updated] [--emit <name>]
@@ -84,13 +84,13 @@ kb entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
 - On a TTY with one entry, a detail view (rendered Markdown, tags, keys,
   links by slug); with several, a table. `--table` forces the table; `--json`
   records.
-- Problems about a read name where kb looked as their path: the server's URL,
+- Problems about a read name where knowledgebase looked as their path: the server's URL,
   or with `--offline` the cache file.
 
 #### `entry pick`
 
 ```text
-kb entry pick [--type <t>]... [--tag <tag>]... [--all-tags]
+knowledgebase entry pick [--type <t>]... [--tag <tag>]... [--all-tags]
               [--key <name>=<value>]... [--query <text>] [--status pending]
               [--include-pending|--published-only] [--sort type|title|updated]
               [--limit N] [--emit <name>]
@@ -114,14 +114,14 @@ kb entry pick [--type <t>]... [--tag <tag>]... [--all-tags]
 #### `entry add`
 
 ```text
-kb entry add [<file>...] [--type <t>] [--title ...] [--slug ...] [--summary ...]
+knowledgebase entry add [<file>...] [--type <t>] [--title ...] [--slug ...] [--summary ...]
              [--tag ...] [--key name=value]... [--field name=value]...
              [--field-file name=path]... [--message ...] [--dry-run]
              [--force --reason <text>] [--wait]
 ```
 
 - With files or piped stdin, reads `kb-entry` records; all go in one change.
-  A record may omit its ID and slug: kb generates the ID and derives the slug
+  A record may omit its ID and slug: knowledgebase generates the ID and derives the slug
   from the title. The server sets revisions and timestamps on apply.
 - With flags (or no records and no input), creates one entry from them;
   `--type` and `--title` are required. Several `--field` values for one list
@@ -134,7 +134,7 @@ kb entry add [<file>...] [--type <t>] [--title ...] [--slug ...] [--summary ...]
 - `--dry-run` validates against the cached type and prints the `kb-change` it
   would send, with every op and base revision; on a terminal the detail view
   shows the diff. Nothing is sent. Offline only a draft works.
-- `--message` is the change message; without it kb writes a summary such as
+- `--message` is the change message; without it knowledgebase writes a summary such as
   `Add <slug>` or `Update <slug>`.
 - `--wait` waits for checks and prints the final change. Ready and applied
   exit 0; blocked, failed, rejected, withdrawn and stale exit 1, and a wait
@@ -147,11 +147,11 @@ kb entry add [<file>...] [--type <t>] [--title ...] [--slug ...] [--summary ...]
 #### `entry set`
 
 ```text
-kb entry set [flags] <id> [<path> <value>...]
+knowledgebase entry set [flags] <id> [<path> <value>...]
 ```
 
 - Flags go before the ID. Everything after the ID is one path and its value,
-  or a lone path whose value comes from stdin (like rpt's `set`). One path per
+  or a lone path whose value comes from stdin (like report's `set`). One path per
   invocation; several values make a list for a list field.
 - Paths: `title`, `summary`, `tags`, `keys.<name>`, `content.<field>`,
   `links.<relation>`. `slug`, `id`, `type` and `rev` are refused with the
@@ -180,7 +180,7 @@ kb entry set [flags] <id> [<path> <value>...]
 Removes optional fields, tags, keys or links:
 
 ```text
-kb entry unset [flags] <id> <path>...
+knowledgebase entry unset [flags] <id> <path>...
 ```
 
 `content.<field>` clears an optional field; a required field refuses.
@@ -196,7 +196,7 @@ entry is the admin UI or a script over records.
 #### `entry remove`
 
 ```text
-kb entry remove [--yes] [--cleanup] [--dry-run] [--message <text>] [--force --reason <text>] [--wait] <id>...
+knowledgebase entry remove [--yes] [--cleanup] [--dry-run] [--message <text>] [--force --reason <text>] [--wait] <id>...
 ```
 
 - Asks on a TTY; elsewhere `--yes` is required, or exit 2.
@@ -213,8 +213,8 @@ kb entry remove [--yes] [--cleanup] [--dry-run] [--message <text>] [--force --re
 
 Prints `kb-revision` records, newest first: revision, change ID, author,
 time, summary. The entry may be named by ID or slug. `--limit` (50 by
-default, at most 500) and `--offline` apply; offline, kb shows the revisions
-online history reads kept, since `kb sync` does not fetch history.
+default, at most 500) and `--offline` apply; offline, knowledgebase shows the revisions
+online history reads kept, since `knowledgebase sync` does not fetch history.
 
 #### `entry revert`
 
@@ -225,13 +225,13 @@ structural validation and policy checks; `--force` follows the force policy
 and requires `--reason`. A message is required. Reverting an entry that was
 removed re-adds it; reverting does not rewrite history.
 
-### `kb match`
+### `knowledgebase match`
 
 The correlation command; see
 [06 — Correlation and matching](06-correlation-and-matching.md).
 
 ```text
-kb match [--key <name>] --type <t> [--emit <name>] [--input-field <path>]
+knowledgebase match [--key <name>] --type <t> [--emit <name>] [--input-field <path>]
          [--input records|values] [--dedupe] [--include-pending|--published-only]
          [--report-missing] [--require-all] [--quiet] [--offline] [--strict]
          [<file>...]
@@ -249,7 +249,7 @@ kb match [--key <name>] --type <t> [--emit <name>] [--input-field <path>]
   `check_id` for observations.
 - Passes upstream `problem` records through unchanged after the results,
   including in values mode. They are not matched or deduplicated, and do not
-  change kb's exit status, even under `--strict` (ADR 0025).
+  change knowledgebase's exit status, even under `--strict` (ADR 0025).
 - Extracts the key value, normalises it with the key definition and checks
   its pattern. A non-scalar (an array or object) is a `key` problem with a
   hint to explode it with jq first; a missing or empty value is a warning.
@@ -268,18 +268,18 @@ kb match [--key <name>] --type <t> [--emit <name>] [--input-field <path>]
   and `.input`.
 - Your own pending entries are merged in and marked, with one warning;
   `--published-only` leaves them out. A bare-value stream gives an emit that
-  reads hosts no targets; kb says so in one note.
+  reads hosts no targets; knowledgebase says so in one note.
 - A value with no entry is quiet by default with one stderr summary;
   `--report-missing` makes each a warning problem, `--require-all` an error,
   and `--quiet` drops the summary, the missing warnings and the pending
   warning, never errors.
 - `--offline` uses the cache and gives the same records as an online run
-  after `kb sync`; otherwise the server is the source.
+  after `knowledgebase sync`; otherwise the server is the source.
 
-### `kb render`
+### `knowledgebase render`
 
 ```text
-kb render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
+knowledgebase render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
           [--key name=value]... [--query <text>] [--format <name>]
           [--out <file>] [--offline] [--include-pending|--published-only]
 ```
@@ -307,21 +307,21 @@ kb render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags]
 - Your own pending entries are included and warned about; `--published-only`
   leaves them out.
 
-### `kb type` and `kb key`
+### `knowledgebase type` and `knowledgebase key`
 
 ```text
-kb type get [<name>...] [--offline]
-kb key get [<name>...] [--offline]
+knowledgebase type get [<name>...] [--offline]
+knowledgebase key get [<name>...] [--offline]
 ```
 
 Print `kb-type` / `kb-key` records; on a TTY a summary table. No create or
 edit in the client: types and keys are admin configuration.
 
-### `kb lifecycle`
+### `knowledgebase lifecycle`
 
 ```text
-kb lifecycle get [--vendor <vendor>] [<model>...]
-kb lifecycle get --queries-jsonl
+knowledgebase lifecycle get [--vendor <vendor>] [<model>...]
+knowledgebase lifecycle get --queries-jsonl
 ```
 
 Looks up when hardware products stop being sold and supported
@@ -329,7 +329,7 @@ Looks up when hardware products stop being sold and supported
 guide is [`docs/lifecycle.md`](../docs/lifecycle.md)).
 
 - Takes product IDs or models as arguments, or one per line on stdin, each
-  asked once. A line that is a JSON scalar is decoded, as `kb match` does. JSON
+  asked once. A line that is a JSON scalar is decoded, as `knowledgebase match` does. JSON
   records are refused whole, before anything is asked: they hold more than a
   model. A terminal stdin without arguments is a usage error.
 - Prints `kb-lifecycle` records in the order asked. On a terminal one product
@@ -349,20 +349,20 @@ guide is [`docs/lifecycle.md`](../docs/lifecycle.md)).
   touched. A server that does not offer lookups is exit 3.
 - In opt-in structured mode, stdin carries `kb-lifecycle-query` and stdout
   carries one `kb-lifecycle-answer` per query even on a terminal, plus standard
-  problems. IDs never leave kb; invalid input and backend failures do not
+  problems. IDs never leave knowledgebase; invalid input and backend failures do not
   prevent later answers. See ADR 0024 and the guide for the schemas, ambiguity,
   partial-failure exit codes and privacy boundaries.
 
-### `kb change`
+### `knowledgebase change`
 
 | Command | Summary |
 | --- | --- |
-| `kb change get [<id>...]` | Own changes, or one; with `--review`, the queue for reviewers; `--all` for admins. |
-| `kb change withdraw <id>` | Stop an open change. |
-| `kb change recheck <id>...` | Re-run checks (author or reviewer). |
-| `kb change approve <id>...` | Approve (review scope); `--note`. |
-| `kb change reject <id>... --reason` | Reject (review scope). |
-| `kb change force <id>... --reason` | Force (force scope). |
+| `knowledgebase change get [<id>...]` | Own changes, or one; with `--review`, the queue for reviewers; `--all` for admins. |
+| `knowledgebase change withdraw <id>` | Stop an open change. |
+| `knowledgebase change recheck <id>...` | Re-run checks (author or reviewer). |
+| `knowledgebase change approve <id>...` | Approve (review scope); `--note`. |
+| `knowledgebase change reject <id>... --reason` | Reject (review scope). |
+| `knowledgebase change force <id>... --reason` | Force (force scope). |
 
 `change get` with no IDs lists your own changes newest first; `--review` is
 the queue a reviewer works through (ready, blocked and failed), and `--all`
@@ -378,10 +378,10 @@ rejected, withdrawn and stale exit 1, and a wait that runs out exits 3. The
 decision commands print the resulting change and continue over several IDs,
 reporting each failure. Changes are online only.
 
-### `kb log`
+### `knowledgebase log`
 
 ```text
-kb log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <t>]
+knowledgebase log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <t>]
        [--limit N]
 ```
 
@@ -391,7 +391,7 @@ date (`2026-11-28`, midnight UTC), an RFC 3339 time, or a duration ago (`30m`,
 and every filter narrows the server's query. `--limit` is 100 by default and
 at most 1,000. Online only in v1: `--offline` exits 3.
 
-### `kb status`
+### `knowledgebase status`
 
 Prints one `kb-status` record (or a key/value view on a TTY): server URL and
 health, API/schema versions, cache path/cursor/age, pending change count and
@@ -400,10 +400,10 @@ with the server section marked not asked. A server that does not answer is
 shown too (`reachable` false, `error` the reason) and makes the exit code 3,
 as does no server configured.
 
-### `kb sync`
+### `knowledgebase sync`
 
 ```text
-kb sync [--full] [--quiet] [--watch]
+knowledgebase sync [--full] [--quiet] [--watch]
 ```
 
 - Incremental from the cache cursor; `--full` clears types/entries and
@@ -420,9 +420,9 @@ kb sync [--full] [--quiet] [--watch]
   batch. A server without `sync-definition-tombstones` causes a warning:
   its incremental sync cannot report deleted types or keys.
 - Refused with `--offline`, and for a cache bound to another server until
-  `kb cache clear`. See [11 — Client cache and sync](11-client-cache-and-sync.md).
+  `knowledgebase cache clear`. See [11 — Client cache and sync](11-client-cache-and-sync.md).
 - `--watch` keeps the cache current until interrupted. It syncs once, with
-  `kb sync`'s errors, then follows the server's live stream
+  `knowledgebase sync`'s errors, then follows the server's live stream
   ([09 — API](09-api.md#live-updates)) and syncs again after every
   reconnect and whenever the stream says published state changed. The
   cursor decides what is fetched, so a missed invalidation only delays a
@@ -436,10 +436,10 @@ kb sync [--full] [--quiet] [--watch]
   capability, with exit 3. SIGINT, SIGTERM or a closed stdout reader end
   it with exit 0; every committed batch stays.
 
-### `kb mcp`
+### `knowledgebase mcp`
 
 ```text
-kb mcp [--enable-proposals]
+knowledgebase mcp [--enable-proposals]
 ```
 
 A Model Context Protocol server on stdin and stdout, which a local MCP
@@ -459,7 +459,7 @@ client starts as its child
   `propose_entry_removal` and `get_change`. A proposal is one change with
   `agent_assisted: true`, under step 17's review restrictions. An update or
   removal names the `base_rev` the client read; a different current revision
-  submits nothing. A removal of an entry others link to is refused. kb mcp
+  submits nothing. A removal of an entry others link to is refused. knowledgebase mcp
   refuses to start without `agent-assistance-v1` in `/info` (exit 3) or the
   `propose` scope (exit 1), checks the capability again before each
   submission, and withdraws a change returned without the mark. No tool
@@ -476,11 +476,11 @@ client starts as its child
   for a refused token, a missing `propose` scope, or a malformed or oversized
   message; 2 for usage errors; 3 when no server answers.
 
-### `kb cache`
+### `knowledgebase cache`
 
 ```text
-kb cache verify
-kb cache clear [--yes]
+knowledgebase cache verify
+knowledgebase cache clear [--yes]
 ```
 
 `verify` checks SQLite integrity without changing the cache and prints a
@@ -491,57 +491,57 @@ local change records exist, open or finished, it asks on a terminal
 (declining is exit 1) and needs `--yes` elsewhere (exit 2 without it), says
 how many it deleted, and never deletes a change silently.
 
-### `kb server`
+### `knowledgebase server`
 
 ```text
-kb server login [--url <url>] [--token-file <path>] [--cookie | --cookie-file <path>]
-kb server info
-kb server logout [--yes]
+knowledgebase server login [--url <url>] [--token-file <path>] [--cookie | --cookie-file <path>]
+knowledgebase server info
+knowledgebase server logout [--yes]
 ```
 
 `login` prompts for a token on the terminal with echo off before the prompt
 shows (or reads `--token-file`, which must be `0600`; with neither and no
 terminal it is a usage error). It checks `/info` and the token (`/me`) before
 it writes anything; then it writes the URL to the settings file and the
-token to the token file (`server.token_file`, `~/.config/kb/token` by
+token to the token file (`server.token_file`, `~/.config/knowledgebase/token` by
 default) with mode `0600`, or with `--token-file` records that file's path as
 `server.token_file` instead of copying the secret. `--url` defaults to the
 configured server. It prints the `kb-server-info` record with `server_url`
 and `auth`.
 `--cookie` also prompts, without echo, for one or more Cookie request-header
 pairs and, after both checks succeed, saves them in a mode-`0600` file under
-`$XDG_CONFIG_HOME/kb/`, separate for each settings file and server URL.
+`$XDG_CONFIG_HOME/knowledgebase/`, separate for each settings file and server URL.
 `--cookie-file` instead reads a private user-owned file and remembers its
 absolute path without copying it. Login stores the cookie file's path, the
-checked URL and whether kb owns the file as `server.cookie_file`,
+checked URL and whether knowledgebase owns the file as `server.cookie_file`,
 `server.cookie_url` and `server.cookie_managed`; never the cookie values.
 Without either option, login reuses any configured cookies. A saved cookie
 file is refused for another server URL. Explicit
-`--cookie-file`, `KB_COOKIE` and `KB_COOKIE_FILE` overrides are deliberately
+`--cookie-file`, `KNOWLEDGEBASE_COOKIE` and `KNOWLEDGEBASE_COOKIE_FILE` overrides are deliberately
 sent to the URL in effect. Cookies accompany every request, including `/info`
 and the live stream; redirects are not followed. A cookie is never put in
 argv or printed. See [the proxy guide](../docs/proxy-cookies.md).
 `info` prints server name, version, API/schema versions, the URL used, and,
 with a token, the current auth (name, role, scopes) and the counts of
 entries, types and key definitions it can read.
-`logout` asks on a terminal and needs `--yes` elsewhere; it deletes kb's own
+`logout` asks on a terminal and needs `--yes` elsewhere; it deletes knowledgebase's own
 token and currently configured managed cookie file and removes their paths
 and the cookie binding from the settings file. Other profiles' cookies,
 user-owned files and environment credentials remain and are reported. The
 URL and cache stay.
 
-### `kb config`
+### `knowledgebase config`
 
 ```text
-kb config get [<path>]
-kb config set <path> <value>...
-kb config unset <path>...
+knowledgebase config get [<path>]
+knowledgebase config set <path> <value>...
+knowledgebase config unset <path>...
 ```
 
-YAML config at `$XDG_CONFIG_HOME/kb/config.yaml`; unknown keys are errors.
+YAML config at `$XDG_CONFIG_HOME/knowledgebase/config.yaml`; unknown keys are errors.
 Precedence: defaults, file, environment, flags. Paths use dots. Tokens are
 never set through `config set`; use `server login`, `--token-file` or
-`KB_TOKEN`.
+`KNOWLEDGEBASE_TOKEN`.
 
 - `get` prints one `kb-config` record per client setting: `key`, the
   effective `value`, its `source` (`default`, `file`, `env` or `flag`) and
@@ -555,31 +555,31 @@ never set through `config set`; use `server login`, `--token-file` or
   setting's `kb-config` record as it now is.
 - A refused path or value is a problem naming the settings file, exit 1.
 
-### `kb table`, `help`, `version`, completion
+### `knowledgebase table`, `help`, `version`, completion
 
-- `kb table` draws the records on stdin as tables on a terminal, passes them
+- `knowledgebase table` draws the records on stdin as tables on a terminal, passes them
   unchanged otherwise. It is a filter: upstream problems do not change its
   exit status, even under `--strict`, but malformed input and other failures
-  found by `kb table` do. On a terminal, upstream problems are shown on stderr
-  and included in the displayed totals, not counted as kb's own findings.
-- `kb help [command]` draws fang's help, built-ins first and then extensions
+  found by `knowledgebase table` do. On a terminal, upstream problems are shown on stderr
+  and included in the displayed totals, not counted as knowledgebase's own findings.
+- `knowledgebase help [command]` draws fang's help, built-ins first and then extensions
   on `PATH` from their `--describe`; `--json` emits `command` records for
   every built-in entry, including a noun and each of its actions (`config`
   and `config get`), then the extensions. An extension's `source` is
   `extension`. A noun's `--describe` usage lists its actions' usages joined
-  by ` | `, as rpt's do.
-- `kb version [--json]` prints the version, API and record schema versions,
-  and the pinned checker (themis) if bundled. `--json` prints rpt's
+  by ` | `, as report's do.
+- `knowledgebase version [--json]` prints the version, API and record schema versions,
+  and the pinned checker (prosecheck) if bundled. `--json` prints report's
   `version` record with `format` set to the API version, plus `name`, `api`
-  and `schema_versions` (each kind kb newly produces and its version,
-  including kb's own kinds and the shared `command`, `problem` and `version`).
-  `kb --version` prints the shared `version` record, with the same
+  and `schema_versions` (each kind knowledgebase newly produces and its version,
+  including knowledgebase's own kinds and the shared `command`, `problem` and `version`).
+  `knowledgebase --version` prints the shared `version` record, with the same
   `schema_versions` and `format`, even on a terminal.
-- `kb completion bash|zsh|fish|powershell` prints cobra's completion script,
-  which calls `kb __complete` on each tab. The installer does not install the
+- `knowledgebase completion bash|zsh|fish|powershell` prints cobra's completion script,
+  which calls `knowledgebase __complete` on each tab. The installer does not install the
   script; the README shows loading it from the user's shell profile.
   `--describe` and help describe the command like any other.
-- `kb __complete` is cobra's completion protocol. It completes nouns,
+- `knowledgebase __complete` is cobra's completion protocol. It completes nouns,
   actions, flags, type names, tags, entry slugs (IDs once the word starts
   with `kb_`), change IDs, formats and emits from the cache, read-only and
   within 300 ms: it never creates the cache or asks the server, and a
@@ -592,13 +592,13 @@ never set through `config set`; use `server login`, `--token-file` or
 ```yaml
 server:
   url: https://kb.example.ts.net
-  token_file: ~/.config/kb/token
+  token_file: ~/.config/knowledgebase/token
   cookie_file: ""
   cookie_url: ""
   cookie_managed: false
   ca_file: ""
 cache:
-  path: ~/.local/share/kb/cache.sqlite
+  path: ~/.local/share/knowledgebase/cache.sqlite
 defaults:
   emit: kb-entry
   format: ""
@@ -607,10 +607,10 @@ network:
   retry_reads: false
 ```
 
-- `$XDG_CONFIG_HOME/kb/config.yaml`; data in `$XDG_DATA_HOME/kb/`.
-- Environment: `KB_URL`, `KB_TOKEN`, `KB_TOKEN_FILE`, `KB_COOKIE`,
-  `KB_COOKIE_FILE`, `KB_CONFIG`,
-  `KB_CACHE`, `KB_TIMEOUT`. `KB_CONFIG` names the user's file in place of
+- `$XDG_CONFIG_HOME/knowledgebase/config.yaml`; data in `$XDG_DATA_HOME/knowledgebase/`.
+- Environment: `KNOWLEDGEBASE_URL`, `KNOWLEDGEBASE_TOKEN`, `KNOWLEDGEBASE_TOKEN_FILE`, `KNOWLEDGEBASE_COOKIE`,
+  `KNOWLEDGEBASE_COOKIE_FILE`, `KNOWLEDGEBASE_CONFIG`,
+  `KNOWLEDGEBASE_CACHE`, `KNOWLEDGEBASE_TIMEOUT`. `KNOWLEDGEBASE_CONFIG` names the user's file in place of
   the XDG one; `--config` is laid over it.
 - `network.timeout` bounds one request (1s to 1h). `network.retry_reads`
   retries a failed read once, after a 502, 503, 504 or no answer; writes are
@@ -620,15 +620,15 @@ network:
 - A token is never read from argv or printed. Errors show `kb_abc…(31 chars)`
   at most.
 - Unknown config keys are an error with the file and key, except `x-*`.
-- `--token-file` wins over `KB_TOKEN`, which wins over the configured token
-  file. `--cookie-file` wins over `KB_COOKIE`, which wins over
-  `KB_COOKIE_FILE` and the configured cookie file. `--server` wins over
-  `KB_URL`. Explicit cookie overrides are not tied to the saved URL.
+- `--token-file` wins over `KNOWLEDGEBASE_TOKEN`, which wins over the configured token
+  file. `--cookie-file` wins over `KNOWLEDGEBASE_COOKIE`, which wins over
+  `KNOWLEDGEBASE_COOKIE_FILE` and the configured cookie file. `--server` wins over
+  `KNOWLEDGEBASE_URL`. Explicit cookie overrides are not tied to the saved URL.
 
 ## Output
 
 - stdout carries records only; JSON Lines when piped or `--json`. The one
-  exception is `kb mcp`, whose stdout carries MCP protocol messages while it
+  exception is `knowledgebase mcp`, whose stdout carries MCP protocol messages while it
   serves.
 - On a TTY, `entry get`, `entry pick`, `change get`, `type get`, `key get`, `lifecycle get`, `log`, `status`,
   `sync`, `server info`/`login` and `cache verify`/`clear` draw tables or
@@ -637,15 +637,15 @@ network:
   draws any records.
 - Records are one complete line, LF, deterministic; unknown members are
   preserved when passing records through.
-- stderr messages: `kb: <path>:<line>:<column>: [warning: ]<message>`, with
+- stderr messages: `knowledgebase: <path>:<line>:<column>: [warning: ]<message>`, with
   compiler-style problem views on a terminal (`error[rule] message`, then
-  `--> path:line:column`, then totals), as rpt and themis draw them.
+  `--> path:line:column`, then totals), as report and prosecheck draw them.
 - Text from data is cleaned before it reaches a terminal: control
   characters, bidirectional controls and invalid UTF-8 show as visible
-  escapes (`\x1b`, `\u202e`, `\xff`), as rpt shows them.
+  escapes (`\x1b`, `\u202e`, `\xff`), as report shows them.
 - Tables fit the terminal's width: prose columns are cut with `…` first,
   then the widest columns.
-- Problems are rpt `problem` records after good records, and one stderr line
+- Problems are report `problem` records after good records, and one stderr line
   each. A writer or sink stops on an upstream error-level problem; filters
   pass it through.
 - Colour uses the 16 ANSI colours; severities are consistent across tools.
@@ -662,28 +662,28 @@ network:
 | 126 | An extension couldn't start. |
 | 128+n | An extension was killed by signal n. |
 
-`kb match` with missing entries is 0 plus a summary; `--require-all` makes
-it 1. `kb entry add --wait` is 0 when the checks pass (the change is `ready`
+`knowledgebase match` with missing entries is 0 plus a summary; `--require-all` makes
+it 1. `knowledgebase entry add --wait` is 0 when the checks pass (the change is `ready`
 and waits for a reviewer, or is already `applied`); blocked, failed, rejected,
 withdrawn and stale are 1.
 
-Without `--wait`, `kb change get` prints whatever it found and exits 0;
+Without `--wait`, `knowledgebase change get` prints whatever it found and exits 0;
 scripts test the `status` member with jq.
 
 ## Extensions
 
-`kb <name>` runs the first `kb-<name>` on `PATH` when no builtin matches.
-Builtins win. Arguments after the name pass unchanged; kb's own global flags
-before the name are handled by kb. stdin/out/err and exit code are the
-extension's. `KB_BIN` is set to the running binary. Every extension answers
+`knowledgebase <name>` runs the first `kb-<name>` on `PATH` when no builtin matches.
+Builtins win. Arguments after the name pass unchanged; knowledgebase's own global flags
+before the name are handled by knowledgebase. stdin/out/err and exit code are the
+extension's. `KNOWLEDGEBASE_BIN` is set to the running binary. Every extension answers
 `--describe`, which draws its help and `help --json` record. Its records are
 passed through as JSON Lines, even on a terminal, as chainkit dispatches the
 extension untouched.
 
-A starter `kb-stats` ships as the template. It reads `kb-entry` records from
-the files named or stdin (usually `kb entry get --json`), refuses a terminal
+A starter `knowledgebase-stats` ships as the template. It reads `kb-entry` records from
+the files named or stdin (usually `knowledgebase entry get --json`), refuses a terminal
 stdin with exit 2, needs jq 1.7 (exit 3 when it is missing or older), and
-counts entries by type and tag. `--json` prints one `kb-stats` record with
+counts entries by type and tag. `--json` prints one `knowledgebase-stats` record with
 the entries, types and tags. `scripts/check.sh` and a pseudo-terminal test
 cover it; step 13 installs it.
 
@@ -694,12 +694,12 @@ cover it; step 13 installs it.
 - [ ] Records on stdout when piped; tables only on a TTY.
 - [ ] Unknown command exits 2 with a hint; unknown data exits 1.
 - [ ] A terminal stdin with no files exits 2, never blocks.
-- [ ] `kb ... | head -1` exits quietly.
+- [ ] `knowledgebase ... | head -1` exits quietly.
 - [ ] Malformed input lines get a line number and exit 1; other records still
       come out.
 - [ ] Two runs on the same data are byte-identical.
 - [ ] No token or secret in output, errors or logs.
-- [ ] Works with no `KB_*` variables set.
+- [ ] Works with no `KNOWLEDGEBASE_*` variables set.
 
 ## Prototypes
 

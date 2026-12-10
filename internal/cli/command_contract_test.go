@@ -85,7 +85,7 @@ func TestCommandMetadataAndHelpAgree(t *testing.T) {
 
 			direct := te.run(append(append([]string{}, words...), "--help")...)
 			viaHelp := te.run(append([]string{"help"}, words...)...)
-			want := "kb " + name
+			want := "knowledgebase " + name
 			if direct.code != ExitOK || viaHelp.code != ExitOK ||
 				direct.stderr != "" || viaHelp.stderr != "" ||
 				!strings.Contains(direct.stdout, want) || !strings.Contains(viaHelp.stdout, want) {

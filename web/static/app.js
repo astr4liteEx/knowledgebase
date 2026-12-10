@@ -1,4 +1,4 @@
-// kb admin UI enhancements. Everything here is optional: every page works
+// knowledgebase admin UI enhancements. Everything here is optional: every page works
 // as plain forms and links without JavaScript. This file is first-party,
 // served from 'self', and uses no eval, inline handlers or inline styles.
 (function () {
