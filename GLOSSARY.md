@@ -129,7 +129,7 @@ A check that judges content or process rather than structure: prose, spelling, s
 _Avoid_: lint (one kind), quality gate
 
 **Check**:
-One configured policy check: builtin, external command or HTTP endpoint.
+One configured policy check: builtin or an external command.
 _Avoid_: test (a test checks the code), linter, scanner
 
 **Check set**:
@@ -160,27 +160,13 @@ _Avoid_: changelog (that is the client-visible history of applied changes)
 The client-visible list of applied changes, served by `knowledgebase log`.
 _Avoid_: audit log, history (entry history is `knowledgebase entry history`)
 
-## Lifecycle lookups
+## Source platform
 
-**Lifecycle record**:
-What the lifecycle source says about one hardware product: the dates its vendor published for the end of its sale and support, a status worked out from them, and a link to where they come from. A `kb-lifecycle` record. Its `match` is `exact` for the product asked for, or `similar` for another one the source's search found. It is reference data, not an entry: it is never reviewed, synced or exported.
-_Avoid_: EOL entry, finding, product (alone)
-
-**Lifecycle source**:
-eol.network for hardware or endoflife.date for software and operating systems, each independently enabled by the operator. The vendor's own notice is the authority.
-_Avoid_: vendor, feed
-
-**Lifecycle cache**:
-The hardware answers and the complete software dataset knowledgebase-server has had from lifecycle sources, kept in its database and shared by every client. Data is fresh for seven days. Older data is served, marked stale, only when the source cannot be asked.
-_Avoid_: cache (alone: that is the client's)
-
-**Lifecycle query**:
-An opt-in `kb-lifecycle-query` record containing a local correlation ID and only a hardware model or software product identifier and installed version.
-_Avoid_: scan record, asset
-
-**Lifecycle answer**:
-A `kb-lifecycle-answer` record, correlated locally to one lifecycle query, with a matched, ambiguous, not-found or error outcome. It is reference data, not an entry.
-_Avoid_: support verdict, finding
+**Source platform**:
+The separate inventory-facing tool that owns source packs, durable facts,
+short-lived caches and matching. It answers lifecycle questions through
+`sources query`; assetcheck asks it, not knowledgebase.
+_Avoid_: lifecycle source, feed (in knowledgebase)
 
 ## Client and operations
 

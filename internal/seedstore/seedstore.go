@@ -6,7 +6,6 @@ package seedstore
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/astr4liteEx/knowledgebase/internal/check"
 	"github.com/astr4liteEx/knowledgebase/internal/store"
@@ -68,19 +67,6 @@ func Ensure(ctx context.Context, st *store.Store, actor store.Actor) error {
 			return err
 		}
 		if err := check.SaveSet(ctx, st, set, actor); err != nil {
-			return err
-		}
-	}
-	aliases, err := seed.LifecycleAliases()
-	if err != nil {
-		return err
-	}
-	current, err := st.LifecycleAliases(ctx)
-	if err != nil {
-		return err
-	}
-	if !slices.Equal(current, aliases) {
-		if err := st.ReplaceLifecycleAliases(ctx, aliases); err != nil {
 			return err
 		}
 	}

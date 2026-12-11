@@ -250,8 +250,6 @@ func (r *Runner) runOne(ctx context.Context, def Definition, stageNumber int, ch
 		run = r.runBuiltin(ctx, run, def, change, staged, snapshot)
 	case KindCommand:
 		run = r.runCommand(ctx, run, def, change, snapshot, staged)
-	case KindHTTP:
-		run = r.runHTTP(ctx, run, def, change, staged)
 	default:
 		run.Status = domain.CheckFailed
 		run.Error = "unknown check kind " + string(def.Kind)

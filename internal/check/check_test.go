@@ -3,8 +3,6 @@ package check_test
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -203,45 +201,16 @@ func TestCommandEnvironmentScrub(t *testing.T) {
 	}
 }
 
-func TestHTTPCheck(t *testing.T) {
-	st := runnerStore(t)
-	ctx := context.Background()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"problems":[{"kind":"problem","path":"-","rule":"remote","level":"warning","message":"remote warning"}]}`))
-	}))
-	defer srv.Close()
-	definition := check.Definition{
-		Name: "remote", Kind: check.KindHTTP, Enabled: true, Required: true,
-		Timeout: "2s", Config: map[string]any{"url": srv.URL},
-	}
-	if err := check.SaveDefinition(ctx, st, definition, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.PutType(ctx, testType("http-note", "http"), "", store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := check.SaveSet(ctx, st, check.Set{Name: "http", Stages: [][]string{{"remote"}}}, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	entry := testEntry("kb_01arz3ndektsv4rrffq69g5fav", "http-note", []string{"web"})
-	snapshot, _ := st.Snapshot(ctx)
-	outcome := check.NewRunner(st, nil).Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeStaged || len(outcome.Runs) != 1 || outcome.Runs[0].Status != domain.CheckWarned {
-		t.Fatalf("outcome = %#v", outcome)
-	}
-}
-
 func TestOptionalAndStrictChecks(t *testing.T) {
 	st := runnerStore(t)
 	ctx := context.Background()
-	warn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"problems":[{"kind":"problem","path":"-","rule":"warn","level":"warning","message":"warning"}]}`))
-	}))
-	defer warn.Close()
+	script := filepath.Join(t.TempDir(), "warn.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' '{\"kind\":\"problem\",\"path\":\"-\",\"rule\":\"warn\",\"level\":\"warning\",\"message\":\"warning\"}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := check.SaveDefinition(ctx, st, check.Definition{
-		Name: "warn", Kind: check.KindHTTP, Enabled: true, Required: true,
-		Config: map[string]any{"url": warn.URL},
+		Name: "warn", Kind: check.KindCommand, Enabled: true, Required: true,
+		Config: map[string]any{"command": script, "format": "none"},
 	}, store.Actor{}); err != nil {
 		t.Fatal(err)
 	}
@@ -259,8 +228,8 @@ func TestOptionalAndStrictChecks(t *testing.T) {
 	}
 	// An optional failing check does not block.
 	if err := check.SaveDefinition(ctx, st, check.Definition{
-		Name: "optional", Kind: check.KindHTTP, Enabled: true, Required: false,
-		Config: map[string]any{"url": warn.URL},
+		Name: "optional", Kind: check.KindCommand, Enabled: true, Required: false,
+		Config: map[string]any{"command": script, "format": "none"},
 	}, store.Actor{}); err != nil {
 		t.Fatal(err)
 	}

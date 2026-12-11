@@ -1,8 +1,0 @@
-AP-IW-PRO
-Sample · chassis · legacy · similar to AP-PRO
-Sample in-wall access point
-
-replacement: NEW-1
-notes: No longer receives security updates after March 1, 2021.
-notice: EOL-1, End of sale of the series
-source: https://eol.network/sample/series/AP-IW-PRO

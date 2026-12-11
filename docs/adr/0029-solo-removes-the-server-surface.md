@@ -18,10 +18,11 @@ live/SSE, the healthcheck and the `server` command tree are removed from the
 default product. `sync`, `cache` and client `--offline` are removed with the
 client cache; local reads are offline by construction.
 
-Old auth/account/session/token/OAuth/role/lifecycle/cache tables are left in
-an existing database, unread and undropped, so audit evidence survives. No
-stored entry is deleted. The migration is one-way and documented in
-`docs/solo-migration.md`.
+Old auth/account/session/token/OAuth/role/cache tables are left in an existing
+database, unread and undropped, so audit evidence survives (K3). Lifecycle
+cache/reference tables are removed by step 02.7's migration 0010 because
+lifecycle belongs to the source platform. No stored entry is deleted. The
+migration is one-way and documented in `docs/solo-migration.md`.
 
 Entry writes stage a local change, checks run locally, and step 02.6 replaced
 peer approval with `change validate`, `change check`, `change diff`,
@@ -36,6 +37,19 @@ packaging.
 - Pending drafts that lived only in `cache.sqlite` are not rescued by this
   step (K2 is 02.4); export them with the old client if needed.
 - Compose and the two-binary release remain until 02.5.
+
+## Update (step 02.7)
+
+Step 02.7 finishes the lifecycle and network removal that 02.3 left dormant.
+The `kb-lifecycle`, `kb-lifecycle-query` and `kb-lifecycle-answer` kinds and
+their schemas are gone, along with the `internal/lifecycle` providers, product
+aliases, dataset/answer caches, seed aliases and lifecycle tables. Migration
+0010 drops `lifecycle_answers`, `lifecycle_dataset` and `lifecycle_aliases`
+only; entries, definitions, changes and audit rows are untouched. The HTTP
+check kind is also removed, so the binary makes no network request. Lifecycle
+facts are now the source platform's; assetcheck asks `sources query` instead
+of knowledgebase. ADRs 0024 and 0027 (lifecycle dataset and product aliases)
+are superseded by this update and removed.
 
 ## Update (step 02.5)
 
