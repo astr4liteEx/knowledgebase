@@ -2,6 +2,7 @@ package change_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -199,10 +200,12 @@ func TestRevertSet(t *testing.T) {
 
 func TestDiff(t *testing.T) {
 	before := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "test-note", "Old", []string{"web"})
+	before.Extra = map[string]json.RawMessage{"x-team": json.RawMessage(`{"keep":true}`)}
 	after := *before
 	after.Title = "New"
 	after.Tags = []string{"web", "xss"}
 	after.Content = map[string]any{"body": "Changed."}
+	after.Extra = map[string]json.RawMessage{"x-team": json.RawMessage(`{"keep":false}`)}
 	c := &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 		Ops: []domain.Op{{Op: domain.OpSet, EntryID: before.ID, Before: before, After: &after}},
@@ -213,6 +216,18 @@ func TestDiff(t *testing.T) {
 	}
 	if !strings.Contains(diff.Text, "-title") || !strings.Contains(diff.Text, "+title") {
 		t.Fatalf("text diff = %q", diff.Text)
+	}
+	found := false
+	for _, field := range diff.Ops[0].Fields {
+		if field.Name == "x-team" {
+			found = true
+			if field.Before.(map[string]any)["keep"] != true || field.After.(map[string]any)["keep"] != false {
+				t.Fatalf("top-level extra diff = %#v", field)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("diff hides top-level extras: %#v", diff.Ops[0].Fields)
 	}
 }
 

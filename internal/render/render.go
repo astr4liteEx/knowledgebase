@@ -284,6 +284,8 @@ func entryTemplateView(e *domain.Entry) map[string]any {
 			"relation": link.Relation, "target": link.Target,
 		})
 	}
+	extra, _ := e.TopLevelExtras()
+	used, _ := e.UsedFields()
 	return map[string]any{
 		"kind":           e.Kind,
 		"schema_version": e.SchemaVersion,
@@ -293,6 +295,8 @@ func entryTemplateView(e *domain.Entry) map[string]any {
 		"title":          e.Title,
 		"summary":        e.Summary,
 		"content":        e.Content,
+		"extra":          extra,
+		"used_fields":    used,
 		"tags":           e.Tags,
 		"keys":           e.Keys,
 		"links":          links,
@@ -599,6 +603,21 @@ func (w *outputWriter) Write(p []byte) (int, error) {
 // fieldPresent is the default renderer's notion of a value worth showing.
 // False and zero remain meaningful values; only missing, empty text and empty
 // lists are skipped.
+// fieldShown reports whether a default renderer may show the field. Required
+// fields always show; an optional field shows only when the entry explicitly
+// uses it or, for entries written before the used marker existed, when it
+// carries a value.
+func fieldShown(e *domain.Entry, field *domain.Field) bool {
+	if field.Required {
+		return true
+	}
+	if e.FieldUsed(field.Name) {
+		return true
+	}
+	value, ok := e.Content[field.Name]
+	return ok && fieldPresent(value)
+}
+
 func fieldPresent(v any) bool {
 	switch value := v.(type) {
 	case nil:
@@ -664,8 +683,11 @@ func defaultMarkdown(w domain.World, t *domain.Type, e *domain.Entry) string {
 	}
 	for i := range t.Fields {
 		field := &t.Fields[i]
+		if !fieldShown(e, field) {
+			continue
+		}
 		value, ok := e.Content[field.Name]
-		if !ok || !fieldPresent(value) {
+		if !ok {
 			continue
 		}
 		b.WriteString("## ")
@@ -754,8 +776,11 @@ func defaultText(w domain.World, t *domain.Type, e *domain.Entry) string {
 	}
 	for i := range t.Fields {
 		field := &t.Fields[i]
+		if !fieldShown(e, field) {
+			continue
+		}
 		value, ok := e.Content[field.Name]
-		if !ok || !fieldPresent(value) {
+		if !ok {
 			continue
 		}
 		b.WriteString(field.LabelText())

@@ -56,7 +56,7 @@ func testWorld() (*domain.MapWorld, *domain.Entry) {
 func TestFunctionMapIsFixed(t *testing.T) {
 	expected := []string{
 		"toJSON", "join", "quote", "default", "indent", "upper", "lower",
-		"trim", "replace", "slug", "heading", "code",
+		"trim", "replace", "slug", "heading", "code", "extras",
 	}
 	fns := funcMap()
 	if len(fns) != len(expected) {
@@ -71,6 +71,32 @@ func TestFunctionMapIsFixed(t *testing.T) {
 		if _, ok := fns[forbidden]; ok {
 			t.Errorf("funcMap exposes forbidden function %q", forbidden)
 		}
+	}
+}
+
+func TestExtrasHelperKeepsOnlyExtensions(t *testing.T) {
+	view := map[string]any{
+		"extra": map[string]any{
+			"x-team":    map[string]any{"keep": true},
+			"x-kb-used": []string{"poc"},
+			"archived":  true,
+		},
+		"content": map[string]any{
+			"body":     "Body.",
+			"x-detail": map[string]any{"nested": []any{json.Number("7")}},
+		},
+	}
+	got := extras(view)
+	top := got["entry"].(map[string]any)
+	if len(top) != 1 || top["x-team"].(map[string]any)["keep"] != true {
+		t.Fatalf("entry extras = %v", got)
+	}
+	content := got["content"].(map[string]any)
+	if len(content) != 1 || content["x-detail"].(map[string]any)["nested"] == nil {
+		t.Fatalf("content extras = %v", got)
+	}
+	if got := extras("not an entry"); got != nil {
+		t.Fatalf("non-entry extras = %v", got)
 	}
 }
 

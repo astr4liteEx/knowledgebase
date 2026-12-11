@@ -304,6 +304,8 @@ func (w *writer) flagEntry() (*domain.Entry, int) {
 			return nil, w.c.Usage("--extra takes <name>=<json>")
 		}
 		switch {
+		case name == domain.UsedFieldsMember:
+			return nil, w.c.Usage("%s is KB metadata; use entry field add", name)
 		case strings.HasPrefix(name, "x-"):
 			value, err := extraJSON(raw)
 			if err != nil {
@@ -317,6 +319,15 @@ func (w *writer) flagEntry() (*domain.Entry, int) {
 			entry.Content[strings.TrimPrefix(name, "content.")] = extraContentValue(raw)
 		default:
 			return nil, w.c.Usage("--extra takes x-<name> or content.x-<name>, not %s", name)
+		}
+	}
+	for i := range t.Fields {
+		field := &t.Fields[i]
+		if field.Required {
+			continue
+		}
+		if _, ok := entry.Content[field.Name]; ok {
+			entry.MarkFieldUsed(field.Name, true)
 		}
 	}
 	return entry, ExitOK
@@ -653,6 +664,9 @@ func (w *writer) setPath(after *domain.Entry, path string, values []string) int 
 				after.Content = map[string]any{}
 			}
 			after.Content[name] = value
+			if field, ok := declaredField(t, name); ok && !field.Required {
+				after.MarkFieldUsed(name, true)
+			}
 		case strings.HasPrefix(path, "links."):
 			relation := strings.TrimPrefix(path, "links.")
 			if relation == "" {
@@ -664,6 +678,9 @@ func (w *writer) setPath(after *domain.Entry, path string, values []string) int 
 			}
 			after.Links = replaceLinks(after.Links, relation, targets)
 		case strings.HasPrefix(path, "x-"):
+			if path == domain.UsedFieldsMember {
+				return w.c.Usage("%s is KB metadata; use entry field add or entry field remove", path)
+			}
 			if len(values) != 1 {
 				return w.c.Usage("%s takes one JSON value", path)
 			}
@@ -837,6 +854,9 @@ func runEntryUnset(c *Context) int {
 			after.Tags = nil
 		default:
 			if strings.HasPrefix(path, "x-") {
+				if path == domain.UsedFieldsMember {
+					return c.Usage("%s is KB metadata; use entry field remove", path)
+				}
 				delete(after.Extra, path)
 				continue
 			}
@@ -847,7 +867,11 @@ func runEntryUnset(c *Context) int {
 			case strings.HasPrefix(path, "keys."):
 				delete(after.Keys, strings.TrimPrefix(path, "keys."))
 			case strings.HasPrefix(path, "content."):
-				delete(after.Content, strings.TrimPrefix(path, "content."))
+				name := strings.TrimPrefix(path, "content.")
+				delete(after.Content, name)
+				if !strings.HasPrefix(name, "x-") {
+					after.MarkFieldUsed(name, false)
+				}
 			case strings.HasPrefix(path, "links."):
 				after.Links = replaceLinks(after.Links, strings.TrimPrefix(path, "links."), nil)
 			}
