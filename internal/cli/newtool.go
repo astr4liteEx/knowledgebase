@@ -9,15 +9,14 @@ import (
 
 	ckcli "github.com/astr4liteEx/chainkit/cli"
 
-	"github.com/astr4liteEx/knowledgebase/internal/api"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	"github.com/astr4liteEx/knowledgebase/internal/version"
 )
 
 // toolSummary is the root help's one-line summary; toolLong is the rest.
-const toolSummary = "Query, sync and propose changes to a knowledge base"
+const toolSummary = "Query and author a local knowledge base"
 
-const toolLong = "Query, sync and propose changes to a knowledge base.\n\n" +
+const toolLong = "Query and author a local knowledge base.\n\n" +
 	"Records go to stdout as JSON Lines when it is a pipe, and as tables on a terminal. " +
 	"Run chains with set -o pipefail. knowledgebase help --json lists the built-in commands and the " +
 	"extensions on PATH; knowledgebase <command> --help gives a command's flags."
@@ -43,7 +42,6 @@ func newTool(env *Env) *ckcli.Tool {
 		Summary:         toolSummary,
 		Long:            toolLong,
 		Version:         version.Get(),
-		Format:          api.Version,
 		SchemaVersions:  domain.SchemaVersions(),
 		Commands:        cobraCommands(commands()),
 		Globals:         registerGlobals,
@@ -61,10 +59,6 @@ func registerGlobals(root *cobra.Command) {
 	f := root.PersistentFlags()
 	f.String("config", "", "Settings file laid over the user's")
 	f.String("data", "", "Local data directory for the solo database")
-	f.String("server", "", "Server URL, over the configured one")
-	f.String("token-file", "", "Token file, over the configured one")
-	f.String("cookie-file", "", "Cookie header file, over the configured one (mode 0600)")
-	f.Bool("offline", false, "Read from the cache only; never contact the server")
 	f.Bool("strict", false, "Warnings make the exit code 1")
 }
 
@@ -191,7 +185,7 @@ func runSpec(spec *Command, cmd *cobra.Command, args []string) error {
 		Ctx: cmd.Context(), Env: env, Cmd: spec, Args: args, Flags: flags,
 		Out:  newOutput(cmd.OutOrStdout(), env.stdoutStyle(), tables),
 		Diag: newDiag(cmd.ErrOrStderr(), env.stderrStyle(), env.StderrTTY),
-		JSON: jsonOut, Strict: flags.Bool("strict"), Offline: flags.Bool("offline"),
+		JSON: jsonOut, Strict: flags.Bool("strict"),
 	}
 	code := spec.Run(c)
 	if err := c.Out.finish(); err != nil {

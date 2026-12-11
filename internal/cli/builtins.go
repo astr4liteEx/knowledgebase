@@ -8,7 +8,6 @@ import (
 	"os"
 	"sort"
 
-	"github.com/astr4liteEx/knowledgebase/internal/api"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
 	"github.com/astr4liteEx/knowledgebase/internal/version"
@@ -18,26 +17,21 @@ import (
 // than package variables because help refers back to the table.
 func commands() *registry {
 	r := &registry{nouns: []Noun{
-		{Name: "cache", Summary: "Check and empty the local cache"},
 		{Name: "change", Summary: "Read changes and decide on them"},
 		{Name: "config", Summary: "Read and change knowledgebase's settings"},
 		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
 		{Name: "key", Summary: "Read and author key definitions"},
-		{Name: "lifecycle", Summary: "Look up hardware and software lifecycle evidence"},
-		{Name: "server", Summary: "Log in to a knowledgebase-server and show it"},
 		{Name: "type", Summary: "Read and author type definitions"},
 	}}
 	for _, c := range []*Command{
-		cacheClearCommand(), cacheVerifyCommand(),
-		changeApproveCommand(), changeForceCommand(), changeGetCommand(),
+		changeApproveCommand(), changeGetCommand(),
 		changeRecheckCommand(), changeRejectCommand(), changeWithdrawCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		keyGetCommand(), keyRemoveCommand(), keySetCommand(), lifecycleGetCommand(), logCommand(), matchCommand(), renderCommand(),
-		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
-		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), typeRemoveCommand(), typeSetCommand(), versionCommand(),
+		keyGetCommand(), keyRemoveCommand(), keySetCommand(), logCommand(), matchCommand(), renderCommand(),
+		statusCommand(), tableCommand(), typeGetCommand(), typeRemoveCommand(), typeSetCommand(), versionCommand(),
 	} {
 		r.add(c)
 	}
@@ -161,8 +155,7 @@ func versionCommand() *Command {
 	}
 }
 
-// versionRecord is report's version record as knowledgebase fills it (scanparse does the
-// same): format is the API version knowledgebase reads.
+// versionRecord is report's version record as knowledgebase fills it.
 type versionRecord struct {
 	Kind           string         `json:"kind"`
 	Name           string         `json:"name"`
@@ -178,7 +171,7 @@ func runVersion(c *Context) int {
 		return c.Usage("version takes no arguments")
 	}
 	if !c.JSON {
-		fmt.Fprintf(c.Env.Stdout, "knowledgebase %s\napi %d, record schemas %d\n", version.Get(), api.Version, domain.SchemaVersion)
+		fmt.Fprintf(c.Env.Stdout, "knowledgebase %s\nrecord schemas %d\n", version.Get(), domain.SchemaVersion)
 		return ExitOK
 	}
 	kinds := domain.SchemaVersions()
@@ -195,7 +188,7 @@ func runVersion(c *Context) int {
 	sort.Strings(names)
 	_ = c.Out.Record(versionRecord{
 		Kind: "version", Name: "knowledgebase", Version: version.Get(), SchemaVersion: domain.SchemaVersion,
-		Format: api.Version, API: api.Version, SchemaVersions: kinds,
+		Format: domain.SchemaVersion, API: domain.SchemaVersion, SchemaVersions: kinds,
 	})
 	return ExitOK
 }

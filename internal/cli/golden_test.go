@@ -52,16 +52,15 @@ const goldenInput = `{"kind":"kb-entry","schema_version":1,"id":"kb_01jd00000000
 not a record
 {"kind":"nessus-item","plugin_id":"11219"}
 
-{"kind":"kb-server-info","schema_version":1,"name":"knowledgebase","version":"0.1.0","api":1,"cursor":42,"capabilities":["lookup","sync"]}
 {"kind":"problem","path":"scan.jsonl","line":7,"rule":"upstream","level":"warning","message":"a value had no entry","command":"other"}
 `
 
 // goldenSettings is the user's settings file in the config runs.
 const goldenSettings = `# knowledgebase settings for the golden runs
-server:
-  url: https://kb.example.test
-network:
-  timeout: 10s
+data:
+  dir: /var/lib/knowledgebase
+backup:
+  dir: /var/backups/knowledgebase
 x-team:
   channel: kb-review
 `
@@ -80,29 +79,25 @@ func goldenRuns() []goldenRun {
 		{name: "table-tty", args: []string{"table"}, stdin: goldenInput, tty: true, code: ExitProblems},
 		{name: "config-get", args: []string{"config", "get"}},
 		{name: "config-get-tty", args: []string{"config", "get"}, tty: true},
-		{name: "config-set-refused", args: []string{"config", "set", "server.url", "ftp://kb.example.test"}, code: ExitProblems},
-		{name: "status-offline", args: []string{"--offline", "status"}},
-		{name: "status-offline-tty", args: []string{"--offline", "status"}, tty: true},
-		{name: "entry-get-no-cache", args: []string{"--offline", "entry", "get"}, code: ExitFailed},
+		{name: "config-set-refused", args: []string{"config", "set", "nope", "x"}, code: ExitProblems},
+		{name: "status-no-database", args: []string{"status"}},
+		{name: "status-no-database-tty", args: []string{"status"}, tty: true},
+		{name: "entry-get-no-database", args: []string{"entry", "get"}, code: ExitFailed},
 		{name: "entry-get-usage", args: []string{"entry", "get", "reflected-xss", "--type", "command"}, code: ExitUsage},
-		{name: "sync-offline", args: []string{"--offline", "sync"}, code: ExitFailed},
 	}
 }
 
-// goldenEnv is a test world with the golden settings file and KNOWLEDGEBASE_CACHE
-// set. On a terminal it has no colour and 80 columns, and the paths a table
+// goldenEnv is a test world with the golden settings file and a fixed data
+// directory. On a terminal it has no colour and 80 columns, and the paths a table
 // shows do not depend on the temporary home, whose length would change how
 // a table is cut.
 func goldenEnv(t *testing.T, tty bool) *testEnv {
 	te := newTestEnv(t)
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), goldenSettings, 0o600)
 	te.vars["KNOWLEDGEBASE_DATA"] = "/var/lib/knowledgebase"
-	te.vars["KNOWLEDGEBASE_CACHE"] = "~/knowledgebase/cache.sqlite"
 	if tty {
 		te.env.StdoutTTY, te.env.StderrTTY, te.env.Width = true, true, 80
 		te.vars["NO_COLOR"] = "1"
-		te.vars["KNOWLEDGEBASE_CACHE"] = "/var/cache/knowledgebase/cache.sqlite"
-		te.vars["KNOWLEDGEBASE_TOKEN_FILE"] = "/run/secrets/knowledgebase-token"
 	}
 	return te
 }
@@ -291,10 +286,12 @@ func TestGoldenRecordsValidate(t *testing.T) {
 			passThrough[out] = run.stdin != ""
 		}
 	}
-	files = append(files, serverGoldenFiles()...)
-	files = append(files, serverWriteGoldenFiles()...)
 	files = append(files, serverPipelineGoldenFiles()...)
-	files = append(files, lifecycleGoldenFiles()...)
+	// These read records kept from the pre-solo golden runs; they still
+	// validate the schemas of the local read surface.
+	for _, name := range []string{"server-type-get.jsonl", "server-key-get.jsonl", "server-history.jsonl", "server-log.jsonl", "server-status.jsonl"} {
+		files = append(files, filepath.Join("testdata", "golden", name))
+	}
 	seen := map[string]bool{}
 	for _, file := range files {
 		content := readGolden(t, file)
@@ -337,7 +334,7 @@ func TestGoldenRecordsValidate(t *testing.T) {
 	}
 	for _, kind := range []string{
 		"problem", "version", "command", "kb-config", "kb-entry", "kb-type", "kb-key", "kb-revision",
-		"kb-log", "kb-status", "kb-sync", "kb-server-info", "kb-cache", "kb-render", "finding",
+		"kb-log", "kb-status", "kb-render", "finding",
 	} {
 		if !seen[kind] {
 			t.Errorf("no golden holds a %s record", kind)

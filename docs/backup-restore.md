@@ -1,5 +1,9 @@
 # Backup and restore
 
+> **Solo core (02.3).** The server, admin UI and client cache are removed.
+> `knowledgebase-server backup` commands and the server restore drill below are
+> historical until step 02.10 moves backup/restore/export/import to local
+> `knowledgebase` commands. See `docs/solo-migration.md`.
 A backup is a consistent snapshot of the SQLite database, not an export of
 records. It carries entries, types, keys, changes, check runs, audit history,
 tokens, GitHub accounts and grants, sessions and settings. Restoring a backup

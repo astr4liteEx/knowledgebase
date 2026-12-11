@@ -21,7 +21,7 @@ func renderCommand() *Command {
 		Name:    "render",
 		Summary: "Render selected entries as a document, or as records with --json",
 		Usage: "render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... " +
-			"[--query <text>] [--format <name>] [--out <file>] [--include-pending|--published-only]",
+			"[--query <text>] [--format <name>] [--out <file>]",
 		// The type or flags select a document format or records; there is no
 		// single output format to advertise.
 		Roles: []string{"source"},
@@ -34,24 +34,18 @@ func renderCommand() *Command {
 			{Name: "query", Value: "<text>", Help: "Full-text search over titles, summaries, content, tags and keys"},
 			{Name: "format", Value: "<name>", Help: "A renderer, or json for kb-entry records; the type's default when left out", Complete: CompleteFormat},
 			{Name: "out", Value: "<file>", Help: "Write the output here, atomically; stdout otherwise", Complete: CompleteFiles},
-			{Name: "include-pending", Help: "Include the client's own pending entries, marked (the default)"},
-			{Name: "published-only", Help: "Leave the client's own pending entries out"},
 		},
 		Notes: "Selects entries by name or with filters, as knowledgebase entry get does, and renders them with one of the type's " +
 			"formats. --format defaults to the type's default; json prints kb-entry records and always works across " +
 			"types. An entry-scope format concatenates one document per entry with a blank line; a selection-scope " +
 			"format gets one document (and a selection scan needs one type). With --json a non-json format emits one " +
 			"kb-render record per entry, or one record named by the first entry for a selection document. --out writes " +
-			"the output atomically; on any render error nothing is written. Your own pending entries are included and " +
-			"warned about; --published-only leaves them out.",
+			"the output atomically; on any render error nothing is written.",
 		Run: runRender,
 	}
 }
 
 func runRender(c *Context) int {
-	if c.Flags.Bool("include-pending") && c.Flags.Bool("published-only") {
-		return c.Usage("--include-pending and --published-only say opposite things")
-	}
 	if len(c.Args) > 0 {
 		for _, name := range renderFilterFlags {
 			if c.Flags.Has(name) {
@@ -72,16 +66,12 @@ func runRender(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
-	s.publishedOnly = c.Flags.Bool("published-only")
 	entries, failed, code := c.readSelection(s, filter)
 	if code != ExitOK {
 		return code
 	}
 	if failed {
 		return ExitProblems // render is all or nothing: no partial document
-	}
-	if !s.publishedOnly {
-		c.warnPending(entries)
 	}
 	format := strings.TrimSpace(c.Flags.String("format"))
 	if len(entries) == 0 {
@@ -101,7 +91,7 @@ func runRender(c *Context) int {
 		}
 		typ, p, err := s.typeDef(entry.Type)
 		if err != nil {
-			return c.Report(err)
+			return c.Fail(err)
 		}
 		if p != nil {
 			c.Problem(*p)
@@ -143,7 +133,7 @@ func runRender(c *Context) int {
 	// The world resolves types and link targets for every template.
 	w, kept, problems, err := s.world(entries, true)
 	if err != nil {
-		return c.Report(err)
+		return c.Fail(err)
 	}
 	for _, problem := range problems {
 		if problem.Path == "" || problem.Path == "-" {

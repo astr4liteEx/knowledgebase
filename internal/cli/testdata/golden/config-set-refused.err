@@ -1,1 +1,1 @@
-knowledgebase: @home/.config/knowledgebase/config.yaml: server.url: "ftp://kb.example.test" is not an http or https URL such as https://kb.example.test
+knowledgebase: @home/.config/knowledgebase/config.yaml: no setting nope (see knowledgebase config get)

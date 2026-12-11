@@ -277,6 +277,19 @@ func changeChecks(d *Detail, rec map[string]any) {
 	}
 }
 
+// age is a duration as a person reads it: less than a minute, 5m, 2h, 3d.
+func age(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "less than a minute"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	}
+	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
 // StatusDetail is the terminal view of a kb-status record, as the prototype
 // draws it: one line each for the server, the cache and the pending
 // changes. Paths under the home directory show as ~/...

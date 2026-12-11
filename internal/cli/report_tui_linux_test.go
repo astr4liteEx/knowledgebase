@@ -112,7 +112,6 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		Keys: map[string][]string{}, Links: []domain.Link{},
 	})
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	dir := filepath.Join(t.TempDir(), "report")
 	runRPT(t, report, "", "new", dir)

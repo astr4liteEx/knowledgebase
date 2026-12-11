@@ -1,14 +1,12 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/knowledgebase/internal/api"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func logCommand() *Command {
@@ -26,8 +24,7 @@ func logCommand() *Command {
 			{Name: "limit", Value: "<n>", Help: "At most this many rows (100 by default, at most 1000)"},
 		},
 		Notes: "Prints a kb-log record per entry an applied change touched: its sequence, time, author, action, " +
-			"entry and the change's message. The bounds are inclusive. The changelog is the server's; there is no " +
-			"--offline log in v1.",
+			"entry and the change's message. The bounds are inclusive. The changelog is local.",
 		Run: runLog,
 	}
 }
@@ -36,20 +33,20 @@ func runLog(c *Context) int {
 	if len(c.Args) > 0 {
 		return c.Usage("log takes no arguments")
 	}
-	q := url.Values{}
+	filter := store.ChangelogFilter{}
 	now := c.Env.Now()
 	if since := c.Flags.String("since"); since != "" {
 		if seq, err := strconv.ParseInt(since, 10, 64); err == nil {
 			if seq < 0 {
 				return c.Usage("--since takes a sequence number from 0, or a time")
 			}
-			q.Set("since", since)
+			filter.SinceSeq = seq
 		} else {
 			t, err := parseWhen(since, now)
 			if err != nil {
 				return c.Usage("--since: %v", err)
 			}
-			q.Set("since", t)
+			filter.SinceTime = t
 		}
 	}
 	if until := c.Flags.String("until"); until != "" {
@@ -57,33 +54,27 @@ func runLog(c *Context) int {
 		if err != nil {
 			return c.Usage("--until: %v", err)
 		}
-		q.Set("until", t)
+		filter.UntilTime = t
 	}
-	if entry := c.Flags.String("entry"); entry != "" {
-		q.Set("entry", entry)
-	}
-	if typ := c.Flags.String("type"); typ != "" {
-		q.Set("type", typ)
-	}
+	filter.Entry = c.Flags.String("entry")
+	filter.Type = c.Flags.String("type")
 	if c.Flags.Has("limit") {
 		n, err := strconv.Atoi(c.Flags.String("limit"))
 		if err != nil || n < 1 || n > 1000 {
 			return c.Usage("--limit takes a number from 1 to 1000")
 		}
-		q.Set("limit", strconv.Itoa(n))
+		filter.Limit = n
 	}
-	if c.Offline {
-		return c.Fail(errors.New("log reads the server's changelog, and has no --offline mode in v1"))
+	db, code := c.openLocalRead()
+	if db == nil {
+		return code
 	}
-	cl, err := c.Client(true)
+	defer db.close()
+	rows, err := db.st.Changelog(c.Ctx, filter)
 	if err != nil {
 		return c.Fail(err)
 	}
-	var resp api.LogResponse
-	if err := cl.Get(c.Ctx, "/log", q, &resp); err != nil {
-		return c.Report(err)
-	}
-	for _, row := range resp.Entries {
+	for _, row := range rows {
 		if c.Out.Record(row) != nil || c.Out.Broken() {
 			break
 		}

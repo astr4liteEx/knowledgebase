@@ -6,13 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -46,35 +44,21 @@ type configKey struct {
 
 // Setting kinds.
 const (
-	kindURL      = "url"
-	kindPath     = "path"
-	kindDuration = "duration"
-	kindBool     = "bool"
-	kindName     = "name"
+	kindPath = "path"
+	kindBool = "bool"
+	kindName = "name"
 )
 
-// configKeys are knowledgebase's settings (.design/10-cli.md). Credentials themselves
-// come from files or the environment, never from settings or argv.
+// configKeys are knowledgebase's local settings. There is no network or
+// credential setting: the solo core reads one SQLite database.
 var configKeys = []configKey{
 	{path: "data.dir", kind: kindPath, env: "KNOWLEDGEBASE_DATA", flag: "data", help: "The local data directory for the solo database",
 		def: func(d dirs) string { return d.data }},
-	{path: "server.url", kind: kindURL, env: "KNOWLEDGEBASE_URL", flag: "server", help: "The knowledgebase-server URL"},
-	{path: "server.token_file", kind: kindPath, env: "KNOWLEDGEBASE_TOKEN_FILE", flag: "token-file", help: "A file holding the token, mode 0600",
-		def: func(d dirs) string { return filepath.Join(d.config, "token") }},
-	{path: "server.cookie_file", kind: kindPath, env: "KNOWLEDGEBASE_COOKIE_FILE", flag: "cookie-file", help: "A file holding the Cookie header, mode 0600"},
-	{path: "server.cookie_url", kind: kindURL, help: "The server URL the saved cookies are bound to"},
-	{path: "server.cookie_managed", kind: kindBool, help: "Whether knowledgebase owns the saved cookie file",
-		def: func(dirs) string { return "false" }},
-	{path: "server.ca_file", kind: kindPath, help: "PEM certificates that sign the server's TLS certificate"},
-	{path: "cache.path", kind: kindPath, env: "KNOWLEDGEBASE_CACHE", help: "The local cache database",
-		def: func(d dirs) string { return filepath.Join(d.data, "cache.sqlite") }},
+	{path: "backup.dir", kind: kindPath, help: "Where backup now writes its snapshots",
+		def: func(d dirs) string { return filepath.Join(d.data, "backups") }},
 	{path: "defaults.emit", kind: kindName, help: "The record entry get and match emit",
 		def: func(dirs) string { return "kb-entry" }},
 	{path: "defaults.format", kind: kindName, help: "The format render uses when the type gives none"},
-	{path: "network.timeout", kind: kindDuration, env: "KNOWLEDGEBASE_TIMEOUT", help: "How long one request may take",
-		def: func(dirs) string { return "30s" }},
-	{path: "network.retry_reads", kind: kindBool, help: "Retry a failed read once (writes are never retried)",
-		def: func(dirs) string { return "false" }},
 }
 
 func keyFor(path string) (configKey, bool) {
@@ -119,10 +103,8 @@ type Config struct {
 	// UserFile is the user's settings file; it need not exist.
 	UserFile string
 	// Overlay is the --config file, if one was given.
-	Overlay    string
-	getenv     func(string) string
-	tokenFlag  bool
-	cookieFlag bool
+	Overlay string
+	getenv  func(string) string
 }
 
 // LoadConfig reads the settings. overlay is --config; flags holds the
@@ -167,12 +149,6 @@ func LoadConfig(getenv func(string) string, overlay string, flags map[string]str
 			if err := c.set(k, value, Setting{Source: SourceFlag, File: "--" + k.flag}); err != nil {
 				return nil, err
 			}
-			if k.flag == "token-file" {
-				c.tokenFlag = true
-			}
-			if k.flag == "cookie-file" {
-				c.cookieFlag = true
-			}
 		}
 	}
 	return c, nil
@@ -198,19 +174,11 @@ var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
 func (c *Config) validate(k configKey, value string) (string, error) {
 	value = strings.TrimSpace(value)
 	switch k.kind {
-	case kindURL:
-		return normalizeServerURL(value)
 	case kindPath:
 		if value == "" {
 			return "", nil
 		}
 		return c.expand(value), nil
-	case kindDuration:
-		d, err := time.ParseDuration(value)
-		if err != nil || d < time.Second || d > time.Hour {
-			return "", fmt.Errorf("%q is not a duration from 1s to 1h, such as 30s", value)
-		}
-		return value, nil
 	case kindBool:
 		b, err := strconv.ParseBool(value)
 		if err != nil {
@@ -224,19 +192,6 @@ func (c *Config) validate(k configKey, value string) (string, error) {
 		return value, nil
 	}
 	return value, nil
-}
-
-// normalizeServerURL accepts an absolute http or https URL with a host and
-// an optional path prefix, and drops a trailing slash.
-func normalizeServerURL(value string) (string, error) {
-	if value == "" {
-		return "", nil
-	}
-	u, err := url.Parse(value)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("%q is not an http or https URL such as https://kb.example.test", value)
-	}
-	return strings.TrimRight(u.String(), "/"), nil
 }
 
 // expand replaces a leading ~ with the home directory.
@@ -418,92 +373,4 @@ func (c *Config) All() []Setting {
 		out = append(out, c.settings[k.path])
 	}
 	return append(out, c.extras...)
-}
-
-// Timeout is network.timeout.
-func (c *Config) Timeout() time.Duration {
-	d, err := time.ParseDuration(c.Get("network.timeout"))
-	if err != nil || d <= 0 {
-		return 30 * time.Second
-	}
-	return d
-}
-
-// ErrNoServer means no server URL is configured.
-var ErrNoServer = errors.New("no server: run knowledgebase server login --url <url>, set KNOWLEDGEBASE_URL or pass --server")
-
-// ErrNoToken means no token is configured.
-var ErrNoToken = errors.New("no token: run knowledgebase server login, set KNOWLEDGEBASE_TOKEN or pass --token-file")
-
-// ServerURL is server.url, or ErrNoServer.
-func (c *Config) ServerURL() (string, error) {
-	if u := c.Get("server.url"); u != "" {
-		return u, nil
-	}
-	return "", ErrNoServer
-}
-
-// Token finds the token: --token-file, else KNOWLEDGEBASE_TOKEN, else the token file
-// from KNOWLEDGEBASE_TOKEN_FILE, the settings or the default location. A token file
-// readable by group or others is refused. The token is never part of an
-// error message.
-func (c *Config) Token() (string, error) {
-	if !c.tokenFlag {
-		if t := strings.TrimSpace(c.getenv("KNOWLEDGEBASE_TOKEN")); t != "" {
-			return t, nil
-		}
-	}
-	s := c.settings["server.token_file"]
-	if s.Value == "" {
-		return "", ErrNoToken
-	}
-	t, err := readTokenFile(s.Value)
-	if errors.Is(err, os.ErrNotExist) && s.Source == SourceDefault {
-		return "", ErrNoToken
-	}
-	return t, err
-}
-
-// maxTokenFile caps a token file; a token is short.
-const maxTokenFile = 4096
-
-func readTokenFile(path string) (string, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return "", fmt.Errorf("token file: %w", err)
-	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("token file %s is not a regular file", path)
-	}
-	if perm := info.Mode().Perm(); perm&0o077 != 0 {
-		return "", fmt.Errorf("token file %s is readable by others (mode %04o); run chmod 600 %s", path, perm, path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return "", fmt.Errorf("token file: %w", err)
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxTokenFile+1))
-	if err != nil {
-		return "", fmt.Errorf("token file: %w", err)
-	}
-	if len(data) > maxTokenFile {
-		return "", fmt.Errorf("token file %s is larger than a token", path)
-	}
-	t := strings.TrimSpace(string(data))
-	if t == "" || strings.ContainsAny(t, " \t\n") {
-		return "", fmt.Errorf("token file %s does not hold one token", path)
-	}
-	return t, nil
-}
-
-// TokenPreview is what a message may show of a token: its first characters
-// and its length (cli-tools §4).
-func TokenPreview(token string) string {
-	runes := []rune(token)
-	head := len(runes)
-	if head > 6 {
-		head = 6
-	}
-	return fmt.Sprintf("%s…(%d chars)", string(runes[:head]), len(runes))
 }

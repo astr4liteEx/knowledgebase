@@ -39,10 +39,6 @@ type Env struct {
 	// RunExtension runs an extension when set, for tests that must not
 	// replace the test process; nil replaces it, as the real knowledgebase does.
 	RunExtension func(ctx context.Context, ext extension.Extension, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
-	// ReadSecret shows prompt and reads one line from the terminal on stdin
-	// without echoing it, for knowledgebase server login's token prompt. nil means
-	// there is no way to.
-	ReadSecret func(prompt string) (string, error)
 }
 
 // describeTimeout is the chainable-tools limit for --describe.
@@ -60,7 +56,6 @@ func Main(args []string) int {
 		Width:  term.Width(os.Stdout, os.Getenv),
 		Getenv: os.Getenv, Environ: os.Environ, Self: selfPath(), Now: time.Now,
 		DescribeTimeout: describeTimeout,
-		ReadSecret:      func(prompt string) (string, error) { return term.ReadPassword(os.Stdin, os.Stderr, prompt) },
 	}
 	return Run(context.Background(), env, args)
 }
@@ -105,10 +100,9 @@ type Context struct {
 	Flags *Flags
 	Out   *Output
 	Diag  *Diag
-	// JSON, Strict and Offline are the global switches.
-	JSON    bool
-	Strict  bool
-	Offline bool
+	// JSON and Strict are the global switches.
+	JSON   bool
+	Strict bool
 
 	cfg     *Config
 	cfgErr  error
@@ -119,7 +113,7 @@ type Context struct {
 func (c *Context) Config() (*Config, error) {
 	if !c.cfgDone {
 		flags := map[string]string{}
-		for _, name := range []string{"server", "token-file", "cookie-file", "data"} {
+		for _, name := range []string{"data"} {
 			if c.Flags.Has(name) {
 				flags[name] = c.Flags.String(name)
 			}

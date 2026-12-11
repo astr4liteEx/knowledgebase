@@ -1,4 +1,4 @@
-Query, sync and propose changes to a knowledge base.
+Query and author a local knowledge base.
 
 Records go to stdout as JSON Lines when it is a pipe, and as tables on a terminal. Run chains with set -o pipefail. knowledgebase help --json lists the built-in commands and the extensions on PATH; knowledgebase <command> --help gives a command's flags.
 
@@ -6,32 +6,24 @@ Usage:
   knowledgebase [command]
 
 Available Commands:
-  cache       Check and empty the local cache
   change      Read changes and decide on them
   completion  Print the shell completion script
   config      Read and change knowledgebase's settings
   entry       Read entries, propose changes and see their history
   help        List the built-in commands and extensions, or show one command's help
   key         Read and author key definitions
-  lifecycle   Look up hardware and software lifecycle evidence
   log         Print the changelog of applied changes, newest first
   match       Turn scanner records or values into the entries their keys point at
   render      Render selected entries as a document, or as records with --json
-  server      Log in to a knowledgebase-server and show it
-  status      Show the server's health, the cache and the pending changes
-  sync        Bring the cache up to date with the server
+  status      Show the local database and its open changes
   table       Draw records as tables on a terminal, and pass them on unchanged elsewhere
   type        Read and author type definitions
   version     Print knowledgebase's version, its API version and its record schema versions
 
 Flags:
-      --config string        Settings file laid over the user's
-      --cookie-file string   Cookie header file, over the configured one (mode 0600)
-      --data string          Local data directory for the solo database
-      --json                 Write JSON Lines even on a terminal
-      --offline              Read from the cache only; never contact the server
-      --server string        Server URL, over the configured one
-      --strict               Warnings make the exit code 1
-      --token-file string    Token file, over the configured one
+      --config string   Settings file laid over the user's
+      --data string     Local data directory for the solo database
+      --json            Write JSON Lines even on a terminal
+      --strict          Warnings make the exit code 1
 
 Use "knowledgebase [command] --help" for more information about a command.

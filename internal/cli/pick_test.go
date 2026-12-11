@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"fmt"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -19,7 +18,6 @@ func TestEntryPickOnlineOfflineAndEmit(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	pickerInput(te, "/TLS web\n1\n")
 	online := mustRun(t, te, ExitOK, "entry", "pick", "--type", "report-finding")
@@ -29,11 +27,6 @@ func TestEntryPickOnlineOfflineAndEmit(t *testing.T) {
 	}
 	if !strings.Contains(online.stderr, "Entries 1–3 of 3") || !strings.Contains(online.stderr, "Entries 1–1 of 1") {
 		t.Fatalf("menu/filter = %q", online.stderr)
-	}
-	pickerInput(te, "/TLS web\n1\n")
-	offline := mustRun(t, te, ExitOK, "--offline", "entry", "pick", "--type", "report-finding")
-	if online.stdout != offline.stdout || !strings.Contains(offline.stderr, "cache is") {
-		t.Fatalf("offline selection = %+v; online = %+v", offline, online)
 	}
 
 	pickerInput(te, "/CVE-2024-0001\n1\n")
@@ -46,46 +39,18 @@ func TestEntryPickOnlineOfflineAndEmit(t *testing.T) {
 	if err := recordSchemas(t)["finding"].Validate(doc); err != nil {
 		t.Fatalf("emitted finding does not validate: %v", err)
 	}
-
-	// Online does not silently fall back when the server is unavailable.
-	k.failWith(func(*http.Request) bool { return true })
-	pickerInput(te, "1\n")
-	down := mustRun(t, te, ExitFailed, "entry", "pick")
-	if down.stdout != "" || !strings.Contains(down.stderr, "injected failure") {
-		t.Fatalf("server failure = %+v", down)
-	}
-	pickerInput(te, "/TLS web\n1\n")
-	offline = mustRun(t, te, ExitOK, "--offline", "entry", "pick", "--type", "report-finding")
-	if offline.stdout != online.stdout {
-		t.Fatalf("offline with server unavailable = %+v", offline)
-	}
 }
 
-func TestEntryPickPendingAndPublished(t *testing.T) {
+func TestEntryPickPublished(t *testing.T) {
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Published."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
-	mustRun(t, te, ExitOK, "entry", "set", "deploy-notes", "content.body", "Pending.")
 	te.env.Width = 18
-
 	pickerInput(te, "1\n")
-	pending := mustRun(t, te, ExitOK, "entry", "pick", "--type", "note")
-	rec := records(t, pending.stdout)[0]
-	if rec["status"] != "pending" || rec["content"].(map[string]any)["body"] != "Pending." ||
-		!strings.Contains(pending.stderr, "[pending]") || !strings.Contains(pending.stderr, "warning: 1 entry has a pending change") {
-		t.Fatalf("pending choice = %+v", pending)
-	}
-	pickerInput(te, "1\n")
-	published := mustRun(t, te, ExitOK, "entry", "pick", "--type", "note", "--published-only")
-	rec = records(t, published.stdout)[0]
-	if rec["status"] != "published" || rec["content"].(map[string]any)["body"] != "Published." || strings.Contains(published.stderr, "[pending]") {
+	published := mustRun(t, te, ExitOK, "entry", "pick", "--type", "note")
+	rec := records(t, published.stdout)[0]
+	if rec["status"] != "published" || rec["content"].(map[string]any)["body"] != "Published." {
 		t.Fatalf("published choice = %+v", published)
-	}
-	pickerInput(te, "1\n")
-	only := mustRun(t, te, ExitOK, "--offline", "entry", "pick", "--status", "pending")
-	if records(t, only.stdout)[0]["status"] != "pending" || strings.Contains(only.stderr, "pending change:") {
-		t.Fatalf("pending-only choice = %+v", only)
 	}
 }
 
@@ -127,8 +92,8 @@ func TestEntryPickCancellationAndUsage(t *testing.T) {
 		{"entry", "pick", "--all-tags"},
 		{"entry", "pick", "--limit", "0"},
 		{"entry", "pick", "--status", "published"},
-		{"entry", "pick", "--include-pending", "--published-only"},
-		{"entry", "pick", "--status", "pending", "--published-only"},
+		{"entry", "pick", "--type"},
+		{"entry", "pick", "--sort", "rank"},
 	} {
 		pickerInput(te, "")
 		mustRun(t, te, ExitUsage, args...)

@@ -1,2 +1,2 @@
 knowledgebase 0.0.0-dev
-api 1, record schemas 1
+record schemas 1

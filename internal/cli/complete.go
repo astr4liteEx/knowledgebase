@@ -2,12 +2,13 @@ package cli
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/astr4liteEx/knowledgebase/internal/cache"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 type candidate struct{ name, help string }
@@ -49,7 +50,7 @@ func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) (
 		}
 		return out, cobra.ShellCompDirectiveNoFileComp
 	case CompleteType, CompleteKey, CompleteTag, CompleteEntry, CompleteChange, CompleteFormat, CompleteEmit:
-		return cacheCandidates(ctx, env, kind, cur), cobra.ShellCompDirectiveNoFileComp
+		return localCandidates(ctx, env, kind, cur), cobra.ShellCompDirectiveNoFileComp
 	case CompleteStatus:
 		var out []candidate
 		for _, status := range changeStatuses {
@@ -67,49 +68,94 @@ var changeStatuses = []string{
 	"rejected", "withdrawn", "stale", "applied", "unknown",
 }
 
-// completeWait bounds a completion's cache read: a tab must answer at once,
-// so a locked, slow or missing cache completes nothing rather than waiting.
+// completeWait bounds a completion's database read: a tab must answer at
+// once, so a locked, slow or missing database completes nothing rather than
+// waiting.
 const completeWait = 300 * time.Millisecond
 
-// cacheCandidates reads completion candidates from the cache, read-only:
-// completion never creates, migrates or writes the cache, and never asks
-// the server.
-func cacheCandidates(ctx context.Context, env *Env, kind Complete, cur string) []candidate {
+// localCandidates reads completion candidates from the local database,
+// read-only: completion never creates, migrates or writes it.
+func localCandidates(ctx context.Context, env *Env, kind Complete, cur string) []candidate {
 	cfg, err := LoadConfig(env.getenv, "", nil)
 	if err != nil {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, completeWait)
 	defer cancel()
-	ch, err := cache.OpenReadOnly(cfg.Get("cache.path"), completeWait)
+	db, err := store.OpenReadOnly(filepath.Join(cfg.Get("data.dir"), localDatabaseName))
 	if err != nil {
 		return nil
 	}
-	defer ch.Close()
-	var found []cache.Candidate
+	defer db.Close()
+	var out []candidate
 	switch kind {
 	case CompleteType:
-		found, err = ch.TypeCandidates(ctx)
+		types, err := db.Types(ctx)
+		if err != nil {
+			return nil
+		}
+		for _, typ := range types {
+			out = append(out, candidate{typ.Name, typ.Title})
+		}
 	case CompleteKey:
-		found, err = ch.KeyCandidates(ctx)
+		keys, err := db.Keys(ctx)
+		if err != nil {
+			return nil
+		}
+		for _, key := range keys {
+			out = append(out, candidate{key.Name, key.Title})
+		}
 	case CompleteTag:
-		found, err = ch.TagCandidates(ctx)
+		tags, err := db.TagCounts(ctx)
+		if err != nil {
+			return nil
+		}
+		for _, tag := range tags {
+			out = append(out, candidate{tag.Tag, ""})
+		}
 	case CompleteEntry:
-		// IDs only once the word is one: slugs are what people type.
-		found, err = ch.EntryCandidates(ctx, strings.HasPrefix(cur, "kb_"))
+		page, err := db.ListEntries(ctx, store.EntryFilter{Limit: 500})
+		if err != nil {
+			return nil
+		}
+		for _, entry := range page.Entries {
+			if strings.HasPrefix(cur, "kb_") {
+				out = append(out, candidate{entry.ID, entry.Slug})
+			} else {
+				out = append(out, candidate{entry.Slug, entry.Title})
+			}
+		}
 	case CompleteChange:
-		found, err = ch.ChangeCandidates(ctx)
-	case CompleteFormat:
-		found, err = ch.FormatCandidates(ctx)
-	case CompleteEmit:
-		found, err = ch.EmitCandidates(ctx)
-	}
-	if err != nil {
-		return nil
-	}
-	out := make([]candidate, 0, len(found))
-	for _, f := range found {
-		out = append(out, candidate{f.Name, Clean(f.Help)})
+		changes, err := db.ListChanges(ctx, store.ChangeFilter{Limit: 100})
+		if err != nil {
+			return nil
+		}
+		for _, change := range changes {
+			out = append(out, candidate{change.ID, string(change.Status)})
+		}
+	case CompleteFormat, CompleteEmit:
+		types, err := db.Types(ctx)
+		if err != nil {
+			return nil
+		}
+		seen := map[string]bool{}
+		for _, typ := range types {
+			if kind == CompleteFormat {
+				for name := range typ.Renderers {
+					if !seen[name] {
+						seen[name] = true
+						out = append(out, candidate{name, typ.Name})
+					}
+				}
+				continue
+			}
+			for _, emit := range typ.Emits {
+				if !seen[emit.Name] {
+					seen[emit.Name] = true
+					out = append(out, candidate{emit.Name, typ.Name})
+				}
+			}
+		}
 	}
 	return out
 }

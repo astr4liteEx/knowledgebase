@@ -9,7 +9,7 @@ This guide is the working recipe.
 
 ## Where types live
 
-Create and edit a type in **Admin → Types** or with the CLI. The admin form
+Create and edit a type with the CLI. The old admin form
 covers fields, keys, relations, renderers, emits and the check binding; the
 YAML tab shows the whole definition and validates it before saving. The CLI
 reads and writes the same definition in the solo core:
@@ -26,7 +26,7 @@ knowledgebase type remove --yes <name>
 configuration write, not an entry change; it revalidates every live entry and
 parses every renderer and emit template before writing. The data directory is
 `data.dir` (default `$XDG_DATA_HOME/knowledgebase`); the write takes the
-data-directory lock, so stop a server on the same directory first. A
+data-directory lock, so stop any old server process on the same directory first. A
 `kb-type` record has the revision the edit started from; YAML does not, so
 pass `--if-rev` (from `type get <name>`).
 
@@ -100,7 +100,7 @@ checks:
 
 ## Fields
 
-Fields are ordered; that order drives the default renderer, the admin form
+Fields are ordered; that order drives the default renderer, the type editor form
 and the search body.
 
 | Kind | Holds | Notes |
@@ -121,7 +121,7 @@ Options:
 | `label` | Display name; defaults to a title-cased name |
 | `description` | Help text in the form |
 | `required` | The value must be present and non-empty |
-| `default` | Pre-filled in the admin form; it does not backfill old entries |
+| `default` | Pre-filled in the CLI/type editor; it does not backfill old entries |
 | `min`, `max` | Bounds for `number` |
 | `min_length`, `max_length` | Character counts for `string`, `text` and `markdown` |
 | `values` | Allowed values for `enum` |

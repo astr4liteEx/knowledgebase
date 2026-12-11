@@ -2,13 +2,10 @@ package cli
 
 import (
 	"context"
-	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/astr4liteEx/knowledgebase/internal/cache"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
@@ -49,15 +46,10 @@ func changeCount(t *testing.T, k *kbServer) int {
 	return len(changes)
 }
 
-func TestEntrySetProposalApproveSync(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
+func TestEntrySetProposalApprove(t *testing.T) {
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	// A proposed edit is a change; --wait follows it to ready.
 	r := mustRun(t, te, ExitOK, "entry", "set", "--wait", "--message", "Deploy on Mondays",
@@ -78,56 +70,24 @@ func TestEntrySetProposalApproveSync(t *testing.T) {
 	if op["op"] != "set" || op["base_rev"] == "" {
 		t.Fatalf("op = %v", op)
 	}
-
-	// The pending overlay shows the edit and names its change, with one
-	// warning.
-	pending := mustRun(t, te, ExitOK, "entry", "get", "deploy-notes")
-	recs := records(t, pending.stdout)
-	if len(recs) != 1 || recs[0]["status"] != "pending" || recs[0]["pending_change"] != id {
-		t.Fatalf("pending view = %v", recs)
-	}
-	body := recs[0]["content"].(map[string]any)["body"]
-	if body != "Deploy on Mondays." {
-		t.Fatalf("pending body = %v", body)
-	}
-	if !strings.Contains(pending.stderr, "warning: 1 entry has a pending change: deploy-notes ("+id+")") {
-		t.Fatalf("pending warning = %q", pending.stderr)
-	}
-	// The published view is the old text, and there is no warning.
-	published := mustRun(t, te, ExitOK, "entry", "get", "--published-only", "deploy-notes")
-	if body := records(t, published.stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Fridays." {
+	// Until it is applied, a read shows the published entry.
+	before := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]
+	if body := before["content"].(map[string]any)["body"]; body != "Deploy on Fridays." {
 		t.Fatalf("published body = %v", body)
 	}
-	if published.stderr != "" {
-		t.Fatalf("--published-only stderr = %q", published.stderr)
-	}
-	// --status pending shows only the overlay.
-	only := mustRun(t, te, ExitOK, "entry", "get", "--status", "pending")
-	if recs := records(t, only.stdout); len(recs) != 1 || recs[0]["slug"] != "deploy-notes" {
-		t.Fatalf("--status pending = %v", recs)
-	}
-
-	// The admin approves; the client syncs and the overlay goes.
-	adm := k.adminEnv(t)
-	applied := mustRun(t, adm, ExitOK, "change", "approve", id, "--note", "clearer")
+	// The local author approves; the entry is published.
+	applied := mustRun(t, te, ExitOK, "change", "approve", id, "--note", "clearer")
 	appliedRecs := records(t, applied.stdout)
 	if len(appliedRecs) != 1 || appliedRecs[0]["status"] != "applied" {
 		t.Fatalf("approve = %v", appliedRecs)
 	}
-	mustRun(t, te, ExitOK, "sync")
-	after := mustRun(t, te, ExitOK, "entry", "get", "deploy-notes")
-	rec := records(t, after.stdout)[0]
-	if rec["status"] != "published" || rec["content"].(map[string]any)["body"] != "Deploy on Mondays." {
-		t.Fatalf("after approval = %v", rec)
+	after := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]
+	if after["status"] != "published" || after["content"].(map[string]any)["body"] != "Deploy on Mondays." {
+		t.Fatalf("after approval = %v", after)
 	}
-	if after.stderr != "" {
-		t.Fatalf("overlay warning after approval = %q", after.stderr)
-	}
-	// The local copy is gone: the change is applied and its entry published.
 	if r := mustRun(t, te, ExitOK, "status"); !strings.Contains(r.stdout, `"pending_changes":0`) {
 		t.Fatalf("status after approval = %s", r.stdout)
 	}
-	// knowledgebase change get keeps showing it.
 	got := mustRun(t, te, ExitOK, "change", "get", id)
 	if recs := records(t, got.stdout); len(recs) != 1 || recs[0]["status"] != "applied" {
 		t.Fatalf("change get = %v", recs)
@@ -138,7 +98,6 @@ func TestEntrySetDryRunSendsNothing(t *testing.T) {
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	r := mustRun(t, te, ExitOK, "entry", "set", "--dry-run", "deploy-notes", "content.body", "A draft.")
 	change := readyChange(t, r.stdout)
@@ -168,27 +127,9 @@ func TestEntrySetDryRunSendsNothing(t *testing.T) {
 	if entry.Content["body"] != "Deploy on Fridays." {
 		t.Fatalf("dry run changed the entry: %v", entry.Content)
 	}
-
-	// A draft works offline, from the cache.
-	offline := mustRun(t, te, ExitOK, "--offline", "entry", "set", "--dry-run", "deploy-notes", "content.body", "A draft.")
-	if change := readyChange(t, offline.stdout); change["status"] != "pending" {
-		t.Fatalf("offline dry run = %v", change)
-	}
-	// A real write needs the server.
-	off := te.run("--offline", "entry", "set", "deploy-notes", "content.body", "No.")
-	if off.code != ExitFailed || !strings.Contains(off.stderr, "writes need the server") {
-		t.Fatalf("offline write = %+v", off)
-	}
-	if got := changeCount(t, k); got != beforeCount {
-		t.Fatalf("offline write stored changes: %d, had %d", got, beforeCount)
-	}
 }
 
 func TestEntryAddPipedRecordsOneChange(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	te := k.clientEnv(t)
 	te.stdin = strings.NewReader(
@@ -219,7 +160,6 @@ func TestEntryAddPipedRecordsOneChange(t *testing.T) {
 	}
 	adm := k.adminEnv(t)
 	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
 	r = mustRun(t, te, ExitOK, "entry", "get", "--type", "note")
 	if n := len(records(t, r.stdout)); n != 3 {
 		t.Fatalf("after add: %d note entries\n%s", n, r.stdout)
@@ -236,14 +176,9 @@ func TestEntryAddPipedRecordsOneChange(t *testing.T) {
 }
 
 func TestEntrySetStaleBaseAndTwoPendingEdits(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	// --if-rev refuses a moved entry before anything is sent.
 	before := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]
@@ -274,53 +209,13 @@ func TestEntrySetStaleBaseAndTwoPendingEdits(t *testing.T) {
 	if got["status"] != "stale" {
 		t.Fatalf("second change = %v", got)
 	}
-	mustRun(t, te, ExitOK, "sync")
 	entry := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]
 	if entry["content"].(map[string]any)["body"] != "First." {
 		t.Fatalf("published body = %v", entry["content"])
 	}
 }
 
-func TestPendingOverlayRejectedAndWithdrawn(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
-	k := newKBServer(t)
-	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
-	te := k.clientEnv(t)
-	adm := k.adminEnv(t)
-	mustRun(t, te, ExitOK, "sync")
-
-	// Rejected: the published entry comes back and the reason stays.
-	rej := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Rejected.").stdout)
-	mustRun(t, adm, ExitOK, "change", "reject", rej["id"].(string), "--reason", "not now")
-	mustRun(t, te, ExitOK, "sync")
-	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Fridays." {
-		t.Fatalf("body after rejection = %v", body)
-	}
-	reason := records(t, mustRun(t, te, ExitOK, "change", "get", rej["id"].(string)).stdout)[0]
-	if reason["status"] != "rejected" || reason["review_note"] != "not now" {
-		t.Fatalf("rejected change = %v", reason)
-	}
-
-	// Withdrawn: same, and the record is kept.
-	wit := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Withdrawn.").stdout)
-	mustRun(t, te, ExitOK, "change", "withdraw", wit["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
-	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Fridays." {
-		t.Fatalf("body after withdrawal = %v", body)
-	}
-	if rec := records(t, mustRun(t, te, ExitOK, "change", "get", wit["id"].(string)).stdout)[0]; rec["status"] != "withdrawn" {
-		t.Fatalf("withdrawn change = %v", rec)
-	}
-}
-
 func TestEntryRemoveConfirmationAndCleanup(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	k.add(noteEntry(10, "keep", "Keep", "Keep me."),
 		noteEntry(11, "gone", "Gone", "Remove me.", domain.Link{Relation: "related", Target: noteID(10)}),
@@ -328,7 +223,6 @@ func TestEntryRemoveConfirmationAndCleanup(t *testing.T) {
 			domain.Link{Relation: "related", Target: noteID(10)}, domain.Link{Relation: "related", Target: noteID(11)}),
 		noteEntry(14, "solo", "Solo", "Nobody points here."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	// Off a terminal, --yes is required.
 	if r := te.run("entry", "remove", "gone"); r.code != ExitUsage || !strings.Contains(r.stderr, "--yes") {
@@ -353,7 +247,6 @@ func TestEntryRemoveConfirmationAndCleanup(t *testing.T) {
 	}
 	adm := k.adminEnv(t)
 	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
 	if r := te.run("entry", "get", "gone"); r.code != ExitProblems || !strings.Contains(r.stderr, "no entry gone") {
 		t.Fatalf("removed entry = %+v", r)
 	}
@@ -372,14 +265,11 @@ func TestEntryRemoveConfirmationAndCleanup(t *testing.T) {
 	}
 }
 
-func TestEntryForceRequiresScopeAndReason(t *testing.T) {
+func TestEntryForceRequiresReason(t *testing.T) {
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
 	te := k.clientEnv(t)
-	adm := k.adminEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
-	// The reason and the flag come together, before anything is sent.
 	if r := te.run("entry", "set", "--force", "deploy-notes", "content.body", "X"); r.code != ExitUsage {
 		t.Fatalf("force without reason = %+v", r)
 	}
@@ -389,29 +279,14 @@ func TestEntryForceRequiresScopeAndReason(t *testing.T) {
 	if r := te.run("entry", "set", "--force", "--reason", "why", "--dry-run", "deploy-notes", "content.body", "X"); r.code != ExitUsage {
 		t.Fatalf("force with dry-run = %+v", r)
 	}
-	// A client token has no force scope; nothing is stored.
 	before := changeCount(t, k)
-	r := te.run("entry", "set", "--force", "--reason", "hotfix", "deploy-notes", "content.body", "X")
-	if r.code != ExitProblems {
-		t.Fatalf("client force = %+v", r)
-	}
-	if recs := records(t, r.stdout); len(recs) != 1 || recs[0]["rule"] != "permission" || !strings.Contains(recs[0]["message"].(string), "force") {
-		t.Fatalf("client force problem = %v", recs)
-	}
-	if got := changeCount(t, k); got != before {
-		t.Fatalf("a refused force stored a change: %d, had %d", got, before)
-	}
-
-	// The admin's force applies at once, with the reason recorded.
-	applied := readyChange(t, mustRun(t, adm, ExitOK, "entry", "set", "--force", "--reason", "hotfix", "deploy-notes", "content.body", "Forced.").stdout)
+	applied := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--force", "--reason", "hotfix", "deploy-notes", "content.body", "Forced.").stdout)
 	if applied["status"] != "applied" || applied["forced"] != true || applied["force_reason"] != "hotfix" {
 		t.Fatalf("forced change = %v", applied)
 	}
-	reviewer := applied["reviewer"].(map[string]any)
-	if reviewer["name"] != "admin" {
-		t.Fatalf("force reviewer = %v", reviewer)
+	if got := changeCount(t, k); got != before+1 {
+		t.Fatalf("forced change count = %d, want %d", got, before+1)
 	}
-	mustRun(t, te, ExitOK, "sync")
 	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Forced." {
 		t.Fatalf("forced body = %v", body)
 	}
@@ -422,7 +297,6 @@ func TestEntryWriteProblems(t *testing.T) {
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."),
 		noteEntry(11, "target", "Target", "A target."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	cases := []struct {
 		name  string
@@ -475,15 +349,10 @@ func TestEntryWriteProblems(t *testing.T) {
 }
 
 func TestEntryRevert(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Version one."))
 	te := k.clientEnv(t)
 	adm := k.adminEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 	k.update(noteID(10), func(e *domain.Entry) { e.Content["body"] = "Version two." })
 
 	history := records(t, mustRun(t, te, ExitOK, "entry", "history", "deploy-notes", "--limit", "10").stdout)
@@ -492,11 +361,6 @@ func TestEntryRevert(t *testing.T) {
 	}
 	first := history[len(history)-1]["rev"].(string)
 
-	// A client token cannot revert.
-	r := te.run("entry", "revert", "--message", "Back", "deploy-notes", first)
-	if r.code != ExitProblems || !strings.Contains(r.stderr, "admin") {
-		t.Fatalf("client revert = %+v", r)
-	}
 	// The message is required.
 	if r := adm.run("entry", "revert", "deploy-notes", first); r.code != ExitUsage || !strings.Contains(r.stderr, "--message") {
 		t.Fatalf("revert without message = %+v", r)
@@ -507,7 +371,6 @@ func TestEntryRevert(t *testing.T) {
 		t.Fatalf("revert op = %v", op)
 	}
 	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
 	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Version one." {
 		t.Fatalf("reverted body = %v", body)
 	}
@@ -519,28 +382,17 @@ func TestEntryRevert(t *testing.T) {
 		t.Fatalf("re-add op = %v", op)
 	}
 	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
 	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Version one." {
 		t.Fatalf("re-added body = %v", body)
 	}
 }
 
 func TestChangeCommandsAndWaitCodes(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
 	te := k.clientEnv(t)
 	adm := k.adminEnv(t)
 
-	if r := te.run("change", "get", "--review"); r.code != ExitProblems || !strings.Contains(r.stderr, "review") {
-		t.Fatalf("client review queue = %+v", r)
-	}
-	if r := te.run("change", "get", "--all"); r.code != ExitProblems || !strings.Contains(r.stderr, "admin") {
-		t.Fatalf("client all changes = %+v", r)
-	}
 	if r := adm.run("change", "reject", "chg_01jd0000000000000000000001"); r.code != ExitUsage || !strings.Contains(r.stderr, "--reason") {
 		t.Fatalf("reject without reason = %+v", r)
 	}
@@ -554,8 +406,15 @@ func TestChangeCommandsAndWaitCodes(t *testing.T) {
 	if len(queue) != 1 || queue[0]["id"] != ready["id"] {
 		t.Fatalf("review queue = %v", queue)
 	}
-	if own := records(t, mustRun(t, te, ExitOK, "change", "get").stdout); len(own) != 1 {
-		t.Fatalf("own changes = %v", own)
+	own := records(t, mustRun(t, te, ExitOK, "change", "get").stdout)
+	found := false
+	for _, rec := range own {
+		if rec["id"] == ready["id"] {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("own changes lack the ready change = %v", own)
 	}
 	// Waiting on a ready change is 0.
 	if r := te.run("change", "get", "--wait", ready["id"].(string)); r.code != ExitOK {
@@ -571,89 +430,6 @@ func TestChangeCommandsAndWaitCodes(t *testing.T) {
 	if r := te.run("change", "get", "--wait", ready["id"].(string)); r.code != ExitProblems {
 		t.Fatalf("wait on rejected = %+v", r)
 	}
-	// The admin's own change: the client cannot withdraw it.
-	adminChange := readyChange(t, mustRun(t, adm, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Admin edit.").stdout)
-	r := te.run("change", "withdraw", adminChange["id"].(string))
-	if r.code != ExitProblems || !strings.Contains(r.stderr, "only the author") {
-		t.Fatalf("withdraw another's change = %+v", r)
-	}
-}
-
-func TestSubmissionRetriesWithTheSameChangeID(t *testing.T) {
-	oldWait, oldPoll, oldRetry := changeWaitTimeout, changePollInterval, submitRetryDelay
-	changeWaitTimeout, changePollInterval, submitRetryDelay = 5*time.Second, 5*time.Millisecond, time.Millisecond
-	defer func() {
-		changeWaitTimeout, changePollInterval, submitRetryDelay = oldWait, oldPoll, oldRetry
-	}()
-
-	k := newKBServer(t)
-	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
-	te := k.clientEnv(t)
-	dropped := 0
-	k.dropWith(func(r *http.Request) bool {
-		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/changes" && dropped == 0 {
-			dropped++
-			return true
-		}
-		return false
-	})
-	change := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Retried.").stdout)
-	k.dropWith(nil)
-	if dropped != 1 {
-		t.Fatalf("the server dropped %d submissions", dropped)
-	}
-	// The retry sent the same ID, so the server stored one change.
-	changes, err := k.store.ListChanges(context.Background(), store.ChangeFilter{Limit: 20})
-	if err != nil {
-		t.Fatal(err)
-	}
-	seen := 0
-	for _, stored := range changes {
-		if stored.ID == change["id"] {
-			seen++
-		}
-	}
-	if seen != 1 {
-		t.Fatalf("the retried change was stored %d times", seen)
-	}
-}
-
-func TestChangeGetKeepsAnUnknownLocalDraft(t *testing.T) {
-	k := newKBServer(t)
-	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
-	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
-
-	// A change the server never had, kept only in the cache.
-	change := &domain.Change{
-		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
-		ID:     "chg_01jd00000000000000000000aa",
-		Author: domain.Author{ID: "tok_laptop", Name: "laptop"}, Message: "Gone",
-		Status: domain.ChangeReady, UpdatedAt: "2026-11-28T12:00:00Z",
-		Ops: []domain.Op{{Op: domain.OpSet, EntryID: noteID(10), BaseRev: "sha256:gone",
-			Before: noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays.")}},
-	}
-	ch, err := cache.Open(te.cachePath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ch.PutPendingChange(context.Background(), k.url, change); err != nil {
-		t.Fatal(err)
-	}
-	ch.Close()
-
-	r := te.run("change", "get", change.ID)
-	if r.code != ExitProblems {
-		t.Fatalf("unknown change = %+v", r)
-	}
-	recs := records(t, r.stdout)
-	if len(recs) != 1 || recs[0]["status"] != "unknown" || recs[0]["message"] != "Gone" {
-		t.Fatalf("unknown change record = %v", recs)
-	}
-	if !strings.Contains(r.stderr, "local draft") {
-		t.Fatalf("unknown change note = %q", r.stderr)
-	}
-	mustRun(t, te, ExitOK, "sync")
 }
 
 func TestCompletionForChangesAndStatuses(t *testing.T) {
@@ -674,10 +450,6 @@ func TestCompletionForChangesAndStatuses(t *testing.T) {
 }
 
 func TestEntryAddBlockedByPolicyCheck(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	k.strictNoteType(t)
 	te := k.clientEnv(t)
@@ -708,7 +480,6 @@ func TestEntryLinkFlagsAndFieldFile(t *testing.T) {
 		noteEntry(11, "target", "Target", "A target."),
 		noteEntry(12, "target-two", "Target two", "Another target."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	linkTargets := func(r result) []string {
 		t.Helper()
@@ -748,78 +519,7 @@ func TestEntryLinkFlagsAndFieldFile(t *testing.T) {
 	}
 }
 
-func TestOfflineDrafts(t *testing.T) {
-	k := newKBServer(t)
-	k.add(noteEntry(10, "keep", "Keep", "Keep me."),
-		noteEntry(11, "gone", "Gone", "Remove me.", domain.Link{Relation: "related", Target: noteID(10)}),
-		noteEntry(12, "referrer", "Referrer", "I point at gone and keep.",
-			domain.Link{Relation: "related", Target: noteID(10)}, domain.Link{Relation: "related", Target: noteID(11)}),
-		noteEntry(14, "solo", "Solo", "Nobody points here."))
-	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
-
-	// Adding offline is a draft only.
-	r := mustRun(t, te, ExitOK, "--offline", "entry", "add", "--dry-run", "--type", "note", "--title", "Offline draft", "--field", "body=Body.")
-	after := readyChange(t, r.stdout)["ops"].([]any)[0].(map[string]any)["after"].(map[string]any)
-	if after["slug"] != "offline-draft" || after["content"].(map[string]any)["body"] != "Body." {
-		t.Fatalf("offline add draft = %v", after)
-	}
-	if r := te.run("--offline", "entry", "add", "--type", "note", "--title", "Offline"); r.code != ExitFailed {
-		t.Fatalf("offline add = %+v", r)
-	}
-	// The cleanup diff is complete from the cache.
-	change := readyChange(t, mustRun(t, te, ExitOK, "--offline", "entry", "remove", "--dry-run", "--yes", "--cleanup", "gone").stdout)
-	ops := change["ops"].([]any)
-	if len(ops) != 2 || ops[0].(map[string]any)["op"] != "set" || ops[1].(map[string]any)["op"] != "remove" {
-		t.Fatalf("offline cleanup = %v", ops)
-	}
-	before := change["ops"].([]any)[0].(map[string]any)["before"].(map[string]any)
-	if before["slug"] != "referrer" {
-		t.Fatalf("offline cleanup referrer = %v", before["slug"])
-	}
-}
-
-func TestPendingOverlayFiltersLikePublished(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
-	k := newKBServer(t)
-	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."),
-		noteEntry(11, "tagged", "Tagged", "Tagged note."))
-	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
-
-	// A pending set that adds a tag makes the entry match a tag filter its
-	// published copy did not.
-	tagChange := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "tagged", "tags", "fresh").stdout)
-	r := mustRun(t, te, ExitOK, "entry", "get", "--tag", "fresh")
-	recs := records(t, r.stdout)
-	if len(recs) != 1 || recs[0]["slug"] != "tagged" || recs[0]["status"] != "pending" || recs[0]["pending_change"] != tagChange["id"] {
-		t.Fatalf("pending tag filter = %v\nstdout:\n%s\nstderr:\n%s", recs, r.stdout, r.stderr)
-	}
-	if r := mustRun(t, te, ExitOK, "entry", "get", "--published-only", "--tag", "fresh"); len(records(t, r.stdout)) != 0 {
-		t.Fatalf("published tag filter = %s", r.stdout)
-	}
-	// A pending set that changes the text makes it match a query.
-	mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "A zebra appears.")
-	r = mustRun(t, te, ExitOK, "entry", "get", "--query", "zebra")
-	if recs := records(t, r.stdout); len(recs) != 1 || recs[0]["slug"] != "deploy-notes" || recs[0]["status"] != "pending" {
-		t.Fatalf("pending query = %v", recs)
-	}
-	// Withdrawing the tag change puts the published filter back.
-	mustRun(t, te, ExitOK, "change", "withdraw", tagChange["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
-	if r := mustRun(t, te, ExitOK, "entry", "get", "--tag", "fresh"); len(records(t, r.stdout)) != 0 {
-		t.Fatalf("tag filter after withdrawal = %s", r.stdout)
-	}
-}
-
 func TestEntryAddLinksWithinOneChange(t *testing.T) {
-	oldWait, oldPoll := changeWaitTimeout, changePollInterval
-	changeWaitTimeout, changePollInterval = 5*time.Second, 5*time.Millisecond
-	defer func() { changeWaitTimeout, changePollInterval = oldWait, oldPoll }()
-
 	k := newKBServer(t)
 	te := k.clientEnv(t)
 	te.stdin = strings.NewReader(
@@ -831,7 +531,6 @@ func TestEntryAddLinksWithinOneChange(t *testing.T) {
 	}
 	adm := k.adminEnv(t)
 	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
-	mustRun(t, te, ExitOK, "sync")
 	child := records(t, mustRun(t, te, ExitOK, "entry", "get", "child-note").stdout)[0]
 	links := child["links"].([]any)
 	if len(links) != 1 || links[0].(map[string]any)["target"] != entryID(30) {
@@ -843,13 +542,11 @@ func TestEntryExtrasAuthoring(t *testing.T) {
 	k := newKBServer(t)
 	k.add(noteEntry(11, "extra-notes", "Extra notes", "A note with extras."))
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	approve := func(id string) {
 		t.Helper()
 		adm := k.adminEnv(t)
 		mustRun(t, adm, ExitOK, "change", "approve", id)
-		mustRun(t, te, ExitOK, "sync")
 	}
 
 	// Top-level and content extras can be set as JSON.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -44,9 +45,7 @@ func (l *localDB) close() {
 }
 
 // localDataDir returns the configured data directory and whether the user
-// selected it rather than inheriting the default. Type and key authoring is
-// always local; type and key reads use locality only when it was selected, so
-// the transitional server client keeps its behaviour.
+// selected it rather than inheriting the default.
 func (c *Context) localDataDir() (string, bool, error) {
 	cfg, err := c.Config()
 	if err != nil {
@@ -126,6 +125,54 @@ func localActor() store.Actor {
 		name = "local"
 	}
 	return store.Actor{ID: "local", Name: name}
+}
+
+// confirm asks a yes/no question when stdin and stderr are terminals, as
+// cli-tools §10 asks before destroying. asked is false off a terminal,
+// where the command needs --yes instead.
+func (c *Context) confirm(question string) (ok, asked bool) {
+	if !c.Env.StdinTTY || !c.Env.StderrTTY {
+		return false, false
+	}
+	fmt.Fprintf(c.Env.Stderr, "knowledgebase: %s [y/N] ", question)
+	answer, err := readAnswer(c.Env.Stdin)
+	if err != nil {
+		fmt.Fprintln(c.Env.Stderr)
+		return false, true
+	}
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	return answer == "y" || answer == "yes", true
+}
+
+// readAnswer reads one line, a byte at a time so nothing after it is taken.
+func readAnswer(r io.Reader) (string, error) {
+	var b strings.Builder
+	buf := make([]byte, 1)
+	for b.Len() < 1024 {
+		n, err := r.Read(buf)
+		if n == 1 {
+			if buf[0] == '\n' {
+				return b.String(), nil
+			}
+			b.WriteByte(buf[0])
+		}
+		if err != nil {
+			if b.Len() > 0 && errors.Is(err, io.EOF) {
+				return b.String(), nil
+			}
+			return "", err
+		}
+	}
+	return b.String(), nil
+}
+
+// localProblem maps a failed local read or write to one problem record.
+func (c *Context) localProblem(what, name string, err error) *domain.Problem {
+	rule := domain.RuleInput
+	if errors.Is(err, store.ErrNotFound) {
+		rule = domain.RuleExists
+	}
+	return &domain.Problem{Path: "-", Rule: rule, Level: domain.LevelError, Message: err.Error()}
 }
 
 // localProblems reports a failed local write and returns its exit code.
@@ -264,27 +311,4 @@ func sortedEntryIDs(world *domain.MapWorld) []string {
 	}
 	sort.Strings(ids)
 	return ids
-}
-
-// localReadSelected decides whether a type or key read uses the local
-// database: an explicit data directory wins, and a machine with no server
-// configured reads the solo database when it exists. A configured server
-// keeps the transitional client behaviour.
-func (c *Context) localReadSelected() (bool, error) {
-	dir, explicit, err := c.localDataDir()
-	if err != nil || explicit {
-		return err == nil && explicit, err
-	}
-	cfg, err := c.Config()
-	if err != nil {
-		return false, err
-	}
-	if strings.TrimSpace(cfg.Get("server.url")) != "" {
-		return false, nil
-	}
-	_, statErr := os.Stat(filepath.Join(dir, localDatabaseName))
-	if errors.Is(statErr, os.ErrNotExist) {
-		return false, nil
-	}
-	return statErr == nil, statErr
 }

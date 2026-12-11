@@ -6,17 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/knowledgebase/internal/api"
-	"github.com/astr4liteEx/knowledgebase/internal/cache"
-	"github.com/astr4liteEx/knowledgebase/internal/client"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 // The write flags shared by the entry commands.
@@ -24,7 +21,7 @@ func writeCommandFlags() []Flag {
 	return []Flag{
 		{Name: "message", Value: "<text>", Help: "The change's message; a summary is written when it is left out"},
 		{Name: "dry-run", Help: "Check and print what would be sent, and send nothing"},
-		{Name: "force", Help: "Apply without passing policy checks (needs the force scope)"},
+		{Name: "force", Help: "Apply without passing policy checks"},
 		{Name: "reason", Value: "<text>", Help: "Why the change is forced; required with --force"},
 		{Name: "wait", Help: "Wait for the checks and print the final change"},
 	}
@@ -277,7 +274,7 @@ func (w *writer) flagEntry() (*domain.Entry, int) {
 	}
 	t, p, err := w.src.typeDef(typeName)
 	if err != nil {
-		return nil, w.c.Report(err)
+		return nil, w.c.Fail(err)
 	}
 	if p != nil {
 		w.c.Problem(*p)
@@ -307,7 +304,7 @@ func (w *writer) flagEntry() (*domain.Entry, int) {
 		}
 		var kd *domain.KeyDef
 		if kd, _, err = w.src.keyDef(name); err != nil {
-			return nil, w.c.Report(err)
+			return nil, w.c.Fail(err)
 		}
 		if kd != nil {
 			value = domain.NormalizeKeyValue(kd, value)
@@ -520,16 +517,11 @@ func runEntrySet(c *Context) int {
 		return code
 	}
 	defer w.close()
-	published, view, hidden, code := w.entryForEdit(ref)
+	published, view, _, code := w.entryForEdit(ref)
 	if code != ExitOK {
 		return code
 	}
 	if published == nil {
-		return w.pendingAddRefusal(view, "edit")
-	}
-	if hidden {
-		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleExists, Level: domain.LevelError,
-			Message: fmt.Sprintf("entry %s is removed by pending change %s; withdraw that change first", published.Slug, pendingChangeOf(view))})
 		return ExitProblems
 	}
 	if rev := c.Flags.String("if-rev"); rev != "" && rev != published.Rev {
@@ -609,55 +601,18 @@ func (c *Context) stdinValue(path string) ([]string, int) {
 func (w *writer) entryForEdit(ref string) (published, view *domain.Entry, hidden bool, code int) {
 	published, p, err := w.publishedEntry(ref)
 	if err != nil {
-		return nil, nil, false, w.c.Report(err)
+		return nil, nil, false, w.c.Fail(err)
 	}
 	if p != nil {
-		// A pending add lives only in the overlay.
-		if add, ok := w.src.pending().Add(ref); ok {
-			return nil, add, false, ExitOK
-		}
 		w.c.Problem(*p)
 		return nil, nil, false, ExitProblems
 	}
-	view, visible := w.src.pending().Apply(published)
-	return published, view, !visible, ExitOK
-}
-
-// pendingAddRefusal says why a pending add cannot be edited by entry set.
-func (w *writer) pendingAddRefusal(view *domain.Entry, verb string) int {
-	change := ""
-	if view != nil {
-		change = pendingChangeOf(view)
-	}
-	w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleExists, Level: domain.LevelError,
-		Message: fmt.Sprintf("entry %s exists only in pending change %s; withdraw that change first, then %s it",
-			view.Slug, change, verb)})
-	return ExitProblems
+	return published, entryCopy(published), false, ExitOK
 }
 
 // publishedEntry reads the published snapshot, without the overlay.
 func (w *writer) publishedEntry(ref string) (*domain.Entry, *domain.Problem, error) {
-	if w.src.offline {
-		e, err := w.src.cache.Entry(w.c.Ctx, ref)
-		switch {
-		case errors.Is(err, cache.ErrNotFound):
-			return nil, w.src.missing("entry", ref), nil
-		case errors.Is(err, cache.ErrDeleted):
-			return nil, w.src.problem(domain.RuleExists, "entry %s is deleted", ref), nil
-		case err != nil:
-			return nil, nil, err
-		}
-		return e, nil, nil
-	}
-	var resp api.EntryResponse
-	err := w.src.api.Get(w.c.Ctx, client.Path("entries", ref), nil, &resp)
-	if client.NotFound(err) {
-		return nil, w.src.missing("entry", ref), nil
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	return &resp.Entry, nil, nil
+	return w.src.entry(ref)
 }
 
 // setPath applies one entry set path to after.
@@ -684,7 +639,7 @@ func (w *writer) setPath(after *domain.Entry, path string, values []string) int 
 			normalized := make([]string, 0, len(values))
 			kd, _, err := w.src.keyDef(name)
 			if err != nil {
-				return w.c.Report(err)
+				return w.c.Fail(err)
 			}
 			for _, value := range values {
 				// An unregistered key is left as given; validation reports
@@ -712,7 +667,7 @@ func (w *writer) setPath(after *domain.Entry, path string, values []string) int 
 			}
 			t, p, err := w.src.typeDef(after.Type)
 			if err != nil {
-				return w.c.Report(err)
+				return w.c.Fail(err)
 			}
 			if p != nil {
 				w.c.Problem(*p)
@@ -778,7 +733,7 @@ func (w *writer) resolveTargets(refs []string) ([]string, int) {
 		}
 		e, p, err := w.src.entry(ref)
 		if err != nil {
-			return nil, w.c.Report(err)
+			return nil, w.c.Fail(err)
 		}
 		if p != nil {
 			w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleLink, Level: domain.LevelError,
@@ -891,16 +846,11 @@ func runEntryUnset(c *Context) int {
 		return code
 	}
 	defer w.close()
-	published, view, hidden, code := w.entryForEdit(ref)
+	published, view, _, code := w.entryForEdit(ref)
 	if code != ExitOK {
 		return code
 	}
 	if published == nil {
-		return w.pendingAddRefusal(view, "edit")
-	}
-	if hidden {
-		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleExists, Level: domain.LevelError,
-			Message: fmt.Sprintf("entry %s is removed by pending change %s; withdraw that change first", published.Slug, pendingChangeOf(view))})
 		return ExitProblems
 	}
 	if rev := c.Flags.String("if-rev"); rev != "" && rev != published.Rev {
@@ -969,7 +919,7 @@ func (w *writer) checkUnsetPath(typeName, path string) int {
 	}
 	t, p, err := w.src.typeDef(typeName)
 	if err != nil {
-		return w.c.Report(err)
+		return w.c.Fail(err)
 	}
 	if p != nil {
 		w.c.Problem(*p)
@@ -1003,7 +953,7 @@ func (w *writer) checkUnsetPath(typeName, path string) int {
 			return fail(domain.RuleKey, fmt.Sprintf("type %q does not allow key %q", t.Name, name))
 		}
 		if _, p, err := w.src.keyDef(name); err != nil {
-			return w.c.Report(err)
+			return w.c.Fail(err)
 		} else if p != nil {
 			return fail(domain.RuleKey, fmt.Sprintf("key definition %q is not registered", name))
 		}
@@ -1078,12 +1028,9 @@ func runEntryRemove(c *Context) int {
 	for _, ref := range c.Args {
 		entry, p, err := w.publishedEntry(ref)
 		if err != nil {
-			return c.Report(err)
+			return c.Fail(err)
 		}
 		if p != nil {
-			if add, ok := w.src.pending().Add(ref); ok {
-				return w.pendingAddRefusal(add, "remove")
-			}
 			w.c.Problem(*p)
 			return ExitProblems
 		}
@@ -1103,7 +1050,7 @@ func runEntryRemove(c *Context) int {
 	for _, entry := range entries {
 		refs, err := w.incoming(entry.ID)
 		if err != nil {
-			return c.Report(err)
+			return c.Fail(err)
 		}
 		for _, ref := range refs {
 			if removed[ref.FromID] {
@@ -1147,7 +1094,7 @@ func runEntryRemove(c *Context) int {
 		for _, from := range froms {
 			before, p, err := w.publishedEntry(from)
 			if err != nil {
-				return c.Report(err)
+				return c.Fail(err)
 			}
 			if p != nil {
 				w.c.Problem(*p)
@@ -1187,18 +1134,9 @@ func runEntryRemove(c *Context) int {
 	return w.submit(change, force, reason, c.Flags.Bool("wait"))
 }
 
-// incoming reads the links pointing at an entry: from the server with the
-// entry, or offline from the cache's link table.
+// incoming reads the links pointing at an entry from the local database.
 func (w *writer) incoming(id string) ([]domain.LinkRef, error) {
-	if w.src.offline {
-		return w.src.cache.World(w.c.Ctx).IncomingLinks(id), nil
-	}
-	var resp api.EntryResponse
-	q := url.Values{"incoming": {"1"}}
-	if err := w.src.api.Get(w.c.Ctx, client.Path("entries", id), q, &resp); err != nil {
-		return nil, err
-	}
-	return resp.Incoming, nil
+	return w.db.st.IncomingLinks(w.c.Ctx, id)
 }
 
 func entryRevertCommand() *Command {
@@ -1241,11 +1179,6 @@ func runEntryRevert(c *Context) int {
 		return code
 	}
 	defer w.close()
-	if !w.src.offline {
-		if code := w.requireScope("admin"); code != ExitOK {
-			return code
-		}
-	}
 	target, code := w.revision(ref, rev)
 	if code != ExitOK {
 		return code
@@ -1254,7 +1187,7 @@ func runEntryRevert(c *Context) int {
 	// removed; the revert re-adds the revision (.design/07).
 	published, _, err := w.publishedEntry(ref)
 	if err != nil {
-		return c.Report(err)
+		return c.Fail(err)
 	}
 	var op domain.Op
 	if published == nil {
@@ -1291,22 +1224,24 @@ func runEntryRevert(c *Context) int {
 // client's way to hold the snapshot a revert restores
 // (.design/09-api.md).
 func (w *writer) revision(ref, rev string) (*domain.Entry, int) {
-	if w.src.offline {
-		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: RuleNotSynced, Level: domain.LevelError,
-			Message: "knowledgebase entry revert needs the server's revision snapshots; run it online"})
+	current, err := w.db.st.EntryAny(w.c.Ctx, ref)
+	if errors.Is(err, store.ErrNotFound) {
+		w.c.Problem(*w.src.missing("entry", ref))
 		return nil, ExitProblems
 	}
-	var entry domain.Entry
-	err := w.src.api.Get(w.c.Ctx, client.Path("entries", ref, "history", rev), nil, &entry)
-	if client.NotFound(err) {
+	if err != nil {
+		return nil, w.c.Fail(err)
+	}
+	entry, err := w.db.st.EntryVersion(w.c.Ctx, current.ID, rev)
+	if errors.Is(err, store.ErrNotFound) {
 		w.c.Problem(domain.Problem{Path: w.src.where(), Rule: domain.RuleExists, Level: domain.LevelError,
 			Message: fmt.Sprintf("no revision %s of %s", rev, ref)})
 		return nil, ExitProblems
 	}
 	if err != nil {
-		return nil, w.c.Report(err)
+		return nil, w.c.Fail(err)
 	}
-	return &entry, ExitOK
+	return entry, ExitOK
 }
 
 // writeFlagsWithoutMessage is writeCommandFlags for entry revert, which requires

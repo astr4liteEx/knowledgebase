@@ -124,7 +124,7 @@ func TestBareUsageHelpAndNouns(t *testing.T) {
 	}
 	// The help text is generated from the command table: every flag shows.
 	r = te.run("table", "--help")
-	for _, want := range []string{"knowledgebase table [<file>...]", "--json", "--strict", "--offline", "--token-file"} {
+	for _, want := range []string{"knowledgebase table [<file>...]", "--json", "--strict", "--data"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Fatalf("table help lacks %q:\n%s", want, r.stdout)
 		}
@@ -192,7 +192,7 @@ func TestUnknownCommandsAndFlags(t *testing.T) {
 	if r.code != ExitUsage || strings.Contains(r.stderr, "kb_secretvalue") {
 		t.Fatalf("value echoed: %+v", r)
 	}
-	r = te.run("config", "get", "--server")
+	r = te.run("config", "get", "--data")
 	if r.code != ExitUsage || !strings.Contains(r.stderr, "flag needs an argument") {
 		t.Fatalf("missing value = %+v", r)
 	}
@@ -205,7 +205,7 @@ func TestUnknownCommandsAndFlags(t *testing.T) {
 func TestVersion(t *testing.T) {
 	te := newTestEnv(t)
 	r := te.run("version")
-	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "knowledgebase 0.0.0-dev\napi 1, record schemas 1\n") {
+	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "knowledgebase 0.0.0-dev\nrecord schemas 1\n") {
 		t.Fatalf("version = %+v", r)
 	}
 	// --version is chainkit's advertisement: the same version record as
@@ -218,7 +218,7 @@ func TestVersion(t *testing.T) {
 	for _, args := range [][]string{{"version", "--json"}, {"--json", "version"}} {
 		r = te.run(args...)
 		recs := records(t, r.stdout)
-		if r.code != ExitOK || len(recs) != 1 || recs[0]["kind"] != "version" || recs[0]["name"] != "knowledgebase" || recs[0]["format"] != float64(1) {
+		if r.code != ExitOK || len(recs) != 1 || recs[0]["kind"] != "version" || recs[0]["name"] != "knowledgebase" || recs[0]["api"] != float64(1) {
 			t.Fatalf("%v = %+v", args, r)
 		}
 		kinds, _ := recs[0]["schema_versions"].(map[string]any)
@@ -288,10 +288,10 @@ func TestCommandTableIsComplete(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	want := "cache clear,cache verify,change approve,change force,change get,change recheck,change reject," +
-		"change withdraw,config get,config set,config unset,entry add,entry get,entry history,entry pick," +
-		"entry remove,entry revert,entry set,entry unset,key get,key remove,key set,lifecycle get,log,match," +
-		"render,server info,server login,server logout,status,sync,table,type get,type remove,type set,version"
+	want := "change approve,change get,change recheck,change reject,change withdraw," +
+		"config get,config set,config unset,entry add,entry get,entry history,entry pick," +
+		"entry remove,entry revert,entry set,entry unset,key get,key remove,key set,log,match," +
+		"render,status,table,type get,type remove,type set,version"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("commands = %v", names)
 	}
