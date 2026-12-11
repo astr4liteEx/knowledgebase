@@ -91,6 +91,27 @@ emit:
         "x-extras": {{ toJSON . }}
         {{- end }}
       }
+  - name: table-rows
+    kind: finding
+    description: A report finding with its standing prose and neutral inventory rows; report lays out the six-column table.
+    template: |
+      {
+        "kind": "finding",
+        "title": {{ toJSON .entry.title }},
+        "severity": {{ toJSON (default "info" .entry.content.severity) }},
+        "sections": {
+          "description": {{ toJSON (default "" .entry.content.description) }},
+          "remediation": {{ toJSON (default "" .entry.content.remediation) }}
+        },
+        "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+        {{- with extras .entry }},
+        "x-extras": {{ toJSON . }}
+        {{- end }},
+        "x-table": {"schema_version": 1, "rows": {{ with .inputs }}{{ toJSON . }}{{ else }}[]{{ end }}}
+      }
+  # Compatibility shim: the six-column layout belongs to report now. Keep
+  # this emit byte-identical to report finding table until the four findings and
+  # fixture rows agree; then it can go.
   - name: table
     kind: finding
     description: An report finding with one inventory summary row per input, in its own table section.
