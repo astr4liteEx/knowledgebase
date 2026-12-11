@@ -168,7 +168,7 @@ _Avoid_: EOL entry, finding, product (alone)
 
 **Lifecycle source**:
 eol.network for hardware or endoflife.date for software and operating systems, each independently enabled by the operator. The vendor's own notice is the authority.
-_Avoid_: vendor, provider (that is AI drafting's), feed
+_Avoid_: vendor, feed
 
 **Lifecycle cache**:
 The hardware answers and the complete software dataset knowledgebase-server has had from lifecycle sources, kept in its database and shared by every client. Data is fresh for seven days. Older data is served, marked stale, only when the source cannot be asked.
@@ -312,21 +312,9 @@ _Avoid_: card, box, panel (in prose about the admin UI)
 
 ## Collaboration terms
 
-**AI-assisted proposal**:
-A change marked through knowledgebase's generation feature or a client's declaration of agent assistance. Generated content is untrusted and remains subject to structural validation and the deployment's configured policy checks.
-_Avoid_: AI-approved change, generated entry (generation alone publishes nothing)
-
-**Draft receipt**:
-A short-lived server-issued proof binding kb-generated assistance to its originating account session and new-entry editor. The server retains minimal provenance and requires the receipt when the associated change is submitted.
-_Avoid_: approval, API token
-
-**MCP server**:
-`knowledgebase mcp`: a local process an MCP client starts, which offers knowledgebase's tools over stdin and stdout using the configured server and token. It is read-only unless started with `--enable-proposals`, and then submits only AI-assisted proposals. It holds no data and no authority of its own.
-_Avoid_: MCP endpoint, hosted MCP (a network endpoint is later, separate work), agent (the client and its model are the agent)
-
-**Tool** (MCP tool):
-One named operation an MCP server offers a client, with an input schema and an output schema, such as `search_entries` or `propose_new_entry`.
-_Avoid_: command (a `knowledgebase` command line), check
+**Agent-assisted proposal**:
+A change whose client explicitly declared agent assistance. The mark is immutable, requires an explicit account-session review, and cannot be forced or applied when ready. Its content remains subject to structural validation and the deployment's configured policy checks.
+_Avoid_: agent-approved change, generated entry (a proposal alone publishes nothing)
 
 The following collaboration terms describe planned work:
 

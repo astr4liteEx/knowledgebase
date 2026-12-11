@@ -1,7 +1,5 @@
 # Checks
 
-![Review queue, checks and approval](demo/admin.gif)
-
 The review pipeline has two layers. **Structural validation** makes the data
 coherent: schemas, field types, key formats, link targets, slug uniqueness and
 required values. It always runs, and force cannot skip it. **Policy checks**

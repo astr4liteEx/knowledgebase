@@ -1,7 +1,7 @@
 # 14 — Hardening and v0.1
 
 Status: in-progress
-Depends on: 15, 16, 17, 18
+Depends on: 15, 16
 Owner: agent
 
 ## Goal
@@ -14,10 +14,10 @@ tag v0.1.0 with documentation that matches behaviour.
 - [ ] Threat review against `.design/14-security.md`:
   - token/session/CSRF/XSS/checker/template/force paths;
   - GitHub OAuth, pending accounts, roles, personal/service token revocation,
-    live event authorisation and AI/MCP trust boundaries;
+    live event authorisation;
   - attempt each threat-table row; record the result;
-  - confirm no secret/token, OAuth code, or real model prompt or response in
-    logs, errors, goldens or the repository.
+  - confirm no secret/token, OAuth code or client data in logs, errors,
+    goldens or the repository.
 - [ ] Load and soak:
   - 20,000 entries; full/incremental sync; lookup 10k; 500-op change;
   - two clients proposing concurrently; stale handling;
@@ -30,8 +30,8 @@ tag v0.1.0 with documentation that matches behaviour.
   - full disk (backup/check temp);
   - missing prosecheck backend; recheck after install;
   - revoke a token mid-session; 401 and session invalidation.
-  - revoke/disable an account while its stream is open; test GitHub and model
-    provider outages without losing the bootstrap recovery path.
+  - revoke/disable an account while its stream is open; test GitHub outages
+    without losing the bootstrap recovery path.
 - [x] Backup/restore drill:
   - restore the latest backup into a fresh data dir;
   - compare counts, types, keys, sample entries, changelog tail;
@@ -44,11 +44,8 @@ tag v0.1.0 with documentation that matches behaviour.
   - keyboard-only pass, dark/light toggle, responsive review page, CSP, XSS
     fixtures;
   - permission matrix for pending/viewer/contributor/reviewer/admin and
-    legacy tokens, including AI drafting and live-update access;
+    legacy tokens, including live-update access;
   - force dialog wording and post-apply problems.
-- [ ] Exercise the local MCP server with a fake client, and AI drafting with
-      a fake provider; check read-only defaults, proposal opt-in and scope
-      enforcement.
 - [ ] Dependency and release:
   - `govulncheck` clean or documented exceptions;
   - licence/attribution for htmx, JetBrains Mono and vendored schemas;

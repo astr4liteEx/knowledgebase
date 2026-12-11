@@ -16,7 +16,6 @@ Available Commands:
   lifecycle   Look up hardware and software lifecycle evidence
   log         Print the changelog of applied changes, newest first
   match       Turn scanner records or values into the entries their keys point at
-  mcp         Serve the knowledge base to a local MCP client on stdin and stdout
   render      Render selected entries as a document, or as records with --json
   server      Log in to a knowledgebase-server and show it
   status      Show the server's health, the cache and the pending changes

@@ -104,14 +104,6 @@ type GitHubConfig struct {
 	ClientSecret string `yaml:"-"`
 }
 
-// AIConfig enables the optional OpenAI adapter. The credential is read
-// exclusively from the environment and never exposed through settings.
-type AIConfig struct {
-	Enabled bool   `yaml:"enabled"`
-	Model   string `yaml:"model"`
-	APIKey  string `yaml:"-"`
-}
-
 // LifecycleConfig enables hardware lifecycle lookups at eol.network. The API
 // key is optional, read only from the environment and never exposed through
 // settings.
@@ -138,7 +130,6 @@ type Config struct {
 	Checks  ChecksConfig `yaml:"checks"`
 	Backup  BackupConfig `yaml:"backup"`
 	GitHub  GitHubConfig `yaml:"github"`
-	AI      AIConfig     `yaml:"ai"`
 	// Lifecycle is off unless the operator turns it on: it sends queries to
 	// a third party.
 	Lifecycle LifecycleConfig `yaml:"lifecycle"`
@@ -222,16 +213,6 @@ func LoadConfig(path string) (Config, error) {
 	setIf("KNOWLEDGEBASE_LOG_FORMAT", "log.format", &cfg.Log.Format)
 	setIf("KNOWLEDGEBASE_GITHUB_CLIENT_ID", "github.client_id", &cfg.GitHub.ClientID)
 	cfg.GitHub.ClientSecret = os.Getenv("KNOWLEDGEBASE_GITHUB_CLIENT_SECRET")
-	setIf("KNOWLEDGEBASE_AI_MODEL", "ai.model", &cfg.AI.Model)
-	cfg.AI.APIKey = os.Getenv("KNOWLEDGEBASE_AI_OPENAI_API_KEY")
-	if value := os.Getenv("KNOWLEDGEBASE_AI_ENABLED"); value != "" {
-		enabled, err := strconv.ParseBool(value)
-		if err != nil {
-			return cfg, fmt.Errorf("KNOWLEDGEBASE_AI_ENABLED: invalid boolean")
-		}
-		cfg.AI.Enabled = enabled
-		cfg.SetSource("ai.enabled", settings.SourceEnv)
-	}
 	setIf("KNOWLEDGEBASE_LIFECYCLE_USER_AGENT", "lifecycle.user_agent", &cfg.Lifecycle.UserAgent)
 	cfg.Lifecycle.APIKey = os.Getenv("KNOWLEDGEBASE_LIFECYCLE_API_KEY")
 	if value := os.Getenv("KNOWLEDGEBASE_LIFECYCLE_ENABLED"); value != "" {
@@ -291,7 +272,7 @@ func decodeConfig(data []byte, cfg *Config) ([]string, error) {
 	}
 	known := map[string]bool{
 		"listen": true, "base_url": true, "data_dir": true,
-		"log": true, "limits": true, "checks": true, "backup": true, "github": true, "ai": true,
+		"log": true, "limits": true, "checks": true, "backup": true, "github": true,
 		"lifecycle": true,
 	}
 	filtered := make([]*yaml.Node, 0, len(root.Content))
@@ -372,11 +353,6 @@ func (c Config) Validate() error {
 			return fmt.Errorf("GitHub login requires HTTPS except on loopback")
 		}
 	}
-	if c.AI.Enabled {
-		if !regexp.MustCompile(`^[a-zA-Z0-9._:-]{1,128}$`).MatchString(c.AI.Model) || c.AI.APIKey == "" {
-			return fmt.Errorf("AI drafting needs ai.model and KNOWLEDGEBASE_AI_OPENAI_API_KEY")
-		}
-	}
 	if c.Lifecycle.Enabled || c.Lifecycle.SoftwareEnabled {
 		// Both go in a request header.
 		if !regexp.MustCompile(`^[\x21-\x7e]([\x20-\x7e]{0,198}[\x21-\x7e])?$`).MatchString(c.Lifecycle.UserAgent) {
@@ -453,12 +429,6 @@ func (c Config) ProcessItems() []settings.Item {
 	checksDisabled := item("checks.disabled", "Policy checks disabled", strconv.FormatBool(c.Checks.Disabled),
 		"false", settings.KindBool, "The slim image has no prosecheck: changes pass structural validation and record one skipped check.")
 	checksDisabled.Group = "checks"
-	aiEnabled := item("ai.enabled", "AI-assisted drafting", strconv.FormatBool(c.AI.Enabled), "false",
-		settings.KindBool, "Optional OpenAI drafting; the credential is environment-only and is never displayed.")
-	aiEnabled.Group = "assistance"
-	aiModel := item("ai.model", "AI drafting model", c.AI.Model, "", settings.KindString,
-		"OpenAI model selected by the operator. Requires a restart.")
-	aiModel.Group = "assistance"
 	lifecycleEnabled := item("lifecycle.enabled", "Lifecycle lookups", strconv.FormatBool(c.Lifecycle.Enabled), "false",
 		settings.KindBool, "Ask eol.network for hardware end-of-sale and end-of-support dates, and cache the answers. It receives the product IDs and models people ask for.")
 	lifecycleEnabled.Group = "lifecycle"
@@ -479,8 +449,6 @@ func (c Config) ProcessItems() []settings.Item {
 			strconv.FormatInt(int64(defaults.Limits.RequestBody), 10), settings.KindSize, "The largest API request, including an import upload."),
 		after,
 		checksDisabled,
-		aiEnabled,
-		aiModel,
 		lifecycleEnabled,
 		lifecycleSoftware,
 		lifecycleUserAgent,

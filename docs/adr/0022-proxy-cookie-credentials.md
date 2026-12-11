@@ -15,7 +15,7 @@ pairs and, after the server and token checks succeed, saves them in a private
 client-owned file, separate for each settings file and server URL.
 `--cookie-file` reads a private user-owned file instead. Login records only
 that path, the checked server URL and file ownership, never the cookie values.
-Later requests, including live streams and MCP calls, send the cookies
+Later requests, including live streams and other API calls, send the cookies
 alongside the bearer token.
 
 Saved cookies are bound to the exact checked server URL. An explicit

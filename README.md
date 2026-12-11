@@ -41,18 +41,11 @@ and static Linux client binaries.
   `kb-<name>` extensions.
 - **Offline reads when asked.** A local SQLite cache, an explicit `knowledgebase sync`,
   and pending proposals that stay visible until they are approved or rejected.
-- **Optional drafting assistance.** An approved account can request an
-  editable suggestion from an explicitly enabled provider; generation alone
-  publishes nothing, and assisted changes require an account-session review.
 - **Lifecycle evidence.** `knowledgebase lifecycle get` says when a switch or
   firewall stops being supported. The server, when its operator enables it,
   gets the dates from [eol.network](https://eol.network) and caches them for
   the team. An independently enabled software dataset provides release
   lifecycle evidence through structured, locally correlated queries.
-- **A local MCP server.** `knowledgebase mcp` lets an AI assistant search, read and
-  render entries with your token, read-only by default. With
-  `--enable-proposals` it can propose changes, which wait for a person's
-  review like any assisted change.
 
 It is not a document editor, a scanner, a report renderer or a multi-tenant
 service. It stores reusable content and the decisions around it.
@@ -61,7 +54,7 @@ Guides: [type authoring](docs/type-authoring.md), [checks](docs/checks.md),
 [deployment](docs/deployment.md), [backup and restore](docs/backup-restore.md),
 [API](docs/api.md), the [scanner pipeline](docs/pipeline.md), the
 [report-tui chains](docs/report-tui.md), [proxy cookies](docs/proxy-cookies.md),
-[lifecycle lookups](docs/lifecycle.md), the [MCP server](docs/mcp.md) and the
+[lifecycle lookups](docs/lifecycle.md) and the
 [dependencies](docs/dependencies.md).
 
 ## Install
@@ -187,10 +180,8 @@ knowledgebase sync
 knowledgebase entry get first-note
 ```
 
-![Quick start](docs/demo/quick-start.gif)
-
 The admin UI is at <http://localhost:8080/admin/>; sign in with the same
-token. For a local server with demo data and no container, run
+token. For a local server and client without a container, run
 `scripts/dev.sh`.
 
 ## Commands
@@ -222,7 +213,6 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `knowledgebase cache verify` / `knowledgebase cache clear` | Checks and empties the cache; never drops pending changes quietly |
 | `knowledgebase completion bash\|zsh\|fish` | Prints a shell completion script |
 | `knowledgebase config get`, `set`, `unset` | Reads and edits the client settings file, keeping comments and `x-*` keys |
-| `knowledgebase mcp [--enable-proposals]` | Serves read tools, and with `--enable-proposals` proposal tools, to a local MCP client on stdin and stdout; see [`docs/mcp.md`](docs/mcp.md) |
 | `knowledgebase stats` (extension) | Counts entries by type and tag; the starter `kb-<name>` extension |
 
 ### Server
@@ -234,8 +224,8 @@ run until the server stops.
 | Command | Does | Beside a running server |
 | --- | --- | --- |
 | `knowledgebase-server serve` | Serves the API and admin UI | — |
-| `knowledgebase-server init [--demo]` | Creates the first admin token and seeds built-ins; `--demo` adds hand-written examples | no |
-| `knowledgebase-server seed [--demo]` | Seeds built-ins and, with `--demo`, the sample entries | no |
+| `knowledgebase-server init` | Creates the first admin token and seeds built-in definitions | no |
+| `knowledgebase-server seed` | Seeds the built-in types, keys and checks | no |
 | `knowledgebase-server token create\|revoke` | Creates or revokes a token; a created token is shown once. Use the UI or API while serving | no |
 | `knowledgebase-server token list` | Lists token metadata without secrets | yes |
 | `knowledgebase-server backup now` | Takes a verified `VACUUM INTO` snapshot with a SHA-256 sidecar and prunes old backups | yes |
@@ -372,9 +362,6 @@ lifecycle:
 | `KNOWLEDGEBASE_CHECKS_DISABLED` | `1` records one skipped check per change instead of running policy checks |
 | `KNOWLEDGEBASE_ADMIN_TOKEN` | First admin token, used only when no admin exists |
 | `KNOWLEDGEBASE_ADMIN_TOKEN_FILE` | File holding the first admin token |
-| `KNOWLEDGEBASE_AI_ENABLED` | Explicitly enable optional OpenAI drafting |
-| `KNOWLEDGEBASE_AI_MODEL` | Operator-selected OpenAI model |
-| `KNOWLEDGEBASE_AI_OPENAI_API_KEY` | Provider credential, environment only |
 | `KNOWLEDGEBASE_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network |
 | `KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED` | Independently enable the endoflife.date software dataset |
 | `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT` | How the server names itself to lifecycle sources |
@@ -434,7 +421,7 @@ knowledgebase match --key nessus.plugin_id --type report-finding --emit finding 
   report finding add < findings-scoped.jsonl
 ```
 
-The fixture in [`docs/demo/nessus-results.jsonl`](docs/demo/nessus-results.jsonl)
+The fixture in [`docs/nessus-results.jsonl`](docs/nessus-results.jsonl)
 uses documentation addresses only. `knowledgebase match` groups repeated plugin IDs into
 one finding and carries targets and nested `x-kb` provenance. Port zero and
 protocols other than `tcp` and `udp` are omitted; `report scope match` maps targets
@@ -475,8 +462,7 @@ knowledgebase change get --checks
 
 ## Development
 
-The toolchain is Go 1.27, Docker and (for demo tapes) VHS. From the
-repository root:
+The toolchain is Go 1.27 and Docker. From the repository root:
 
 ```sh
 scripts/check.sh
@@ -487,15 +473,15 @@ govulncheck, race tests, schema and golden tests, the store and API suites,
 the change and check pipelines, the admin UI pages and permissions, backups
 and restore drills, the export/import round trip, the client cache, sync,
 reads, writes and review commands, `knowledgebase match` and `knowledgebase render` with the
-Nessus-to-report pipeline, `knowledgebase mcp` with an in-process MCP client, the starter
-extension, a local client/server end-to-end flow, a static build of both
+Nessus-to-report pipeline, the starter extension, a local client/server
+end-to-end flow, a static build of both
 binaries, and the [dependency licence](docs/dependencies.md) inventory. A
 missing audit tool fails the run.
 
 Other entry points:
 
 ```sh
-scripts/dev.sh                  # local server with demo data and a client home
+scripts/dev.sh                  # local server with built-in definitions and a client home
 scripts/container-smoke.sh      # the compose login → propose → approve → backup flow
 scripts/release.sh --snapshot   # reproducible archives for the current tree
 scripts/release.sh              # archives for the v* tag on HEAD
@@ -508,19 +494,14 @@ release script refuses existing archive files rather than replacing them.
 The container jobs in `.github/workflows/ci.yml` build both images, run the
 compose smoke test, and check that the slim image reports disabled checks.
 The release workflow builds the archives and the multi-arch full and slim
-images for a `v*` tag. Re-record the demos after output changes:
-
-```sh
-docs/demo/setup.sh
-vhs docs/demo/quick-start.tape
-```
+images for a `v*` tag.
 
 ## Status
 
-Steps 01–13 and 15–18 of [`.build/README.md`](.build/README.md) are
-complete: v0.1 is packaged as a container, release archives and images, with
-CI, demo data, guides and tapes, and has GitHub accounts, live updates,
-optional AI drafting and a local MCP server. Step 14's hardening and release
+Steps 01–13 and 15–16 of [`.build/README.md`](.build/README.md) are
+complete: v0.1 is packaged as a container and release archives, with CI,
+guides, GitHub accounts and live updates. AI-assisted drafting, the local
+MCP server and the product demo were removed. Step 14's hardening and release
 pass is next. The design in [`.design/`](.design/README.md) distinguishes
 current behaviour from planned additions; the build plan is the source of
 truth for order and acceptance.

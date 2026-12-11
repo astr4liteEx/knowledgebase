@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # dev.sh builds knowledgebase and knowledgebase-server from this tree, starts a server on temporary
-# data with the demo entries, logs in as the admin, syncs a temporary client
-# home and stays in the foreground. Ctrl-C stops the server and leaves the
-# data, token and client home in place for the next run.
+# data with the built-in definitions, logs in as the admin, syncs a temporary
+# client home and stays in the foreground. Ctrl-C stops the server and leaves
+# the data, token and client home in place for the next run.
 #
 #   scripts/dev.sh [<data-dir>]
 #   KNOWLEDGEBASE_DEV_PORT=18080 scripts/dev.sh /tmp/knowledgebase-dev
@@ -49,7 +49,7 @@ if [ ! -d "${PROSECHECK_BACKENDS:-/nonexistent}" ]; then
 	echo "dev.sh: prosecheck backends are not available; policy checks are disabled" >&2
 fi
 
-out=$("$bindir/knowledgebase-server" init --data "$data" --admin-name admin --demo 2>"$home/init.err")
+out=$("$bindir/knowledgebase-server" init --data "$data" --admin-name admin 2>"$home/init.err")
 printf '%s\n' "$out" | head -n 1 >"$token"
 chmod 600 "$token"
 cat >"$config" <<EOF

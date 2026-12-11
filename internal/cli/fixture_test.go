@@ -1,14 +1,17 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -211,6 +214,74 @@ func (k *kbServer) apply(message string, ops ...domain.Op) {
 	}
 	if _, err := k.store.Apply(context.Background(), change, store.ApplyOptions{Now: now}); err != nil {
 		k.t.Fatal(err)
+	}
+}
+
+// demoEntries reads the hand-written sample entries that are test data only.
+// The product no longer embeds or seeds them.
+func demoEntries(t *testing.T) []*domain.Entry {
+	t.Helper()
+	f, err := os.Open(filepath.Join("testdata", "demo-entries.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	var entries []*domain.Entry
+	for scanner.Scan() {
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		var entry domain.Entry
+		if err := json.Unmarshal(line, &entry); err != nil {
+			t.Fatalf("demo fixture line %d: %v", len(entries)+1, err)
+		}
+		entries = append(entries, &entry)
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) == 0 {
+		t.Fatal("demo fixture is empty")
+	}
+	return entries
+}
+
+func TestDemoEntriesFixture(t *testing.T) {
+	entries := demoEntries(t)
+	if len(entries) != 11 {
+		t.Fatalf("got %d demo entries, want 11", len(entries))
+	}
+	bySlug := map[string]*domain.Entry{}
+	for _, entry := range entries {
+		bySlug[entry.Slug] = entry
+	}
+	for _, slug := range []string{"git-branch-show", "reflected-xss", "smb-signing-disabled", "tls-weak-protocols", "executive-summary", "deploy-notes"} {
+		if bySlug[slug] == nil {
+			t.Fatalf("demo fixture lacks %s", slug)
+		}
+	}
+	if got := bySlug["reflected-xss"].Keys["nessus.plugin_id"]; len(got) != 1 || got[0] != "11219" {
+		t.Fatalf("reflected-xss keys = %v", got)
+	}
+	for slug, want := range map[string]string{
+		"outdated-unsupported-software":          "software",
+		"outdated-unsupported-operating-systems": "operating-system",
+		"outdated-unsupported-network-devices":   "network-device",
+		"outdated-unsupported-hardware":          "hardware",
+	} {
+		entry := bySlug[slug]
+		if entry == nil {
+			t.Fatalf("demo fixture lacks %s", slug)
+		}
+		if got := entry.Keys["finding"]; len(got) != 1 || got[0] != want {
+			t.Fatalf("%s finding keys = %v", slug, got)
+		}
+	}
+	if bySlug["executive-summary"].Type != "report-page" {
+		t.Fatalf("page type = %s", bySlug["executive-summary"].Type)
 	}
 }
 

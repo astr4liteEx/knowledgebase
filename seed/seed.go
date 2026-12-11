@@ -4,10 +4,8 @@
 package seed
 
 import (
-	"bufio"
 	"bytes"
 	"embed"
-	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -18,7 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-//go:embed types/*.yaml keys.yaml checks.yaml demo.jsonl lifecycle-aliases.yaml
+//go:embed types/*.yaml keys.yaml checks.yaml lifecycle-aliases.yaml
 var files embed.FS
 
 type keyYAML struct {
@@ -119,72 +117,4 @@ func yamlEOF(dec *yaml.Decoder) error {
 		return fmt.Errorf("more than one YAML document")
 	}
 	return err
-}
-
-// Demo returns the hand-written sample entries `knowledgebase-server seed --demo` and
-// `knowledgebase-server init --demo` add: two commands, three scanner findings, the four
-// report-table findings, a report page and a note, over the seeded types and
-// keys. They use documentation names only and are validated against the
-// seeded world before they are returned.
-func Demo() ([]*domain.Entry, error) {
-	data, err := files.ReadFile("demo.jsonl")
-	if err != nil {
-		return nil, err
-	}
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	scanner.Buffer(make([]byte, 64*1024), 1<<20)
-	var entries []*domain.Entry
-	for scanner.Scan() {
-		line := bytes.TrimSpace(scanner.Bytes())
-		if len(line) == 0 {
-			continue
-		}
-		var entry domain.Entry
-		if err := json.Unmarshal(line, &entry); err != nil {
-			return nil, fmt.Errorf("seed demo line %d: %w", len(entries)+1, err)
-		}
-		if entry.Kind != domain.KindEntry || entry.SchemaVersion != domain.SchemaVersion {
-			return nil, fmt.Errorf("seed demo %s: kind or schema_version is wrong", entry.Slug)
-		}
-		// The store sets the revision and timestamps on apply.
-		entry.Rev, entry.CreatedAt, entry.UpdatedAt = "", "", ""
-		entries = append(entries, &entry)
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-	keys, err := Keys()
-	if err != nil {
-		return nil, err
-	}
-	types, err := Types()
-	if err != nil {
-		return nil, err
-	}
-	world := domain.NewMapWorld()
-	for _, key := range keys {
-		world.AddKey(key)
-	}
-	for _, typ := range types {
-		world.AddType(typ)
-	}
-	ids := make(map[string]bool, len(entries))
-	slugs := make(map[string]bool, len(entries))
-	for _, entry := range entries {
-		if ids[entry.ID] {
-			return nil, fmt.Errorf("seed demo entry %s is defined twice", entry.ID)
-		}
-		if slugs[entry.Slug] {
-			return nil, fmt.Errorf("seed demo slug %s is defined twice", entry.Slug)
-		}
-		ids[entry.ID] = true
-		slugs[entry.Slug] = true
-		world.AddEntry(entry)
-	}
-	for _, entry := range entries {
-		if p := domain.ValidateEntry(entry, world); p.HasErrors() {
-			return nil, fmt.Errorf("seed demo entry %s: %w", entry.Slug, p)
-		}
-	}
-	return entries, nil
 }

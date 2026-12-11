@@ -11,10 +11,9 @@
 </div>
 
 {{if not .IsNew}}<div class="page-alerts"><p id="live-stale" class="alert alert-warning" role="alert" data-live="sync" data-live-entry="{{.Entry.ID}}" data-live-rev="{{.BaseRev}}" data-live-stale hidden><strong>This entry has changed since you opened it.</strong> Your text stays here, but submitting it will be refused as stale. Open the <a href="/admin/entries/{{.Entry.Slug}}" target="_blank" rel="noopener">current version</a> in a new tab to compare, then reload to edit it.</p></div>{{end}}
-{{if or .GeneralErrors .Problems .AIError}}<div class="page-alerts">
+{{if or .GeneralErrors .Problems}}<div class="page-alerts">
 {{if .GeneralErrors}}<div class="alert alert-error" role="alert">The entry has validation errors:<ul class="problems">{{range .GeneralErrors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
 {{if .Problems}}<p class="alert alert-warning">Structural validation reported {{len .Problems}} problem(s). Nothing is stored until the change is valid.</p>{{end}}
-{{if .AIError}}<p class="alert alert-error" role="alert">{{.AIError}}</p>{{end}}
 </div>{{end}}
 
 <form id="entry-form" class="layout-split" method="post" action="/admin/entries/save" data-dirty-warn>
@@ -24,7 +23,6 @@
   <input type="hidden" name="type" value="{{.Type.Name}}">
   <input type="hidden" name="base_rev" value="{{.BaseRev}}">
   <input type="hidden" name="created_at" value="{{.Entry.CreatedAt}}">
-  {{if .AIReceipt}}<input type="hidden" name="ai_receipt" value="{{.AIReceipt}}">{{end}}
 
   <div class="column">
     <section class="widget" aria-labelledby="w-identity">
@@ -142,7 +140,7 @@
     <section class="widget" aria-labelledby="w-submit">
       <div class="widget-header"><h2 id="w-submit">Submit</h2></div>
       <div class="widget-content">
-        {{if and $.CanApplyWhenReady (not .AIReceipt)}}<div class="checkline">
+        {{if $.CanApplyWhenReady}}<div class="checkline">
           <input id="apply" type="checkbox" name="apply" value="1" {{if .ApplyIfChecks}}checked{{end}}>
           <label for="apply">Apply automatically if checks pass</label>
         </div>
@@ -153,27 +151,6 @@
   </div>
 
   <div class="column">
-    {{if .AIVisible}}
-    <section class="widget" aria-labelledby="w-ai">
-      <div class="widget-header"><h2 id="w-ai">AI-assisted draft</h2></div>
-      <div class="widget-content stack">
-        {{if .AIStatus}}<p class="alert alert-warning" role="status">{{.AIStatus}}</p>{{end}}
-        {{if .AIReceipt}}<p>Assisted draft: an approved reviewer account must make an explicit decision. Force and automatic apply are unavailable.</p>{{end}}
-        {{if .AIEnabled}}
-        <input type="hidden" name="ai_disclosed_provider" value="openai">
-        <input type="hidden" name="ai_disclosed_model" value="{{.AIModel}}">
-        <p>Generating sends your prompt, this type's schema and the excerpts you enter below to OpenAI (model <strong>{{.AIModel}}</strong>) before review, even if you discard the draft. Provider retention and charges may apply. Nothing else is selected automatically.</p>
-        <p>No secrets scan runs automatically. The optional local scan checks a few patterns, not all sensitive data. Suggestions fill blank fields; boolean controls stay unchanged. Verify generated claims and references.</p>
-        {{if .ChecksDisabled}}<p class="alert alert-warning">Policy checks are disabled in this deployment. Structural validation still runs.</p>{{end}}
-        <div class="field"><label for="ai-prompt">Prompt</label><textarea id="ai-prompt" name="ai_prompt" rows="4">{{.AIPrompt}}</textarea><span class="help">At most 12 KiB.</span></div>
-        <div class="field"><label for="ai-context">Selected excerpts (optional)</label><textarea id="ai-context" name="ai_context" rows="4">{{.AIContext}}</textarea><span class="help">Paste only excerpts you deliberately choose to disclose; at most 32 KiB.</span></div>
-        <div class="checkline"><input id="ai-consent" name="ai_consent" type="checkbox" value="1" {{if .AIConsent}}checked{{end}}><label for="ai-consent">I consent to sending the listed data to OpenAI.</label></div>
-        <div class="actions"><button type="submit" formaction="/admin/entries/assist/scan" formnovalidate>Run local scan</button><button type="submit" formaction="/admin/entries/assist/generate" formnovalidate>Generate suggestion</button></div>
-        {{else}}<p class="muted">AI drafting is disabled. Existing drafts can still renew their receipt in the originating session.</p>{{end}}
-        <button type="submit" formaction="/admin/entries/assist/renew" formnovalidate>Renew draft receipt</button>
-      </div>
-    </section>
-    {{end}}
     <section class="widget" aria-labelledby="w-preview">
       <div class="widget-header"><h2 id="w-preview">Preview</h2><button id="preview-refresh" class="text-button" type="button" data-js-only hidden>Refresh</button></div>
       <div class="widget-content">

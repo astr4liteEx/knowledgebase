@@ -53,7 +53,7 @@ The maximum is 16 KiB.
 ## Subsequent requests
 
 After login, knowledgebase sends the cookie with every online request, including public
-server info, reads, proposals, live updates and `knowledgebase mcp`. Offline commands do
+server info, reads, proposals and live updates. Offline commands do
 not read it. A saved cookie is bound to the exact server URL used at login,
 including any path prefix; changing `KNOWLEDGEBASE_URL` or `--server` to a different
 URL refuses the request rather than sending the saved cookie there. Use a
@@ -86,7 +86,7 @@ log in once more. Passing the token file skips the token prompt:
 knowledgebase server login --token-file ~/.config/knowledgebase/token --cookie
 ```
 
-Restart a running `knowledgebase sync --watch` or `knowledgebase mcp` afterwards, since those
+Restart a running `knowledgebase sync --watch` afterwards, since that
 processes read credentials at startup.
 
 `knowledgebase server logout` removes the currently configured cookie file created by

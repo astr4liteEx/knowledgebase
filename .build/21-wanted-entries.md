@@ -22,9 +22,8 @@ transmitting raw scans or engagement context.
       cannot inflate counts. Define occurrence as one explicitly reported
       distinct key value per run, not host count.
 - [ ] Add a list ranked by report count, filtering, dismiss/reopen and a
-      link to create an entry or open the AI drafting form. Recheck whether
-      a matching published entry now exists; creation still goes through a
-      normal reviewed change.
+      link to create an entry. Recheck whether a matching published entry now
+      exists; creation still goes through a normal reviewed change.
 - [ ] Define retention, account/service principal visibility, API/CLI
       records and schemas, migration, backup/restore and export policy.
       Update the glossary, correlation, security and operator docs.
@@ -38,8 +37,8 @@ transmitting raw scans or engagement context.
       are counted as specified. Malformed, unauthorized, excessive or
       conflicting batches fail safely.
 - [ ] Resolving, dismissing and reopening a wanted entry is authorized and
-      auditable. Starting a draft makes no entry; only an approved change
-      publishes it.
+      auditable. Starting an entry editor makes no change; only an approved
+      change publishes it.
 - [ ] Offline/read-only operation, normal match exit codes, JSON Lines and
       backup/restore continue to work. No real scan or client data is used.
 - [ ] `go test ./internal/cli/... ./internal/server/... ./internal/store/...`

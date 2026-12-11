@@ -327,18 +327,7 @@ func TestProxyAnswersPointAtTheCookie(t *testing.T) {
 				!strings.Contains(r.stderr, "knowledgebase server login --cookie") || strings.Contains(r.stderr, "KNOWLEDGEBASE_TOKEN") {
 				t.Fatalf("entry get = %+v", r)
 			}
-			r = mustRun(t, te, ExitProblems, "mcp")
-			if r.stdout != "" || !strings.Contains(r.stderr, "knowledgebase server login --cookie") || strings.Contains(r.stderr, "refused the token") {
-				t.Fatalf("mcp = %+v", r)
-			}
 		})
-	}
-	// A tool call that meets the proxy says the same, not that the token was
-	// revoked.
-	body := mcpFailed(t, mcpFailure(&client.Error{Status: http.StatusUnauthorized, Code: "auth", Proxy: true,
-		Message: "unauthorized (not knowledgebase-server's answer): see knowledgebase server login --cookie"}))
-	if !strings.Contains(body.Message, "knowledgebase server login --cookie") || strings.Contains(body.Message, "revoked") {
-		t.Fatalf("mcp tool failure = %+v", body)
 	}
 }
 

@@ -308,7 +308,7 @@ approving, rejecting or forcing the change with a bearer token answers 403
 Omitting the declaration on a retry does not clear a recorded mark; an
 unmarked change cannot be marked retroactively with the same ID. Clients that
 depend on this restriction must first verify the `agent-assistance-v1`
-capability. See [drafting setup and privacy](deployment.md#optional-ai-assisted-drafting).
+capability.
 
 Approval body: `{"note":"..."}`. Rejection and force need
 `{"reason":"..."}`. Force still runs structural validation; policy checks run
