@@ -1,7 +1,8 @@
-// Package change owns the review state machine: create a proposal, run
-// structural validation, run policy checks, approve or reject, force, apply,
-// revert and diff. Structural validation is always domain validation; force
-// never skips it (ADR 0007).
+// Package change owns the local single-user change workflow: create a staged
+// proposal, validate it, run checks, apply it in one transaction and undo an
+// applied change from the oplog. Peer approval, reviewers, withdrawal and
+// force are not part of the core. Structural validation is always domain
+// validation and never runs on a published entry directly.
 package change
 
 import (
@@ -10,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/astr4liteEx/knowledgebase/internal/check"
@@ -27,56 +27,21 @@ type InputOp struct {
 	Entry   *domain.Entry
 }
 
-// CreateRequest is a proposal before the service fills in before snapshots.
-// ApplyWhenReady records an approval given at submission: the reviewer's
-// decision is applied as soon as the checks make the change ready. Callers
-// must only set it for a token with the review scope.
+// CreateRequest is a staged proposal before the service fills in before
+// snapshots. There is no reviewer and no apply-when-ready in the solo core.
 type CreateRequest struct {
-	ID             string
-	Message        string
-	Ops            []InputOp
-	ApplyWhenReady *domain.Author
-	Assistance     *domain.Assistance
+	ID         string
+	Message    string
+	Ops        []InputOp
+	Assistance *domain.Assistance
 }
 
-// ApplyWhenReadyMember is the change member holding an approval given at
-// submission. It is a knowledgebase extension member, so the change record schema does
-// not change; it is never set from the client API.
-const ApplyWhenReadyMember = "x-kb-apply-when-ready"
-
-// ApplyWhenReady returns the reviewer who asked for the change to apply as
-// soon as it is ready.
-func ApplyWhenReady(c *domain.Change) (*domain.Author, bool) {
-	if c == nil {
-		return nil, false
-	}
-	raw, ok := c.Extra[ApplyWhenReadyMember]
-	if !ok {
-		return nil, false
-	}
-	var reviewer domain.Author
-	if err := json.Unmarshal(raw, &reviewer); err != nil || reviewer.ID == "" {
-		return nil, false
-	}
-	return &reviewer, true
-}
-
-// Service is the change state machine and check worker.
+// Service is the local change workflow and check runner.
 type Service struct {
-	store   *store.Store
-	checks  *check.Runner
-	now     func() time.Time
-	queue   chan workItem
-	workers int
-	budget  time.Duration
-	wg      sync.WaitGroup
-	runMu   sync.Mutex
-	running map[string]bool
-}
-
-type workItem struct {
-	id        string
-	postForce bool
+	store  *store.Store
+	checks *check.Runner
+	now    func() time.Time
+	budget time.Duration
 }
 
 // NewService builds a service. A nil check runner uses a default runner.
@@ -84,11 +49,7 @@ func NewService(st *store.Store, runner *check.Runner) *Service {
 	if runner == nil {
 		runner = check.NewRunner(st, nil)
 	}
-	return &Service{
-		store: st, checks: runner, now: time.Now,
-		queue: make(chan workItem, 1024), workers: 2,
-		running: make(map[string]bool),
-	}
+	return &Service{store: st, checks: runner, now: time.Now}
 }
 
 // WithBudget fixes the per-change check budget. Without it the budget is the
@@ -118,66 +79,6 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 	return s
 }
 
-// Start recovers queued work and starts the check workers.
-func (s *Service) Start(ctx context.Context) {
-	go s.recover(ctx)
-	for i := 0; i < s.workers; i++ {
-		s.wg.Add(1)
-		go func() {
-			defer s.wg.Done()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case item := <-s.queue:
-					if item.postForce {
-						_ = s.ProcessPostForce(ctx, item.id)
-					} else {
-						_ = s.Process(ctx, item.id)
-					}
-				}
-			}
-		}()
-	}
-}
-
-// Wait waits for the workers to stop. Call after the Start context is done.
-func (s *Service) Wait() { s.wg.Wait() }
-
-func (s *Service) recover(ctx context.Context) {
-	pending, err := s.store.ListChanges(ctx, store.ChangeFilter{
-		Statuses: []string{string(domain.ChangePending), string(domain.ChangeChecking)}, Limit: 500,
-	})
-	if err == nil {
-		for _, c := range pending {
-			s.enqueue(workItem{id: c.ID})
-		}
-	}
-	applied, err := s.store.ListChanges(ctx, store.ChangeFilter{Statuses: []string{string(domain.ChangeApplied)}, Limit: 500})
-	if err == nil {
-		for _, c := range applied {
-			if c.Forced && !hasAfterForce(c.Checks) {
-				s.enqueue(workItem{id: c.ID, postForce: true})
-				continue
-			}
-			for _, run := range c.Checks {
-				if run.Status == domain.CheckQueuedAfterForce {
-					s.enqueue(workItem{id: c.ID, postForce: true})
-					break
-				}
-			}
-		}
-	}
-}
-
-func (s *Service) enqueue(item workItem) {
-	select {
-	case s.queue <- item:
-	default:
-		go func() { s.queue <- item }()
-	}
-}
-
 func (s *Service) clock() time.Time {
 	if s.now == nil {
 		return time.Now()
@@ -185,9 +86,9 @@ func (s *Service) clock() time.Time {
 	return s.now().UTC()
 }
 
-// Create builds before snapshots, validates structure, stores the pending
-// change and queues checks. Retrying the same change ID by the same author
-// returns the stored change.
+// Create builds before snapshots, validates structure, stores the staged
+// change and returns it. It does not run checks or write published content.
+// Retrying the same change ID by the same author returns the stored change.
 func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.Author) (*domain.Change, error) {
 	if existing, err := s.store.Change(ctx, req.ID); err == nil {
 		if existing.Author.ID != "" && author.ID != "" && existing.Author.ID != author.ID {
@@ -203,22 +104,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 	change := &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 		ID: req.ID, Author: author, Message: req.Message,
-		Status: domain.ChangePending, CreatedAt: s.clock().Format(time.RFC3339),
+		Status: domain.ChangeStaged, CreatedAt: s.clock().Format(time.RFC3339),
 		UpdatedAt:  s.clock().Format(time.RFC3339),
 		Assistance: req.Assistance,
-	}
-	if req.ApplyWhenReady != nil {
-		if req.Assistance != nil {
-			return nil, fmt.Errorf("%w: assisted changes cannot apply when ready", store.ErrInvalid)
-		}
-		if req.ApplyWhenReady.ID == "" {
-			return nil, fmt.Errorf("%w: apply-when-ready needs a reviewer", store.ErrInvalid)
-		}
-		data, err := json.Marshal(req.ApplyWhenReady)
-		if err != nil {
-			return nil, err
-		}
-		change.Extra = map[string]json.RawMessage{ApplyWhenReadyMember: data}
 	}
 	added := make(map[string]*domain.Entry)
 	for i, input := range req.Ops {
@@ -292,7 +180,6 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 	if err := s.store.SaveChange(ctx, change); err != nil {
 		return nil, err
 	}
-	s.enqueue(workItem{id: change.ID})
 	return change, nil
 }
 
@@ -320,61 +207,70 @@ func (s *Service) List(ctx context.Context, filter store.ChangeFilter) ([]*domai
 	return s.store.ListChanges(ctx, filter)
 }
 
-// validateBeforeChecks revalidates a stored change against the live state.
-// A moved base revision makes it stale; any other structural failure makes it
-// failed with a structure run. Structural failures are never blocked changes.
-func (s *Service) validateBeforeChecks(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) (bool, error) {
-	problems := domain.ValidateChange(change, snapshot)
-	if !problems.HasErrors() {
-		return true, nil
-	}
-	revs := problems.ByRule(domain.RuleRev)
-	if len(revs) > 0 && len(revs) == len(problems.Errors()) {
-		change.Status = domain.ChangeStale
-	} else {
-		change.Status = domain.ChangeFailed
-		change.Checks = []domain.CheckRun{{
-			Name: "structure", Stage: 0, Status: domain.CheckFailed,
-			Problems: problems, Error: "structural validation failed",
-		}}
-	}
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	return false, s.store.SaveChange(ctx, change)
-}
-
-// Process runs checks for a pending or checking change and updates its status.
-func (s *Service) Process(ctx context.Context, id string) error {
-	s.runMu.Lock()
-	if s.running["check:"+id] {
-		s.runMu.Unlock()
-		return nil
-	}
-	s.running["check:"+id] = true
-	s.runMu.Unlock()
-	defer func() {
-		s.runMu.Lock()
-		delete(s.running, "check:"+id)
-		s.runMu.Unlock()
-	}()
+// Validate revalidates a staged change against the live state without running
+// policy checks. A moved base revision makes it stale; any other structural
+// failure makes it failed with a structure run. A valid change stays staged.
+func (s *Service) Validate(ctx context.Context, id string) (*domain.Change, error) {
 	change, err := s.store.Change(ctx, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if change.Status != domain.ChangePending && change.Status != domain.ChangeChecking {
-		return nil
+	switch change.Status.Current() {
+	case domain.ChangeStaged, domain.ChangeFailed:
+	case domain.ChangeApplied:
+		return change, nil
+	default:
+		return change, fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status.Current())
 	}
-	change.Status = domain.ChangeChecking
+	change.Status = domain.ChangeStaged
 	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	if err := s.store.SaveChange(ctx, change); err != nil {
-		return err
-	}
 	snapshot, err := s.store.Snapshot(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	valid, err := s.validateBeforeChecks(ctx, change, snapshot)
-	if err != nil || !valid {
-		return err
+	valid := s.validateBeforeChecks(change, snapshot)
+	if err := s.store.SaveChange(ctx, change); err != nil {
+		return nil, err
+	}
+	if !valid {
+		if change.Status == domain.ChangeStale {
+			return change, fmt.Errorf("%w: change %s is stale; read the entry again and make the change again", store.ErrStale, id)
+		}
+		return change, fmt.Errorf("%w: change %s failed structural validation", store.ErrInvalid, id)
+	}
+	return change, nil
+}
+
+// Check validates and runs the configured checks synchronously, storing the
+// runs on the staged change. It writes no published content. A structural
+// failure or a required check failure leaves the change failed.
+func (s *Service) Check(ctx context.Context, id string) (*domain.Change, error) {
+	change, err := s.store.Change(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	switch change.Status.Current() {
+	case domain.ChangeStaged, domain.ChangeFailed:
+	case domain.ChangeApplied:
+		return change, nil
+	default:
+		return change, fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status.Current())
+	}
+	change.Status = domain.ChangeStaged
+	change.Checks = nil
+	change.UpdatedAt = s.clock().Format(time.RFC3339)
+	snapshot, err := s.store.Snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !s.validateBeforeChecks(change, snapshot) {
+		if err := s.store.SaveChange(ctx, change); err != nil {
+			return nil, err
+		}
+		if change.Status == domain.ChangeStale {
+			return change, fmt.Errorf("%w: change %s is stale; read the entry again and make the change again", store.ErrStale, id)
+		}
+		return change, fmt.Errorf("%w: change %s failed structural validation", store.ErrInvalid, id)
 	}
 	runCtx, cancel := context.WithTimeout(ctx, s.changeBudget(ctx))
 	outcome := s.checks.Run(runCtx, change, snapshot)
@@ -386,215 +282,70 @@ func (s *Service) Process(ctx context.Context, id string) error {
 			Error: "change check budget exceeded",
 		})
 	}
-	// A withdraw or decision may have raced the worker; do not overwrite it.
-	if current, err := s.store.Change(ctx, id); err == nil {
-		if current.Status == domain.ChangeWithdrawn || current.Status == domain.ChangeRejected || current.Status == domain.ChangeApplied {
-			return nil
-		}
-	}
+	change.Checks = outcome.Runs
 	change.Status = outcome.Status
-	change.Checks = outcome.Runs
+	if change.Status == domain.ChangeApplied {
+		change.Status = domain.ChangeStaged
+	}
 	change.UpdatedAt = s.clock().Format(time.RFC3339)
 	if err := s.store.SaveChange(ctx, change); err != nil {
-		return err
+		return nil, err
 	}
-	// An approval given at submission applies once the checks pass. A blocked
-	// or failed change still waits for a reviewer's decision.
-	if change.Status == domain.ChangeReady {
-		if reviewer, ok := ApplyWhenReady(change); ok {
-			_, err := s.approve(ctx, id, *reviewer, "applied when checks passed (approved at submission)", true, "")
-			switch {
-			case errors.Is(err, store.ErrAuth), errors.Is(err, store.ErrInvalid):
-				// Do not revive an old decision if a role is later restored or
-				// four-eyes is turned off. A fresh review is required.
-				return s.store.CancelChangeIntent(ctx, id, ApplyWhenReadyMember, *reviewer)
-			case err != nil && !errors.Is(err, store.ErrStale):
-				return err
-			}
-		}
+	if change.Status == domain.ChangeFailed {
+		return change, fmt.Errorf("%w: change %s failed its checks; fix the change and recheck", store.ErrInvalid, id)
 	}
-	return nil
+	return change, nil
 }
 
-// ProcessPostForce reruns policy checks for an applied forced change.
-func (s *Service) ProcessPostForce(ctx context.Context, id string) error {
-	s.runMu.Lock()
-	if s.running["post:"+id] {
-		s.runMu.Unlock()
-		return nil
-	}
-	s.running["post:"+id] = true
-	s.runMu.Unlock()
-	defer func() {
-		s.runMu.Lock()
-		delete(s.running, "post:"+id)
-		s.runMu.Unlock()
-	}()
-	change, err := s.store.Change(ctx, id)
-	if err != nil {
-		return err
-	}
-	if change.Status != domain.ChangeApplied {
-		return nil
-	}
-	snapshot, err := s.store.Snapshot(ctx)
-	if err != nil {
-		return err
-	}
-	runCtx, cancel := context.WithTimeout(ctx, s.changeBudget(ctx))
-	outcome := s.checks.RunPostForce(runCtx, change, snapshot)
-	cancel()
-	if len(outcome.Runs) == 0 {
-		outcome.Runs = []domain.CheckRun{{Name: "checks", Stage: 0, Status: domain.CheckSkippedAfterForce}}
-	}
-	change.Checks = outcome.Runs
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	return s.store.SaveChange(ctx, change)
-}
-
-// Recheck resets the check runs and queues the change again.
-func (s *Service) Recheck(ctx context.Context, id string) error {
-	change, err := s.store.Change(ctx, id)
-	if err != nil {
-		return err
-	}
-	switch change.Status {
-	case domain.ChangeReady, domain.ChangeBlocked, domain.ChangeFailed,
-		domain.ChangePending, domain.ChangeChecking:
-	default:
-		return fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status)
-	}
-	change.Status = domain.ChangeChecking
-	change.Checks = nil
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	if err := s.store.SaveChange(ctx, change); err != nil {
-		return err
-	}
-	s.enqueue(workItem{id: id})
-	return nil
-}
-
-// Approve applies a ready change after recording the reviewer.
-func (s *Service) Approve(ctx context.Context, id string, reviewer domain.Author, note string) (*domain.Change, error) {
-	return s.approve(ctx, id, reviewer, note, false, "")
-}
-
-// ApproveFromAccountSession is an explicit browser review. The store checks
-// the account session and its current review grant in the apply transaction.
-func (s *Service) ApproveFromAccountSession(ctx context.Context, id string, reviewer domain.Author, note, sessionID string) (*domain.Change, error) {
-	return s.approve(ctx, id, reviewer, note, false, sessionID)
-}
-
-func (s *Service) approve(ctx context.Context, id string, reviewer domain.Author, note string, deferred bool, sessionID string) (*domain.Change, error) {
+// Apply validates and runs the checks again, then applies every op in one
+// transaction. A failed check, a stale base revision or any store error
+// leaves published content untouched. Re-applying an applied change returns
+// the stored record unchanged.
+func (s *Service) Apply(ctx context.Context, id string) (*domain.Change, error) {
 	change, err := s.store.Change(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if change.Status != domain.ChangeReady {
-		return nil, fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status)
-	}
-	change.Status = domain.ChangeApproved
-	change.Reviewer = &reviewer
-	change.ReviewNote = note
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	result, err := s.store.Apply(ctx, change, store.ApplyOptions{Now: s.clock(), RevalidateReviewer: deferred, ReviewSessionID: sessionID})
-	if err != nil {
-		if errors.Is(err, store.ErrStale) {
-			_ = s.markStale(ctx, id)
-		}
-		return nil, err
-	}
-	_ = s.store.AppendAudit(ctx, store.AuditEntry{
-		ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
-		Action: "change.approve", Target: id, Detail: note,
-	})
-	return result.Change, nil
-}
-
-// Reject closes a change with a reason and writes nothing else.
-func (s *Service) Reject(ctx context.Context, id string, reviewer domain.Author, reason string) error {
-	return s.reject(ctx, id, reviewer, reason, "")
-}
-
-// RejectFromAccountSession records an explicit account-session decision.
-func (s *Service) RejectFromAccountSession(ctx context.Context, id string, reviewer domain.Author, reason, sessionID string) error {
-	return s.reject(ctx, id, reviewer, reason, sessionID)
-}
-
-func (s *Service) reject(ctx context.Context, id string, reviewer domain.Author, reason, sessionID string) error {
-	if reason == "" {
-		return fmt.Errorf("%w: rejection needs a reason", store.ErrInvalid)
-	}
-	change, err := s.store.Change(ctx, id)
-	if err != nil {
-		return err
-	}
-	switch change.Status {
-	case domain.ChangeReady, domain.ChangeBlocked, domain.ChangeFailed:
-	default:
-		return fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status)
-	}
-	change.Status = domain.ChangeRejected
-	change.Reviewer = &reviewer
-	change.ReviewNote = reason
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	if err := s.store.SaveChangeWithAccountDecision(ctx, change, sessionID); err != nil {
-		return err
-	}
-	return s.store.AppendAudit(ctx, store.AuditEntry{
-		ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
-		Action: "change.reject", Target: id, Detail: reason,
-	})
-}
-
-// Withdraw stops an open change before a decision.
-func (s *Service) Withdraw(ctx context.Context, id string, author domain.Author) error {
-	change, err := s.store.Change(ctx, id)
-	if err != nil {
-		return err
-	}
-	if change.Author.ID != author.ID {
-		return fmt.Errorf("%w: only the author can withdraw", store.ErrInvalid)
-	}
-	switch change.Status {
-	case domain.ChangePending, domain.ChangeChecking, domain.ChangeBlocked, domain.ChangeReady:
-	default:
-		return fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status)
-	}
-	change.Status = domain.ChangeWithdrawn
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	return s.store.SaveChange(ctx, change)
-}
-
-// Force applies a structurally valid change without passing policy checks,
-// then queues those checks after apply.
-func (s *Service) Force(ctx context.Context, id string, reviewer domain.Author, reason string) (*domain.Change, error) {
-	if reason == "" {
-		return nil, fmt.Errorf("%w: force needs a reason", store.ErrInvalid)
-	}
-	change, err := s.store.Change(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if change.Assistance != nil {
-		return nil, fmt.Errorf("%w: assisted changes cannot be forced", store.ErrPermission)
-	}
-	switch change.Status {
-	case domain.ChangePending, domain.ChangeChecking, domain.ChangeReady, domain.ChangeBlocked, domain.ChangeFailed:
+	switch change.Status.Current() {
 	case domain.ChangeApplied:
 		return change, nil
+	case domain.ChangeStaged, domain.ChangeFailed:
 	default:
-		return nil, fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status)
+		return change, fmt.Errorf("%w: change %s is %s", store.ErrInvalid, id, change.Status.Current())
 	}
-	change.Forced = true
-	change.ForceReason = reason
-	change.Reviewer = &reviewer
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
 	snapshot, err := s.store.Snapshot(ctx)
 	if err != nil {
 		return nil, err
 	}
-	change.Checks = s.checks.Plan(ctx, change, snapshot)
+	change.Status = domain.ChangeStaged
+	if !s.validateBeforeChecks(change, snapshot) {
+		if err := s.store.SaveChange(ctx, change); err != nil {
+			return nil, err
+		}
+		if change.Status == domain.ChangeStale {
+			return change, fmt.Errorf("%w: change %s is stale; read the entry again and make the change again", store.ErrStale, id)
+		}
+		return change, fmt.Errorf("%w: change %s failed structural validation", store.ErrInvalid, id)
+	}
+	runCtx, cancel := context.WithTimeout(ctx, s.changeBudget(ctx))
+	outcome := s.checks.Run(runCtx, change, snapshot)
+	cancel()
+	if runCtx.Err() == context.DeadlineExceeded {
+		outcome.Status = domain.ChangeFailed
+		outcome.Runs = append(outcome.Runs, domain.CheckRun{
+			Name: "budget", Stage: 0, Status: domain.CheckFailed,
+			Error: "change check budget exceeded",
+		})
+	}
+	change.Checks = outcome.Runs
+	if outcome.Status == domain.ChangeFailed {
+		change.Status = domain.ChangeFailed
+		change.UpdatedAt = s.clock().Format(time.RFC3339)
+		if err := s.store.SaveChange(ctx, change); err != nil {
+			return nil, err
+		}
+		return change, fmt.Errorf("%w: change %s failed its checks; nothing was applied", store.ErrInvalid, id)
+	}
 	result, err := s.store.Apply(ctx, change, store.ApplyOptions{Now: s.clock()})
 	if err != nil {
 		if errors.Is(err, store.ErrStale) {
@@ -602,8 +353,37 @@ func (s *Service) Force(ctx context.Context, id string, reviewer domain.Author, 
 		}
 		return nil, err
 	}
-	s.enqueue(workItem{id: id, postForce: true})
 	return result.Change, nil
+}
+
+func (s *Service) validateBeforeChecks(change *domain.Change, snapshot *domain.MapWorld) bool {
+	problems := domain.ValidateChange(change, snapshot)
+	if !problems.HasErrors() {
+		return true
+	}
+	revs := problems.ByRule(domain.RuleRev)
+	if len(revs) > 0 && len(revs) == len(problems.Errors()) {
+		change.Status = domain.ChangeStale
+		change.Checks = nil
+	} else {
+		change.Status = domain.ChangeFailed
+		change.Checks = []domain.CheckRun{{
+			Name: "structure", Stage: 0, Status: domain.CheckFailed,
+			Problems: problems, Error: "structural validation failed",
+		}}
+	}
+	change.UpdatedAt = s.clock().Format(time.RFC3339)
+	return false
+}
+
+func (s *Service) markStale(ctx context.Context, id string) error {
+	change, err := s.store.Change(ctx, id)
+	if err != nil {
+		return err
+	}
+	change.Status = domain.ChangeStale
+	change.UpdatedAt = s.clock().Format(time.RFC3339)
+	return s.store.SaveChange(ctx, change)
 }
 
 // RevertRevision names one entry revision to restore.
@@ -612,14 +392,14 @@ type RevertRevision struct {
 	Rev     string
 }
 
-// Revert builds a new change restoring one entry revision.
+// Revert builds a new staged change restoring one entry revision.
 func (s *Service) Revert(ctx context.Context, entryID, rev, message string, author domain.Author) (*domain.Change, error) {
 	return s.RevertRevisions(ctx, []RevertRevision{{EntryID: entryID, Rev: rev}}, message, author)
 }
 
-// RevertRevisions builds a new change restoring one or more entry revisions.
-// The caller can include link-removal ops for a cleanup revert by composing a
-// change instead of calling this helper.
+// RevertRevisions builds a staged change restoring one or more entry
+// revisions. The caller can include link-removal ops for a cleanup revert by
+// composing a change instead of calling this helper.
 func (s *Service) RevertRevisions(ctx context.Context, revisions []RevertRevision, message string, author domain.Author) (*domain.Change, error) {
 	if len(revisions) == 0 {
 		return nil, fmt.Errorf("%w: revert needs at least one revision", store.ErrInvalid)
@@ -664,22 +444,80 @@ func (s *Service) RevertRevisions(ctx context.Context, revisions []RevertRevisio
 	return s.Create(ctx, CreateRequest{ID: id, Message: message, Ops: ops}, author)
 }
 
-func (s *Service) markStale(ctx context.Context, id string) error {
-	change, err := s.store.Change(ctx, id)
+// Undo builds an inverse change from the oplog rows of an applied change and
+// applies it. It refuses when the current entry no longer matches the state
+// the original change produced, so a changed current revision is never
+// silently overwritten. The inverse change is itself recorded in the oplog,
+// so it can be undone again.
+func (s *Service) Undo(ctx context.Context, changeID, message string, author domain.Author) (*domain.Change, error) {
+	events, err := s.store.OplogForChange(ctx, changeID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	change.Status = domain.ChangeStale
-	change.UpdatedAt = s.clock().Format(time.RFC3339)
-	return s.store.SaveChange(ctx, change)
-}
-
-func hasAfterForce(runs []domain.CheckRun) bool {
-	for _, run := range runs {
-		if run.Status == domain.CheckPassedAfterForce || run.Status == domain.CheckWarnedAfterForce ||
-			run.Status == domain.CheckFailedAfterForce || run.Status == domain.CheckSkippedAfterForce {
-			return true
+	if len(events) == 0 {
+		return nil, fmt.Errorf("%w: no applied entry operations for change %s", store.ErrNotFound, changeID)
+	}
+	ops := make([]InputOp, 0, len(events))
+	for i := len(events) - 1; i >= 0; i-- {
+		event := events[i]
+		if event.Action != "entry.add" && event.Action != "entry.set" && event.Action != "entry.remove" {
+			return nil, fmt.Errorf("%w: change %s has no entry operation to undo", store.ErrInvalid, changeID)
+		}
+		var before, after *domain.Entry
+		if len(event.Before) > 0 {
+			var e domain.Entry
+			if err := json.Unmarshal(event.Before, &e); err != nil {
+				return nil, err
+			}
+			before = &e
+		}
+		if len(event.After) > 0 {
+			var e domain.Entry
+			if err := json.Unmarshal(event.After, &e); err != nil {
+				return nil, err
+			}
+			after = &e
+		}
+		current, err := s.store.EntryAny(ctx, event.Target)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+		if after == nil {
+			if current == nil || current.Status != domain.StatusDeleted {
+				return nil, fmt.Errorf("%w: entry %s changed since the change was removed; apply a new change instead", store.ErrStale, event.Target)
+			}
+		} else if current == nil || current.Status == domain.StatusDeleted || current.Rev != after.Rev {
+			return nil, fmt.Errorf("%w: entry %s no longer matches the applied change; apply a new change instead", store.ErrStale, event.Target)
+		}
+		switch {
+		case after == nil:
+			restored := clone(before)
+			restored.Rev, restored.UpdatedAt = "", ""
+			restored.Status = domain.StatusPublished
+			ops = append(ops, InputOp{Op: domain.OpAdd, EntryID: restored.ID, Entry: restored})
+		case before == nil:
+			ops = append(ops, InputOp{Op: domain.OpRemove, EntryID: current.ID, BaseRev: current.Rev})
+		default:
+			restored := clone(before)
+			restored.ID = current.ID
+			restored.Type = current.Type
+			restored.Slug = current.Slug
+			restored.CreatedAt = current.CreatedAt
+			restored.Rev, restored.UpdatedAt = "", ""
+			restored.Status = domain.StatusPublished
+			ops = append(ops, InputOp{Op: domain.OpSet, EntryID: current.ID, BaseRev: current.Rev, Entry: restored})
 		}
 	}
-	return false
+	if message == "" {
+		message = "Undo " + changeID
+	}
+	id, err := domain.NewChangeIDAt(s.clock(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	staged, err := s.Create(ctx, CreateRequest{ID: id, Message: message, Ops: ops}, author)
+	if err != nil {
+		return nil, err
+	}
+	return s.Apply(ctx, staged.ID)
 }

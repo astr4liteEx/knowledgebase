@@ -186,3 +186,51 @@ func TestTypeValidationFailureWritesNothing(t *testing.T) {
 		t.Fatalf("failed type update advanced cursor: %d -> %d", before, after)
 	}
 }
+
+func TestDefinitionUndoRestoresOplogState(t *testing.T) {
+	s := seedStore(t)
+	ctx := context.Background()
+	actor := Actor{ID: "local", Name: "local"}
+	typ := &domain.Type{
+		Kind: domain.KindType, SchemaVersion: domain.SchemaVersion,
+		Name: "undo-type", Title: "Undo type", Description: "first",
+		Fields: []domain.Field{{Name: "body", Type: domain.FieldText}},
+		Checks: domain.CheckBinding{Set: "minimal"},
+	}
+	created, err := s.PutType(ctx, typ, "", actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created.Description = "second"
+	if _, err := s.PutType(ctx, created, created.Rev, actor); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := s.RestoreType(ctx, "undo-type", actor)
+	if err != nil || restored == nil || restored.Description != "first" {
+		t.Fatalf("restore type = %#v, %v", restored, err)
+	}
+	if err := s.DeleteType(ctx, "undo-type", actor); err != nil {
+		t.Fatal(err)
+	}
+	restored, err = s.RestoreType(ctx, "undo-type", actor)
+	if err != nil || restored == nil || restored.Title != "Undo type" {
+		t.Fatalf("restore deleted type = %#v, %v", restored, err)
+	}
+
+	key := &domain.KeyDef{
+		Kind: domain.KindKey, SchemaVersion: domain.SchemaVersion,
+		Name: "undo.key", Title: "Undo key", Pattern: "^[a-z0-9.-]+$",
+	}
+	keyCreated, err := s.PutKey(ctx, key, "", actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyCreated.Title = "Undo key revised"
+	if _, err := s.PutKey(ctx, keyCreated, keyCreated.Rev, actor); err != nil {
+		t.Fatal(err)
+	}
+	keyRestored, err := s.RestoreKey(ctx, "undo.key", actor)
+	if err != nil || keyRestored == nil || keyRestored.Title != "Undo key" {
+		t.Fatalf("restore key = %#v, %v", keyRestored, err)
+	}
+}

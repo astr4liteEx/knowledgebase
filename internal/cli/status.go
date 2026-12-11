@@ -54,7 +54,7 @@ func runStatus(c *Context) int {
 	}
 	rec.Cursor = counts.Cursor
 	open, err := db.st.ListChanges(c.Ctx, store.ChangeFilter{
-		Statuses: []string{"pending", "checking", "ready", "blocked", "failed", "approved"}, Limit: 500,
+		Statuses: []string{string(domain.ChangeStaged), string(domain.ChangeFailed)}, Limit: 500,
 	})
 	if err != nil {
 		return c.Fail(err)

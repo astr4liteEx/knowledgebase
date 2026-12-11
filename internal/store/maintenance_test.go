@@ -444,7 +444,7 @@ func TestImportChunksAndLinksAcrossChanges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if change.Status != domain.ChangeApplied || change.Reviewer == nil || len(change.Ops) > importChunkOps {
+		if change.Status != domain.ChangeApplied || change.Reviewer != nil || len(change.Ops) > importChunkOps {
 			t.Fatalf("change %s = %s, %d ops", id, change.Status, len(change.Ops))
 		}
 		if _, ok := change.Extra[ImportMember]; !ok {

@@ -21,8 +21,9 @@ local database:
    `key get` or `log`. The old entries, types, keys, revisions, changes and
    audit rows stay in place. No stored entry is deleted.
 4. Author with `type set`, `key set`, `entry add`, `entry set`, `entry unset`
-   and `entry remove`. Entry writes stage a local change; `change approve`
-   applies it and `change revert` restores an earlier revision.
+   and `entry remove`. Entry writes stage a local change; `change validate`,
+   `change check` and `change diff` inspect it, `change apply` publishes it and
+   `change undo` restores the prior entry or definition from the oplog.
 
 Old auth, account, session, token, OAuth, role, lifecycle and cache tables are
 **left dormant** in an existing database. They are not read by the solo
@@ -70,6 +71,14 @@ The one-way migration leaves these in place and does not delete them:
 A later cleanup decision may remove the dormant tables or cache files; no solo
 step deletes them.
 
+## Old review statuses
+
+Old change records stay readable. A stored `approved` change reads as `applied`;
+`rejected` and `withdrawn` stay history. An old queue state that was never
+applied (`pending`, `checking`, `ready`, `blocked` or `unknown`) reads as
+`withdrawn` history. The stored JSON and status column are not rewritten, and
+no old approval state becomes an active staged change.
+
 ## Command map
 
 | Old surface | Solo core |
@@ -79,7 +88,7 @@ step deletes them.
 | pending drafts in `cache.sqlite` | `change rescue --from <cache.sqlite>` reads them, read-only; nothing is imported |
 | `lifecycle get` | removed from KB; the source platform owns lifecycle facts (plan 03/02.7) |
 | admin UI at `/admin/` | removed; `type set`, `key set`, `entry set` and `entry add` author the same records |
-| `change approve`/`reject`/`withdraw` | still local in 02.3; 02.6 replaces peer review with validation, apply and undo |
+| `change approve`/`reject`/`withdraw` | removed; `change validate`, `change check`, `change diff`, `change apply` and `change undo` are the local workflow |
 | HTTP API, healthcheck, live/SSE | removed |
 
 ## Packaging

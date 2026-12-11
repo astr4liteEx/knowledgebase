@@ -91,12 +91,6 @@ func newKBServer(t *testing.T, configure ...func(any)) *kbServer {
 	runner := check.NewRunner(st, kbrender.New())
 	runner.Now = k.clock
 	service := change.NewService(st, runner).WithClock(k.clock)
-	workerCtx, stopWorkers := context.WithCancel(context.Background())
-	service.Start(workerCtx)
-	t.Cleanup(func() {
-		stopWorkers()
-		service.Wait()
-	})
 	k.service = service
 	k.store = st
 	k.url = filepath.Join(k.dir, "knowledgebase.sqlite")
@@ -125,7 +119,7 @@ func (k *kbServer) apply(message string, ops ...domain.Op) {
 	change := &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion, ID: id,
 		Author: domain.Author{ID: "tok_test", Name: "tester"}, Message: message,
-		Status: domain.ChangePending, Ops: ops,
+		Status: domain.ChangeStaged, Ops: ops,
 	}
 	if _, err := k.store.Apply(context.Background(), change, store.ApplyOptions{Now: now}); err != nil {
 		k.t.Fatal(err)

@@ -153,13 +153,13 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 	for _, rec := range recs {
 		names = append(names, rec["name"].(string)+":"+rec["source"].(string))
 	}
-	want := "change:builtin,change approve:builtin,change get:builtin,change recheck:builtin,change reject:builtin," +
-		"change rescue:builtin,change withdraw:builtin,config:builtin,config get:builtin,config set:builtin,config unset:builtin," +
+	want := "change:builtin,change apply:builtin,change check:builtin,change diff:builtin,change get:builtin," +
+		"change rescue:builtin,change undo:builtin,change validate:builtin,config:builtin,config get:builtin,config set:builtin,config unset:builtin," +
 		"entry:builtin,entry add:builtin,entry get:builtin,entry history:builtin,entry pick:builtin," +
 		"entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin,key:builtin," +
-		"key get:builtin,key remove:builtin,key set:builtin,log:builtin,match:builtin,render:builtin," +
+		"key get:builtin,key remove:builtin,key set:builtin,key undo:builtin,log:builtin,match:builtin,render:builtin," +
 		"status:builtin,table:builtin,type:builtin,type get:builtin,type remove:builtin,type set:builtin," +
-		"version:builtin,help:builtin,completion:builtin,echo:extension,mute:extension,slow:extension"
+		"type undo:builtin,version:builtin,help:builtin,completion:builtin,echo:extension,mute:extension,slow:extension"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("help records = %v", names)
 	}
@@ -232,7 +232,7 @@ func TestCompletion(t *testing.T) {
 	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "type", "version"}, ":4", "")
 	check([]string{"table"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
-	check([]string{"approve", "get", "recheck", "reject", "rescue", "withdraw"}, ":4", "change", "")
+	check([]string{"apply", "check", "diff", "get", "rescue", "undo", "validate"}, ":4", "change", "")
 	check([]string{"data.dir", "backup.dir", "defaults.emit", "defaults.format"}, ":4", "config", "get", "")
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")

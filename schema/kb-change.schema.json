@@ -11,8 +11,8 @@
     "author": { "$ref": "#/$defs/author" },
     "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
     "status": {
-      "enum": ["pending", "checking", "ready", "blocked", "failed", "approved", "rejected", "withdrawn", "stale", "applied", "unknown"],
-      "description": "The review state. Unknown is a client-only mark for a local pending change the server no longer has."
+      "enum": ["staged", "failed", "stale", "applied", "rejected", "withdrawn", "pending", "checking", "ready", "blocked", "approved", "unknown"],
+      "description": "The local change state. Staged, failed, stale and applied are active; rejected and withdrawn are history; the remaining names are read-only legacy review states that read as applied, rejected or withdrawn."
     },
     "ops": {
       "type": "array",

@@ -37,7 +37,7 @@ terms everywhere; if a term is missing, add it before inventing a synonym.
 
 ### Hard rules
 
-- Structural validation is never skipped, including under `--force`.
+- Structural validation is never skipped; there is no force flag.
 - Every entry mutation goes through a change; never write entries directly in
   a handler or a CLI path.
 - Never commit real scans, reports, captures or client content. Fixtures use

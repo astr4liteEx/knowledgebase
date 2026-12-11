@@ -53,9 +53,9 @@ func addChange(id string, entry *domain.Entry) change.CreateRequest {
 
 func process(t *testing.T, service *change.Service, id string) *domain.Change {
 	t.Helper()
-	if err := service.Process(context.Background(), id); err != nil {
-		t.Fatal(err)
-	}
+	// Check stores a failed or stale result as well as a pass; the caller
+	// asserts the resulting status.
+	_, _ = service.Check(context.Background(), id)
 	c, err := service.Get(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func process(t *testing.T, service *change.Service, id string) *domain.Change {
 	return c
 }
 
-func TestCreateProcessApprove(t *testing.T) {
+func TestCreateCheckApply(t *testing.T) {
 	service, st := testService(t)
 	ctx := context.Background()
 	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "test-note", "Test note", []string{"web"})
@@ -71,31 +71,22 @@ func TestCreateProcessApprove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Status != domain.ChangePending {
+	if created.Status != domain.ChangeStaged {
 		t.Fatalf("created status = %s", created.Status)
 	}
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("approve pending error = %v", err)
-	}
 	checked := process(t, service, created.ID)
-	if checked.Status != domain.ChangeReady {
+	if checked.Status != domain.ChangeStaged {
 		t.Fatalf("checked status = %s: %#v", checked.Status, checked.Checks)
 	}
-	applied, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, "looks good")
+	applied, err := service.Apply(ctx, created.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if applied.Status != domain.ChangeApplied {
 		t.Fatalf("approved status = %s", applied.Status)
 	}
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, "again"); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("approve applied error = %v", err)
-	}
-	if err := service.Reject(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, "no"); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("reject applied error = %v", err)
-	}
-	if err := service.Recheck(ctx, created.ID); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("recheck applied error = %v", err)
+	if again, err := service.Apply(ctx, created.ID); err != nil || again.Status != domain.ChangeApplied {
+		t.Fatalf("idempotent apply = %v, %v", again, err)
 	}
 	stored, err := st.Entry(ctx, entry.ID)
 	if err != nil {
@@ -127,59 +118,6 @@ func TestCreateIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestRejectWritesNothing(t *testing.T) {
-	service, st := testService(t)
-	ctx := context.Background()
-	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "test-note", "Test note", nil)
-	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), domain.Author{ID: "tok_client", Name: "client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	process(t, service, created.ID)
-	if err := service.Reject(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, "not useful"); err != nil {
-		t.Fatal(err)
-	}
-	rejected, err := service.Get(ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rejected.Status != domain.ChangeRejected || rejected.ReviewNote != "not useful" {
-		t.Fatalf("rejected = %#v", rejected)
-	}
-	if _, err := st.Entry(ctx, entry.ID); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("rejected change wrote an entry: %v", err)
-	}
-	if err := service.Reject(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("empty rejection reason = %v", err)
-	}
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("approve rejected error = %v", err)
-	}
-}
-
-func TestWithdraw(t *testing.T) {
-	service, _ := testService(t)
-	ctx := context.Background()
-	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "test-note", "Test note", nil)
-	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), domain.Author{ID: "tok_client", Name: "client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Withdraw(ctx, created.ID, domain.Author{ID: "tok_other", Name: "other"}); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("other author withdraw = %v", err)
-	}
-	if err := service.Withdraw(ctx, created.ID, domain.Author{ID: "tok_client", Name: "client"}); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := service.Get(ctx, created.ID)
-	if got.Status != domain.ChangeWithdrawn {
-		t.Fatalf("status = %s", got.Status)
-	}
-	if err := service.Withdraw(ctx, created.ID, domain.Author{ID: "tok_client", Name: "client"}); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("second withdraw error = %v", err)
-	}
-}
-
 func TestStaleAtCreate(t *testing.T) {
 	service, st := testService(t)
 	ctx := context.Background()
@@ -189,7 +127,7 @@ func TestStaleAtCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := st.Entry(ctx, entry.ID)
@@ -211,87 +149,6 @@ func TestStaleAtCreate(t *testing.T) {
 	}
 }
 
-func TestForcePolicyFailureAppliesAndAttaches(t *testing.T) {
-	service, st := testService(t)
-	ctx := context.Background()
-	policy := &domain.Type{
-		Kind: domain.KindType, SchemaVersion: domain.SchemaVersion,
-		Name: "policy-note", Title: "Policy note",
-		Fields: []domain.Field{{Name: "body", Type: domain.FieldText, Required: true}},
-		Checks: domain.CheckBinding{Set: "fail"},
-	}
-	if _, err := st.PutType(ctx, policy, "", store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := check.SaveSet(ctx, st, check.Set{Name: "fail", Stages: [][]string{{"required-tags"}}}, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "policy-note", "Policy note", nil)
-	entry.Type = "policy-note"
-	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), domain.Author{ID: "tok_client", Name: "client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	checked := process(t, service, created.ID)
-	if checked.Status != domain.ChangeBlocked {
-		t.Fatalf("status = %s", checked.Status)
-	}
-	if _, err := service.Force(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("force without reason = %v", err)
-	}
-	applied, err := service.Force(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, "urgent false positive")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if applied.Status != domain.ChangeApplied || !applied.Forced || applied.ForceReason != "urgent false positive" {
-		t.Fatalf("applied = %#v", applied)
-	}
-	if _, err := st.Entry(ctx, entry.ID); err != nil {
-		t.Fatalf("forced change did not publish: %v", err)
-	}
-	var queued bool
-	for _, run := range applied.Checks {
-		if run.Status == domain.CheckQueuedAfterForce {
-			queued = true
-		}
-	}
-	if !queued {
-		t.Fatalf("force did not queue post-apply checks: %#v", applied.Checks)
-	}
-	if err := service.ProcessPostForce(ctx, created.ID); err != nil {
-		t.Fatal(err)
-	}
-	applied, err = service.Get(ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var foundAfterForce bool
-	for _, run := range applied.Checks {
-		if run.Status == domain.CheckFailedAfterForce {
-			foundAfterForce = true
-		}
-	}
-	if !foundAfterForce {
-		t.Fatalf("no failed-after-force run: %#v", applied.Checks)
-	}
-	audit, err := st.AuditList(ctx, 100, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foundForce := false
-	for _, entry := range audit {
-		if entry.Action == "change.force" {
-			foundForce = true
-			if entry.ActorID != "tok_admin" {
-				t.Fatalf("force audit actor = %q", entry.ActorID)
-			}
-		}
-	}
-	if !foundForce {
-		t.Fatal("force not audited")
-	}
-}
-
 func TestRevertSet(t *testing.T) {
 	service, st := testService(t)
 	ctx := context.Background()
@@ -301,7 +158,7 @@ func TestRevertSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	first, err := st.Entry(ctx, entry.ID)
@@ -320,7 +177,7 @@ func TestRevertSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	revert, err := service.Revert(ctx, entry.ID, first.Rev, "revert title", domain.Author{ID: "tok_admin", Name: "admin"})
@@ -328,7 +185,7 @@ func TestRevertSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, revert.ID)
-	if _, err := service.Approve(ctx, revert.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); err != nil {
+	if _, err := service.Apply(ctx, revert.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := st.Entry(ctx, entry.ID)
@@ -337,43 +194,6 @@ func TestRevertSet(t *testing.T) {
 	}
 	if got.Title != "Original" {
 		t.Fatalf("revert title = %q", got.Title)
-	}
-}
-
-func TestWorkerProcessesPendingAfterRestart(t *testing.T) {
-	service, st := testService(t)
-	ctx := context.Background()
-	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "worker-note", "Worker note", []string{"web"})
-	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), domain.Author{ID: "tok_client", Name: "client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c, _ := service.Get(ctx, created.ID); c.Status != domain.ChangePending {
-		t.Fatalf("pre-worker status = %s", c.Status)
-	}
-	worker := change.NewService(st, check.NewRunner(st, nil)).WithClock(func() time.Time { return changeClock })
-	workerCtx, cancel := context.WithCancel(context.Background())
-	worker.Start(workerCtx)
-	defer func() {
-		cancel()
-		worker.Wait()
-	}()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		c, err := worker.Get(ctx, created.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c.Status == domain.ChangeReady {
-			break
-		}
-		if c.Status == domain.ChangeFailed || c.Status == domain.ChangeBlocked {
-			t.Fatalf("worker status = %s: %#v", c.Status, c.Checks)
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("worker did not process change: %s", c.Status)
-		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -396,79 +216,17 @@ func TestDiff(t *testing.T) {
 	}
 }
 
-func TestForceStructuralFailureWritesNothing(t *testing.T) {
-	service, st := testService(t)
-	ctx := context.Background()
-	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "test-note", "Original", nil)
-	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), domain.Author{ID: "tok_client", Name: "client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); err != nil {
-		t.Fatal(err)
-	}
-	stored, err := st.Entry(ctx, entry.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Store an old pending set, then move the entry under it.
-	old := *stored
-	old.Title = "Old edit"
-	old.Rev = stored.Rev
-	oldReq := change.CreateRequest{
-		ID: "chg_01arz3ndektsv4rrffq69g5faw", Message: "old edit",
-		Ops: []change.InputOp{{Op: domain.OpSet, EntryID: entry.ID, BaseRev: stored.Rev, Entry: &old}},
-	}
-	if _, err := service.Create(ctx, oldReq, domain.Author{ID: "tok_client", Name: "client"}); err != nil {
-		t.Fatal(err)
-	}
-	newer := *stored
-	newer.Title = "Newer edit"
-	newer.Rev = stored.Rev
-	newReq := change.CreateRequest{
-		ID: "chg_01arz3ndektsv4rrffq69g5fax", Message: "newer edit",
-		Ops: []change.InputOp{{Op: domain.OpSet, EntryID: entry.ID, BaseRev: stored.Rev, Entry: &newer}},
-	}
-	newChange, err := service.Create(ctx, newReq, domain.Author{ID: "tok_client", Name: "client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	process(t, service, newChange.ID)
-	if _, err := service.Approve(ctx, newChange.ID, domain.Author{ID: "tok_admin", Name: "admin"}, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.Force(ctx, oldReq.ID, domain.Author{ID: "tok_admin", Name: "admin"}, "force stale"); err == nil {
-		t.Fatal("stale force succeeded")
-	}
-	got, err := st.Entry(ctx, entry.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Title != "Newer edit" {
-		t.Fatalf("stale force changed entry: %q", got.Title)
-	}
-	oldChange, err := service.Get(ctx, oldReq.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if oldChange.Status == domain.ChangeApplied {
-		t.Fatal("stale force applied the change")
-	}
-}
-
 func TestRemoveReferencedAndCleanup(t *testing.T) {
 	service, st := testService(t)
 	ctx := context.Background()
 	author := domain.Author{ID: "tok_client", Name: "client"}
-	admin := domain.Author{ID: "tok_admin", Name: "admin"}
 	a := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "first-note", "First", nil)
 	first, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", a), author)
 	if err != nil {
 		t.Fatal(err)
 	}
 	process(t, service, first.ID)
-	if _, err := service.Approve(ctx, first.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, first.ID); err != nil {
 		t.Fatal(err)
 	}
 	b := noteEntry("kb_01arz3ndektsv4rrffq69g5faw", "second-note", "Second", nil)
@@ -478,7 +236,7 @@ func TestRemoveReferencedAndCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, second.ID)
-	if _, err := service.Approve(ctx, second.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, second.ID); err != nil {
 		t.Fatal(err)
 	}
 	storedA, err := st.Entry(ctx, a.ID)
@@ -511,7 +269,7 @@ func TestRemoveReferencedAndCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.Entry(ctx, a.ID); !errors.Is(err, store.ErrNotFound) {
@@ -537,7 +295,7 @@ func TestRevertRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	first, err := st.Entry(ctx, entry.ID)
@@ -553,7 +311,7 @@ func TestRevertRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, removed.ID)
-	if _, err := service.Approve(ctx, removed.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, removed.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.Entry(ctx, entry.ID); !errors.Is(err, store.ErrNotFound) {
@@ -564,7 +322,7 @@ func TestRevertRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, revert.ID)
-	if _, err := service.Approve(ctx, revert.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, revert.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := st.Entry(ctx, entry.ID)
@@ -573,70 +331,6 @@ func TestRevertRemove(t *testing.T) {
 	}
 	if got.Title != "Original" {
 		t.Fatalf("restored title = %q", got.Title)
-	}
-}
-
-func TestForcedPostApplyRecovery(t *testing.T) {
-	service, st := testService(t)
-	ctx := context.Background()
-	policy := &domain.Type{
-		Kind: domain.KindType, SchemaVersion: domain.SchemaVersion,
-		Name: "recovery-note", Title: "Recovery note",
-		Fields: []domain.Field{{Name: "body", Type: domain.FieldText, Required: true}},
-		Checks: domain.CheckBinding{Set: "recovery-fail"},
-	}
-	if _, err := st.PutType(ctx, policy, "", store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := check.SaveSet(ctx, st, check.Set{Name: "recovery-fail", Stages: [][]string{{"required-tags"}}}, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "recovery-note", "Recovery note", nil)
-	entry.Type = "recovery-note"
-	author := domain.Author{ID: "tok_client", Name: "client"}
-	admin := domain.Author{ID: "tok_admin", Name: "admin"}
-	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), author)
-	if err != nil {
-		t.Fatal(err)
-	}
-	process(t, service, created.ID)
-	changeBefore, err := service.Get(ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if changeBefore.Status != domain.ChangeBlocked {
-		t.Fatalf("pre-force status = %s", changeBefore.Status)
-	}
-	if _, err := service.Force(ctx, created.ID, admin, "recover me"); err != nil {
-		t.Fatal(err)
-	}
-	// A new service recovers the queued post-force checks after a restart.
-	worker := change.NewService(st, check.NewRunner(st, nil)).WithClock(func() time.Time { return changeClock })
-	workerCtx, cancel := context.WithCancel(context.Background())
-	worker.Start(workerCtx)
-	defer func() {
-		cancel()
-		worker.Wait()
-	}()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		got, err := worker.Get(ctx, created.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		found := false
-		for _, run := range got.Checks {
-			if run.Status == domain.CheckFailedAfterForce {
-				found = true
-			}
-		}
-		if found {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("forced checks not recovered: %#v", got.Checks)
-		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -654,7 +348,7 @@ func TestRevertRevisions(t *testing.T) {
 			t.Fatal(err)
 		}
 		process(t, service, created.ID)
-		if _, err := service.Approve(ctx, created.ID, admin, ""); err != nil {
+		if _, err := service.Apply(ctx, created.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -683,7 +377,7 @@ func TestRevertRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	revert, err := service.RevertRevisions(ctx, []change.RevertRevision{
@@ -697,7 +391,7 @@ func TestRevertRevisions(t *testing.T) {
 		t.Fatalf("revert ops = %d", len(revert.Ops))
 	}
 	process(t, service, revert.ID)
-	if _, err := service.Approve(ctx, revert.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, revert.ID); err != nil {
 		t.Fatal(err)
 	}
 	gotFirst, err := st.Entry(ctx, first.ID)
@@ -717,14 +411,13 @@ func TestProcessMarksStale(t *testing.T) {
 	service, st := testService(t)
 	ctx := context.Background()
 	author := domain.Author{ID: "tok_client", Name: "client"}
-	admin := domain.Author{ID: "tok_admin", Name: "admin"}
 	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "stale-process", "Original", []string{"web"})
 	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), author)
 	if err != nil {
 		t.Fatal(err)
 	}
 	process(t, service, created.ID)
-	if _, err := service.Approve(ctx, created.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, created.ID); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := st.Entry(ctx, entry.ID)
@@ -749,7 +442,7 @@ func TestProcessMarksStale(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(t, service, second.ID)
-	if _, err := service.Approve(ctx, second.ID, admin, ""); err != nil {
+	if _, err := service.Apply(ctx, second.ID); err != nil {
 		t.Fatal(err)
 	}
 	process(t, service, first.ID)
@@ -802,216 +495,6 @@ func TestProcessRejectsStructuralDrift(t *testing.T) {
 	}
 }
 
-func TestApplyWhenReady(t *testing.T) {
-	service, st := testService(t)
-	ctx := context.Background()
-	_, token, err := st.CreateToken(ctx, "admin", "admin", nil, store.Actor{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	author := domain.Author{ID: token.ID, Name: token.Name}
-	ready := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "ready-note", "Ready note", []string{"web"})
-	req := addChange("chg_01arz3ndektsv4rrffq69g5fav", ready)
-	req.ApplyWhenReady = &author
-	created, err := service.Create(ctx, req, author)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if reviewer, ok := change.ApplyWhenReady(created); !ok || reviewer.ID != author.ID {
-		t.Fatalf("intent not recorded: %#v", created.Extra)
-	}
-	// The intent survives the store round trip and applies after the checks.
-	got := process(t, service, created.ID)
-	if got.Status != domain.ChangeApplied || got.Reviewer == nil || got.Reviewer.ID != author.ID {
-		t.Fatalf("apply-when-ready status = %s reviewer %#v", got.Status, got.Reviewer)
-	}
-	if _, err := st.Entry(ctx, ready.ID); err != nil {
-		t.Fatalf("entry not published: %v", err)
-	}
-
-	// A blocked change does not apply; it waits for a decision.
-	policy := &domain.Type{
-		Kind: domain.KindType, SchemaVersion: domain.SchemaVersion,
-		Name: "gated-note", Title: "Gated note",
-		Fields: []domain.Field{{Name: "body", Type: domain.FieldText, Required: true}},
-		Checks: domain.CheckBinding{Set: "gated"},
-	}
-	if _, err := st.PutType(ctx, policy, "", store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := check.SaveSet(ctx, st, check.Set{Name: "gated", Stages: [][]string{{"required-tags"}}}, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	blocked := noteEntry("kb_01arz3ndektsv4rrffq69g5faw", "gated-note", "Gated note", nil)
-	blocked.Type = "gated-note"
-	req = addChange("chg_01arz3ndektsv4rrffq69g5faw", blocked)
-	req.ApplyWhenReady = &author
-	created, err = service.Create(ctx, req, author)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := process(t, service, created.ID); got.Status != domain.ChangeBlocked {
-		t.Fatalf("blocked apply-when-ready status = %s", got.Status)
-	}
-	if _, err := st.Entry(ctx, blocked.ID); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("blocked change published: %v", err)
-	}
-	bad := addChange("chg_01arz3ndektsv4rrffq69g5fax", noteEntry("kb_01arz3ndektsv4rrffq69g5fax", "bad-note", "Bad", nil))
-	bad.ApplyWhenReady = &domain.Author{}
-	if _, err := service.Create(ctx, bad, author); !errors.Is(err, store.ErrInvalid) {
-		t.Fatalf("empty reviewer error = %v", err)
-	}
-}
-
-func TestApplyWhenReadyLosesReviewAuthority(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		credential string
-		change     string
-	}{
-		{"account role reduced", "account", "downgrade"},
-		{"account disabled", "account", "disable"},
-		{"personal token role reduced", "personal", "downgrade"},
-		{"personal token revoked", "personal", "revoke"},
-		{"service token revoked", "service", "revoke"},
-		{"four eyes enabled", "account", "four-eyes"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			service, st := testService(t)
-			ctx := context.Background()
-			account, err := st.RegisterGitHubAccount(ctx, 12345, "example-reviewer")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, false, store.Actor{}); err != nil {
-				t.Fatal(err)
-			}
-			reviewer := domain.Author{ID: account.ID, Name: account.Name}
-			var tokenID string
-			switch tc.credential {
-			case "personal":
-				_, token, err := st.CreatePersonalToken(ctx, account.ID, "personal", []string{store.ScopeReview}, store.Actor{})
-				if err != nil {
-					t.Fatal(err)
-				}
-				tokenID = token.ID
-				reviewer.CredentialID = token.ID
-			case "service":
-				_, token, err := st.CreateToken(ctx, "service", "custom", []string{store.ScopeReview}, store.Actor{})
-				if err != nil {
-					t.Fatal(err)
-				}
-				tokenID = token.ID
-				reviewer = domain.Author{ID: token.ID, Name: token.Name}
-			}
-			entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "deferred-review", "Deferred review", []string{"web"})
-			req := addChange("chg_01arz3ndektsv4rrffq69g5fav", entry)
-			req.ApplyWhenReady = &reviewer
-			created, err := service.Create(ctx, req, reviewer)
-			if err != nil {
-				t.Fatal(err)
-			}
-			switch tc.change {
-			case "downgrade":
-				_, err = st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleViewer, false, store.Actor{})
-			case "disable":
-				_, err = st.SetAccountAccess(ctx, account.ID, store.AccountDisabled, store.RoleReviewer, false, store.Actor{})
-			case "revoke":
-				err = st.RevokeToken(ctx, tokenID, store.Actor{})
-			case "four-eyes":
-				err = st.SetSetting(ctx, "review.four_eyes", "true", store.Actor{})
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := process(t, service, created.ID)
-			if got.Status != domain.ChangeReady {
-				t.Fatalf("status after losing authority = %s", got.Status)
-			}
-			if _, ok := change.ApplyWhenReady(got); ok {
-				t.Fatal("deferred approval was not cancelled")
-			}
-			if _, err := st.Entry(ctx, entry.ID); !errors.Is(err, store.ErrNotFound) {
-				t.Fatalf("entry was published: %v", err)
-			}
-			audit, err := st.AuditList(ctx, 100, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			found := false
-			for _, item := range audit {
-				if item.Action == "change.deferred_approval_cancelled" && item.Target == created.ID &&
-					item.ActorID == reviewer.ID && item.CredentialID == reviewer.CredentialID {
-					found = true
-				}
-			}
-			if !found {
-				t.Fatal("deferred approval cancellation not audited")
-			}
-			// Restoring a role or policy and rechecking must not revive an old
-			// approval. Another reviewer can still explicitly approve it.
-			if _, err := st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, false, store.Actor{}); err != nil {
-				t.Fatal(err)
-			}
-			if err := st.SetSetting(ctx, "review.four_eyes", "false", store.Actor{}); err != nil {
-				t.Fatal(err)
-			}
-			if err := service.Recheck(ctx, created.ID); err != nil {
-				t.Fatal(err)
-			}
-			if got := process(t, service, created.ID); got.Status != domain.ChangeReady {
-				t.Fatalf("recheck revived deferred approval: %s", got.Status)
-			}
-			if _, err := service.Approve(ctx, created.ID, domain.Author{ID: "tok_independent", Name: "reviewer"}, ""); err != nil {
-				t.Fatalf("fresh approval failed: %v", err)
-			}
-		})
-	}
-}
-
-func TestApplyWhenReadyKeepsValidAccountReview(t *testing.T) {
-	for _, useToken := range []bool{false, true} {
-		name := "account session"
-		if useToken {
-			name = "personal token"
-		}
-		t.Run(name, func(t *testing.T) {
-			service, st := testService(t)
-			ctx := context.Background()
-			account, err := st.RegisterGitHubAccount(ctx, 12345, "example-reviewer")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := st.SetAccountAccess(ctx, account.ID, store.AccountActive, store.RoleReviewer, false, store.Actor{}); err != nil {
-				t.Fatal(err)
-			}
-			reviewer := domain.Author{ID: account.ID, Name: account.Name}
-			if useToken {
-				_, token, err := st.CreatePersonalToken(ctx, account.ID, "personal", []string{store.ScopeReview}, store.Actor{})
-				if err != nil {
-					t.Fatal(err)
-				}
-				reviewer.CredentialID = token.ID
-			}
-			entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "approved-deferred", "Deferred approval", []string{"web"})
-			req := addChange("chg_01arz3ndektsv4rrffq69g5fav", entry)
-			req.ApplyWhenReady = &reviewer
-			created, err := service.Create(ctx, req, reviewer)
-			if err != nil {
-				t.Fatal(err)
-			}
-			applied := process(t, service, created.ID)
-			if applied.Status != domain.ChangeApplied || applied.Reviewer == nil ||
-				applied.Reviewer.ID != reviewer.ID || applied.Reviewer.CredentialID != reviewer.CredentialID {
-				t.Fatalf("valid deferred approval = %#v", applied.Reviewer)
-			}
-			if _, err := st.Entry(ctx, entry.ID); err != nil {
-				t.Fatalf("approved entry was not published: %v", err)
-			}
-		})
-	}
-}
-
 func TestLineDiff(t *testing.T) {
 	render := func(lines []change.DiffLine) string {
 		var b strings.Builder
@@ -1038,5 +521,151 @@ func TestLineDiff(t *testing.T) {
 	}
 	if !names["title"] || !names["tags"] || !names["content.body"] {
 		t.Fatalf("add diff fields = %#v", added)
+	}
+}
+
+func TestCheckFailureBlocksApply(t *testing.T) {
+	service, st := testService(t)
+	ctx := context.Background()
+	policy := &domain.Type{
+		Kind: domain.KindType, SchemaVersion: domain.SchemaVersion,
+		Name: "blocked-note", Title: "Blocked note",
+		Fields: []domain.Field{{Name: "body", Type: domain.FieldText, Required: true}},
+		Checks: domain.CheckBinding{Set: "fail"},
+	}
+	if _, err := st.PutType(ctx, policy, "", store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := check.SaveSet(ctx, st, check.Set{Name: "fail", Stages: [][]string{{"required-tags"}}}, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "blocked-note", "Blocked note", nil)
+	entry.Type = "blocked-note"
+	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), domain.Author{ID: "local", Name: "local"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := process(t, service, created.ID)
+	if checked.Status != domain.ChangeFailed {
+		t.Fatalf("checked status = %s", checked.Status)
+	}
+	if _, err := service.Apply(ctx, created.ID); !errors.Is(err, store.ErrInvalid) {
+		t.Fatalf("apply failed check error = %v", err)
+	}
+	if _, err := st.Entry(ctx, entry.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("failed apply published the entry: %v", err)
+	}
+	got, err := service.Get(ctx, created.ID)
+	if err != nil || got.Status != domain.ChangeFailed {
+		t.Fatalf("change after refused apply = %#v, %v", got, err)
+	}
+}
+
+func TestApplyWritesOplogAndUndoRestores(t *testing.T) {
+	service, st := testService(t)
+	ctx := context.Background()
+	author := domain.Author{ID: "local", Name: "local"}
+	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "undo-note", "Original", nil)
+	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), author)
+	if err != nil {
+		t.Fatal(err)
+	}
+	process(t, service, created.ID)
+	first, err := service.Apply(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := st.OplogForChange(ctx, first.ID)
+	if err != nil || len(events) != 1 || events[0].Action != "entry.add" || events[0].AfterRev == "" {
+		t.Fatalf("oplog after add = %#v, %v", events, err)
+	}
+	stored, err := st.Entry(ctx, entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := *stored
+	after.Title = "Revised"
+	after.Rev = stored.Rev
+	edit, err := service.Create(ctx, change.CreateRequest{
+		ID: "chg_01arz3ndektsv4rrffq69g5faw", Message: "revise",
+		Ops: []change.InputOp{{Op: domain.OpSet, EntryID: entry.ID, BaseRev: stored.Rev, Entry: &after}},
+	}, author)
+	if err != nil {
+		t.Fatal(err)
+	}
+	process(t, service, edit.ID)
+	if _, err := service.Apply(ctx, edit.ID); err != nil {
+		t.Fatal(err)
+	}
+	undone, err := service.Undo(ctx, edit.ID, "", author)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Entry(ctx, entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Original" {
+		t.Fatalf("undo title = %q", got.Title)
+	}
+	events, err = st.OplogForChange(ctx, undone.ID)
+	if err != nil || len(events) != 1 || events[0].Action != "entry.set" {
+		t.Fatalf("undo oplog = %#v, %v", events, err)
+	}
+	if _, err := service.Undo(ctx, undone.ID, "", author); err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.Entry(ctx, entry.ID)
+	if err != nil || got.Title != "Revised" {
+		t.Fatalf("undo of undo = %q, %v", got.Title, err)
+	}
+}
+
+func TestUndoRefusesChangedEntry(t *testing.T) {
+	service, st := testService(t)
+	ctx := context.Background()
+	author := domain.Author{ID: "local", Name: "local"}
+	entry := noteEntry("kb_01arz3ndektsv4rrffq69g5fav", "undo-stale", "Original", nil)
+	created, err := service.Create(ctx, addChange("chg_01arz3ndektsv4rrffq69g5fav", entry), author)
+	if err != nil {
+		t.Fatal(err)
+	}
+	process(t, service, created.ID)
+	if _, err := service.Apply(ctx, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := st.Entry(ctx, entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyTitle := func(id, title, base string) string {
+		t.Helper()
+		after := *stored
+		after.Title = title
+		after.Rev = base
+		req := change.CreateRequest{ID: id, Message: title,
+			Ops: []change.InputOp{{Op: domain.OpSet, EntryID: entry.ID, BaseRev: base, Entry: &after}}}
+		ch, err := service.Create(ctx, req, author)
+		if err != nil {
+			t.Fatal(err)
+		}
+		process(t, service, ch.ID)
+		if _, err := service.Apply(ctx, ch.ID); err != nil {
+			t.Fatal(err)
+		}
+		return ch.ID
+	}
+	first := applyTitle("chg_01arz3ndektsv4rrffq69g5faw", "First", stored.Rev)
+	cur, err := st.Entry(ctx, entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyTitle("chg_01arz3ndektsv4rrffq69g5fax", "Second", cur.Rev)
+	if _, err := service.Undo(ctx, first, "", author); !errors.Is(err, store.ErrStale) {
+		t.Fatalf("undo of changed entry = %v", err)
+	}
+	got, err := st.Entry(ctx, entry.ID)
+	if err != nil || got.Title != "Second" {
+		t.Fatalf("refused undo changed entry = %q, %v", got.Title, err)
 	}
 }

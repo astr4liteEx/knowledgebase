@@ -62,7 +62,7 @@ func (w *writer) newChange(message string, ops []domain.Op) (*domain.Change, err
 	actor := localActor()
 	return &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
-		ID: id, Author: domain.Author{ID: actor.ID, Name: actor.Name}, Message: message, Status: domain.ChangePending,
+		ID: id, Author: domain.Author{ID: actor.ID, Name: actor.Name}, Message: message, Status: domain.ChangeStaged,
 		Ops: ops, CreatedAt: now.Format(time.RFC3339), UpdatedAt: now.Format(time.RFC3339),
 	}, nil
 }
@@ -98,10 +98,10 @@ func (w *writer) check(ch *domain.Change) (int, error) {
 	return ExitProblems, nil
 }
 
-// submit stages the change, optionally applies it with force or runs its
-// checks, and prints the result. It is the single write path for every entry
-// command.
-func (w *writer) submit(ch *domain.Change, force bool, reason string, wait bool) int {
+// submit stages the change, optionally runs its checks, and prints the
+// result. It is the single write path for every entry command; apply is a
+// separate explicit command.
+func (w *writer) submit(ch *domain.Change, wait bool) int {
 	if w.dryRun {
 		if err := w.printDraft(ch); err != nil {
 			return w.c.Fail(err)
@@ -121,23 +121,14 @@ func (w *writer) submit(ch *domain.Change, force bool, reason string, wait bool)
 	if err != nil {
 		return w.reportWrite(err)
 	}
-	if force {
-		applied, err := w.service.Force(w.c.Ctx, created.ID, domain.Author{ID: actor.ID, Name: actor.Name}, reason)
-		if err != nil {
-			return w.reportWrite(err)
-		}
-		if wait {
-			_ = w.service.ProcessPostForce(w.c.Ctx, created.ID)
-			if got, err := w.service.Get(w.c.Ctx, created.ID); err == nil {
-				applied = got
-			}
-		}
-		w.print(applied)
-		return ExitOK
-	}
 	if wait {
-		if err := w.service.Process(w.c.Ctx, created.ID); err != nil {
-			return w.reportWrite(err)
+		checked, checkErr := w.service.Check(w.c.Ctx, created.ID)
+		if checked != nil {
+			created = checked
+		}
+		if checkErr != nil {
+			w.print(created)
+			return ExitProblems
 		}
 		if got, err := w.service.Get(w.c.Ctx, created.ID); err == nil {
 			created = got
@@ -145,8 +136,8 @@ func (w *writer) submit(ch *domain.Change, force bool, reason string, wait bool)
 	}
 	w.print(created)
 	if wait {
-		switch created.Status {
-		case domain.ChangeReady, domain.ChangeApplied:
+		switch created.Status.Current() {
+		case domain.ChangeStaged:
 			return ExitOK
 		}
 		return ExitProblems
@@ -180,16 +171,16 @@ func (w *writer) print(ch *domain.Change) {
 	}
 	_ = w.c.Out.Record(ch)
 	if w.c.Out.Tables() && ch != nil {
-		w.c.Diag.Notef("%s %s; run knowledgebase change get %s to follow it", changeStatusVerb(ch.Status), ch.ID, ch.ID)
+		w.c.Diag.Notef("%s %s; run knowledgebase change diff %s, then change apply %s", changeStatusVerb(ch.Status), ch.ID, ch.ID, ch.ID)
 	}
 }
 
 // changeStatusVerb is the short verb for a change's state.
 func changeStatusVerb(status domain.ChangeStatus) string {
-	if status == domain.ChangeApplied {
+	if status.Current() == domain.ChangeApplied {
 		return "applied"
 	}
-	return "submitted"
+	return "staged"
 }
 
 // printDraft prints what the write would send, and nothing is sent: the

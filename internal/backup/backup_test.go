@@ -43,7 +43,7 @@ func addNote(t *testing.T, st *store.Store, i int) {
 	change := &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 		ID: fmt.Sprintf("chg_01jd%022d", i), Author: domain.Author{ID: "tok_t", Name: "t"},
-		Message: "Add a note", Status: domain.ChangePending,
+		Message: "Add a note", Status: domain.ChangeStaged,
 		Ops: []domain.Op{{Op: domain.OpAdd, EntryID: id, After: entry}},
 	}
 	if _, err := st.Apply(context.Background(), change, store.ApplyOptions{}); err != nil {

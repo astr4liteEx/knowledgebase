@@ -68,7 +68,7 @@ func testChange(id string, ops ...domain.Op) *domain.Change {
 	return &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 		ID: id, Author: domain.Author{ID: "tok_test", Name: "tester"},
-		Message: "Test change", Status: domain.ChangePending, Ops: ops,
+		Message: "Test change", Status: domain.ChangeStaged, Ops: ops,
 		CreatedAt: storeFixed.Format(time.RFC3339), UpdatedAt: storeFixed.Format(time.RFC3339),
 	}
 }

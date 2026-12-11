@@ -15,8 +15,9 @@ and runs offline by construction.
   values into the entries their keys point at, including shared
   `observation` records.
 - **Local review.** Entry writes stage an atomic change with a diff and
-  checks; `change approve` applies it; history and `entry revert` restore
-  earlier revisions.
+  checks; `change apply` publishes it or writes nothing; `change undo`
+  restores the prior entry or definition from the oplog without rewriting
+  history.
 - **Pipelines first.** JSON Lines when piped, tables on a terminal, report
   `problem` records on stdout, `--describe` on every command and
   `kb-<name>` extensions.
@@ -66,19 +67,22 @@ $EDITOR note.yaml
 knowledgebase type set note.yaml
 knowledgebase key get cve
 
-# Add an entry, let its checks run, then apply the change.
+# Add an entry, inspect it, then apply the change.
 change=$(knowledgebase entry add --type note --title "First note" \
   --field body="A note from the quick start." --wait)
 id=$(jq -r .id <<<"$change")
-knowledgebase change approve "$id" --note "first note"
+knowledgebase change diff "$id"
+knowledgebase change apply "$id"
 knowledgebase entry get first-note
+knowledgebase change undo "$id"   # restores the prior state
 ```
 
 `entry get`, `render` and `match` read the local database. `entry add`,
-`entry set`, `entry unset` and `entry remove` stage changes; `change get`,
-`change recheck`, `change approve`, `change reject` and `change withdraw`
-manage them. `entry history`, `entry revert` and `log` show or restore what
-was applied.
+`entry set`, `entry unset` and `entry remove` stage changes; `change validate`,
+`change check`, `change diff`, `change apply` and `change undo` inspect and
+settle them. A change that fails a required check cannot be applied. There is
+no reviewer, approval queue, withdraw or force. `entry history`, `entry revert`
+and `log` show or restore what was applied.
 
 A local write takes `<data.dir>/knowledgebase.lock`: there is one writer. A
 read opens the database read-only and needs no lock.
@@ -91,7 +95,8 @@ read opens the database read-only and needs no lock.
 | `key get`, `key set`, `key remove` | Read and author key definitions |
 | `entry get`, `entry history`, `entry pick` | Read entries and revisions |
 | `entry add`, `entry set`, `entry unset`, `entry remove`, `entry revert` | Stage entry changes |
-| `change get`, `change recheck`, `change approve`, `change reject`, `change withdraw` | Review and apply local changes |
+| `change get`, `change validate`, `change check`, `change diff`, `change apply` | Stage, inspect and publish local changes |
+| `change undo`, `type undo`, `key undo` | Restore the prior state from the oplog |
 | `change rescue` | Read pending drafts out of an old client cache without changing it |
 | `log`, `status` | Read the changelog and database status |
 | `match`, `render` | Correlate scanner input and render documents |

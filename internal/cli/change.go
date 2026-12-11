@@ -9,44 +9,30 @@ import (
 	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
-// changeFlags are the decision commands' flags.
-func changeDecisionFlags(reason bool) []Flag {
-	flags := []Flag{{Name: "note", Value: "<text>", Help: "A note kept with the decision"}}
-	if reason {
-		flags = []Flag{{Name: "reason", Value: "<text>", Help: "Why; required"}}
-	}
-	return flags
-}
-
 func changeGetCommand() *Command {
 	return &Command{
 		Name:    "change get",
-		Summary: "Read changes or one change with its diff and checks",
-		Usage:   "change get [<id>...] [--review] [--status <status>]... [--limit <n>] [--diff|--checks] [--wait]",
+		Summary: "Read staged and applied changes with their diff and checks",
+		Usage:   "change get [<id>...] [--status <status>]... [--limit <n>] [--diff|--checks] [--wait]",
 		Output:  "records",
 		Roles:   []string{"source"},
 		Args:    CompleteChange,
 		Flags: []Flag{
-			{Name: "review", Help: "The review queue: ready, blocked and failed changes"},
-			{Name: "all", Help: "Every author's changes (there is one local author)"},
 			{Name: "status", Value: "<status>", Help: "Only changes in this state; repeatable", Repeat: true, Complete: CompleteStatus},
 			{Name: "limit", Value: "<n>", Help: "At most this many changes (50 by default, at most 500)"},
 			{Name: "diff", Help: "On a terminal, show only one change's diff"},
 			{Name: "checks", Help: "On a terminal, show only one change's checks"},
-			{Name: "wait", Help: "Run a pending change's checks before printing it"},
+			{Name: "wait", Help: "Run a staged change's checks before printing it"},
 		},
-		Notes: "With no IDs, lists changes newest first; --review is the queue of ready, blocked and failed changes. " +
-			"With IDs, prints each change; a terminal shows one change with its diff and checks, and --diff or " +
-			"--checks show only that part. --wait runs a pending or checking change's checks first, then prints the " +
-			"result: ready and applied exit 0, blocked, failed, rejected, withdrawn and stale exit 1.",
+		Notes: "With no IDs, lists changes newest first. With IDs, prints each change; a terminal shows one change " +
+			"with its diff and checks, and --diff or --checks show only that part. --wait runs a staged change's " +
+			"checks first: staged and applied exit 0; failed, stale, rejected and withdrawn exit 1. Use change diff " +
+			"for the diff alone and change apply to publish a staged change.",
 		Run: runChangeGet,
 	}
 }
 
 func runChangeGet(c *Context) int {
-	if c.Flags.Bool("review") && c.Flags.Bool("all") {
-		return c.Usage("--review and --all select different lists")
-	}
 	if c.Flags.Bool("diff") && c.Flags.Bool("checks") {
 		return c.Usage("--diff and --checks show one or the other")
 	}
@@ -68,9 +54,6 @@ func runChangeGet(c *Context) int {
 		}
 		limit = n
 	}
-	if c.Flags.Bool("review") && len(statuses) == 0 {
-		statuses = []string{"ready", "blocked", "failed"}
-	}
 	if len(c.Args) > 0 {
 		return c.changeGetByName(statuses, limit)
 	}
@@ -87,21 +70,21 @@ func runChangeGet(c *Context) int {
 		st := c.Out.Style()
 		c.Out.Detail(func(rec map[string]any) string { return ChangeDetail(st, rec) })
 	}
-	for _, change := range changes {
-		if c.Out.Record(change) != nil || c.Out.Broken() {
+	for _, ch := range changes {
+		if c.Out.Record(ch) != nil || c.Out.Broken() {
 			break
 		}
 	}
 	return ExitOK
 }
 
-// changeGetByName prints each named change. --wait processes a pending
-// change first, so a change staged by an interrupted command can finish.
+// changeGetByName prints each named change. --wait checks a staged change
+// first, so a change staged by an interrupted command can finish its checks.
 func (c *Context) changeGetByName(statuses []string, limit int) int {
 	wait := c.Flags.Bool("wait")
 	failed := false
 	for _, id := range c.Args {
-		var change *domain.Change
+		var ch *domain.Change
 		var err error
 		if wait {
 			db, code := c.openLocalWrite()
@@ -109,18 +92,17 @@ func (c *Context) changeGetByName(statuses []string, limit int) int {
 				return code
 			}
 			service := c.localChangeService(db)
-			if err := service.Process(c.Ctx, id); err != nil {
-				db.close()
-				return c.localProblems(err)
+			ch, err = service.Check(c.Ctx, id)
+			if err == nil {
+				ch, err = service.Get(c.Ctx, id)
 			}
-			change, err = db.st.Change(c.Ctx, id)
 			db.close()
 		} else {
 			db, code := c.openLocalRead()
 			if db == nil {
 				return code
 			}
-			change, err = db.st.Change(c.Ctx, id)
+			ch, err = db.st.Change(c.Ctx, id)
 			db.close()
 		}
 		if err != nil {
@@ -128,11 +110,11 @@ func (c *Context) changeGetByName(statuses []string, limit int) int {
 			failed = true
 			continue
 		}
-		c.printChange(change, "", c.Flags.Bool("diff"), c.Flags.Bool("checks"))
-		switch change.Status {
-		case domain.ChangeReady, domain.ChangeApplied:
-		default:
-			if wait {
+		c.printChange(ch, "", c.Flags.Bool("diff"), c.Flags.Bool("checks"))
+		if wait {
+			switch ch.Status.Current() {
+			case domain.ChangeStaged, domain.ChangeApplied:
+			default:
 				failed = true
 			}
 		}
@@ -143,7 +125,8 @@ func (c *Context) changeGetByName(statuses []string, limit int) int {
 	return ExitOK
 }
 
-// statusFilter reads --status values, or a usage error.
+// statusFilter reads --status values, or a usage error. Legacy review states
+// map to the current state, so an old store filter still works.
 func (c *Context) statusFilter() ([]string, int) {
 	var out []string
 	for _, raw := range c.Flags.Strings("status") {
@@ -155,7 +138,7 @@ func (c *Context) statusFilter() ([]string, int) {
 			if !domain.ChangeStatus(status).Valid() {
 				return nil, c.Usage("--status %s is not a change state", status)
 			}
-			out = append(out, status)
+			out = append(out, string(domain.ChangeStatus(status).Current()))
 		}
 	}
 	return out, ExitOK
@@ -193,132 +176,179 @@ func renderTextDiff(text string) string {
 	return strings.TrimRight(cleanBlock(text), "\n")
 }
 
-func changeWithdrawCommand() *Command {
+// changeDiffRecord is the record `change diff` prints off a terminal.
+type changeDiffRecord struct {
+	Kind          string          `json:"kind"`
+	SchemaVersion int             `json:"schema_version"`
+	ChangeID      string          `json:"change_id"`
+	Ops           []change.OpDiff `json:"ops"`
+	Text          string          `json:"text"`
+}
+
+func changeDiffCommand() *Command {
 	return &Command{
-		Name:    "change withdraw",
-		Summary: "Stop an open change you authored",
-		Usage:   "change withdraw <id>...",
+		Name:    "change diff",
+		Summary: "Show a staged or applied change's diff",
+		Usage:   "change diff <id>...",
 		Output:  "records",
-		Roles:   []string{"sink"},
+		Roles:   []string{"source"},
 		Args:    CompleteChange,
-		Notes: "Withdraws a pending, checking, ready or blocked change before a decision. Rejected, withdrawn and " +
-			"applied changes are final.",
-		Run: runChangeAction("withdraw"),
+		Notes: "Prints one kb-change-diff record per change with the structured before/after fields and a unified " +
+			"text diff. On a terminal it shows the same fields as knowledgebase's change view. It writes nothing.",
+		Run: runChangeDiff,
 	}
 }
 
-func changeRecheckCommand() *Command {
+func runChangeDiff(c *Context) int {
+	if len(c.Args) == 0 {
+		return c.Usage("name at least one change")
+	}
+	db, code := c.openLocalRead()
+	if db == nil {
+		return code
+	}
+	defer db.close()
+	st := c.Out.Style()
+	worst := ExitOK
+	for _, id := range c.Args {
+		ch, err := db.st.Change(c.Ctx, id)
+		if err != nil {
+			c.Problem(*c.localProblem("change", id, err))
+			worst = ExitProblems
+			continue
+		}
+		diff := change.BuildDiff(ch)
+		if c.Out.Tables() {
+			c.Out.Detail(func(rec map[string]any) string { return ChangeDiffDetail(st, rec) })
+		}
+		if err := c.Out.Record(changeDiffRecord{
+			Kind: "kb-change-diff", SchemaVersion: domain.SchemaVersion,
+			ChangeID: ch.ID, Ops: diff.Ops, Text: diff.Text,
+		}); err != nil {
+			return c.Fail(err)
+		}
+	}
+	return worst
+}
+
+func changeValidateCommand() *Command {
 	return &Command{
-		Name:    "change recheck",
-		Summary: "Run a change's checks again",
-		Usage:   "change recheck <id>...",
+		Name:    "change validate",
+		Summary: "Revalidate a staged change against the current database",
+		Usage:   "change validate <id>...",
 		Output:  "records",
 		Roles:   []string{"sink"},
 		Args:    CompleteChange,
-		Notes: "Re-runs the checks for a change whose checks passed, blocked or failed, or whose configuration was " +
-			"fixed since. The change revalidates against the current type first.",
-		Run: runChangeAction("recheck"),
+		Notes: "Rechecks the change's structural rules, base revisions and links without running policy checks or " +
+			"writing content. A moved base makes the change stale; any other structural failure makes it failed. " +
+			"Nothing is published.",
+		Run: runChangeValidate,
 	}
 }
 
-func changeApproveCommand() *Command {
+func runChangeValidate(c *Context) int {
+	return runChangeEach(c, func(c *Context, service *change.Service, id string) (*domain.Change, error) {
+		return service.Validate(c.Ctx, id)
+	})
+}
+
+func changeCheckCommand() *Command {
 	return &Command{
-		Name:    "change approve",
-		Summary: "Approve a ready change and apply it",
-		Usage:   "change approve <id>... [--note <text>]",
+		Name:    "change check",
+		Summary: "Run a staged change's policy checks",
+		Usage:   "change check <id>...",
 		Output:  "records",
 		Roles:   []string{"sink"},
 		Args:    CompleteChange,
-		Flags:   changeDecisionFlags(false),
-		Notes: "Approves a ready change and applies it in one transaction; a note is kept with the decision. A " +
-			"blocked or failed change is not applied: recheck it or fix the content first.",
-		Run: runChangeAction("approve"),
+		Notes: "Validates the change, then runs the configured checks synchronously and stores the runs on it. " +
+			"Nothing is published. A required check failure leaves the change failed and exits 1.",
+		Run: runChangeCheck,
 	}
 }
 
-func changeRejectCommand() *Command {
+func runChangeCheck(c *Context) int {
+	return runChangeEach(c, func(c *Context, service *change.Service, id string) (*domain.Change, error) {
+		return service.Check(c.Ctx, id)
+	})
+}
+
+func changeApplyCommand() *Command {
 	return &Command{
-		Name:    "change reject",
-		Summary: "Reject a change with a reason",
-		Usage:   "change reject <id>... --reason <text>",
+		Name:    "change apply",
+		Summary: "Check and apply a staged change in one transaction",
+		Usage:   "change apply <id>...",
 		Output:  "records",
 		Roles:   []string{"sink"},
 		Args:    CompleteChange,
-		Flags:   changeDecisionFlags(true),
-		Notes: "Rejects a ready, blocked or failed change and records the reason; nothing is written. The author may " +
-			"submit a new change.",
-		Run: runChangeAction("reject"),
+		Notes: "Validates the change and runs the checks again, then applies every op or none and writes revisions, " +
+			"changelog and oplog rows in one transaction. A failing check, a stale base revision or an upstream " +
+			"error writes nothing. Re-applying an applied change returns it unchanged.",
+		Run: runChangeApply,
 	}
 }
 
-// runChangeAction is the shared body of withdraw, recheck, approve and
-// reject.
-func runChangeAction(action string) func(*Context) int {
-	return func(c *Context) int {
-		if len(c.Args) == 0 {
-			return c.Usage("name at least one change")
+func runChangeApply(c *Context) int {
+	return runChangeEach(c, func(c *Context, service *change.Service, id string) (*domain.Change, error) {
+		return service.Apply(c.Ctx, id)
+	})
+}
+
+func changeUndoCommand() *Command {
+	return &Command{
+		Name:    "change undo",
+		Summary: "Undo an applied change from the oplog",
+		Usage:   "change undo [--message <text>] <id>...",
+		Output:  "records",
+		Roles:   []string{"sink"},
+		Args:    CompleteChange,
+		Flags: []Flag{
+			{Name: "message", Value: "<text>", Help: "The inverse change's message"},
+		},
+		Notes: "Builds an inverse change from the applied change's oplog rows, validates and checks it, and applies " +
+			"it atomically. Undo does not rewrite history: it is a new change and is itself reversible. It refuses " +
+			"when an entry no longer matches the state the original change produced.",
+		Run: runChangeUndo,
+	}
+}
+
+func runChangeUndo(c *Context) int {
+	message := strings.TrimSpace(c.Flags.String("message"))
+	return runChangeEach(c, func(c *Context, service *change.Service, id string) (*domain.Change, error) {
+		return service.Undo(c.Ctx, id, message, domain.Author{ID: localActor().ID, Name: localActor().Name})
+	})
+}
+
+// runChangeEach runs one change action over every named change and prints
+// each result, keeping the worst problem exit code.
+func runChangeEach(c *Context, action func(*Context, *change.Service, string) (*domain.Change, error)) int {
+	if len(c.Args) == 0 {
+		return c.Usage("name at least one change")
+	}
+	db, code := c.openLocalWrite()
+	if db == nil {
+		return code
+	}
+	defer db.close()
+	service := c.localChangeService(db)
+	worst := ExitOK
+	for _, id := range c.Args {
+		ch, err := action(c, service, id)
+		if ch != nil && (err == nil || ch.Status.Current() == domain.ChangeFailed) {
+			c.printChange(ch, "", false, false)
 		}
-		reason := strings.TrimSpace(c.Flags.String("reason"))
-		if action == "reject" && reason == "" {
-			return c.Usage("--reason is required")
-		}
-		if action != "reject" && c.Flags.Has("reason") {
-			return c.Usage("--reason belongs with change reject")
-		}
-		note := c.Flags.String("note")
-		if action != "approve" && c.Flags.Has("note") {
-			return c.Usage("--note belongs with change approve")
-		}
-		db, code := c.openLocalWrite()
-		if db == nil {
-			return code
-		}
-		defer db.close()
-		service := c.localChangeService(db)
-		actor := localActor()
-		worst := ExitOK
-		for _, id := range c.Args {
-			var out *domain.Change
-			var err error
-			reviewer := domain.Author{ID: actor.ID, Name: actor.Name}
-			switch action {
-			case "withdraw":
-				err = service.Withdraw(c.Ctx, id, reviewer)
-				if err == nil {
-					out, err = service.Get(c.Ctx, id)
-				}
-			case "recheck":
-				err = service.Recheck(c.Ctx, id)
-				if err == nil {
-					err = service.Process(c.Ctx, id)
-				}
-				if err == nil {
-					out, err = service.Get(c.Ctx, id)
-				}
-			case "approve":
-				out, err = service.Approve(c.Ctx, id, reviewer, note)
-			case "reject":
-				err = service.Reject(c.Ctx, id, reviewer, reason)
-				if err == nil {
-					out, err = service.Get(c.Ctx, id)
-				}
+		if err != nil {
+			code := c.localProblems(err)
+			if code > worst {
+				worst = code
 			}
-			if err != nil {
-				code := c.localProblems(err)
-				if code > worst {
-					worst = code
-				}
-				continue
-			}
-			c.printChange(out, "", false, false)
 		}
-		return worst
 	}
+	return worst
 }
 
-// localChangeService builds the local review service over one open database.
-// It never starts background workers: a CLI invocation runs checks when it
-// stages or rechecks a change and exits.
+// localChangeService builds the local change workflow over one open database.
+// There is no background worker: a CLI invocation runs checks when it is
+// asked to and exits.
 func (c *Context) localChangeService(db *localDB) *change.Service {
 	return change.NewService(db.st, nil).WithClock(c.Env.Now)
 }

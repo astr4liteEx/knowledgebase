@@ -13,7 +13,7 @@ func baseChange(ops ...Op) *Change {
 	return &Change{
 		Kind: KindChange, SchemaVersion: SchemaVersion,
 		ID: fixtureChangeID, Author: author(),
-		Message: "Fix the remediation wording", Status: ChangePending,
+		Message: "Fix the remediation wording", Status: ChangeStaged,
 		Ops: ops, CreatedAt: fixtureTime, UpdatedAt: fixtureTime,
 	}
 }
@@ -57,12 +57,9 @@ func TestValidChanges(t *testing.T) {
 		{"add", func() *Change { return baseChange(addOp(newEntry())) }},
 		{"set", func() *Change { return baseChange(setOp(fixtureEntry(), changedEntry())) }},
 		{"remove", func() *Change { return baseChange(removeOp(fixtureEntry())) }},
-		{"forced applied", func() *Change {
+		{"applied", func() *Change {
 			c := baseChange(setOp(fixtureEntry(), changedEntry()))
 			c.Status = ChangeApplied
-			c.Forced = true
-			c.ForceReason = "hotfix"
-			c.Reviewer = &Author{ID: "tok_admin", Name: "admin"}
 			return c
 		}},
 		{"add then set", func() *Change {
@@ -186,20 +183,6 @@ func TestChangeValidationRules(t *testing.T) {
 			name: "no ops",
 			mutate: func(c *Change, _ *MapWorld) {
 				c.Ops = nil
-			},
-			rule: RuleInput,
-		},
-		{
-			name: "forced without reason",
-			mutate: func(c *Change, _ *MapWorld) {
-				c.Forced = true
-			},
-			rule: RuleInput,
-		},
-		{
-			name: "rejected without reason",
-			mutate: func(c *Change, _ *MapWorld) {
-				c.Status = ChangeRejected
 			},
 			rule: RuleInput,
 		},
@@ -393,5 +376,18 @@ func TestChangeRoundTrip(t *testing.T) {
 	}
 	if round.Checks[0].Problems[0].Message != "spelling: xss" {
 		t.Fatalf("round trip lost problem: %#v", round.Checks[0].Problems)
+	}
+}
+
+func TestLegacyChangeStatusMapping(t *testing.T) {
+	for legacy, want := range map[ChangeStatus]ChangeStatus{
+		ChangePending: ChangeWithdrawn, ChangeChecking: ChangeWithdrawn, ChangeReady: ChangeWithdrawn,
+		ChangeUnknown: ChangeWithdrawn, ChangeApproved: ChangeApplied, ChangeBlocked: ChangeWithdrawn,
+		ChangeStaged: ChangeStaged, ChangeFailed: ChangeFailed, ChangeStale: ChangeStale,
+		ChangeApplied: ChangeApplied, ChangeRejected: ChangeRejected, ChangeWithdrawn: ChangeWithdrawn,
+	} {
+		if got := legacy.Current(); got != want {
+			t.Errorf("%s.Current() = %s, want %s", legacy, got, want)
+		}
 	}
 }
