@@ -184,7 +184,7 @@ knowledgebase entry get --type report-page --emit page > pages.jsonl &&
 
 ### Report table
 
-`inventory summary` prints one `inventory-summary` record per verified table
+`assetlist summary` prints one `inventory-summary` record per verified table
 row. The `finding` key selects one of four seeded `report-finding` entries,
 one per report finding:
 
@@ -201,7 +201,7 @@ summary rows; `report finding table` lays them out and derives the report
 targets:
 
 ```sh
-inventory summary |
+assetlist summary |
   knowledgebase match --type report-finding --emit table-rows --require-all |
   report finding table |
   report scope match |
@@ -222,7 +222,7 @@ byte-identical on fixture rows and the four findings. It is the same source
 path as before:
 
 ```sh
-inventory summary |
+assetlist summary |
   knowledgebase match --type report-finding --emit table --require-all |
   report scope match |
   report finding add
@@ -240,7 +240,7 @@ assetlist's `inventory-summary` record; assetlist's
 replace only that section, leaving hand-written text in other sections alone:
 
 ```sh
-inventory summary |
+assetlist summary |
   knowledgebase match --type report-finding --emit table --require-all |
   jq -r 'select(.title == "Outdated or unsupported software") |
     .sections["Outdated and unsupported"]' > table.md
