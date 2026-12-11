@@ -22,6 +22,7 @@ extension exits 2 with a hint.
 | Flag | Meaning |
 | --- | --- |
 | `--config <file>` | Settings file laid over the user's. |
+| `--data <dir>` | Local data directory for the solo database, over `data.dir`. |
 | `--server <url>` | Server URL, over the configured one. |
 | `--token-file <file>` | Token file, over the configured one. |
 | `--cookie-file <file>` | Proxy Cookie header file, over the configured one. |
@@ -310,12 +311,35 @@ knowledgebase render [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-tags
 ### `knowledgebase type` and `knowledgebase key`
 
 ```text
-knowledgebase type get [<name>...] [--offline]
+knowledgebase type get [<name>...] [--format records|yaml] [--offline]
+knowledgebase type set [<file>] [--if-rev <rev>] [--dry-run]
+knowledgebase type remove [--yes] <name>...
 knowledgebase key get [<name>...] [--offline]
+knowledgebase key set [<file>] [--if-rev <rev>] [--dry-run]
+knowledgebase key remove [--yes] <name>...
 ```
 
-Print `kb-type` / `kb-key` records; on a TTY a summary table. No create or
-edit in the client: types and keys are admin configuration.
+`type get` and `key get` print `kb-type` / `kb-key` records; on a TTY a
+summary table. `type set` reads one `kb-type` record or one YAML document;
+`key set` reads one `kb-key` record. Both write the local database as audited
+configuration changes, keep `x-*` extras, and require `--if-rev` (or the
+record's own `rev`) to replace an existing definition. `--dry-run` validates
+and prints the definition without creating or changing the database. `type
+remove` and `key remove` delete unused definitions, ask on a terminal and need
+`--yes` elsewhere.
+
+`type get --format yaml` prints the authoring form, extras included.
+`type set` revalidates every published entry of the type, parses every
+renderer and emit template, and refuses a non-`x-*` unknown member. Entry
+extras are authored with `entry add --extra` and `entry set`/`entry unset`
+paths `x-<name>` (top-level) and `content.x-<name>`; a value that parses as
+JSON is kept as JSON and other values as text.
+
+The local database is `<data.dir>/knowledgebase.sqlite`; the first write seeds
+the built-in definitions. The command takes the data-directory lock, so it
+refuses beside a running server. Reads use the local database when `--data` or
+`data.dir` selects it, or when no server is configured and the database
+exists; a configured server keeps the transitional read path.
 
 ### `knowledgebase lifecycle`
 
@@ -550,6 +574,8 @@ never set through `config set`; use `server login`, `--token-file` or
 ## Settings
 
 ```yaml
+data:
+  dir: ~/.local/share/knowledgebase
 server:
   url: https://kb.example.ts.net
   token_file: ~/.config/knowledgebase/token
@@ -569,7 +595,7 @@ network:
 
 - `$XDG_CONFIG_HOME/knowledgebase/config.yaml`; data in `$XDG_DATA_HOME/knowledgebase/`.
 - Environment: `KNOWLEDGEBASE_URL`, `KNOWLEDGEBASE_TOKEN`, `KNOWLEDGEBASE_TOKEN_FILE`, `KNOWLEDGEBASE_COOKIE`,
-  `KNOWLEDGEBASE_COOKIE_FILE`, `KNOWLEDGEBASE_CONFIG`,
+  `KNOWLEDGEBASE_COOKIE_FILE`, `KNOWLEDGEBASE_CONFIG`, `KNOWLEDGEBASE_DATA`,
   `KNOWLEDGEBASE_CACHE`, `KNOWLEDGEBASE_TIMEOUT`. `KNOWLEDGEBASE_CONFIG` names the user's file in place of
   the XDG one; `--config` is laid over it.
 - `network.timeout` bounds one request (1s to 1h). `network.retry_reads`

@@ -64,6 +64,17 @@ A single static Go binary serving:
 It is a single process and a single writer. SQLite WAL allows concurrent
 readers while one writer commits.
 
+### The solo core (in progress)
+
+The approved solo-first product is one `knowledgebase` binary over one local
+SQLite database at `data.dir/knowledgebase.sqlite`, configured by the local
+settings file and flags, with one writer. The CLI takes the data-directory
+lock for every write; the server holds the same lock while it serves, so the
+two never write together. The CLI now authors types, keys, extras and emits
+(ADR 0028). The client/server components and flows below remain the
+transitional implementation until the server, auth, admin UI and cache are
+removed; the local shape is the destination, not a second mode.
+
 ### External checkers
 
 Any executable that follows the check protocol in

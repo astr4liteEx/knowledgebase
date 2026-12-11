@@ -85,6 +85,7 @@ type Noun struct {
 // Global flags apply to every command (.design/10-cli.md).
 var globalFlags = []Flag{
 	{Name: "config", Value: "<file>", Help: "Settings file laid over the user's", Complete: CompleteFiles},
+	{Name: "data", Value: "<dir>", Help: "Local data directory for the solo database", Complete: CompleteFiles},
 	{Name: "server", Value: "<url>", Help: "Server URL, over the configured one"},
 	{Name: "token-file", Value: "<file>", Help: "Token file, over the configured one", Complete: CompleteFiles},
 	{Name: "cookie-file", Value: "<file>", Help: "Cookie header file, over the configured one (mode 0600)", Complete: CompleteFiles},

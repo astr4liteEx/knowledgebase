@@ -12,7 +12,7 @@ Available Commands:
   config      Read and change knowledgebase's settings
   entry       Read entries, propose changes and see their history
   help        List the built-in commands and extensions, or show one command's help
-  key         Read key definitions
+  key         Read and author key definitions
   lifecycle   Look up hardware and software lifecycle evidence
   log         Print the changelog of applied changes, newest first
   match       Turn scanner records or values into the entries their keys point at
@@ -21,12 +21,13 @@ Available Commands:
   status      Show the server's health, the cache and the pending changes
   sync        Bring the cache up to date with the server
   table       Draw records as tables on a terminal, and pass them on unchanged elsewhere
-  type        Read type definitions
+  type        Read and author type definitions
   version     Print knowledgebase's version, its API version and its record schema versions
 
 Flags:
       --config string        Settings file laid over the user's
       --cookie-file string   Cookie header file, over the configured one (mode 0600)
+      --data string          Local data directory for the solo database
       --json                 Write JSON Lines even on a terminal
       --offline              Read from the cache only; never contact the server
       --server string        Server URL, over the configured one

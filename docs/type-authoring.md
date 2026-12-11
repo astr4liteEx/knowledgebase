@@ -9,13 +9,26 @@ This guide is the working recipe.
 
 ## Where types live
 
-An admin creates and edits a type in **Admin → Types**. The form covers
-fields, keys, relations, renderers, emits and the check binding; the YAML tab
-shows the whole definition and validates it before saving. The same
-definition can be sent to `POST /api/v1/types` or added to an export and
-loaded with `knowledgebase-server import`. A type change is an audited admin
-configuration write, not an entry change; it is revalidated against every
-live entry before it is accepted.
+Create and edit a type in **Admin → Types** or with the CLI. The admin form
+covers fields, keys, relations, renderers, emits and the check binding; the
+YAML tab shows the whole definition and validates it before saving. The CLI
+reads and writes the same definition in the solo core:
+
+```text
+knowledgebase type get <name> --format yaml > type.yaml
+# edit type.yaml
+knowledgebase type set type.yaml --if-rev <current rev>
+knowledgebase type set --dry-run type.yaml
+knowledgebase type remove --yes <name>
+```
+
+`type set` also takes one `kb-type` JSON record. It is an audited local
+configuration write, not an entry change; it revalidates every live entry and
+parses every renderer and emit template before writing. The data directory is
+`data.dir` (default `$XDG_DATA_HOME/knowledgebase`); the write takes the
+data-directory lock, so stop a server on the same directory first. A
+`kb-type` record has the revision the edit started from; YAML does not, so
+pass `--if-rev` (from `type get <name>`).
 
 Start from a seeded type and edit it, or write a new one. The name is a
 lower-case slug (`2`–`64` characters) and cannot be renamed in v1.
@@ -117,7 +130,11 @@ Options:
 | `format` | UI hint: `url`, `cwe`, `cve`, `command`, `code`, `host` |
 
 Unknown options are errors. Unknown content members are errors too, except
-names beginning `x-`, which are preserved as arbitrary JSON. A field may not
+names beginning `x-`, which are preserved as arbitrary JSON. The YAML
+authoring form keeps `x-*` extras at the type, field, key binding, relation,
+renderer, emit and checks level; the CLI round-trips them. Entry extras are
+set with `entry add --extra` and `entry set`/`entry unset` `x-<name>` or
+`content.x-<name>`. A field may not
 reuse an entry's top-level name such as `title`, `slug`, `content`, `keys`,
 `links` or `rev`.
 
@@ -132,9 +149,11 @@ keys:
 ```
 
 A type cannot declare a key inline. Use `knowledgebase key get <name>` to see the
-registry, and the admin Keys page to add a global key. A required key must be
-present on every published entry. Key collisions across entries are warnings,
-not errors: several findings can address one plugin.
+registry; add or edit one with `knowledgebase key set key.json` (one
+`kb-key` record from `key get`) and delete an unused one with `knowledgebase
+key remove --yes <name>`. A required key must be present on every published
+entry. Key collisions across entries are warnings, not errors: several
+findings can address one plugin.
 
 ## Relations
 
@@ -239,6 +258,9 @@ emit:
   be empty; guard for that.
 - `knowledgebase entry get --emit <name>` and `knowledgebase match --emit <name>` choose an emit.
   They default to `kb-entry`, never to the first emit.
+- `knowledgebase type set` parses every emit template before writing, so a
+  syntax error is refused at authoring time; `entry get --emit` previews it on
+  a real entry.
 - A failed template produces an error-level `problem` and exits 1; no partial
   record is written.
 - The port guard omits zero, including numbers decoded as `json.Number`,
@@ -268,7 +290,7 @@ problem. Structural validation always runs, whatever the binding says. See
 3. **Revise.** A successful change bumps the type revision and writes an
    audit record with before and after definitions.
 4. **Delete.** Refused while live entries use the type. Deleted entries keep
-   the type name in history.
+   the type name in history. The CLI's `type remove` refuses the same way.
 
 Renames are not supported in v1. Create the new type or field, migrate
 entries through changes, then retire the old one.

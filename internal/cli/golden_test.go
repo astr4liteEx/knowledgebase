@@ -96,6 +96,7 @@ func goldenRuns() []goldenRun {
 func goldenEnv(t *testing.T, tty bool) *testEnv {
 	te := newTestEnv(t)
 	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), goldenSettings, 0o600)
+	te.vars["KNOWLEDGEBASE_DATA"] = "/var/lib/knowledgebase"
 	te.vars["KNOWLEDGEBASE_CACHE"] = "~/knowledgebase/cache.sqlite"
 	if tty {
 		te.env.StdoutTTY, te.env.StderrTTY, te.env.Width = true, true, 80

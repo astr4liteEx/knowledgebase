@@ -66,3 +66,83 @@ checks:
 		t.Fatalf("checks changed: %#v -> %#v", typ.Checks, again.Checks)
 	}
 }
+
+func TestTypeYAMLExtrasRoundTrip(t *testing.T) {
+	data := []byte(`
+name: example
+title: Example
+x-type-note: kept
+fields:
+  - name: body
+    type: text
+    x-field-note: {nested: true}
+keys:
+  - name: cve
+    x-key-note: 1
+relations:
+  - name: related
+    x-relation-note: rel
+render:
+  markdown:
+    scope: entry
+    x-render-note: md
+emit:
+  - name: finding
+    kind: finding
+    template: '{"kind":"finding"}'
+    x-emit-note: [a, b]
+checks:
+  inherit: true
+  x-checks-note: checks
+`)
+	typ, err := ParseTypeYAML(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(typ.Extra["x-type-note"]) != `"kept"` {
+		t.Fatalf("type extras = %v", typ.Extra)
+	}
+	if string(typ.Fields[0].Extra["x-field-note"]) != `{"nested":true}` {
+		t.Fatalf("field extras = %v", typ.Fields[0].Extra)
+	}
+	if string(typ.Keys[0].Extra["x-key-note"]) != `1` {
+		t.Fatalf("key extras = %v", typ.Keys[0].Extra)
+	}
+	if string(typ.Relations[0].Extra["x-relation-note"]) != `"rel"` {
+		t.Fatalf("relation extras = %v", typ.Relations[0].Extra)
+	}
+	if string(typ.Renderers["markdown"].Extra["x-render-note"]) != `"md"` {
+		t.Fatalf("renderer extras = %v", typ.Renderers["markdown"].Extra)
+	}
+	if string(typ.Emits[0].Extra["x-emit-note"]) != `["a","b"]` {
+		t.Fatalf("emit extras = %v", typ.Emits[0].Extra)
+	}
+	if string(typ.Checks.Extra["x-checks-note"]) != `"checks"` {
+		t.Fatalf("checks extras = %v", typ.Checks.Extra)
+	}
+
+	encoded, err := EncodeTypeYAML(typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := ParseTypeYAML(encoded)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, encoded)
+	}
+	if string(again.Extra["x-type-note"]) != `"kept"` ||
+		string(again.Fields[0].Extra["x-field-note"]) != `{"nested":true}` ||
+		string(again.Renderers["markdown"].Extra["x-render-note"]) != `"md"` ||
+		string(again.Emits[0].Extra["x-emit-note"]) != `["a","b"]` ||
+		string(again.Checks.Extra["x-checks-note"]) != `"checks"` {
+		t.Fatalf("extras did not round-trip:\n%s", encoded)
+	}
+}
+
+func TestTypeYAMLRejectsNonExtraUnknownNested(t *testing.T) {
+	if _, err := ParseTypeYAML([]byte("name: x\ntitle: X\nfields:\n  - name: body\n    type: text\n    bogus: true\n")); err == nil {
+		t.Fatal("accepted an unknown field member")
+	}
+	if _, err := ParseTypeYAML([]byte("name: x\ntitle: X\nfields:\n  - name: body\n    type: text\n    x-ok: true\n")); err != nil {
+		t.Fatalf("rejected an x-* field member: %v", err)
+	}
+}

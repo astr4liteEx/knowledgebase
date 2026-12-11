@@ -20,6 +20,7 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Area | Decision |
 | --- | --- |
 | Language | One Go 1.27 module; `knowledgebase` and `knowledgebase-server` share domain, render and API packages. [ADR 0001](../docs/adr/0001-go-client-and-server.md) |
+| Solo core | One module and one binary, one local `data.dir/knowledgebase.sqlite`, local config, one writer. The CLI authors types, keys, extras and emits before the admin UI is removed; the server, auth, cache and admin UI are transitional until later steps. [ADR 0028](../docs/adr/0028-solo-core-shape.md) |
 | Store | SQLite, WAL, one writer held by a data directory lock, embedded migrations after a pre-migration backup, `VACUUM INTO` backups. [ADR 0006](../docs/adr/0006-sqlite.md) |
 | Data model | Entries are typed by declarative, admin-editable types with fields, keys, links, renderers and emits. [ADR 0002](../docs/adr/0002-typed-entries.md) |
 | Key values | An entry may carry up to 10,000 values per key definition, including Nessus plugin IDs. [ADR 0020](../docs/adr/0020-key-value-limit.md) |
@@ -112,5 +113,8 @@ with admin-approved accounts and roles, personal tokens and optional
 four-eyes review. Step 16 adds live invalidations for the admin UI and
 `knowledgebase sync --watch`. AI-assisted drafting, the local MCP server and
 the product demo were removed; the current plan keeps `agent_assisted` for
-clients that declare agent help. Step 14 remains the hardening and v0.1
-conformance gate after them. Later work is listed in `.build/README.md`.
+clients that declare agent help. The solo core work has started: local
+`data.dir/knowledgebase.sqlite`, one-writer authoring, and CLI type/key/extras/
+emit editing (ADR 0028) exist while the server and admin UI remain
+transitional. Step 14 remains the hardening and v0.1 conformance gate after
+them. Later work is listed in `.build/README.md`.

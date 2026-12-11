@@ -60,6 +60,7 @@ func newTool(env *Env) *ckcli.Tool {
 func registerGlobals(root *cobra.Command) {
 	f := root.PersistentFlags()
 	f.String("config", "", "Settings file laid over the user's")
+	f.String("data", "", "Local data directory for the solo database")
 	f.String("server", "", "Server URL, over the configured one")
 	f.String("token-file", "", "Token file, over the configured one")
 	f.String("cookie-file", "", "Cookie header file, over the configured one (mode 0600)")

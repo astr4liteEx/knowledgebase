@@ -119,7 +119,7 @@ type Context struct {
 func (c *Context) Config() (*Config, error) {
 	if !c.cfgDone {
 		flags := map[string]string{}
-		for _, name := range []string{"server", "token-file", "cookie-file"} {
+		for _, name := range []string{"server", "token-file", "cookie-file", "data"} {
 			if c.Flags.Has(name) {
 				flags[name] = c.Flags.String(name)
 			}

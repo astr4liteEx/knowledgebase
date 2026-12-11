@@ -262,9 +262,11 @@ See [08 — Checks](08-checks.md).
 
 ## Lifecycle
 
-1. **Create.** An admin defines the type in the UI or imports YAML. The name
-   must be free, fields valid, templates parse, keys exist, relations
-   valid, and the check set exist. No entries exist yet, so no revalidation.
+1. **Create.** An admin defines the type in the UI, the CLI (`type set
+   <file>`), or a server import. The name must be free, fields valid,
+   templates parse, keys exist, relations valid, and the check set exist. No
+   entries exist yet, so no revalidation. The CLI write is a local,
+   one-writer configuration write (ADR 0028).
 2. **Edit.** The server validates the new definition and then checks every
    live entry of that type against it: field validation, required links,
    renderers and emits (with a representative input). If any entry fails, the
@@ -319,6 +321,14 @@ The same YAML is available outside the UI through `POST /api/v1/types` and
 `PUT /api/v1/types/{name}`, and in a whole-server export and import. A type
 import is an admin configuration write: audited, revalidated, and refused if
 it would break entries.
+
+The solo CLI uses the same definition without a server: `type get <name>
+--format yaml` exports it, `type set <file>` writes it (with `--if-rev` for an
+edit), `type set --dry-run` validates every entry and template, and `type
+remove` deletes an unused type. `x-*` extras are kept at every YAML level and
+round-trip through the record. A local write takes the data-directory lock, so
+it refuses beside a running server. Entry extras follow the same `x-*` rule
+and are authored with `entry add --extra` and `entry set`/`entry unset`.
 
 ## Generated JSON Schema
 
