@@ -23,9 +23,9 @@ an existing database, unread and undropped, so audit evidence survives. No
 stored entry is deleted. The migration is one-way and documented in
 `docs/solo-migration.md`.
 
-The review pipeline remains local in this step: entry writes stage a change,
-checks run locally, and `change approve` applies it. Step 02.6 removes the
-peer-approval vocabulary and adds undo; step 02.7 removes the remaining
+Entry writes stage a local change, checks run locally, and step 02.6 replaced
+peer approval with `change validate`, `change check`, `change diff`,
+`change apply` and `change undo`. Step 02.7 removes the remaining
 lifecycle/provider/cache code and docs; step 02.5 owns container and archive
 packaging.
 

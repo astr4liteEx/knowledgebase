@@ -1,10 +1,10 @@
 # Checks
 
-The review pipeline has two layers. **Structural validation** makes the data
-coherent: schemas, field types, key formats, link targets, slug uniqueness and
-required values. It always runs, and force cannot skip it. **Policy checks**
+The local change workflow has two layers. **Structural validation** makes the
+data coherent: schemas, field types, key formats, link targets, slug uniqueness
+and required values. It always runs; there is no force flag. **Policy checks**
 judge content and process: spelling, house style, secrets, required tags and
-an organisation's own rules. Admins configure them per server and per type.
+the user's own rules. They are configured per type and in the global set.
 
 The full model is in [`.design/08-checks.md`](../.design/08-checks.md).
 
@@ -203,16 +203,17 @@ runs and a checker that cannot start stays an infrastructure failure.
 
 | Situation | Run | Change |
 | --- | --- | --- |
-| Exit 0, warnings | `warned` | `ready`, unless strict |
-| Exit 0, errors | `failed` | `blocked` |
-| Exit 1 with problems | `failed` (content) | `blocked` |
+| Exit 0, warnings | `warned` | `staged`, unless strict |
+| Exit 0, errors | `failed` | `failed` |
+| Exit 1 with problems | `failed` (content) | `failed` |
 | Exit 3 or a missing binary | `failed` (infrastructure) | `failed` |
 | Timeout or signal | `failed` | `failed` |
 | Disabled check | `skipped` | Not counted |
-| Force | `queued-after-force` | `applied`; policy problems attach later |
 
-An infrastructure failure is not a content verdict. Fix the checker and run
-`knowledgebase change recheck`.
+A change only applies from `staged`. `change apply` validates and runs the
+checks again in the same command; a `failed` change writes nothing. An
+infrastructure failure is not a content verdict: fix the checker and run
+`knowledgebase change check`.
 
 ## Limits and safety
 
@@ -221,28 +222,26 @@ An infrastructure failure is not a content verdict. Fix the checker and run
 - `HOME` and `TMPDIR` inside that directory.
 - Environment allow-list; no server token, database path or unrelated secret.
 - Timeout, process-group kill, 4 MiB stdout and stderr caps, problem cap.
-- The checker runs as the server user. Network access is not blocked in v1;
-  the HTTP kind is the explicit way to call another service.
+- The checker runs as the local user. Network access is not blocked; the HTTP
+  kind is the explicit way to call another service.
 
-## Admin tasks
+## Local commands
 
-- **Checks:** list, create, edit, enable or disable, and test against a chosen
-  entry or the current change.
-- **Check sets:** add, reorder and remove stages, set `strict` and
-  `stop_on_error`, preview the order.
-- **Bindings:** the global set and each type's inheritance and set.
-- **Runs:** per change, and a recent-runs view with status, duration,
-  problems and truncated logs. Logs are escaped; secrets are not re-rendered.
+- `change validate <id>` rechecks structure, base revisions and links only.
+- `change check <id>` validates and runs the configured checks, storing the
+  runs on the staged change.
+- `change diff <id>` prints the structured and text diff.
+- `change apply <id>` validates and checks again, then applies every op in one
+  transaction or writes nothing.
 
-The test action stages a synthetic change from a selected entry. It cannot
-point a checker at arbitrary files.
+There is no admin UI. Check definitions, sets and bindings are local
+configuration records; the built-in sets live in `seed/checks.yaml`.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `prosecheck: <backend> not found` | The backend is missing or `PROSECHECK_BACKENDS` is not passed | Run `prosecheck setup`; add `env_from: [PROSECHECK_BACKENDS]` to the check |
-| `checker exited 3` | The checker could not start or a backend failed | Read the run's stderr in the admin UI; test the command by hand |
-| A change is `blocked` with warnings | The set is `strict` | Fix the warning or change the set |
-| Checks never run in a slim image | `checks.disabled` is on | Mount prosecheck and set `KNOWLEDGEBASE_CHECKS_DISABLED=0` |
+| `checker exited 3` | The checker could not start or a backend failed | Read the run's stderr with `change get --checks <id>`; test the command by hand |
+| A change is `failed` with warnings | The set is `strict` | Fix the warning or change the set |
 | A custom checker sees no files | `format: none` or wrong `format` | Use `markdown`, `text` or `records` |

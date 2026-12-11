@@ -276,13 +276,11 @@ func (s *Store) Import(ctx context.Context, bundle *ImportBundle, opts ImportOpt
 			if len(chunks) > 1 {
 				partMessage = fmt.Sprintf("%s (part %d of %d)", message, i+1, len(chunks))
 			}
-			reviewer := author
 			change := &domain.Change{
 				Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 				ID: id, Author: author, Message: partMessage,
-				Status: domain.ChangeApproved, Reviewer: &reviewer,
-				ReviewNote: "applied by an admin import; structural validation only",
-				CreatedAt:  nowStr, UpdatedAt: nowStr,
+				Status:    domain.ChangeStaged,
+				CreatedAt: nowStr, UpdatedAt: nowStr,
 				Extra: map[string]json.RawMessage{ImportMember: member},
 			}
 			hide := make(map[string]bool, len(chunk))
@@ -312,12 +310,12 @@ func (s *Store) Import(ctx context.Context, bundle *ImportBundle, opts ImportOpt
 		}
 
 		for _, key := range newKeys {
-			if err := storeKeyTx(ctx, conn, key, false, opts.Actor, nowStr); err != nil {
+			if err := storeKeyTx(ctx, conn, key, false, "", "", opts.Actor, nowStr); err != nil {
 				return err
 			}
 		}
 		for _, typ := range newTypes {
-			if err := storeTypeTx(ctx, conn, typ, false, "", opts.Actor, nowStr); err != nil {
+			if err := storeTypeTx(ctx, conn, typ, false, "", "", opts.Actor, nowStr); err != nil {
 				return err
 			}
 		}

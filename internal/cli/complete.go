@@ -64,8 +64,7 @@ func valueCandidates(ctx context.Context, env *Env, kind Complete, cur string) (
 // changeStatuses are the review states a change filter accepts, in the
 // order the pipeline moves through them.
 var changeStatuses = []string{
-	"pending", "checking", "ready", "blocked", "failed", "approved",
-	"rejected", "withdrawn", "stale", "applied", "unknown",
+	"staged", "failed", "stale", "applied", "rejected", "withdrawn",
 }
 
 // completeWait bounds a completion's database read: a tab must answer at

@@ -27,53 +27,82 @@ func (k OpKind) Valid() bool {
 type ChangeStatus string
 
 const (
-	ChangePending   ChangeStatus = "pending"
-	ChangeChecking  ChangeStatus = "checking"
-	ChangeReady     ChangeStatus = "ready"
-	ChangeBlocked   ChangeStatus = "blocked"
-	ChangeFailed    ChangeStatus = "failed"
-	ChangeApproved  ChangeStatus = "approved"
+	// ChangeStaged is a local change that has not been applied. Checks may
+	// have passed, but nothing is published until change apply.
+	ChangeStaged  ChangeStatus = "staged"
+	ChangeFailed  ChangeStatus = "failed"
+	ChangeStale   ChangeStatus = "stale"
+	ChangeApplied ChangeStatus = "applied"
+	// ChangeRejected and ChangeWithdrawn are history-only states from the
+	// old peer-review workflow. The solo workflow never writes them.
 	ChangeRejected  ChangeStatus = "rejected"
 	ChangeWithdrawn ChangeStatus = "withdrawn"
-	ChangeStale     ChangeStatus = "stale"
-	ChangeApplied   ChangeStatus = "applied"
-	// ChangeUnknown is a client-only mark for a local pending change the
-	// server no longer has (.design/11-client-cache-and-sync.md). The server
-	// never stores it.
+
+	// Legacy statuses are read-only: old databases may still hold them.
+	// Current maps them to the active vocabulary for display and filters.
+	ChangePending  ChangeStatus = "pending"
+	ChangeChecking ChangeStatus = "checking"
+	ChangeReady    ChangeStatus = "ready"
+	ChangeBlocked  ChangeStatus = "blocked"
+	ChangeApproved ChangeStatus = "approved"
+	// ChangeUnknown was a client-only cache mark; the solo core never writes
+	// or accepts it as active.
 	ChangeUnknown ChangeStatus = "unknown"
 )
 
-// Valid reports whether s is a documented change status.
+// Valid reports whether s is a documented change status, including the
+// history-only and legacy states.
 func (s ChangeStatus) Valid() bool {
 	switch s {
-	case ChangePending, ChangeChecking, ChangeReady, ChangeBlocked,
-		ChangeFailed, ChangeApproved, ChangeRejected, ChangeWithdrawn,
-		ChangeStale, ChangeApplied, ChangeUnknown:
+	case ChangeStaged, ChangeFailed, ChangeStale, ChangeApplied,
+		ChangeRejected, ChangeWithdrawn, ChangePending, ChangeChecking,
+		ChangeReady, ChangeBlocked, ChangeApproved, ChangeUnknown:
 		return true
 	default:
 		return false
 	}
 }
 
-// Open reports whether a change may still touch the client's pending
-// overlay: it is stored, queued, checking, waiting for a decision, or
-// approved and waiting to apply. Rejected, withdrawn, stale, applied and
-// unknown changes do not.
-func (s ChangeStatus) Open() bool {
+// Active reports whether s belongs to the solo workflow.
+func (s ChangeStatus) Active() bool {
 	switch s {
-	case ChangePending, ChangeChecking, ChangeReady, ChangeBlocked,
-		ChangeFailed, ChangeApproved:
+	case ChangeStaged, ChangeFailed, ChangeStale, ChangeApplied:
 		return true
 	default:
 		return false
 	}
 }
 
-// StatusOrPending treats an omitted status as pending, which is what a
-// submission body means before the server stores it.
-func (s ChangeStatus) StatusOrPending() ChangeStatus {
+// Current maps a legacy peer-review status to the solo vocabulary without
+// rewriting the stored record. Old final decisions read as applied, rejected
+// or withdrawn; an old queue entry that was never applied reads as withdrawn
+// history rather than becoming an active staged change.
+func (s ChangeStatus) Current() ChangeStatus {
+	switch s {
+	case ChangeApproved:
+		return ChangeApplied
+	case ChangePending, ChangeChecking, ChangeReady, ChangeBlocked, ChangeUnknown:
+		return ChangeWithdrawn
+	default:
+		return s
+	}
+}
+
+// Open reports whether a change is still open for a local check or apply.
+func (s ChangeStatus) Open() bool {
+	switch s.Current() {
+	case ChangeStaged, ChangeFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// StatusOrStaged treats an omitted status as staged, which is what a local
+// submission means before it is stored.
+func (s ChangeStatus) StatusOrStaged() ChangeStatus {
 	if s == "" {
-		return ChangePending
+		return ChangeStaged
 	}
 	return s
 }
@@ -229,7 +258,9 @@ type Assistance struct {
 	GeneratedAt string `json:"generated_at,omitempty"`
 }
 
-// Change is one atomic proposal. See .design/07-review-pipeline.md.
+// Change is one atomic staged or applied change. The forced and reviewer
+// members are kept so old peer-review records stay readable; the solo
+// workflow never sets them.
 type Change struct {
 	Kind          string       `json:"kind"`
 	SchemaVersion int          `json:"schema_version"`
@@ -241,6 +272,7 @@ type Change struct {
 	Checks        []CheckRun   `json:"checks,omitempty"`
 	Assistance    *Assistance  `json:"assistance,omitempty"`
 
+	// Legacy peer-review members; read-only in the solo core.
 	Forced      bool    `json:"forced,omitempty"`
 	ForceReason string  `json:"force_reason,omitempty"`
 	Reviewer    *Author `json:"reviewer,omitempty"`
@@ -306,17 +338,9 @@ func ValidateChange(c *Change, w World) Problems {
 	} else if utf8.RuneCountInString(c.Message) > MaxChangeMessageChar {
 		p.AddAt(RuleLimit, "", "message", "change message is longer than %d characters", MaxChangeMessageChar)
 	}
-	status := c.Status.StatusOrPending()
+	status := c.Status.StatusOrStaged()
 	if !status.Valid() {
 		p.AddAt(RuleInput, "", "status", "change status %q is not a review state", c.Status)
-	}
-	if c.Forced {
-		if strings.TrimSpace(c.ForceReason) == "" {
-			p.AddAt(RuleInput, "", "force_reason", "a forced change needs a reason")
-		}
-		if c.Reviewer == nil {
-			p.AddAt(RuleInput, "", "reviewer", "a forced change needs a reviewer")
-		}
 	}
 	if c.Assistance != nil {
 		a := c.Assistance
@@ -329,21 +353,9 @@ func ValidateChange(c *Change, w World) Problems {
 		if a.Source == "agent" && (a.Provider != "" || a.Model != "" || a.GeneratedAt != "") {
 			p.AddAt(RuleInput, "", "assistance", "agent-declared assistance cannot claim provider provenance")
 		}
-		if c.Forced {
-			p.AddAt(RuleInput, "", "assistance", "assisted changes cannot be forced")
-		}
 	}
 	if c.Reviewer != nil {
 		validateAuthor(*c.Reviewer, "reviewer", &p)
-	}
-	switch status {
-	case ChangeApproved, ChangeRejected, ChangeApplied:
-		if c.Reviewer == nil {
-			p.AddAt(RuleInput, "", "reviewer", "a %s change needs a reviewer", status)
-		}
-	}
-	if status == ChangeRejected && strings.TrimSpace(c.ReviewNote) == "" {
-		p.AddAt(RuleInput, "", "review_note", "a rejected change needs a reason")
 	}
 	for _, field := range []struct{ name, value string }{
 		{"created_at", c.CreatedAt}, {"updated_at", c.UpdatedAt}, {"applied_at", c.AppliedAt},

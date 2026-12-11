@@ -80,12 +80,12 @@ func TestRequiredTagsBuiltin(t *testing.T) {
 	}
 	runner := check.NewRunner(st, nil)
 	outcome := runner.Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeBlocked || len(outcome.Runs) != 1 || outcome.Runs[0].Status != domain.CheckFailed {
+	if outcome.Status != domain.ChangeFailed || len(outcome.Runs) != 1 || outcome.Runs[0].Status != domain.CheckFailed {
 		t.Fatalf("outcome = %#v", outcome)
 	}
 	entry.Tags = []string{"web"}
 	outcome = runner.Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeReady || outcome.Runs[0].Status != domain.CheckPassed {
+	if outcome.Status != domain.ChangeStaged || outcome.Runs[0].Status != domain.CheckPassed {
 		t.Fatalf("passing outcome = %#v", outcome)
 	}
 }
@@ -116,7 +116,7 @@ printf '{"kind":"problem","path":"%s","line":1,"rule":"fake","level":"error","me
 	entry := testEntry("kb_01arz3ndektsv4rrffq69g5fav", "command-note", []string{"web"})
 	snapshot, _ := st.Snapshot(ctx)
 	outcome := check.NewRunner(st, nil).Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeBlocked || len(outcome.Runs) != 1 {
+	if outcome.Status != domain.ChangeFailed || len(outcome.Runs) != 1 {
 		t.Fatalf("outcome = %#v", outcome)
 	}
 	run := outcome.Runs[0]
@@ -227,7 +227,7 @@ func TestHTTPCheck(t *testing.T) {
 	entry := testEntry("kb_01arz3ndektsv4rrffq69g5fav", "http-note", []string{"web"})
 	snapshot, _ := st.Snapshot(ctx)
 	outcome := check.NewRunner(st, nil).Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeReady || len(outcome.Runs) != 1 || outcome.Runs[0].Status != domain.CheckWarned {
+	if outcome.Status != domain.ChangeStaged || len(outcome.Runs) != 1 || outcome.Runs[0].Status != domain.CheckWarned {
 		t.Fatalf("outcome = %#v", outcome)
 	}
 }
@@ -254,7 +254,7 @@ func TestOptionalAndStrictChecks(t *testing.T) {
 	entry := testEntry("kb_01arz3ndektsv4rrffq69g5fav", "strict-note", []string{"web"})
 	snapshot, _ := st.Snapshot(ctx)
 	outcome := check.NewRunner(st, nil).Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeBlocked || outcome.Runs[0].Status != domain.CheckWarned {
+	if outcome.Status != domain.ChangeFailed || outcome.Runs[0].Status != domain.CheckWarned {
 		t.Fatalf("strict outcome = %#v", outcome)
 	}
 	// An optional failing check does not block.
@@ -273,7 +273,7 @@ func TestOptionalAndStrictChecks(t *testing.T) {
 	entry = testEntry("kb_01arz3ndektsv4rrffq69g5faw", "optional-note", []string{"web"})
 	snapshot, _ = st.Snapshot(ctx)
 	outcome = check.NewRunner(st, nil).Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5faw", entry), snapshot)
-	if outcome.Status != domain.ChangeReady || outcome.Runs[0].Status != domain.CheckWarned {
+	if outcome.Status != domain.ChangeStaged || outcome.Runs[0].Status != domain.CheckWarned {
 		t.Fatalf("optional outcome = %#v", outcome)
 	}
 }
@@ -371,7 +371,7 @@ rm "$d/run.$$"
 	runner := check.NewRunner(st, nil)
 	runner.Defaults = func(context.Context) check.Settings { return check.Settings{Workers: 1} }
 	outcome := runner.Run(ctx, testChange("chg_01arz3ndektsv4rrffq69g5fav", entry), snapshot)
-	if outcome.Status != domain.ChangeReady || len(outcome.Runs) != 3 {
+	if outcome.Status != domain.ChangeStaged || len(outcome.Runs) != 3 {
 		t.Fatalf("outcome = %#v", outcome)
 	}
 	counts, err := os.ReadFile(shared + ".counts")
@@ -405,15 +405,11 @@ func TestDisabledChecks(t *testing.T) {
 	runner.Disabled = true
 	change := testChange("chg_01jd00000000000000000000d1", testEntry("kb_01jd00000000000000000000d1", "note", nil))
 	outcome := runner.Run(context.Background(), change, nil)
-	if outcome.Status != domain.ChangeReady || len(outcome.Runs) != 1 {
+	if outcome.Status != domain.ChangeStaged || len(outcome.Runs) != 1 {
 		t.Fatalf("disabled run = %+v", outcome)
 	}
 	run := outcome.Runs[0]
 	if run.Status != domain.CheckSkipped || run.Name != "checks" || !strings.Contains(run.Error, "disabled") {
 		t.Fatalf("disabled check = %+v", run)
-	}
-	post := runner.RunPostForce(context.Background(), change, nil)
-	if post.Status != domain.ChangeApplied || len(post.Runs) != 1 || post.Runs[0].Status != domain.CheckSkippedAfterForce {
-		t.Fatalf("disabled post-force = %+v", post)
 	}
 }

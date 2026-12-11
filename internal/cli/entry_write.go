@@ -21,27 +21,8 @@ func writeCommandFlags() []Flag {
 	return []Flag{
 		{Name: "message", Value: "<text>", Help: "The change's message; a summary is written when it is left out"},
 		{Name: "dry-run", Help: "Check and print what would be sent, and send nothing"},
-		{Name: "force", Help: "Apply without passing policy checks"},
-		{Name: "reason", Value: "<text>", Help: "Why the change is forced; required with --force"},
-		{Name: "wait", Help: "Wait for the checks and print the final change"},
+		{Name: "wait", Help: "Run the checks before printing the staged change"},
 	}
-}
-
-// forceArgs checks the force pair before any work. A missing reason is a
-// usage error; a reason without --force is too.
-func forceArgs(c *Context) (force bool, reason string, code int) {
-	force, reason = c.Flags.Bool("force"), strings.TrimSpace(c.Flags.String("reason"))
-	switch {
-	case force && reason == "":
-		return false, "", c.Usage("--force needs --reason <text>")
-	case !force && c.Flags.Has("reason"):
-		return false, "", c.Usage("--reason belongs with --force")
-	case force && c.Flags.Bool("wait"):
-		return false, "", c.Usage("--force applies at once, so --wait has nothing to wait for")
-	case force && c.Flags.Bool("dry-run"):
-		return false, "", c.Usage("--force applies at once, so --dry-run has nothing to preview")
-	}
-	return force, reason, ExitOK
 }
 
 func entryAddCommand() *Command {
@@ -50,7 +31,7 @@ func entryAddCommand() *Command {
 		Summary: "Propose new entries from records or flags",
 		Usage: "entry add [<file>...] [--type <type>] [--title <title>] [--slug <slug>] [--summary <text>] " +
 			"[--tag <tag>]... [--key <name>=<value>]... [--field <name>=<value>]... [--field-file <name>=<file>]... " +
-			"[--extra <name>=<json>]... [--message <text>] [--dry-run] [--force --reason <text>] [--wait]",
+			"[--extra <name>=<json>]... [--message <text>] [--dry-run] [--wait]",
 		Output: "records",
 		Roles:  []string{"sink"},
 		Args:   CompleteFiles,
@@ -68,22 +49,17 @@ func entryAddCommand() *Command {
 		Notes: "With files or piped records, reads kb-entry records and proposes every one in a single atomic change; " +
 			"with no records it builds one entry from the flags, which file and piped input must not be mixed with. " +
 			"knowledgebase generates the kb_ IDs and the chg_ ID. A new " +
-			"entry's slug is derived from its title unless --slug is given, and the server refuses a collision. " +
+			"entry's slug is derived from its title unless --slug is given, and a collision is refused. " +
 			"--extra sets an x-* member (top-level x-<name> or content.x-<name>); a value that parses as JSON is kept as " +
 			"JSON, and record input may carry extras directly. " +
-			"--dry-run validates against the cached type and prints the change and its diff, sending nothing; with " +
-			"--offline only --dry-run works. --wait polls until the checks finish: a ready or applied change exits 0, " +
-			"a blocked, failed or stale one exits 1. --force needs the force scope and a reason; it skips policy " +
-			"checks, never structural validation.",
+			"--dry-run validates against the local type and prints the change and its diff, sending nothing. " +
+			"--wait runs the checks before printing: a staged change exits 0 and a failed one exits 1. " +
+			"Nothing is published until change apply.",
 		Run: runEntryAdd,
 	}
 }
 
 func runEntryAdd(c *Context) int {
-	force, reason, code := forceArgs(c)
-	if code != ExitOK {
-		return code
-	}
 	if c.Flags.Bool("dry-run") && c.Flags.Bool("wait") {
 		return c.Usage("--dry-run sends nothing, so --wait has nothing to wait for")
 	}
@@ -114,7 +90,7 @@ func runEntryAdd(c *Context) int {
 	} else if code != ExitOK {
 		return code
 	}
-	return w.submit(change, force, reason, c.Flags.Bool("wait"))
+	return w.submit(change, c.Flags.Bool("wait"))
 }
 
 func addMessage(entries []*domain.Entry) string {
@@ -484,10 +460,6 @@ func entrySetCommand() *Command {
 }
 
 func runEntrySet(c *Context) int {
-	force, reason, code := forceArgs(c)
-	if code != ExitOK {
-		return code
-	}
 	if c.Flags.Bool("dry-run") && c.Flags.Bool("wait") {
 		return c.Usage("--dry-run sends nothing, so --wait has nothing to wait for")
 	}
@@ -549,7 +521,7 @@ func runEntrySet(c *Context) int {
 	} else if code != ExitOK {
 		return code
 	}
-	return w.submit(change, force, reason, c.Flags.Bool("wait"))
+	return w.submit(change, c.Flags.Bool("wait"))
 }
 
 // changeMessage is --message, or the command's summary.
@@ -823,10 +795,6 @@ func entryUnsetCommand() *Command {
 }
 
 func runEntryUnset(c *Context) int {
-	force, reason, code := forceArgs(c)
-	if code != ExitOK {
-		return code
-	}
 	if c.Flags.Bool("dry-run") && c.Flags.Bool("wait") {
 		return c.Usage("--dry-run sends nothing, so --wait has nothing to wait for")
 	}
@@ -907,7 +875,7 @@ func runEntryUnset(c *Context) int {
 	} else if code != ExitOK {
 		return code
 	}
-	return w.submit(change, force, reason, c.Flags.Bool("wait"))
+	return w.submit(change, c.Flags.Bool("wait"))
 }
 
 // checkUnsetPath refuses a content field, key or relation the type does not
@@ -985,7 +953,7 @@ func entryRemoveCommand() *Command {
 	return &Command{
 		Name:    "entry remove",
 		Summary: "Propose removing entries",
-		Usage:   "entry remove [--yes] [--cleanup] [--dry-run] [--message <text>] [--force --reason <text>] [--wait] <id|slug>...",
+		Usage:   "entry remove [--yes] [--cleanup] [--dry-run] [--message <text>] [--wait] <id|slug>...",
 		Output:  "records",
 		Roles:   []string{"sink"},
 		Args:    CompleteEntry,
@@ -996,17 +964,12 @@ func entryRemoveCommand() *Command {
 		Notes: "Asks on a terminal and needs --yes elsewhere (without --yes, exit 2). Removing an entry other entries " +
 			"link to is refused, naming the referrers, unless --cleanup is given: it reads the incoming links, with " +
 			"each referrer's revision, and adds the link removals to the same change, so the whole operation is " +
-			"atomic. --force skips policy checks, not the link rule; --dry-run prints the change and its cleanup and " +
-			"sends nothing.",
+			"atomic. --dry-run prints the change and its cleanup and sends nothing.",
 		Run: runEntryRemove,
 	}
 }
 
 func runEntryRemove(c *Context) int {
-	force, reason, code := forceArgs(c)
-	if code != ExitOK {
-		return code
-	}
 	if c.Flags.Bool("dry-run") && c.Flags.Bool("wait") {
 		return c.Usage("--dry-run sends nothing, so --wait has nothing to wait for")
 	}
@@ -1131,7 +1094,7 @@ func runEntryRemove(c *Context) int {
 	} else if code != ExitOK {
 		return code
 	}
-	return w.submit(change, force, reason, c.Flags.Bool("wait"))
+	return w.submit(change, c.Flags.Bool("wait"))
 }
 
 // incoming reads the links pointing at an entry from the local database.
@@ -1150,18 +1113,13 @@ func entryRevertCommand() *Command {
 		Flags: append([]Flag{
 			{Name: "message", Value: "<text>", Help: "The revert change's message; required"},
 		}, writeFlagsWithoutMessage()...),
-		Notes: "Admin only. Creates a change whose op restores the entry to the given revision; the change is " +
-			"checked and reviewed like any other, and --force follows the same force policy and needs --reason. " +
-			"A message is required. Reverting does not rewrite history.",
+		Notes: "Creates a staged change whose op restores the entry to the given revision; the change is " +
+			"checked and applied like any other. A message is required. Reverting does not rewrite history.",
 		Run: runEntryRevert,
 	}
 }
 
 func runEntryRevert(c *Context) int {
-	force, reason, code := forceArgs(c)
-	if code != ExitOK {
-		return code
-	}
 	if c.Flags.Bool("dry-run") && c.Flags.Bool("wait") {
 		return c.Usage("--dry-run sends nothing, so --wait has nothing to wait for")
 	}
@@ -1217,7 +1175,7 @@ func runEntryRevert(c *Context) int {
 	} else if code != ExitOK {
 		return code
 	}
-	return w.submit(change, force, reason, c.Flags.Bool("wait"))
+	return w.submit(change, c.Flags.Bool("wait"))
 }
 
 // revision reads one entry revision from the server. The endpoint is the

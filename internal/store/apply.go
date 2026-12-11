@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
@@ -17,33 +16,31 @@ import (
 // ApplyOptions controls one apply. A zero Now uses the store clock.
 type ApplyOptions struct {
 	Now time.Time
-	// RevalidateReviewer checks a deferred approval's current permissions in
-	// the same transaction as apply. Ordinary review is authorized on request.
-	RevalidateReviewer bool
-	// ReviewSessionID is the account browser session making an explicit
-	// assisted-change decision. Token sessions and API calls cannot use it.
-	ReviewSessionID string
 }
 
-// ApplyResult is the committed change and its sync sequence.
+// ApplyResult is the committed change and its oplog sequence.
 type ApplyResult struct {
 	Sequence int64
 	Change   *domain.Change
 }
 
 // Apply validates and commits a change in one BEGIN IMMEDIATE transaction.
-// It rechecks base revisions and link integrity inside the transaction. An
-// already applied change with the same author is returned unchanged
-// (idempotent retry).
+// It rechecks base revisions and link integrity inside the transaction and
+// writes the entry revisions, changelog and oplog rows in the same
+// transaction. An already applied change is returned unchanged (idempotent
+// retry). A rejected or withdrawn change is history only and is never applied.
 func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOptions) (*ApplyResult, error) {
 	if change == nil {
 		return nil, fmt.Errorf("%w: null change", ErrInvalid)
 	}
-	switch change.Status {
-	case domain.ChangeRejected, domain.ChangeWithdrawn:
-		return nil, fmt.Errorf("%w: change %s is %s", ErrInvalid, change.ID, change.Status)
+	switch change.Status.Current() {
+	case domain.ChangeRejected, domain.ChangeWithdrawn, domain.ChangeStale:
+		return nil, fmt.Errorf("%w: change %s is %s", ErrInvalid, change.ID, change.Status.Current())
+	case domain.ChangeApplied:
+		// A caller may hand back the applied record; the stored one below is
+		// authoritative for an idempotent retry.
 	}
-	// Normalise add + set into one add before validating, as design 07 says.
+	// Normalise add + set into one add before validating.
 	normalized := *change
 	normalized.Ops = domain.NormalizeOps(change.Ops)
 	change = &normalized
@@ -68,24 +65,16 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 			if existingAuthor != "" && change.Author.ID != "" && existingAuthor != change.Author.ID {
 				return fmt.Errorf("%w: change %s belongs to another author", ErrExists, change.ID)
 			}
-			switch existingStatus {
-			case string(domain.ChangeApplied):
+			switch domain.ChangeStatus(existingStatus).Current() {
+			case domain.ChangeApplied:
 				var applied domain.Change
 				if err := json.Unmarshal([]byte(existingData), &applied); err != nil {
 					return err
 				}
-				if applied.Assistance != nil {
-					if !sameAssistance(applied.Assistance, change.Assistance) || change.Forced ||
-						opts.RevalidateReviewer || opts.ReviewSessionID == "" {
-						return fmt.Errorf("%w: assisted changes require an explicit account-session review", ErrPermission)
-					}
-					if err := reviewAccountSession(ctx, conn, opts.ReviewSessionID, change.Reviewer, now); err != nil {
-						return err
-					}
-				}
+				applied.Status = applied.Status.Current()
 				result = &ApplyResult{Sequence: existingSeq, Change: &applied}
 				return nil
-			case string(domain.ChangeRejected), string(domain.ChangeWithdrawn):
+			case domain.ChangeRejected, domain.ChangeWithdrawn, domain.ChangeStale:
 				return fmt.Errorf("%w: change %s is %s", ErrInvalid, change.ID, existingStatus)
 			}
 			var existing domain.Change
@@ -97,23 +86,6 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 			}
 		}
 
-		if change.Assistance != nil {
-			if rowErr != nil || existingStatus != string(domain.ChangeReady) || change.Forced || change.Status != domain.ChangeApproved ||
-				opts.RevalidateReviewer || opts.ReviewSessionID == "" {
-				return fmt.Errorf("%w: assisted changes require an explicit account-session review", ErrPermission)
-			}
-			if err := reviewAccountSession(ctx, conn, opts.ReviewSessionID, change.Reviewer, now); err != nil {
-				return err
-			}
-		}
-		if err := enforceFourEyes(ctx, conn, change); err != nil {
-			return err
-		}
-		if opts.RevalidateReviewer {
-			if err := revalidateReviewer(ctx, conn, change.Reviewer); err != nil {
-				return err
-			}
-		}
 		world, err := snapshot(ctx, conn)
 		if err != nil {
 			return err
@@ -160,121 +132,10 @@ func sameAssistance(a, b *domain.Assistance) bool {
 	return *a == *b
 }
 
-// Review credentials are rechecked under the writer lock, so revocation,
-// expiry and role changes cannot race the actual commit.
-func reviewAccountSession(ctx context.Context, conn *sql.Conn, sessionID string, reviewer *domain.Author, now time.Time) error {
-	if reviewer == nil || reviewer.ID == "" || reviewer.CredentialID != "" {
-		return fmt.Errorf("%w: assisted changes require an account-session reviewer", ErrPermission)
-	}
-	return checkAccountSession(ctx, conn, sessionID, reviewer.ID, ScopeReview, now)
-}
-
-// checkAccountSession requires a current, active GitHub account session of
-// principalID whose account still holds scope. Token sessions never pass.
-func checkAccountSession(ctx context.Context, conn *sql.Conn, sessionID, principalID, scope string, now time.Time) error {
-	var accountID, kind, lastSeen, expires string
-	err := conn.QueryRowContext(ctx, `SELECT account_id, kind, last_seen_at, expires_at
-		FROM account_sessions WHERE id = ?`, sessionID).Scan(&accountID, &kind, &lastSeen, &expires)
-	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("%w: the account session is unavailable", ErrPermission)
-	}
-	if err != nil {
-		return err
-	}
-	if accountID != principalID || kind != "active" || now.After(parseTime(expires)) ||
-		now.After(parseTime(lastSeen).Add(sessionIdle)) {
-		return fmt.Errorf("%w: the account session is unavailable", ErrPermission)
-	}
-	account, err := scanAccount(conn.QueryRowContext(ctx, accountSelect+" WHERE id = ?", accountID))
-	if errors.Is(err, ErrNotFound) {
-		return fmt.Errorf("%w: the account is unavailable", ErrPermission)
-	}
-	if err != nil {
-		return err
-	}
-	if !account.HasScope(scope) {
-		return fmt.Errorf("%w: the account lacks the %s permission", ErrPermission, scope)
-	}
-	return nil
-}
-
-// A deferred approval cannot outlive the review grant, the account, or the
-// token that made it. This runs under the same write lock as apply.
-func revalidateReviewer(ctx context.Context, conn *sql.Conn, reviewer *domain.Author) error {
-	if reviewer == nil || reviewer.ID == "" {
-		return fmt.Errorf("%w: deferred reviewer is unavailable", ErrAuth)
-	}
-	account, err := scanAccount(conn.QueryRowContext(ctx, accountSelect+" WHERE id = ?", reviewer.ID))
-	switch {
-	case err == nil:
-		if !account.HasScope(ScopeReview) {
-			return fmt.Errorf("%w: deferred reviewer no longer has review access", ErrAuth)
-		}
-		if reviewer.CredentialID == "" {
-			return nil // GitHub account session
-		}
-		return revalidateReviewerToken(ctx, conn, reviewer.CredentialID, account.ID)
-	case !errors.Is(err, ErrNotFound):
-		return err
-	case reviewer.CredentialID != "":
-		return fmt.Errorf("%w: deferred reviewer is unavailable", ErrAuth)
-	default:
-		return revalidateReviewerToken(ctx, conn, reviewer.ID, "")
-	}
-}
-
-func revalidateReviewerToken(ctx context.Context, conn *sql.Conn, id, accountID string) error {
-	var scopesJSON, owner, revokedAt string
-	var disabled int
-	err := conn.QueryRowContext(ctx, `
-		SELECT scopes, COALESCE(account_id, ''), disabled, revoked_at
-		FROM tokens WHERE id = ?`, id).Scan(&scopesJSON, &owner, &disabled, &revokedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("%w: deferred review token is unavailable", ErrAuth)
-	}
-	if err != nil {
-		return err
-	}
-	var scopes []string
-	if owner != accountID || disabled != 0 || revokedAt != "" || json.Unmarshal([]byte(scopesJSON), &scopes) != nil {
-		return fmt.Errorf("%w: deferred review token is unavailable", ErrAuth)
-	}
-	for _, scope := range scopes {
-		if scope == ScopeReview {
-			return nil
-		}
-	}
-	return fmt.Errorf("%w: deferred review token lacks review access", ErrAuth)
-}
-
-// enforceFourEyes is inside the apply transaction so a concurrent setting
-// change cannot race the decision. Admin imports use their separate audited
-// transaction, not Apply.
-func enforceFourEyes(ctx context.Context, conn *sql.Conn, change *domain.Change) error {
-	var value string
-	err := conn.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = 'review.four_eyes'").Scan(&value)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	enabled, err := strconv.ParseBool(value)
-	if err != nil {
-		return fmt.Errorf("%w: invalid four-eyes setting", ErrInvalid)
-	}
-	if enabled && (change.Reviewer == nil || change.Reviewer.ID == "" || change.Reviewer.ID == change.Author.ID) {
-		return fmt.Errorf("%w: an independent reviewer is required", ErrInvalid)
-	}
-	return nil
-}
-
 // writeChangeTx commits one validated change inside the caller's write
-// transaction: it allocates the change's sequence, stores the applied change
-// and its ops, writes every entry row, revision and index, the changelog and
-// the audit record. Links are left to the caller, which inserts them once
-// every entry row exists. keepTimes keeps an added entry's own created_at and
-// updated_at, which an import uses so revisions survive the round trip.
+// transaction: entry rows, revisions, index rows, changelog, oplog and the
+// audit record. Links are left to the caller, which inserts them once every
+// entry row exists.
 func (s *Store) writeChangeTx(ctx context.Context, conn *sql.Conn, change *domain.Change, world *domain.MapWorld, now time.Time, keepTimes bool) (*domain.Change, map[string]*domain.Entry, []string, error) {
 	nowStr := now.Format(time.RFC3339)
 	seq, err := nextSeq(ctx, conn)
@@ -317,6 +178,9 @@ func (s *Store) writeChangeTx(ctx context.Context, conn *sql.Conn, change *domai
 		if applied.Ops[i].Op == domain.OpRemove {
 			removed = append(removed, applied.Ops[i].EntryID)
 		}
+		if err := appendEntryOplog(ctx, conn, &applied, &applied.Ops[i], entry, i, now); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	if err := writeChangelog(ctx, conn, &applied, touched, seq, nowStr); err != nil {
 		return nil, nil, nil, err
@@ -324,15 +188,7 @@ func (s *Store) writeChangeTx(ctx context.Context, conn *sql.Conn, change *domai
 	audit := AuditEntry{
 		Time: nowStr, ActorID: applied.Author.ID, ActorName: applied.Author.Name,
 		CredentialID: applied.Author.CredentialID,
-		Action:       "change.apply", Target: applied.ID, Detail: applied.ForceReason,
-	}
-	if applied.Forced {
-		audit.Action = "change.force"
-		if applied.Reviewer != nil {
-			audit.ActorID = applied.Reviewer.ID
-			audit.ActorName = applied.Reviewer.Name
-			audit.CredentialID = applied.Reviewer.CredentialID
-		}
+		Action:       "change.apply", Target: applied.ID,
 	}
 	if err := appendAudit(ctx, conn, audit, nowStr); err != nil {
 		return nil, nil, nil, err
@@ -363,6 +219,33 @@ func insertLinks(ctx context.Context, conn *sql.Conn, touched map[string]*domain
 		}
 	}
 	return nil
+}
+
+func appendEntryOplog(ctx context.Context, conn *sql.Conn, change *domain.Change, op *domain.Op, after *domain.Entry, ordinal int, now time.Time) error {
+	before, err := marshalEntry(op.Before)
+	if err != nil {
+		return err
+	}
+	afterData := ""
+	afterRev := ""
+	if op.Op != domain.OpRemove && after != nil {
+		afterData, err = marshalEntry(after)
+		if err != nil {
+			return err
+		}
+		afterRev = after.Rev
+	}
+	beforeRev := ""
+	if op.Before != nil {
+		beforeRev = op.Before.Rev
+	}
+	event := OplogEvent{
+		Time: now.UTC().Format(time.RFC3339), ActorID: change.Author.ID, ActorName: change.Author.Name,
+		ActorKind: "local", Action: "entry." + string(op.Op), Target: op.EntryID,
+		ChangeID: change.ID, Ordinal: ordinal, BeforeRev: beforeRev, AfterRev: afterRev,
+		Before: json.RawMessage(before), After: json.RawMessage(afterData), Result: "applied",
+	}
+	return appendOplog(ctx, conn, event, now)
 }
 
 func applyOne(ctx context.Context, conn *sql.Conn, s *Store, op *domain.Op, world *domain.MapWorld, seq int64, changeID string, now time.Time, keepTimes bool) (*domain.Entry, error) {
@@ -674,5 +557,6 @@ func (s *Store) Change(ctx context.Context, id string) (*domain.Change, error) {
 	if err := json.Unmarshal([]byte(data), &change); err != nil {
 		return nil, err
 	}
+	change.Status = change.Status.Current()
 	return &change, nil
 }

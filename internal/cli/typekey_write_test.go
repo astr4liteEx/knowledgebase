@@ -241,3 +241,23 @@ func TestLocalDataDirPrecedence(t *testing.T) {
 		t.Fatalf("--data: %v", err)
 	}
 }
+
+func TestTypeUndoRestoresDefinitionFromOplog(t *testing.T) {
+	te := newTestEnv(t)
+	dir := localDataDir(t, te)
+	file := te.writeFile(filepath.Join(te.vars["HOME"], "local-note.yaml"), authoringTypeYAML, 0o600)
+	first := records(t, mustRun(t, te, ExitOK, "--data", dir, "type", "set", file).stdout)[0]
+	rev, _ := first["rev"].(string)
+	secondYAML := strings.Replace(authoringTypeYAML, "description: A type authored through the solo CLI.", "description: A changed description.", 1)
+	secondFile := te.writeFile(filepath.Join(te.vars["HOME"], "local-note-2.yaml"), secondYAML, 0o600)
+	mustRun(t, te, ExitOK, "--data", dir, "type", "set", "--if-rev", rev, secondFile)
+
+	restored := records(t, mustRun(t, te, ExitOK, "--data", dir, "type", "undo", "local-note").stdout)[0]
+	if restored["description"] != "A type authored through the solo CLI." {
+		t.Fatalf("type undo = %v", restored)
+	}
+	again := records(t, mustRun(t, te, ExitOK, "--data", dir, "type", "undo", "local-note").stdout)[0]
+	if again["description"] != "A changed description." {
+		t.Fatalf("type undo of undo = %v", again)
+	}
+}

@@ -64,31 +64,13 @@ type stage struct {
 // structural failure is never a check outcome.
 func (r *Runner) Run(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) Outcome {
 	if r.Disabled {
-		return Outcome{Status: domain.ChangeReady, Runs: []domain.CheckRun{disabledRun(domain.CheckSkipped)}}
+		return Outcome{Status: domain.ChangeStaged, Runs: []domain.CheckRun{disabledRun(domain.CheckSkipped)}}
 	}
 	runs, definitions, strict, err := r.run(ctx, change, snapshot)
 	if err != nil {
 		return Outcome{Status: domain.ChangeFailed, Runs: []domain.CheckRun{r.configFailure(err)}}
 	}
 	return Outcome{Status: EvaluateStrict(runs, definitions, strict), Runs: runs}
-}
-
-// RunPostForce executes checks after a forced apply. The change stays applied;
-// the returned runs use the -after-force statuses.
-func (r *Runner) RunPostForce(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) Outcome {
-	if r.Disabled {
-		return Outcome{Status: domain.ChangeApplied, Runs: []domain.CheckRun{disabledRun(domain.CheckSkippedAfterForce)}}
-	}
-	runs, _, _, err := r.run(ctx, change, snapshot)
-	if err != nil {
-		run := r.configFailure(err)
-		run.Status = domain.CheckFailedAfterForce
-		return Outcome{Status: domain.ChangeApplied, Runs: []domain.CheckRun{run}}
-	}
-	for i := range runs {
-		runs[i].Status = afterForce(runs[i].Status)
-	}
-	return Outcome{Status: domain.ChangeApplied, Runs: runs}
 }
 
 // disabledRun is the one run a deployment with checks off records.
@@ -113,31 +95,6 @@ func (r *Runner) RunDefinition(ctx context.Context, change *domain.Change, snaps
 	}
 	defer r.gate.release()
 	return r.runOne(ctx, def, 1, change, snapshot, staged)
-}
-
-// Plan lists the check runs a change will execute as queued-after-force. The
-// force path persists these before applying so a restart can resume them.
-func (r *Runner) Plan(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) []domain.CheckRun {
-	definitions, err := Definitions(ctx, r.Store)
-	if err != nil {
-		return []domain.CheckRun{{Name: "configuration", Stage: 1, Status: domain.CheckQueuedAfterForce}}
-	}
-	stages, _, err := r.stages(ctx, change, snapshot, definitions)
-	if err != nil {
-		return []domain.CheckRun{{Name: "configuration", Stage: 1, Status: domain.CheckQueuedAfterForce}}
-	}
-	var runs []domain.CheckRun
-	for _, st := range stages {
-		for _, def := range st.checks {
-			runs = append(runs, domain.CheckRun{
-				Name: def.Name, Stage: st.number, Status: domain.CheckQueuedAfterForce,
-			})
-		}
-	}
-	if len(runs) == 0 {
-		runs = append(runs, domain.CheckRun{Name: "checks", Stage: 0, Status: domain.CheckSkippedAfterForce})
-	}
-	return runs
 }
 
 func (r *Runner) run(ctx context.Context, change *domain.Change, snapshot *domain.MapWorld) ([]domain.CheckRun, map[string]Definition, bool, error) {
@@ -316,7 +273,7 @@ func (r *Runner) finishRun(run domain.CheckRun) domain.CheckRun {
 
 // EvaluateStrict applies strict warnings and required/optional rules.
 func EvaluateStrict(runs []domain.CheckRun, definitions map[string]Definition, strict bool) domain.ChangeStatus {
-	status := domain.ChangeReady
+	status := domain.ChangeStaged
 	for _, run := range runs {
 		def, ok := definitions[run.Name]
 		if !ok || !def.Required || run.Status == domain.CheckSkipped {
@@ -327,29 +284,14 @@ func EvaluateStrict(runs []domain.CheckRun, definitions map[string]Definition, s
 			if run.Error != "" {
 				return domain.ChangeFailed
 			}
-			status = domain.ChangeBlocked
+			status = domain.ChangeFailed
 		case domain.CheckWarned:
 			if strict {
-				status = domain.ChangeBlocked
+				status = domain.ChangeFailed
 			}
 		}
 	}
 	return status
-}
-
-func afterForce(status domain.CheckStatus) domain.CheckStatus {
-	switch status {
-	case domain.CheckPassed:
-		return domain.CheckPassedAfterForce
-	case domain.CheckWarned:
-		return domain.CheckWarnedAfterForce
-	case domain.CheckFailed:
-		return domain.CheckFailedAfterForce
-	case domain.CheckSkipped:
-		return domain.CheckSkippedAfterForce
-	default:
-		return domain.CheckQueuedAfterForce
-	}
 }
 
 func (r *Runner) failedRun(name string, stage int, err error) domain.CheckRun {

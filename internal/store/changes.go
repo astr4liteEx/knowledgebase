@@ -22,16 +22,10 @@ type ChangeFilter struct {
 // SaveChange stores or updates a change and its ops and check runs without
 // applying it. The service owns the state machine.
 func (s *Store) SaveChange(ctx context.Context, change *domain.Change) error {
-	return s.saveChange(ctx, change, "")
+	return s.saveChange(ctx, change)
 }
 
-// SaveChangeWithAccountDecision rechecks an assisted rejection's account
-// session in the same transaction as the decision.
-func (s *Store) SaveChangeWithAccountDecision(ctx context.Context, change *domain.Change, sessionID string) error {
-	return s.saveChange(ctx, change, sessionID)
-}
-
-func (s *Store) saveChange(ctx context.Context, change *domain.Change, decisionSessionID string) error {
+func (s *Store) saveChange(ctx context.Context, change *domain.Change) error {
 	if change == nil {
 		return fmt.Errorf("%w: null change", ErrInvalid)
 	}
@@ -57,19 +51,6 @@ func (s *Store) saveChange(ctx context.Context, change *domain.Change, decisionS
 				(existing.Status == domain.ChangeApplied || existing.Status == domain.ChangeRejected || existing.Status == domain.ChangeWithdrawn || existing.Status == domain.ChangeStale) {
 				return fmt.Errorf("%w: assisted change is already closed", ErrInvalid)
 			}
-			if existing.Assistance != nil && change.Status == domain.ChangeRejected && existing.Status != domain.ChangeRejected {
-				switch existing.Status {
-				case domain.ChangeReady, domain.ChangeBlocked, domain.ChangeFailed:
-				default:
-					return fmt.Errorf("%w: assisted change is no longer open for a decision", ErrInvalid)
-				}
-				if decisionSessionID == "" {
-					return fmt.Errorf("%w: assisted changes require an account-session reviewer", ErrPermission)
-				}
-				if err := reviewAccountSession(ctx, conn, decisionSessionID, change.Reviewer, s.now()); err != nil {
-					return err
-				}
-			}
 		}
 		if err := upsertChange(ctx, conn, change, string(data)); err != nil {
 			return err
@@ -82,46 +63,6 @@ func (s *Store) saveChange(ctx context.Context, change *domain.Change, decisionS
 	})
 }
 
-// CancelChangeIntent removes a deferred decision from an open change without
-// overwriting a concurrent review. The cancellation and its audit are atomic.
-func (s *Store) CancelChangeIntent(ctx context.Context, id, member string, reviewer domain.Author) error {
-	return s.withWrite(ctx, func(conn *sql.Conn) error {
-		var data string
-		err := conn.QueryRowContext(ctx, "SELECT data FROM changes WHERE id = ?", id).Scan(&data)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		var change domain.Change
-		if err := json.Unmarshal([]byte(data), &change); err != nil {
-			return err
-		}
-		switch change.Status {
-		case domain.ChangeApplied, domain.ChangeRejected, domain.ChangeWithdrawn, domain.ChangeStale:
-			return nil
-		}
-		if _, ok := change.Extra[member]; !ok {
-			return nil
-		}
-		delete(change.Extra, member)
-		updated, err := json.Marshal(&change)
-		if err != nil {
-			return err
-		}
-		if _, err := conn.ExecContext(ctx, "UPDATE changes SET data = ? WHERE id = ?", string(updated), id); err != nil {
-			return err
-		}
-		s.noteChange(id, change.Author.ID)
-		return appendAudit(ctx, conn, AuditEntry{
-			ActorID: reviewer.ID, ActorName: reviewer.Name, CredentialID: reviewer.CredentialID,
-			Action: "change.deferred_approval_cancelled", Target: id,
-			Detail: "review permission or review policy changed before apply",
-		}, s.nowString())
-	})
-}
-
 // ListChanges returns changes newest first.
 func (s *Store) ListChanges(ctx context.Context, filter ChangeFilter) ([]*domain.Change, error) {
 	where := []string{"1 = 1"}
@@ -131,8 +72,9 @@ func (s *Store) ListChanges(ctx context.Context, filter ChangeFilter) ([]*domain
 		args = append(args, filter.AuthorID)
 	}
 	if len(filter.Statuses) > 0 {
-		where = append(where, "status IN ("+placeholders(len(filter.Statuses))+")")
-		for _, status := range filter.Statuses {
+		statuses := expandLegacyStatuses(filter.Statuses)
+		where = append(where, "status IN ("+placeholders(len(statuses))+")")
+		for _, status := range statuses {
 			args = append(args, status)
 		}
 	}
@@ -164,6 +106,7 @@ func (s *Store) ListChanges(ctx context.Context, filter ChangeFilter) ([]*domain
 		if err := json.Unmarshal([]byte(data), &change); err != nil {
 			return nil, err
 		}
+		change.Status = change.Status.Current()
 		out = append(out, &change)
 	}
 	return out, rows.Err()
@@ -223,4 +166,31 @@ func replaceCheckRuns(ctx context.Context, conn *sql.Conn, change *domain.Change
 		}
 	}
 	return nil
+}
+
+// expandLegacyStatuses adds the stored legacy names a current filter state
+// also matches. The stored record is never rewritten.
+func expandLegacyStatuses(statuses []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(s string) {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	for _, status := range statuses {
+		add(status)
+		switch domain.ChangeStatus(status).Current() {
+		case domain.ChangeWithdrawn:
+			add(string(domain.ChangePending))
+			add(string(domain.ChangeChecking))
+			add(string(domain.ChangeReady))
+			add(string(domain.ChangeBlocked))
+			add(string(domain.ChangeUnknown))
+		case domain.ChangeApplied:
+			add(string(domain.ChangeApproved))
+		}
+	}
+	return out
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 )
@@ -62,7 +63,7 @@ func (s *Store) PutType(ctx context.Context, typ *domain.Type, baseRev string, a
 		if entryProblems.HasErrors() {
 			return validationError(entryProblems)
 		}
-		return storeTypeTx(ctx, conn, typ, exists, oldData, actor, now)
+		return storeTypeTx(ctx, conn, typ, exists, oldRev, oldData, actor, now)
 	})
 	if err != nil {
 		return nil, err
@@ -73,7 +74,7 @@ func (s *Store) PutType(ctx context.Context, typ *domain.Type, baseRev string, a
 // storeTypeTx computes a validated type's revision and writes its row, key
 // bindings, sync sequence and audit record inside the caller's transaction.
 // typ.UpdatedAt must already be set.
-func storeTypeTx(ctx context.Context, conn *sql.Conn, typ *domain.Type, exists bool, oldData string, actor Actor, now string) error {
+func storeTypeTx(ctx context.Context, conn *sql.Conn, typ *domain.Type, exists bool, oldRev, oldData string, actor Actor, now string) error {
 	typ.Rev = ""
 	rev, err := domain.ComputeTypeRev(typ)
 	if err != nil {
@@ -116,6 +117,14 @@ func storeTypeTx(ctx context.Context, conn *sql.Conn, typ *domain.Type, exists b
 	action := "type.create"
 	if exists {
 		action = "type.update"
+	}
+	nowTime, _ := time.Parse(time.RFC3339, now)
+	before := []byte(nil)
+	if exists {
+		before = []byte(oldData)
+	}
+	if err := definitionOplog(ctx, conn, nowTime, actor, "type.set", typ.Name, oldRev, typ.Rev, before, data); err != nil {
+		return err
 	}
 	detail, _ := json.Marshal(map[string]string{"before": oldData, "after": string(data)})
 	return appendAudit(ctx, conn, AuditEntry{
@@ -168,11 +177,15 @@ func (s *Store) DeleteType(ctx context.Context, name string, actor Actor) error 
 	now := s.nowString()
 	return s.withWrite(ctx, func(conn *sql.Conn) error {
 		var exists int
+		var oldRev, oldData string
 		if err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM types WHERE name = ?", name).Scan(&exists); err != nil {
 			return err
 		}
 		if exists == 0 {
 			return fmt.Errorf("%w: type %q", ErrNotFound, name)
+		}
+		if err := conn.QueryRowContext(ctx, "SELECT rev, data FROM types WHERE name = ?", name).Scan(&oldRev, &oldData); err != nil {
+			return err
 		}
 		var live int
 		if err := conn.QueryRowContext(ctx,
@@ -192,6 +205,10 @@ func (s *Store) DeleteType(ctx context.Context, name string, actor Actor) error 
 		if err := putDefinitionTombstone(ctx, conn, "type", name, seq); err != nil {
 			return err
 		}
+		nowTime, _ := time.Parse(time.RFC3339, now)
+		if err := definitionOplog(ctx, conn, nowTime, actor, "type.delete", name, oldRev, "", []byte(oldData), nil); err != nil {
+			return err
+		}
 		return appendAudit(ctx, conn, AuditEntry{
 			Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
 			Action: "type.delete", Target: name,
@@ -206,8 +223,8 @@ func (s *Store) PutKey(ctx context.Context, key *domain.KeyDef, baseRev string, 
 	}
 	now := s.nowString()
 	err := s.withWrite(ctx, func(conn *sql.Conn) error {
-		var oldRev string
-		rowErr := conn.QueryRowContext(ctx, "SELECT rev FROM key_defs WHERE name = ?", key.Name).Scan(&oldRev)
+		var oldRev, oldData string
+		rowErr := conn.QueryRowContext(ctx, "SELECT rev, data FROM key_defs WHERE name = ?", key.Name).Scan(&oldRev, &oldData)
 		exists := rowErr == nil
 		if rowErr != nil && !errors.Is(rowErr, sql.ErrNoRows) {
 			return rowErr
@@ -245,7 +262,7 @@ func (s *Store) PutKey(ctx context.Context, key *domain.KeyDef, baseRev string, 
 		if entryProblems.HasErrors() {
 			return validationError(entryProblems)
 		}
-		return storeKeyTx(ctx, conn, key, exists, actor, now)
+		return storeKeyTx(ctx, conn, key, exists, oldRev, oldData, actor, now)
 	})
 	if err != nil {
 		return nil, err
@@ -255,7 +272,7 @@ func (s *Store) PutKey(ctx context.Context, key *domain.KeyDef, baseRev string, 
 
 // storeKeyTx computes a validated key definition's revision and writes its
 // row, sync sequence and audit record inside the caller's transaction.
-func storeKeyTx(ctx context.Context, conn *sql.Conn, key *domain.KeyDef, exists bool, actor Actor, now string) error {
+func storeKeyTx(ctx context.Context, conn *sql.Conn, key *domain.KeyDef, exists bool, oldRev, oldData string, actor Actor, now string) error {
 	key.Rev = ""
 	rev, err := domain.ComputeKeyRev(key)
 	if err != nil {
@@ -287,6 +304,14 @@ func storeKeyTx(ctx context.Context, conn *sql.Conn, key *domain.KeyDef, exists 
 	action := "key.create"
 	if exists {
 		action = "key.update"
+	}
+	nowTime, _ := time.Parse(time.RFC3339, now)
+	before := []byte(nil)
+	if exists {
+		before = []byte(oldData)
+	}
+	if err := definitionOplog(ctx, conn, nowTime, actor, "key.set", key.Name, oldRev, key.Rev, before, data); err != nil {
+		return err
 	}
 	return appendAudit(ctx, conn, AuditEntry{
 		Time: now, ActorID: actor.ID, ActorName: actor.Name, CredentialID: actor.CredentialID,
@@ -337,11 +362,15 @@ func (s *Store) DeleteKey(ctx context.Context, name string, actor Actor) error {
 	now := s.nowString()
 	return s.withWrite(ctx, func(conn *sql.Conn) error {
 		var exists int
+		var oldRev, oldData string
 		if err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM key_defs WHERE name = ?", name).Scan(&exists); err != nil {
 			return err
 		}
 		if exists == 0 {
 			return fmt.Errorf("%w: key %q", ErrNotFound, name)
+		}
+		if err := conn.QueryRowContext(ctx, "SELECT rev, data FROM key_defs WHERE name = ?", name).Scan(&oldRev, &oldData); err != nil {
+			return err
 		}
 		var used int
 		if err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM type_keys WHERE key_name = ?", name).Scan(&used); err != nil {
@@ -363,6 +392,10 @@ func (s *Store) DeleteKey(ctx context.Context, name string, actor Actor) error {
 			return err
 		}
 		if err := putDefinitionTombstone(ctx, conn, "key", name, seq); err != nil {
+			return err
+		}
+		nowTime, _ := time.Parse(time.RFC3339, now)
+		if err := definitionOplog(ctx, conn, nowTime, actor, "key.delete", name, oldRev, "", []byte(oldData), nil); err != nil {
 			return err
 		}
 		return appendAudit(ctx, conn, AuditEntry{

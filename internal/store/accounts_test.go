@@ -370,33 +370,25 @@ func TestPersonalTokenScopeAndRevocation(t *testing.T) {
 	}
 }
 
-func TestFourEyesApplyAndForce(t *testing.T) {
+func TestApplyIsLocalAndDoesNotRequireAReviewer(t *testing.T) {
 	s := seedStore(t)
 	ctx := context.Background()
 	if err := s.SetSetting(ctx, "review.four_eyes", "true", Actor{ID: "admin", Name: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	entry := testEntry("kb_01jd0000000000000000000991", "four-eyes-test", "Four eyes")
+	entry := testEntry("kb_01jd0000000000000000000991", "local-apply-test", "Local apply")
 	c := testChange("chg_01jd0000000000000000000991", addOp(entry))
-	c.Author = domain.Author{ID: "acct_author", Name: "author"}
-	c.Reviewer = &domain.Author{ID: "acct_author", Name: "author"}
-	c.Status = domain.ChangeApproved
-	if _, err := s.Apply(ctx, c, ApplyOptions{}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("self approval = %v", err)
+	c.Author = domain.Author{ID: "local", Name: "local"}
+	c.Status = domain.ChangeStaged
+	result, err := s.Apply(ctx, c, ApplyOptions{})
+	if err != nil {
+		t.Fatalf("local apply = %v", err)
 	}
-	c.Forced = true
-	c.ForceReason = "test"
-	if _, err := s.Apply(ctx, c, ApplyOptions{}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("self force = %v", err)
+	if result.Change.Status != domain.ChangeApplied || result.Change.Reviewer != nil {
+		t.Fatalf("applied = %#v", result.Change)
 	}
-	if _, err := s.Entry(ctx, entry.ID); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("refused change published an entry: %v", err)
-	}
-	c.Forced = false
-	c.ForceReason = ""
-	c.Reviewer = &domain.Author{ID: "acct_reviewer", Name: "reviewer"}
-	if _, err := s.Apply(ctx, c, ApplyOptions{}); err != nil {
-		t.Fatalf("independent approval = %v", err)
+	if _, err := s.Entry(ctx, entry.ID); err != nil {
+		t.Fatalf("applied entry missing: %v", err)
 	}
 }
 

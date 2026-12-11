@@ -59,7 +59,7 @@ func populate(t *testing.T, st *store.Store) {
 	change := &domain.Change{
 		Kind: domain.KindChange, SchemaVersion: domain.SchemaVersion,
 		ID: "chg_01jd0000000000000000000001", Author: domain.Author{ID: "tok_t", Name: "t"},
-		Message: "Add invented findings", Status: domain.ChangePending, Ops: ops,
+		Message: "Add invented findings", Status: domain.ChangeStaged, Ops: ops,
 	}
 	if _, err := st.Apply(ctx, change, store.ApplyOptions{Now: fixed}); err != nil {
 		t.Fatal(err)

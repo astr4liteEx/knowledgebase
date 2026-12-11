@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func TestRenderDocuments(t *testing.T) {
@@ -171,18 +175,28 @@ func TestRenderOutAndErrors(t *testing.T) {
 	}
 }
 
-func TestRenderAfterForcedChange(t *testing.T) {
+func TestRenderAfterAppliedChange(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
+
+	typ, err := k.store.Type(context.Background(), "command")
+	if err != nil {
+		t.Fatal(err)
+	}
+	typ.Checks = domain.CheckBinding{Set: "minimal"}
+	if _, err := k.store.PutType(context.Background(), typ, typ.Rev, store.Actor{ID: "test", Name: "test"}); err != nil {
+		t.Fatal(err)
+	}
 
 	before := mustRun(t, te, ExitOK, "render", "git-branch-show", "--format", "navi")
 	if strings.Contains(before.stdout, "--short") {
 		t.Fatalf("unexpected value before the change: %q", before.stdout)
 	}
-	mustRun(t, te, ExitOK, "entry", "set", "--force", "--reason", "render test",
-		"git-branch-show", "content.command", "git branch --show-current --short")
+	change := readyChange(t, mustRun(t, te, ExitOK, "entry", "set",
+		"git-branch-show", "content.command", "git branch --show-current --short").stdout)
+	mustRun(t, te, ExitOK, "change", "apply", change["id"].(string))
 	if after := mustRun(t, te, ExitOK, "render", "git-branch-show", "--format", "navi"); !strings.Contains(after.stdout, "--short") {
-		t.Fatalf("forced change missing from the render: %q", after.stdout)
+		t.Fatalf("applied change missing from the render: %q", after.stdout)
 	}
 }

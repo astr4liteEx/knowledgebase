@@ -288,10 +288,10 @@ func TestCommandTableIsComplete(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	want := "change approve,change get,change recheck,change reject,change rescue,change withdraw," +
+	want := "change apply,change check,change diff,change get,change rescue,change undo,change validate," +
 		"config get,config set,config unset,entry add,entry get,entry history,entry pick," +
-		"entry remove,entry revert,entry set,entry unset,key get,key remove,key set,log,match," +
-		"render,status,table,type get,type remove,type set,version"
+		"entry remove,entry revert,entry set,entry unset,key get,key remove,key set,key undo,log,match," +
+		"render,status,table,type get,type remove,type set,type undo,version"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("commands = %v", names)
 	}

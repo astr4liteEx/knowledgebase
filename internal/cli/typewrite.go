@@ -429,3 +429,94 @@ func writeTypeYAML(c *Context, types []*domain.Type) int {
 	}
 	return ExitOK
 }
+
+func typeUndoCommand() *Command {
+	return &Command{
+		Name:    "type undo",
+		Summary: "Restore a type definition from the oplog",
+		Usage:   "type undo <name>...",
+		Output:  "records",
+		Roles:   []string{"sink"},
+		Args:    CompleteType,
+		Notes: "Reads the latest type.set or type.delete oplog row for the type, restores the definition state it " +
+			"replaced and validates it against every published entry again. Undoing a creation removes the type; " +
+			"undoing a delete restores it. The restore is a new oplog event, so it is itself reversible.",
+		Run: runTypeUndo,
+	}
+}
+
+func runTypeUndo(c *Context) int {
+	if len(c.Args) == 0 {
+		return c.Usage("name at least one type")
+	}
+	db, code := c.openLocalWrite()
+	if db == nil {
+		return code
+	}
+	defer db.close()
+	worst := ExitOK
+	for _, name := range uniqueStrings(c.Args) {
+		typ, err := db.st.RestoreType(c.Ctx, name, localActor())
+		if err != nil {
+			worst = worseCode(worst, c.localProblems(err))
+			continue
+		}
+		if typ != nil {
+			if err := c.Out.Record(typ); err != nil {
+				return c.Fail(err)
+			}
+		} else if c.Out.Tables() {
+			c.Diag.Notef("type %s was created by the last change and is now removed", name)
+		}
+	}
+	return worst
+}
+
+func keyUndoCommand() *Command {
+	return &Command{
+		Name:    "key undo",
+		Summary: "Restore a key definition from the oplog",
+		Usage:   "key undo <name>...",
+		Output:  "records",
+		Roles:   []string{"sink"},
+		Args:    CompleteKey,
+		Notes: "Reads the latest key.set or key.delete oplog row for the key, restores the definition state it " +
+			"replaced and validates it against every published entry again. Undoing a creation removes the key when " +
+			"nothing uses it; undoing a delete restores it. The restore is a new oplog event, so it is itself reversible.",
+		Run: runKeyUndo,
+	}
+}
+
+func runKeyUndo(c *Context) int {
+	if len(c.Args) == 0 {
+		return c.Usage("name at least one key")
+	}
+	db, code := c.openLocalWrite()
+	if db == nil {
+		return code
+	}
+	defer db.close()
+	worst := ExitOK
+	for _, name := range uniqueStrings(c.Args) {
+		key, err := db.st.RestoreKey(c.Ctx, name, localActor())
+		if err != nil {
+			worst = worseCode(worst, c.localProblems(err))
+			continue
+		}
+		if key != nil {
+			if err := c.Out.Record(key); err != nil {
+				return c.Fail(err)
+			}
+		} else if c.Out.Tables() {
+			c.Diag.Notef("key %s was created by the last change and is now removed", name)
+		}
+	}
+	return worst
+}
+
+func worseCode(a, b int) int {
+	if b > a {
+		return b
+	}
+	return a
+}

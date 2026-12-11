@@ -55,7 +55,7 @@ func TestEntrySetProposalApprove(t *testing.T) {
 	r := mustRun(t, te, ExitOK, "entry", "set", "--wait", "--message", "Deploy on Mondays",
 		"deploy-notes", "content.body", "Deploy on Mondays.")
 	change := readyChange(t, r.stdout)
-	if change["status"] != "ready" || change["message"] != "Deploy on Mondays" {
+	if change["status"] != "staged" || change["message"] != "Deploy on Mondays" {
 		t.Fatalf("change = %v", change)
 	}
 	id, _ := change["id"].(string)
@@ -76,7 +76,7 @@ func TestEntrySetProposalApprove(t *testing.T) {
 		t.Fatalf("published body = %v", body)
 	}
 	// The local author approves; the entry is published.
-	applied := mustRun(t, te, ExitOK, "change", "approve", id, "--note", "clearer")
+	applied := mustRun(t, te, ExitOK, "change", "apply", id)
 	appliedRecs := records(t, applied.stdout)
 	if len(appliedRecs) != 1 || appliedRecs[0]["status"] != "applied" {
 		t.Fatalf("approve = %v", appliedRecs)
@@ -101,7 +101,7 @@ func TestEntrySetDryRunSendsNothing(t *testing.T) {
 
 	r := mustRun(t, te, ExitOK, "entry", "set", "--dry-run", "deploy-notes", "content.body", "A draft.")
 	change := readyChange(t, r.stdout)
-	if change["status"] != "pending" {
+	if change["status"] != "staged" {
 		t.Fatalf("dry run status = %v", change["status"])
 	}
 	op := change["ops"].([]any)[0].(map[string]any)
@@ -139,7 +139,7 @@ func TestEntryAddPipedRecordsOneChange(t *testing.T) {
 	r := mustRun(t, te, ExitOK, "entry", "add", "--wait")
 	change := readyChange(t, r.stdout)
 	ops, _ := change["ops"].([]any)
-	if len(ops) != 3 || change["status"] != "ready" {
+	if len(ops) != 3 || change["status"] != "staged" {
 		t.Fatalf("add change = %v", change)
 	}
 	ids := map[string]bool{}
@@ -159,7 +159,7 @@ func TestEntryAddPipedRecordsOneChange(t *testing.T) {
 		t.Fatalf("ids = %v", ids)
 	}
 	adm := k.adminEnv(t)
-	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
+	mustRun(t, adm, ExitOK, "change", "apply", change["id"].(string))
 	r = mustRun(t, te, ExitOK, "entry", "get", "--type", "note")
 	if n := len(records(t, r.stdout)); n != 3 {
 		t.Fatalf("after add: %d note entries\n%s", n, r.stdout)
@@ -197,8 +197,8 @@ func TestEntrySetStaleBaseAndTwoPendingEdits(t *testing.T) {
 	one := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "First.").stdout)
 	two := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Second.").stdout)
 	adm := k.adminEnv(t)
-	mustRun(t, adm, ExitOK, "change", "approve", one["id"].(string))
-	applied := adm.run("change", "approve", two["id"].(string))
+	mustRun(t, adm, ExitOK, "change", "apply", one["id"].(string))
+	applied := adm.run("change", "apply", two["id"].(string))
 	if applied.code != ExitProblems || !strings.Contains(applied.stderr, "is stale") {
 		t.Fatalf("approving the stale change = %+v", applied)
 	}
@@ -246,7 +246,7 @@ func TestEntryRemoveConfirmationAndCleanup(t *testing.T) {
 		t.Fatalf("cleanup op order = %v", ops)
 	}
 	adm := k.adminEnv(t)
-	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
+	mustRun(t, adm, ExitOK, "change", "apply", change["id"].(string))
 	if r := te.run("entry", "get", "gone"); r.code != ExitProblems || !strings.Contains(r.stderr, "no entry gone") {
 		t.Fatalf("removed entry = %+v", r)
 	}
@@ -265,30 +265,26 @@ func TestEntryRemoveConfirmationAndCleanup(t *testing.T) {
 	}
 }
 
-func TestEntryForceRequiresReason(t *testing.T) {
+func TestForceAndReasonFlagsAreGone(t *testing.T) {
 	k := newKBServer(t)
 	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
 	te := k.clientEnv(t)
 
-	if r := te.run("entry", "set", "--force", "deploy-notes", "content.body", "X"); r.code != ExitUsage {
-		t.Fatalf("force without reason = %+v", r)
-	}
-	if r := te.run("entry", "set", "--reason", "why", "deploy-notes", "content.body", "X"); r.code != ExitUsage {
-		t.Fatalf("reason without force = %+v", r)
-	}
-	if r := te.run("entry", "set", "--force", "--reason", "why", "--dry-run", "deploy-notes", "content.body", "X"); r.code != ExitUsage {
-		t.Fatalf("force with dry-run = %+v", r)
-	}
 	before := changeCount(t, k)
-	applied := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--force", "--reason", "hotfix", "deploy-notes", "content.body", "Forced.").stdout)
-	if applied["status"] != "applied" || applied["forced"] != true || applied["force_reason"] != "hotfix" {
-		t.Fatalf("forced change = %v", applied)
+	for _, args := range [][]string{
+		{"entry", "set", "--force", "deploy-notes", "content.body", "X"},
+		{"entry", "set", "--reason", "why", "deploy-notes", "content.body", "X"},
+		{"entry", "set", "--force", "--reason", "why", "--dry-run", "deploy-notes", "content.body", "X"},
+	} {
+		if r := te.run(args...); r.code != ExitUsage {
+			t.Fatalf("%v = %+v", args, r)
+		}
 	}
-	if got := changeCount(t, k); got != before+1 {
-		t.Fatalf("forced change count = %d, want %d", got, before+1)
+	if got := changeCount(t, k); got != before {
+		t.Fatalf("removed force flags changed the count: %d, want %d", got, before)
 	}
-	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Forced." {
-		t.Fatalf("forced body = %v", body)
+	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Fridays." {
+		t.Fatalf("removed force flags changed the body = %v", body)
 	}
 }
 
@@ -370,7 +366,7 @@ func TestEntryRevert(t *testing.T) {
 	if op["op"] != "set" || op["base_rev"] == first {
 		t.Fatalf("revert op = %v", op)
 	}
-	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
+	mustRun(t, adm, ExitOK, "change", "apply", change["id"].(string))
 	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Version one." {
 		t.Fatalf("reverted body = %v", body)
 	}
@@ -381,7 +377,7 @@ func TestEntryRevert(t *testing.T) {
 	if op := change["ops"].([]any)[0].(map[string]any); op["op"] != "add" {
 		t.Fatalf("re-add op = %v", op)
 	}
-	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
+	mustRun(t, adm, ExitOK, "change", "apply", change["id"].(string))
 	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Version one." {
 		t.Fatalf("re-added body = %v", body)
 	}
@@ -393,42 +389,45 @@ func TestChangeCommandsAndWaitCodes(t *testing.T) {
 	te := k.clientEnv(t)
 	adm := k.adminEnv(t)
 
-	if r := adm.run("change", "reject", "chg_01jd0000000000000000000001"); r.code != ExitUsage || !strings.Contains(r.stderr, "--reason") {
-		t.Fatalf("reject without reason = %+v", r)
-	}
 	if r := te.run("change", "get", "--wait"); r.code != ExitUsage {
 		t.Fatalf("wait without a change = %+v", r)
 	}
 
-	ready := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Ready.").stdout)
-	// The review queue lists it for the admin; the client's own list has it.
-	queue := records(t, mustRun(t, adm, ExitOK, "change", "get", "--review").stdout)
-	if len(queue) != 1 || queue[0]["id"] != ready["id"] {
-		t.Fatalf("review queue = %v", queue)
+	staged := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Ready.").stdout)
+	// A status filter lists it for the admin; the client's own list has it too.
+	queue := records(t, mustRun(t, adm, ExitOK, "change", "get", "--status", "staged").stdout)
+	if len(queue) != 1 || queue[0]["id"] != staged["id"] {
+		t.Fatalf("staged filter = %v", queue)
 	}
 	own := records(t, mustRun(t, te, ExitOK, "change", "get").stdout)
 	found := false
 	for _, rec := range own {
-		if rec["id"] == ready["id"] {
+		if rec["id"] == staged["id"] {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("own changes lack the ready change = %v", own)
+		t.Fatalf("own changes lack the staged change = %v", own)
 	}
-	// Waiting on a ready change is 0.
-	if r := te.run("change", "get", "--wait", ready["id"].(string)); r.code != ExitOK {
-		t.Fatalf("wait on ready = %+v", r)
+	// Waiting on a staged change is 0; checking it again keeps it staged.
+	if r := te.run("change", "get", "--wait", staged["id"].(string)); r.code != ExitOK {
+		t.Fatalf("wait on staged = %+v", r)
 	}
-	// Rechecking runs it again; it comes back ready.
-	mustRun(t, adm, ExitOK, "change", "recheck", ready["id"].(string))
-	if r := te.run("change", "get", "--wait", ready["id"].(string)); r.code != ExitOK {
-		t.Fatalf("wait after recheck = %+v", r)
+	checked := records(t, mustRun(t, adm, ExitOK, "change", "check", staged["id"].(string)).stdout)
+	if len(checked) != 1 || checked[0]["status"] != "staged" {
+		t.Fatalf("check = %v", checked)
 	}
-	// A rejected change makes the wait exit 1.
-	mustRun(t, adm, ExitOK, "change", "reject", ready["id"].(string), "--reason", "no")
-	if r := te.run("change", "get", "--wait", ready["id"].(string)); r.code != ExitProblems {
-		t.Fatalf("wait on rejected = %+v", r)
+	applied := records(t, mustRun(t, adm, ExitOK, "change", "apply", staged["id"].(string)).stdout)
+	if len(applied) != 1 || applied[0]["status"] != "applied" {
+		t.Fatalf("apply = %v", applied)
+	}
+	// Two staged edits base on the same revision. Applying one makes the
+	// other stale, and waiting on it is a problem.
+	first := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "deploy-notes", "content.body", "First.").stdout)
+	second := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "deploy-notes", "content.body", "Second.").stdout)
+	mustRun(t, adm, ExitOK, "change", "apply", first["id"].(string))
+	if r := te.run("change", "get", "--wait", second["id"].(string)); r.code != ExitProblems {
+		t.Fatalf("wait on stale = %+v", r)
 	}
 }
 
@@ -440,11 +439,11 @@ func TestCompletionForChangesAndStatuses(t *testing.T) {
 	id := change["id"].(string)
 
 	r := mustRun(t, te, ExitOK, "__complete", "change", "get", "chg_")
-	if !strings.Contains(r.stdout, id+"\tready") {
+	if !strings.Contains(r.stdout, id+"\tstaged") {
 		t.Fatalf("change completion = %q", r.stdout)
 	}
-	r = mustRun(t, te, ExitOK, "__complete", "change", "get", "--status", "r")
-	if !strings.Contains(r.stdout, "ready") || strings.Contains(r.stdout, "applied") {
+	r = mustRun(t, te, ExitOK, "__complete", "change", "get", "--status", "s")
+	if !strings.Contains(r.stdout, "staged") || strings.Contains(r.stdout, "applied") {
 		t.Fatalf("status completion = %q", r.stdout)
 	}
 }
@@ -459,7 +458,7 @@ func TestEntryAddBlockedByPolicyCheck(t *testing.T) {
 		t.Fatalf("blocked add = %+v", r)
 	}
 	recs := records(t, r.stdout)
-	if len(recs) != 1 || recs[0]["status"] != "blocked" {
+	if len(recs) != 1 || recs[0]["status"] != "failed" {
 		t.Fatalf("blocked change = %v", recs)
 	}
 	checks := recs[0]["checks"].([]any)
@@ -469,7 +468,7 @@ func TestEntryAddBlockedByPolicyCheck(t *testing.T) {
 	// With the required tag it passes and waits at ready.
 	r = mustRun(t, te, ExitOK, "entry", "add", "--type", "strict-note", "--title", "Tagged", "--tag", "must-have",
 		"--field", "body=Body.", "--wait")
-	if status := readyChange(t, r.stdout)["status"]; status != "ready" {
+	if status := readyChange(t, r.stdout)["status"]; status != "staged" {
 		t.Fatalf("tagged add = %v", status)
 	}
 }
@@ -530,7 +529,7 @@ func TestEntryAddLinksWithinOneChange(t *testing.T) {
 		t.Fatalf("add ops = %v", ops)
 	}
 	adm := k.adminEnv(t)
-	mustRun(t, adm, ExitOK, "change", "approve", change["id"].(string))
+	mustRun(t, adm, ExitOK, "change", "apply", change["id"].(string))
 	child := records(t, mustRun(t, te, ExitOK, "entry", "get", "child-note").stdout)[0]
 	links := child["links"].([]any)
 	if len(links) != 1 || links[0].(map[string]any)["target"] != entryID(30) {
@@ -546,7 +545,7 @@ func TestEntryExtrasAuthoring(t *testing.T) {
 	approve := func(id string) {
 		t.Helper()
 		adm := k.adminEnv(t)
-		mustRun(t, adm, ExitOK, "change", "approve", id)
+		mustRun(t, adm, ExitOK, "change", "apply", id)
 	}
 
 	// Top-level and content extras can be set as JSON.
@@ -597,5 +596,44 @@ func TestEntryExtrasAuthoring(t *testing.T) {
 	}
 	if _, ok := rec["content"].(map[string]any)["x-tag"]; ok {
 		t.Fatalf("content extra was not cleared: %v", rec["content"])
+	}
+}
+
+func TestChangeValidateDiffApplyUndo(t *testing.T) {
+	k := newKBServer(t)
+	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Deploy on Fridays."))
+	te := k.clientEnv(t)
+
+	staged := readyChange(t, mustRun(t, te, ExitOK, "entry", "set", "--wait", "deploy-notes", "content.body", "Deploy on Mondays.").stdout)
+	id := staged["id"].(string)
+	if got := records(t, mustRun(t, te, ExitOK, "change", "validate", id).stdout)[0]; got["status"] != "staged" {
+		t.Fatalf("validate = %v", got)
+	}
+	diff := records(t, mustRun(t, te, ExitOK, "change", "diff", id).stdout)[0]
+	if diff["kind"] != "kb-change-diff" || diff["change_id"] != id {
+		t.Fatalf("diff record = %v", diff)
+	}
+	if text, _ := diff["text"].(string); !strings.Contains(text, "-content.body") || !strings.Contains(text, "+content.body") {
+		t.Fatalf("diff text = %q", text)
+	}
+	applied := records(t, mustRun(t, te, ExitOK, "change", "apply", id).stdout)[0]
+	if applied["status"] != "applied" {
+		t.Fatalf("apply = %v", applied)
+	}
+	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Mondays." {
+		t.Fatalf("body after apply = %v", body)
+	}
+	undone := records(t, mustRun(t, te, ExitOK, "change", "undo", id).stdout)[0]
+	if undone["status"] != "applied" {
+		t.Fatalf("undo = %v", undone)
+	}
+	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Fridays." {
+		t.Fatalf("body after undo = %v", body)
+	}
+	// Undo is a new change and is itself reversible.
+	undoneID := undone["id"].(string)
+	mustRun(t, te, ExitOK, "change", "undo", undoneID)
+	if body := records(t, mustRun(t, te, ExitOK, "entry", "get", "deploy-notes").stdout)[0]["content"].(map[string]any)["body"]; body != "Deploy on Mondays." {
+		t.Fatalf("body after undo of undo = %v", body)
 	}
 }

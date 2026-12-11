@@ -17,21 +17,21 @@ import (
 // than package variables because help refers back to the table.
 func commands() *registry {
 	r := &registry{nouns: []Noun{
-		{Name: "change", Summary: "Read changes, decide on them and rescue old drafts"},
+		{Name: "change", Summary: "Stage, check, diff, apply and undo local changes"},
 		{Name: "config", Summary: "Read and change knowledgebase's settings"},
 		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
 		{Name: "key", Summary: "Read and author key definitions"},
 		{Name: "type", Summary: "Read and author type definitions"},
 	}}
 	for _, c := range []*Command{
-		changeApproveCommand(), changeGetCommand(),
-		changeRecheckCommand(), changeRejectCommand(), changeRescueCommand(), changeWithdrawCommand(),
+		changeApplyCommand(), changeCheckCommand(), changeDiffCommand(), changeGetCommand(),
+		changeRescueCommand(), changeUndoCommand(), changeValidateCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		keyGetCommand(), keyRemoveCommand(), keySetCommand(), logCommand(), matchCommand(), renderCommand(),
-		statusCommand(), tableCommand(), typeGetCommand(), typeRemoveCommand(), typeSetCommand(), versionCommand(),
+		keyGetCommand(), keyRemoveCommand(), keySetCommand(), keyUndoCommand(), logCommand(), matchCommand(), renderCommand(),
+		statusCommand(), tableCommand(), typeGetCommand(), typeRemoveCommand(), typeSetCommand(), typeUndoCommand(), versionCommand(),
 	} {
 		r.add(c)
 	}
