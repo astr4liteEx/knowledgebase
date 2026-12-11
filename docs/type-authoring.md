@@ -132,11 +132,66 @@ Options:
 Unknown options are errors. Unknown content members are errors too, except
 names beginning `x-`, which are preserved as arbitrary JSON. The YAML
 authoring form keeps `x-*` extras at the type, field, key binding, relation,
-renderer, emit and checks level; the CLI round-trips them. Entry extras are
-set with `entry add --extra` and `entry set`/`entry unset` `x-<name>` or
-`content.x-<name>`. A field may not
+renderer, emit and checks level; the CLI round-trips them. A field may not
 reuse an entry's top-level name such as `title`, `slug`, `content`, `keys`,
 `links` or `rev`.
+
+## Optional fields on one entry
+
+The type declares every field, required or optional. An optional field is a
+definition first and a value on some entries second; adding an optional field
+to a type does not add control to entries that do not use it.
+
+An entry records the optional fields it uses in the `x-kb-used` top-level
+extension member, a sorted array of field names. Required fields are always
+used and never appear there. Entries written before the marker existed fall
+back to value presence, so existing records load unchanged; the marker is
+written on the next edit.
+
+```text
+knowledgebase entry fields <id|slug>          # required and used fields
+knowledgebase entry fields --all <id|slug>    # adds unused add-field candidates
+knowledgebase entry field add <id|slug> <field> [<value>...]
+knowledgebase entry field remove <id|slug> <field>
+```
+
+`entry set content.<optional>` marks the field used and `entry unset
+content.<optional>` clears the value and the mark. A default renderer shows
+only required and used optional fields, in type order. A field the entry does
+not use stays in the type definition, so another entry can use it and a later
+edit can add it without a schema change.
+
+## Extras
+
+An `x-*` member is untyped metadata that belongs to the entry, either at the
+top level or under `content`. Use it for a one-off value that must stay with
+the entry but does not deserve a type field.
+
+```text
+knowledgebase entry extras <id|slug>
+knowledgebase entry extras <id|slug> --set x-<name>=<json> --set content.x-<name>=<json>
+knowledgebase entry extras <id|slug> --unset x-<name> --unset content.x-<name>
+```
+
+The listing prints `kb-extra` records with scope `entry` or `content`. A value
+that parses as JSON is kept as JSON; plain text becomes a JSON string.
+`entry add --extra` and `entry set`/`entry unset` take the same paths. Extras
+survive records, YAML type round-trips, export/import, an edit and the change
+diff. The used-field marker is KB metadata: `entry extras` refuses to set it.
+
+An emit projects extras with the `extras` helper:
+
+```text
+{{- with extras .entry }},
+"x-extras": {{ toJSON . }}
+{{- end }}
+```
+
+`extras` returns `{"entry": {...}, "content": {...}}`, copies only `x-*`
+members, keeps nested JSON and leaves the used-field marker out. The seeded
+`finding` and `page` emits include it as `x-extras`; report preserves unknown
+members, so an extra reaches the report without a new type field or emit edit.
+Content extras remain visible under `.entry.content` for a custom projection.
 
 ## Keys
 

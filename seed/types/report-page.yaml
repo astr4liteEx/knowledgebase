@@ -26,6 +26,9 @@ emit:
         "title": {{ toJSON .entry.title }},
         "body": {{ toJSON (default "" .entry.content.body) }},
         "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+        {{- with extras .entry }},
+        "x-extras": {{ toJSON . }}
+        {{- end }}
       }
 
 checks:

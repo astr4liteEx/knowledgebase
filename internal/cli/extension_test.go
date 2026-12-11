@@ -155,7 +155,8 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 	}
 	want := "change:builtin,change apply:builtin,change check:builtin,change diff:builtin,change get:builtin," +
 		"change rescue:builtin,change undo:builtin,change validate:builtin,config:builtin,config get:builtin,config set:builtin,config unset:builtin," +
-		"entry:builtin,entry add:builtin,entry get:builtin,entry history:builtin,entry pick:builtin," +
+		"entry:builtin,entry add:builtin,entry extras:builtin,entry field:builtin,entry fields:builtin," +
+		"entry get:builtin,entry history:builtin,entry pick:builtin," +
 		"entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin,key:builtin," +
 		"key get:builtin,key remove:builtin,key set:builtin,key undo:builtin,log:builtin,match:builtin,render:builtin," +
 		"status:builtin,table:builtin,type:builtin,type get:builtin,type remove:builtin,type set:builtin," +

@@ -64,6 +64,11 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// UsedFieldsMember is the top-level extension member that records which
+// optional typed fields this entry explicitly uses. It is KB metadata, not a
+// user extra, so the extras view and the generic emit projection leave it out.
+const UsedFieldsMember = "x-kb-used"
+
 // Entry is one published or staged unit of knowledge. Content holds the
 // type's field values; x-* content fields and x-* top-level members are
 // preserved without type validation.
@@ -135,6 +140,131 @@ func (e *Entry) UnmarshalJSON(data []byte) error {
 	}
 	*e = out
 	return nil
+}
+
+// UsedFields returns the optional typed fields this entry explicitly uses.
+// A missing marker is an empty set, which keeps entries written before the
+// used-state rule readable.
+func (e *Entry) UsedFields() ([]string, error) {
+	if e == nil || e.Extra == nil {
+		return nil, nil
+	}
+	raw, ok := e.Extra[UsedFieldsMember]
+	if !ok || len(raw) == 0 {
+		return nil, nil
+	}
+	var names []string
+	if err := json.Unmarshal(raw, &names); err != nil {
+		return nil, fmt.Errorf("%s must be an array of field names: %w", UsedFieldsMember, err)
+	}
+	return names, nil
+}
+
+// SetUsedFields writes the used set, sorted and de-duplicated. An empty set
+// removes the marker, so an entry that uses no optional field keeps its
+// original record shape.
+func (e *Entry) SetUsedFields(names []string) {
+	if e == nil {
+		return
+	}
+	clean := make([]string, 0, len(names))
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		clean = append(clean, name)
+	}
+	if len(clean) == 0 {
+		if e.Extra != nil {
+			delete(e.Extra, UsedFieldsMember)
+			if len(e.Extra) == 0 {
+				e.Extra = nil
+			}
+		}
+		return
+	}
+	sort.Strings(clean)
+	data, err := json.Marshal(clean)
+	if err != nil {
+		return
+	}
+	if e.Extra == nil {
+		e.Extra = make(map[string]json.RawMessage, 1)
+	}
+	e.Extra[UsedFieldsMember] = data
+}
+
+// FieldUsed reports whether name is in the entry's used set.
+func (e *Entry) FieldUsed(name string) bool {
+	names, err := e.UsedFields()
+	if err != nil {
+		return false
+	}
+	for _, used := range names {
+		if used == name {
+			return true
+		}
+	}
+	return false
+}
+
+// MarkFieldUsed adds or removes one field in the used set. An invalid stored
+// marker is replaced rather than extended.
+func (e *Entry) MarkFieldUsed(name string, used bool) {
+	names, err := e.UsedFields()
+	if err != nil {
+		names = nil
+	}
+	set := make(map[string]bool, len(names)+1)
+	for _, existing := range names {
+		set[existing] = true
+	}
+	if used {
+		set[name] = true
+	} else {
+		delete(set, name)
+	}
+	out := make([]string, 0, len(set))
+	for existing := range set {
+		out = append(out, existing)
+	}
+	e.SetUsedFields(out)
+}
+
+// TopLevelExtras returns the entry's own x-* extension members as decoded
+// JSON. The used-field marker is control metadata and is not a user extra.
+func (e *Entry) TopLevelExtras() (map[string]any, error) {
+	out := map[string]any{}
+	if e == nil {
+		return out, nil
+	}
+	for name, raw := range e.Extra {
+		if !strings.HasPrefix(name, "x-") || name == UsedFieldsMember {
+			continue
+		}
+		value, err := decodeAny(raw)
+		if err != nil {
+			return nil, fmt.Errorf("extension member %q: %w", name, err)
+		}
+		out[name] = value
+	}
+	return out, nil
+}
+
+// ContentExtras returns the x-* members inside content as decoded JSON.
+func (e *Entry) ContentExtras() (map[string]any, error) {
+	out := map[string]any{}
+	if e == nil {
+		return out, nil
+	}
+	for name, value := range e.Content {
+		if strings.HasPrefix(name, "x-") {
+			out[name] = value
+		}
+	}
+	return out, nil
 }
 
 func decodeAnyMap(data []byte) (map[string]any, error) {
@@ -384,7 +514,66 @@ func NormalizeEntry(e *Entry, w World) *Entry {
 		}
 		return out.Links[i].Target < out.Links[j].Target
 	})
+	out.normalizeUsedFields(w)
 	return &out
+}
+
+// normalizeUsedFields keeps the used set to fields the type still declares and
+// adds every optional field whose value is present. This makes the explicit
+// state durable without rewriting entries that are not edited: a read falls
+// back to value presence for an entry written before the marker existed.
+func (e *Entry) normalizeUsedFields(w World) {
+	if e == nil || w == nil {
+		return
+	}
+	typ, ok := w.Type(e.Type)
+	if !ok || typ == nil {
+		return
+	}
+	declared := make(map[string]bool, len(typ.Fields))
+	required := make(map[string]bool, len(typ.Fields))
+	for i := range typ.Fields {
+		field := &typ.Fields[i]
+		declared[field.Name] = true
+		if field.Required {
+			required[field.Name] = true
+		}
+	}
+	names, err := e.UsedFields()
+	if err != nil {
+		names = nil
+	}
+	set := make(map[string]bool, len(names)+len(e.Content))
+	for _, name := range names {
+		if declared[name] && !required[name] {
+			set[name] = true
+		}
+	}
+	for name, value := range e.Content {
+		if declared[name] && !required[name] && valuePresent(value) {
+			set[name] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for name := range set {
+		out = append(out, name)
+	}
+	e.SetUsedFields(out)
+}
+
+func valuePresent(value any) bool {
+	switch v := value.(type) {
+	case nil:
+		return false
+	case string:
+		return v != ""
+	case []string:
+		return len(v) > 0
+	case []any:
+		return len(v) > 0
+	default:
+		return true
+	}
 }
 
 // ValidateEntry checks an entry against its type and the published world it
@@ -427,6 +616,19 @@ func ValidateEntry(e *Entry, w World) Problems {
 	for _, name := range sortedKeys(e.Extra) {
 		if !strings.HasPrefix(name, "x-") {
 			p.AddAt(RuleSchema, e.ID, "", "unknown entry member %q", name)
+			continue
+		}
+		if name == UsedFieldsMember {
+			names, err := e.UsedFields()
+			if err != nil {
+				p.AddAt(RuleSchema, e.ID, name, "%v", err)
+				continue
+			}
+			for _, used := range names {
+				if used == "" || !fieldNamePattern.MatchString(used) {
+					p.AddAt(RuleSchema, e.ID, name, "used field %q is not a field name", used)
+				}
+			}
 		}
 	}
 

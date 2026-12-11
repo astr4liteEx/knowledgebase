@@ -87,6 +87,9 @@ emit:
           {{- end }}
         ],
         "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+        {{- with extras .entry }},
+        "x-extras": {{ toJSON . }}
+        {{- end }}
       }
   - name: table
     kind: finding
@@ -229,6 +232,9 @@ emit:
         },
         "targets": [{{ $targetJSON }}],
         "x-kb": {"id": {{ toJSON .entry.id }}, "slug": {{ toJSON .entry.slug }}}
+        {{- with extras .entry }},
+        "x-extras": {{ toJSON . }}
+        {{- end }}
       }
 
 checks:

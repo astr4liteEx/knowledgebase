@@ -123,7 +123,38 @@ func diffEntries(before, after *domain.Entry) []FieldDiff {
 	for _, name := range content {
 		add("content."+name, before.Content[name], after.Content[name])
 	}
+	extras := map[string]bool{}
+	for name := range before.Extra {
+		extras[name] = true
+	}
+	for name := range after.Extra {
+		extras[name] = true
+	}
+	extraNames := make([]string, 0, len(extras))
+	for name := range extras {
+		extraNames = append(extraNames, name)
+	}
+	sort.Strings(extraNames)
+	for _, name := range extraNames {
+		add(name, rawJSON(before.Extra[name]), rawJSON(after.Extra[name]))
+	}
 	return out
+}
+
+// rawJSON decodes a stored extension member so a diff prints its value, not
+// an opaque RawMessage. A missing member is nil, the same "nothing" as the
+// other absent members.
+func rawJSON(raw json.RawMessage) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.UseNumber()
+	var value any
+	if err := dec.Decode(&value); err != nil {
+		return string(raw)
+	}
+	return value
 }
 
 func diffText(before, after *domain.Entry, fields []FieldDiff) string {

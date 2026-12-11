@@ -192,7 +192,39 @@ unregistered field, key or relation is a problem, not a silent no-op. The
 base revision, dry run, wait, message and force rules are `entry set`'s.
 
 Path grammar is deliberately small in v1. Bulk tag editing beyond a single
-entry is the admin UI or a script over records.
+entry is a script over records.
+
+#### `entry fields` and `entry field`
+
+```text
+knowledgebase entry fields [--all] <id|slug>
+knowledgebase entry field <add|remove> [flags] <id|slug> <field> [<value>...]
+```
+
+An entry uses a required field always and an optional field only when it is
+listed in the top-level `x-kb-used` array. `entry fields` prints one
+`kb-field` record per required or used field in type order; `--all` adds the
+unused optional fields as add-field candidates. `entry field add` marks an
+optional field used and optionally sets its value; `entry field remove` clears
+both. `entry set content.<field>` marks the field used and `entry unset
+content.<field>` clears the value and the mark. Unused optional fields stay in
+the type definition. Default renderers show only required and used optional
+fields; an entry written before the marker existed falls back to value
+presence and gets the marker on its next edit.
+
+#### `entry extras`
+
+```text
+knowledgebase entry extras [flags] <id|slug> [--set <name>=<json>]... [--unset <name>]...
+```
+
+Without an edit it prints one `kb-extra` record per `x-*` member with scope
+`entry` or `content`. `--set` and `--unset` take `x-<name>` or
+`content.x-<name>` and stage one change that keeps every other member. JSON is
+kept as JSON and plain text becomes a string. `x-kb-used` is KB metadata and
+is refused here; it is edited only through `entry field`. The used marker is
+also kept out of the extras listing, the change diff shows every top-level
+`x-*` member, and emits reach extras through `{{ extras .entry }}`.
 
 #### `entry remove`
 

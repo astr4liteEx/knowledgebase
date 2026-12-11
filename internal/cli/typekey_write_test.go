@@ -24,6 +24,7 @@ fields:
 keys:
   - name: cve
     required: false
+    x-key: binding
 relations:
   - name: related
     target_types: []
@@ -75,6 +76,22 @@ func TestTypeAuthoringLocalRoundTrip(t *testing.T) {
 	emits := recs[0]["emits"].([]any)
 	if emits[0].(map[string]any)["x-emit"] != "finding" {
 		t.Fatalf("emit extras = %v", emits[0])
+	}
+	keys := recs[0]["keys"].([]any)
+	if keys[0].(map[string]any)["x-key"] != "binding" {
+		t.Fatalf("key binding extras = %v", keys[0])
+	}
+	relations := recs[0]["relations"].([]any)
+	if relations[0].(map[string]any)["x-relation"] != "see-also" {
+		t.Fatalf("relation extras = %v", relations[0])
+	}
+	renderers := recs[0]["renderers"].(map[string]any)
+	if renderers["markdown"].(map[string]any)["x-render"] != "markdown" {
+		t.Fatalf("renderer extras = %v", renderers)
+	}
+	checks := recs[0]["checks"].(map[string]any)
+	if checks["x-checks"] != "local" {
+		t.Fatalf("check extras = %v", checks)
 	}
 	if info, err := os.Stat(filepath.Join(dir, localDatabaseName)); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("database mode = %v, %v", info, err)

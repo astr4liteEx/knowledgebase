@@ -29,7 +29,42 @@ func funcMap() template.FuncMap {
 		"slug":    domain.Slugify,
 		"heading": heading,
 		"code":    code,
+		"extras":  extras,
 	}
+}
+
+// extras projects an entry view's x-* extras into a two-part object:
+// {"entry": {...}, "content": {...}}. Only x-* members are copied, nested
+// JSON is kept as decoded values, and the used-field control marker is left
+// out. An entry with no extras gives an empty map, so a template can use
+// {{ with extras .entry }} to add the member only when needed.
+func extras(v any) map[string]any {
+	entry, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	out := map[string]any{}
+	if top, ok := entry["extra"].(map[string]any); ok {
+		if only := onlyExtras(top); len(only) > 0 {
+			out["entry"] = only
+		}
+	}
+	if content, ok := entry["content"].(map[string]any); ok {
+		if only := onlyExtras(content); len(only) > 0 {
+			out["content"] = only
+		}
+	}
+	return out
+}
+
+func onlyExtras(values map[string]any) map[string]any {
+	out := map[string]any{}
+	for name, value := range values {
+		if strings.HasPrefix(name, "x-") && name != domain.UsedFieldsMember {
+			out[name] = value
+		}
+	}
+	return out
 }
 
 func toJSON(v any) (string, error) {
