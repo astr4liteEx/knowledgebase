@@ -2,8 +2,8 @@
   Query and author a local knowledge base.                                                                              
                                                                                                                         
   Records go to stdout as JSON Lines when it is a pipe, and as tables on a terminal. Run chains with set -o pipefail.   
-  knowledgebase help --json lists the built-in commands and the extensions on PATH; knowledgebase <command> --help gives
-  a command's flags.                                                                                                    
+  Run knowledgebase tasks for a task index, or knowledgebase help --json for the built-in commands and the extensions on
+  PATH; knowledgebase <command> --help gives a command's flags.                                                         
          
   USAGE  
          
@@ -22,6 +22,7 @@
     render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--format <name>] [--out <file>] [--flags]                     Render selected entries as a document, or as records with --json
     status                                                                                                                                                                           Show the local database and its open changes
     table [<file>...]                                                                                                                                                                Draw records as tables on a terminal, and pass them on unchanged elsewhere
+    tasks                                                                                                                                                                            Show the main local tasks and the command that starts each
     type [command]                                                                                                                                                                   Read and author type definitions
     version [--json]                                                                                                                                                                 Print knowledgebase's version, its API version and its record schema versions
          

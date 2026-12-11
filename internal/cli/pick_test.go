@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -132,5 +133,104 @@ func TestPickerPagesFilterAndTerminalSafety(t *testing.T) {
 		if strings.HasPrefix(line, "1.") && displayWidth(line) > 16 {
 			t.Fatalf("entry exceeds terminal width: %q", line)
 		}
+	}
+}
+
+// fakePicker is the seam test double: it records what the command asked for
+// and returns fixed indexes without touching a terminal.
+type fakePicker struct {
+	choose  []int
+	err     error
+	called  bool
+	multi   bool
+	items   []pickItem
+	opts    pickOptions
+	preview string
+}
+
+func (f *fakePicker) Choose(_ context.Context, _ *Env, items []pickItem, opts pickOptions) ([]int, error) {
+	f.called, f.multi, f.items, f.opts = true, opts.Multi, items, opts
+	if len(items) > 0 && items[0].Preview != nil {
+		f.preview = items[0].Preview(60, 8)
+	}
+	return f.choose, f.err
+}
+
+func TestEntryPickIDsIsNonInteractive(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	fake := &fakePicker{choose: []int{0}}
+	te.env.Picker = fake
+	r := mustRun(t, te, ExitOK, "entry", "pick", "--ids", "--type", "report-finding")
+	ids := strings.Fields(r.stdout)
+	if len(ids) != 3 || fake.called || strings.Contains(r.stdout, "{") {
+		t.Fatalf("non-interactive --ids = %+v, picker called %v", r, fake.called)
+	}
+	if !strings.Contains(r.stderr, "") {
+		t.Fatalf("stderr on a clean --ids run: %q", r.stderr)
+	}
+	if r := mustRun(t, te, ExitUsage, "entry", "pick", "--ids", "--emit", "finding"); r.stdout != "" {
+		t.Fatalf("--ids with --emit = %+v", r)
+	}
+}
+
+func TestEntryPickFakePickerMultiPreviewAndIDs(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	fake := &fakePicker{choose: []int{2, 0}}
+	te.env.Picker = fake
+	pickerInput(te, "")
+	r := mustRun(t, te, ExitOK, "entry", "pick", "--type", "report-finding", "--multi", "--ids")
+	if !fake.called || !fake.multi || len(fake.items) != 3 {
+		t.Fatalf("picker seam = %+v", fake)
+	}
+	want := []string{entryID(3), entryID(1)}
+	if got := strings.Fields(r.stdout); len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("IDs = %v, want %v", got, want)
+	}
+	if strings.Contains(fake.preview, "\x1b") || !strings.Contains(fake.preview, "Reflected cross-site scripting") {
+		t.Fatalf("preview = %q", fake.preview)
+	}
+}
+
+func TestEntryPickLineFallbackMultiAndPreview(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	te := k.clientEnv(t)
+	te.env.Picker = nil
+	te.vars["KNOWLEDGEBASE_PICKER"] = "line"
+	pickerInput(te, "v 1\n1\n3\n\n")
+	r := mustRun(t, te, ExitOK, "entry", "pick", "--type", "report-finding", "--multi")
+	recs := records(t, r.stdout)
+	if len(recs) != 2 || recs[0]["slug"] != "reflected-xss" || recs[1]["slug"] != "tls-weak-protocols" {
+		t.Fatalf("line multi = %+v", r)
+	}
+	for _, want := range []string{"Preview 1:", "Reflected cross-site scripting", "2 selected", "[x]"} {
+		if !strings.Contains(r.stderr, want) {
+			t.Fatalf("line menu lacks %q: %q", want, r.stderr)
+		}
+	}
+}
+
+func TestEntryPickEmitPreflightSkipsOtherTypes(t *testing.T) {
+	k := newKBServer(t)
+	k.add(fixtureEntries()...)
+	k.add(noteEntry(10, "deploy-notes", "Deploy notes", "Published."))
+	te := k.clientEnv(t)
+	fake := &fakePicker{choose: []int{0}}
+	te.env.Picker = fake
+	pickerInput(te, "")
+	r := mustRun(t, te, ExitOK, "entry", "pick", "--type", "note", "--type", "report-finding", "--multi", "--emit", "finding")
+	if len(fake.items) != 3 {
+		t.Fatalf("picker saw %d items, want the three finding-emittable entries", len(fake.items))
+	}
+	if !strings.Contains(r.stderr, "1 entry cannot be selected: no finding emit") {
+		t.Fatalf("preflight note = %q", r.stderr)
+	}
+	recs := records(t, r.stdout)
+	if len(recs) != 1 || recs[0]["kind"] != "finding" {
+		t.Fatalf("preflighted emit = %+v", r)
 	}
 }

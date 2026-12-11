@@ -31,8 +31,8 @@ func commands() *registry {
 		entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		keyGetCommand(), keyRemoveCommand(), keySetCommand(), keyUndoCommand(), logCommand(), matchCommand(), renderCommand(),
-		statusCommand(), tableCommand(), typeGetCommand(), typeRemoveCommand(), typeSetCommand(), typeUndoCommand(), versionCommand(),
+		keyGetCommand(), keyNewCommand(), keyRemoveCommand(), keySetCommand(), keyUndoCommand(), logCommand(), matchCommand(), renderCommand(),
+		statusCommand(), tableCommand(), tasksCommand(), typeGetCommand(), typeNewCommand(), typeRemoveCommand(), typeSetCommand(), typeUndoCommand(), versionCommand(),
 	} {
 		r.add(c)
 	}

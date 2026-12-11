@@ -49,6 +49,7 @@ func newTestEnv(t *testing.T) *testEnv {
 			return out
 		},
 		Self: "/usr/local/bin/knowledgebase", Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) },
+		Picker:          linePicker{},
 		DescribeTimeout: 2 * time.Second,
 	}
 	return te
@@ -290,8 +291,8 @@ func TestCommandTableIsComplete(t *testing.T) {
 	sort.Strings(names)
 	want := "change apply,change check,change diff,change get,change rescue,change undo,change validate," +
 		"config get,config set,config unset,entry add,entry extras,entry field,entry fields,entry get," +
-		"entry history,entry pick,entry remove,entry revert,entry set,entry unset,key get,key remove," +
-		"key set,key undo,log,match,render,status,table,type get,type remove,type set,type undo,version"
+		"entry history,entry pick,entry remove,entry revert,entry set,entry unset,key get,key new,key remove," +
+		"key set,key undo,log,match,render,status,table,tasks,type get,type new,type remove,type set,type undo,version"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("commands = %v", names)
 	}
