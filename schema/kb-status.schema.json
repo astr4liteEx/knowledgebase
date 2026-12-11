@@ -2,22 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/kb/schema/kb-status.schema.json",
   "title": "kb status record",
-  "description": "The client's view of the server and its local cache, including when the server is unreachable. See .design/10-cli.md and .design/11-client-cache-and-sync.md.",
+  "description": "The local database's path, whether it exists, what it holds and how many changes are open. See .design/10-cli.md.",
   "type": "object",
   "properties": {
     "kind": { "const": "kb-status" },
     "schema_version": { "const": 1 },
-    "server_url": { "type": "string" },
-    "reachable": { "type": "boolean" },
-    "server_version": { "type": "string" },
-    "api": { "type": "integer", "minimum": 1 },
-    "server_schema_version": { "type": "integer", "minimum": 1 },
-    "cache_path": { "type": "string" },
+    "database_path": { "type": "string" },
+    "exists": { "type": "boolean" },
     "cursor": { "type": "integer", "minimum": 0 },
-    "last_sync": { "type": "string", "format": "date-time" },
-    "pending_changes": { "type": "integer", "minimum": 0 },
+    "open_changes": { "type": "integer", "minimum": 0 },
     "error": { "type": "string" }
   },
-  "required": ["kind", "schema_version", "server_url", "reachable", "cache_path", "cursor", "pending_changes"],
+  "required": ["kind", "schema_version", "database_path", "exists", "cursor", "open_changes"],
   "additionalProperties": true
 }

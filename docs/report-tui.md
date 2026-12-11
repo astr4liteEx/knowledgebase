@@ -3,8 +3,8 @@
 The optional chains add knowledgebase actions to the
 [report-tui](https://github.com/astr4liteEx/report-tui) command palette. They need
 `knowledgebase` and an `report` version that accepts nested extra members on `PATH`;
-report v0.2.0 does not. Selection uses knowledgebase's built-in menu, not fzf. Log in with
-`knowledgebase server login` first. Run `knowledgebase sync` before choosing offline.
+report v0.2.0 does not. Selection uses knowledgebase's built-in menu, not fzf.
+All chains read the local database; there is no login, sync or offline switch.
 
 ## Install
 
@@ -38,10 +38,8 @@ Press `/` or `ctrl-p` in report-tui and choose:
 | `knowledgebase-add-page` | Choose a published `report-page` and add its page emit |
 | `knowledgebase-match-nessus` | Choose a JSON Lines file of Nessus results, match published findings, match their targets to report scope, and add them |
 
-Each form has an `OFFLINE` switch. Leave it off to read the server; turn it on
-to use the local cache. There is no automatic fallback if the server is down.
-The browser includes your pending entries and marks them; the import chains
-use published entries only.
+Every form reads the local database. The browser and import chains use
+published entries only.
 
 The picker shows ten entries at a time. Type `/` followed by words and press
 Enter to filter by ID, type, slug, title, summary, tags or keys. `/` clears

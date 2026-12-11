@@ -17,7 +17,7 @@ import (
 // than package variables because help refers back to the table.
 func commands() *registry {
 	r := &registry{nouns: []Noun{
-		{Name: "change", Summary: "Read changes and decide on them"},
+		{Name: "change", Summary: "Read changes, decide on them and rescue old drafts"},
 		{Name: "config", Summary: "Read and change knowledgebase's settings"},
 		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
 		{Name: "key", Summary: "Read and author key definitions"},
@@ -25,7 +25,7 @@ func commands() *registry {
 	}}
 	for _, c := range []*Command{
 		changeApproveCommand(), changeGetCommand(),
-		changeRecheckCommand(), changeRejectCommand(), changeWithdrawCommand(),
+		changeRecheckCommand(), changeRejectCommand(), changeRescueCommand(), changeWithdrawCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),

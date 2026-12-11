@@ -1,10 +1,9 @@
-╭─────────────────┬─────────────────────────────────────────────╮
-│ FIELD           │ VALUE                                       │
-├─────────────────┼─────────────────────────────────────────────┤
-│ server_url      │                                             │
-│ reachable       │ no                                          │
-│ cache_path      │ /var/lib/knowledgebase/knowledgebase.sqlite │
-│ cursor          │ 0                                           │
-│ pending_changes │ 0                                           │
-│ error           │ no local database yet                       │
-╰─────────────────┴─────────────────────────────────────────────╯
+╭───────────────┬─────────────────────────────────────────────╮
+│ FIELD         │ VALUE                                       │
+├───────────────┼─────────────────────────────────────────────┤
+│ database_path │ /var/lib/knowledgebase/knowledgebase.sqlite │
+│ exists        │ no                                          │
+│ cursor        │ 0                                           │
+│ open_changes  │ 0                                           │
+│ error         │ no local database yet                       │
+╰───────────────┴─────────────────────────────────────────────╯

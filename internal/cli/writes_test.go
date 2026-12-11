@@ -85,7 +85,7 @@ func TestEntrySetProposalApprove(t *testing.T) {
 	if after["status"] != "published" || after["content"].(map[string]any)["body"] != "Deploy on Mondays." {
 		t.Fatalf("after approval = %v", after)
 	}
-	if r := mustRun(t, te, ExitOK, "status"); !strings.Contains(r.stdout, `"pending_changes":0`) {
+	if r := mustRun(t, te, ExitOK, "status"); !strings.Contains(r.stdout, `"open_changes":0`) {
 		t.Fatalf("status after approval = %s", r.stdout)
 	}
 	got := mustRun(t, te, ExitOK, "change", "get", id)

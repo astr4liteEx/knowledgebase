@@ -154,7 +154,7 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 		names = append(names, rec["name"].(string)+":"+rec["source"].(string))
 	}
 	want := "change:builtin,change approve:builtin,change get:builtin,change recheck:builtin,change reject:builtin," +
-		"change withdraw:builtin,config:builtin,config get:builtin,config set:builtin,config unset:builtin," +
+		"change rescue:builtin,change withdraw:builtin,config:builtin,config get:builtin,config set:builtin,config unset:builtin," +
 		"entry:builtin,entry add:builtin,entry get:builtin,entry history:builtin,entry pick:builtin," +
 		"entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin,key:builtin," +
 		"key get:builtin,key remove:builtin,key set:builtin,log:builtin,match:builtin,render:builtin," +
@@ -232,7 +232,7 @@ func TestCompletion(t *testing.T) {
 	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "type", "version"}, ":4", "")
 	check([]string{"table"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
-	check([]string{"approve", "get", "recheck", "reject", "withdraw"}, ":4", "change", "")
+	check([]string{"approve", "get", "recheck", "reject", "rescue", "withdraw"}, ":4", "change", "")
 	check([]string{"data.dir", "backup.dir", "defaults.emit", "defaults.format"}, ":4", "config", "get", "")
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")

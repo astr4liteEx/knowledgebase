@@ -143,7 +143,7 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		"HOME=" + te.vars["HOME"], "XDG_CONFIG_HOME=" + te.vars["XDG_CONFIG_HOME"],
 		"XDG_DATA_HOME=" + te.vars["XDG_DATA_HOME"], "REPORT_REPORT_DIR=" + dir,
 		"KNOWLEDGEBASE_PICK_HELPER=1", "KNOWLEDGEBASE_TEST_EXE=" + exe, "RUN_TMP=" + t.TempDir(),
-		"OFFLINE=no", "RESULTS=" + results, "TERM=dumb", "NO_COLOR=1",
+		"RESULTS=" + results, "TERM=dumb", "NO_COLOR=1",
 	}
 	chains := tuiChains(t)
 	if code, output := runTUISteps(t, chains["knowledgebase-browse"], dir, env, "/reflected-xss\n1\n"); code != 0 ||
@@ -166,9 +166,8 @@ func TestRPTTUIChainsImportWithRealRPT(t *testing.T) {
 		t.Fatalf("cancellation wrote a finding:\n%s", got)
 	}
 
-	offline := append(append([]string{}, env...), "OFFLINE=yes")
-	if code, output := runTUISteps(t, chains["knowledgebase-add-page"], dir, offline, "1\n"); code != 0 {
-		t.Fatalf("offline page import: exit %d\n%s", code, output)
+	if code, output := runTUISteps(t, chains["knowledgebase-add-page"], dir, env, "1\n"); code != 0 {
+		t.Fatalf("page import: exit %d\n%s", code, output)
 	}
 	pages := runRPT(t, report, "", "page", "get", "--report", dir)
 	if !strings.Contains(pages, `"x-kb":{"id":"`+entryID(6)+`","slug":"executive-summary"}`) {

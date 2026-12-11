@@ -88,6 +88,7 @@ read opens the database read-only and needs no lock.
 | `entry get`, `entry history`, `entry pick` | Read entries and revisions |
 | `entry add`, `entry set`, `entry unset`, `entry remove`, `entry revert` | Stage entry changes |
 | `change get`, `change recheck`, `change approve`, `change reject`, `change withdraw` | Review and apply local changes |
+| `change rescue` | Read pending drafts out of an old client cache without changing it |
 | `log`, `status` | Read the changelog and database status |
 | `match`, `render` | Correlate scanner input and render documents |
 | `table`, `config`, `version`, `completion`, `help` | Filter records, settings and CLI plumbing |
@@ -107,7 +108,8 @@ built-ins and extensions on `PATH`.
 An old server database opens as-is at the same data directory. Accounts,
 sessions, tokens, OAuth, roles, lifecycle and cache tables are left dormant:
 nothing is dropped and no stored entry is deleted. The client cache is not
-imported; export any pending draft with the old client first. See
+imported automatically. A draft that lived only there can be exported first
+with `change rescue --from <cache.sqlite>`, which only reads the old file. See
 [solo-migration.md](docs/solo-migration.md).
 
 ## Exit codes

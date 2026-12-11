@@ -113,16 +113,11 @@ var kindTables = []kindTable{
 		{header: "STATUS", value: field("status"), paint: paintStatus},
 		col("END OF SALE", "end_of_sale"), col("END OF SUPPORT", "end_of_support"),
 	}},
-	{kind: "kb-sync", cols: []column{
-		numCol("CURSOR", "cursor"), numCol("TYPES", "types"), numCol("KEYS", "keys"),
-		numCol("ENTRIES", "entries"), numCol("DELETED", "deleted"), col("FULL", "full"),
-	}},
 	{kind: "kb-server-info", cols: []column{
 		col("NAME", "name"), col("VERSION", "version"), numCol("API", "api"),
 		numCol("SCHEMA", "schema_version"), numCol("CURSOR", "cursor"), {header: "CAPABILITIES", value: joined("capabilities"), cut: 1},
 	}},
 	{kind: "kb-status", vertical: true},
-	{kind: "kb-cache", vertical: true},
 	{kind: "kb-config", cols: []column{
 		col("KEY", "key"), cutCol("VALUE", "value"), col("SOURCE", "source"),
 	}},

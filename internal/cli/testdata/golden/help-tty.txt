@@ -11,7 +11,7 @@
             
   COMMANDS  
             
-    change [command]                                                                                                                                                                 Read changes and decide on them
+    change [command]                                                                                                                                                                 Read changes, decide on them and rescue old drafts
     completion bash|zsh|fish|powershell                                                                                                                                              Print the shell completion script
     config [command]                                                                                                                                                                 Read and change knowledgebase's settings
     entry [command]                                                                                                                                                                  Read entries, propose changes and see their history

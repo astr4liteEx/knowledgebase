@@ -1,9 +1,8 @@
 # Scanner pipeline and rendering
 
-> **Solo core (02.3).** `knowledgebase` reads the local database directly.
-> `--offline`, `knowledgebase sync` and the server-only examples below are
-> historical; step 02.7 removes the remaining lifecycle/provider docs. See
-> `docs/solo-migration.md`.
+> **Solo core (02.3/02.4).** `knowledgebase` reads the local database directly.
+> There is no `--offline`, client cache, sync or pending overlay. Step 02.7
+> removes the remaining lifecycle/provider docs. See `docs/solo-migration.md`.
 `knowledgebase` sits between scanner output and the tools that write reports. The
 pipeline is deliberately small:
 
@@ -134,12 +133,9 @@ Useful flags:
 | `--report-missing` | One warning per value with no entry |
 | `--require-all` | A missing value becomes an error and exit 1 |
 | `--quiet` | No missing-value summary or warnings; errors remain |
-| `--published-only` | Leave your own pending entries out |
-| `--offline` | Match against the cache, after `knowledgebase sync` |
 
-Pending entries are included by default and marked with one warning, so a
-proposal can be tested before approval. A bare-value input still matches, but
-the emit gets no host or port; pipe full records when the target matters.
+A bare-value input still matches, but the emit gets no host or port; pipe full
+records when the target matters.
 
 Upstream `problem` records pass through unchanged after the findings, including
 in values mode and under `--dedupe`, `--quiet` or `--strict`. They are not
@@ -175,8 +171,7 @@ missing types: an existing server keeps its saved `report-finding` definition.
 An admin must update its finding and table emits and its `finding` key in
 **Admin → Types** using
 [`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml), preserving
-any local customisations. The server seeds the missing `finding` key itself,
-and clients using the cache must sync afterwards.
+any local customisations. The local database seeds a missing `finding` key itself.
 A type can define other emits, for example `page` for report-level prose:
 
 ```sh
@@ -237,8 +232,8 @@ A summary row whose `targets` is not a list fails its emit as a whole; no
 partial finding is written.
 
 CVEs match the product and version. Verifying a version does not verify its
-CVEs, and the seeded standing text says so. `--offline` matches the cache
-after `knowledgebase sync`; the summary itself needs no network.
+CVEs, and the seeded standing text says so. Lookups read the local database
+and need no network.
 
 The seeded `report-finding` type accepts one invented entry per category to try the flow.
 Replace their titles and standing text with the project's wording before the
@@ -281,9 +276,6 @@ and an Arsenal selection:
 
 ```sh
 set -euo pipefail
-
-knowledgebase server login --url http://127.0.0.1:8080 --token-file ~/.config/knowledgebase/admin.token
-knowledgebase sync
 
 # Scanner results to findings, in a report folder.
 knowledgebase match --key nessus.plugin_id --type report-finding --emit finding --dedupe \

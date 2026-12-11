@@ -155,12 +155,12 @@ func TestStatus(t *testing.T) {
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
 	rec := records(t, mustRun(t, te, ExitOK, "status").stdout)[0]
-	if rec["reachable"] != true || rec["cache_path"] != k.url || rec["pending_changes"].(float64) != 0 {
+	if rec["exists"] != true || rec["database_path"] != k.url || rec["open_changes"].(float64) != 0 {
 		t.Fatalf("status = %v", rec)
 	}
 	fresh := newTestEnv(t)
 	rec = records(t, mustRun(t, fresh, ExitOK, "status").stdout)[0]
-	if rec["reachable"] != false || rec["error"] != "no local database yet" {
+	if rec["exists"] != false || rec["error"] != "no local database yet" {
 		t.Fatalf("status without a database = %v", rec)
 	}
 }
