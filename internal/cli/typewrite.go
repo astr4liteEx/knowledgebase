@@ -11,6 +11,7 @@ import (
 
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 const definitionLimit = 2 * 1024 * 1024
@@ -53,12 +54,10 @@ func runTypeSet(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
-	baseRev := strings.TrimSpace(typ.Rev)
-	if flag := strings.TrimSpace(c.Flags.String("if-rev")); flag != "" {
-		if baseRev != "" && baseRev != flag {
-			return c.Usage("the record's rev %s and --if-rev %s disagree", baseRev, flag)
-		}
-		baseRev = flag
+	recordRev := strings.TrimSpace(typ.Rev)
+	flagRev := strings.TrimSpace(c.Flags.String("if-rev"))
+	if recordRev != "" && flagRev != "" && recordRev != flagRev {
+		return c.Usage("the record's rev %s and --if-rev %s disagree", recordRev, flagRev)
 	}
 	dry := c.Flags.Bool("dry-run")
 	open := c.openLocalWrite
@@ -70,6 +69,11 @@ func runTypeSet(c *Context) int {
 		return code
 	}
 	defer db.close()
+	_, lookupErr := db.st.Type(c.Ctx, typ.Name)
+	baseRev, code := localBaseRevFor(c, lookupErr == nil, lookupErr, recordRev, flagRev)
+	if code != ExitOK {
+		return code
+	}
 	problems, err := validateLocalType(c.Ctx, db.st, typ, baseRev)
 	if err != nil {
 		return c.Fail(err)
@@ -129,12 +133,10 @@ func runKeySet(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
-	baseRev := strings.TrimSpace(key.Rev)
-	if flag := strings.TrimSpace(c.Flags.String("if-rev")); flag != "" {
-		if baseRev != "" && baseRev != flag {
-			return c.Usage("the record's rev %s and --if-rev %s disagree", baseRev, flag)
-		}
-		baseRev = flag
+	recordRev := strings.TrimSpace(key.Rev)
+	flagRev := strings.TrimSpace(c.Flags.String("if-rev"))
+	if recordRev != "" && flagRev != "" && recordRev != flagRev {
+		return c.Usage("the record's rev %s and --if-rev %s disagree", recordRev, flagRev)
 	}
 	dry := c.Flags.Bool("dry-run")
 	open := c.openLocalWrite
@@ -146,6 +148,11 @@ func runKeySet(c *Context) int {
 		return code
 	}
 	defer db.close()
+	_, lookupErr := db.st.Key(c.Ctx, key.Name)
+	baseRev, code := localBaseRevFor(c, lookupErr == nil, lookupErr, recordRev, flagRev)
+	if code != ExitOK {
+		return code
+	}
 	problems, err := validateLocalKey(c.Ctx, db.st, key, baseRev)
 	if err != nil {
 		return c.Fail(err)
@@ -272,6 +279,25 @@ func runKeyRemove(c *Context) int {
 		return ExitProblems
 	}
 	return ExitOK
+}
+
+// localBaseRevFor decides the base revision for a definition write. --if-rev
+// is an explicit guard and always applies. A record's rev guards replacement
+// when the definition exists locally; when it does not, the record is a
+// portable create and its foreign revision is ignored. This lets an export
+// from another database seed a fresh local one without stripping rev.
+func localBaseRevFor(c *Context, exists bool, existsErr error, recordRev, flagRev string) (string, int) {
+	if flagRev != "" {
+		return flagRev, ExitOK
+	}
+	switch {
+	case exists:
+		return recordRev, ExitOK
+	case existsErr != nil && !errors.Is(existsErr, store.ErrNotFound):
+		return "", c.Fail(existsErr)
+	default:
+		return "", ExitOK
+	}
 }
 
 // readDefinition reads one definition from the named file or stdin. where is

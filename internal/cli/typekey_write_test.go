@@ -201,3 +201,43 @@ func TestLocalWriterLockAndConfig(t *testing.T) {
 		t.Fatalf("configured local read = %s", r.stdout)
 	}
 }
+
+func TestLocalDataDirPrecedence(t *testing.T) {
+	te := newTestEnv(t)
+	a := filepath.Join(t.TempDir(), "a", "knowledgebase.sqlite")
+	b := filepath.Join(t.TempDir(), "b", "knowledgebase.sqlite")
+	c := filepath.Join(t.TempDir(), "c", "knowledgebase.sqlite")
+	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "data:\n  dir: "+filepath.Dir(a)+"\n", 0o600)
+
+	check := func(source, value string, args ...string) {
+		t.Helper()
+		cmd := append([]string{"config", "get", "data.dir"}, args...)
+		r := mustRun(t, te, ExitOK, cmd...)
+		rec := records(t, r.stdout)
+		if len(rec) != 1 || rec[0]["value"] != value || rec[0]["source"] != source {
+			t.Fatalf("config %v = %v", args, rec)
+		}
+	}
+	check("file", filepath.Dir(a))
+
+	one := te.writeFile(filepath.Join(te.vars["HOME"], "one.yaml"), "name: one-note\ntitle: One note\nfields: []\n", 0o600)
+	mustRun(t, te, ExitOK, "type", "set", one)
+	if _, err := os.Stat(a); err != nil {
+		t.Fatalf("configured data.dir: %v", err)
+	}
+
+	te.vars["KNOWLEDGEBASE_DATA"] = filepath.Dir(b)
+	check("env", filepath.Dir(b))
+	two := te.writeFile(filepath.Join(te.vars["HOME"], "two.yaml"), "name: two-note\ntitle: Two note\nfields: []\n", 0o600)
+	mustRun(t, te, ExitOK, "type", "set", two)
+	if _, err := os.Stat(b); err != nil {
+		t.Fatalf("KNOWLEDGEBASE_DATA: %v", err)
+	}
+
+	check("flag", filepath.Dir(c), "--data", filepath.Dir(c))
+	three := te.writeFile(filepath.Join(te.vars["HOME"], "three.yaml"), "name: three-note\ntitle: Three note\nfields: []\n", 0o600)
+	mustRun(t, te, ExitOK, "--data", filepath.Dir(c), "type", "set", three)
+	if _, err := os.Stat(c); err != nil {
+		t.Fatalf("--data: %v", err)
+	}
+}
