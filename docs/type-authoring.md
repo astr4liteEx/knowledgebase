@@ -297,11 +297,10 @@ entries through changes, then retire the old one.
 
 ## Generated JSON Schema
 
-`GET /api/v1/types/<name>/schema` returns JSON Schema 2020-12 for the type's
-`content` and the full `kb-entry` record. It is generated from the field
-model for API consumers and editor tooling. It cannot express renderers,
-emits, checks or link semantics, so the type definition remains the source of
-truth.
+A JSON Schema 2020-12 for the type's `content` and the full `kb-entry` record
+is generated from the field model for editor tooling. There is no HTTP API:
+the type definition remains the source of truth. The schema cannot express
+renderers, emits, checks or link semantics.
 
 ## Checklist
 

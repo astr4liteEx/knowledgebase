@@ -29,7 +29,7 @@ config:
 | --- | --- |
 | `name` | Lower-case slug, unique and immutable |
 | `title`, `description` | Display text |
-| `kind` | `builtin`, `command` or `http` |
+| `kind` | `builtin` or `command` |
 | `enabled` | A disabled check records one `skipped` run |
 | `required` | A failure blocks approval; an optional failure is shown but does not |
 | `timeout` | Per-run deadline, default 120s |
@@ -45,10 +45,10 @@ Built-ins:
 | `title-unique` | Warn on duplicate titles within a type |
 | `render` | Every renderer and emit renders for every changed entry |
 
-Command checks run a program against staged files. HTTP checks POST the
-change document to an internal policy service. Admins create and edit checks
-in **Admin → Checks**; a check in use cannot be deleted until every set drops
-it.
+Command checks run a local program against staged files. There is no HTTP
+check kind: knowledgebase makes no network request. Define checks with
+`change` authoring or the seeded configuration; a check in use cannot be
+deleted until every set drops it.
 
 ## Check sets and stages
 
@@ -178,21 +178,6 @@ so they can read what that user can read; the temporary directory and
 scrubbed environment are containment, not a security boundary. Configure only
 checkers you trust.
 
-## HTTP checks
-
-An HTTP check sends the same `change.json` to a configured URL with
-`Content-Type: application/json`. Optional headers come from
-`config.headers_from` and a static `Authorization` scheme. The response is:
-
-```json
-{"problems": [<problem records>]}
-```
-
-A 2xx with no problems passes. A 4xx/5xx marks the run `failed` with the
-status and a truncated body. TLS verification is on; redirects to another
-host are not followed. Use HTTP checks for a central policy service, not for
-a local script.
-
 ## Checks that cannot run
 
 A missing checker is a `failed` run, not a skip. The solo CLI does not have a
@@ -222,8 +207,9 @@ infrastructure failure is not a content verdict: fix the checker and run
 - `HOME` and `TMPDIR` inside that directory.
 - Environment allow-list; no server token, database path or unrelated secret.
 - Timeout, process-group kill, 4 MiB stdout and stderr caps, problem cap.
-- The checker runs as the local user. Network access is not blocked; the HTTP
-  kind is the explicit way to call another service.
+- The checker runs as the local user. knowledgebase itself makes no network
+  request; a command checker may use the network, so configure only programs
+  you trust.
 
 ## Local commands
 

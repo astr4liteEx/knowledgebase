@@ -25,12 +25,32 @@ local database:
    `change check` and `change diff` inspect it, `change apply` publishes it and
    `change undo` restores the prior entry or definition from the oplog.
 
-Old auth, account, session, token, OAuth, role, lifecycle and cache tables are
-**left dormant** in an existing database. They are not read by the solo
-commands and they are not dropped, so old audit evidence remains available.
-Do not use the old HTTP API or admin UI against the database: they are gone.
-A later cleanup decision may remove those tables; until then, treat them as
-read-only history.
+Old auth, account, session, token, OAuth, role and cache tables are **left
+dormant** in an existing database. They are not read by the solo commands and
+they are not dropped, so old audit evidence remains available (K3). Do not use
+the old HTTP API or admin UI against the database: they are gone. A later
+cleanup decision may remove those tables; until then, treat them as read-only
+history.
+
+## Lifecycle and network removal
+
+Lifecycle is inventory-facing, not knowledge-base content. The solo binary has
+no `lifecycle` command, no lifecycle provider or alias, no lifecycle cache or
+dataset, no `kb-lifecycle*` record kind or schema, and no lifecycle seed data or
+configuration. `knowledgebase` makes no network request; policy checks are
+builtin or a local command, and the old HTTP check kind is gone. A command
+checker may itself use the network, but that is the operator's program, not a
+knowledgebase dependency.
+
+Lifecycle facts belong to the source platform. Assetcheck asks it through
+`sources query` (`assetcheck check --sources sources`); it does not call
+knowledgebase for lifecycle data.
+
+Migration 0010 removes the three lifecycle cache/reference tables
+(`lifecycle_answers`, `lifecycle_dataset` and `lifecycle_aliases`). They held
+no revisions and no entries, so losing them only means asking the source
+platform again. The migration does not touch entries, types, keys, changes,
+revisions, the changelog or audit rows. Old auth/admin tables stay dormant.
 
 ## Old client cache and pending drafts
 
@@ -61,15 +81,16 @@ directory instead.
 
 The one-way migration leaves these in place and does not delete them:
 
-- The old server database's auth, account, session, token, OAuth, role,
-  lifecycle and cache tables. They stay dormant, unread and undropped.
+- The old server database's auth, account, session, token, OAuth, role and
+  cache tables. They stay dormant, unread and undropped.
 - Old client cache files (`cache.sqlite` and any `-wal`/`-shm` beside it). The
   solo binary ignores them; `change rescue` opens one only when named, and
   only read-only.
-- Stored entries, types, keys, revisions, changes and audit rows.
+- Stored entries, types, keys, revisions, changes, changelog and audit rows.
 
-A later cleanup decision may remove the dormant tables or cache files; no solo
-step deletes them.
+Migration 0010 is the exception for lifecycle: it drops only the three
+lifecycle cache/reference tables. A later cleanup decision may remove the
+remaining dormant tables or cache files; no other solo step deletes them.
 
 ## Old review statuses
 
@@ -86,7 +107,7 @@ no old approval state becomes an active staged change.
 | `server login`, `server logout`, `server info` | removed; there is no server |
 | `sync`, `cache clear`, `cache verify`, `--offline` | removed; reads and writes use the local database directly |
 | pending drafts in `cache.sqlite` | `change rescue --from <cache.sqlite>` reads them, read-only; nothing is imported |
-| `lifecycle get` | removed from KB; the source platform owns lifecycle facts (plan 03/02.7) |
+| `lifecycle get` | removed; the source platform owns lifecycle facts and assetcheck asks `sources query` |
 | admin UI at `/admin/` | removed; `type set`, `key set`, `entry set` and `entry add` author the same records |
 | `change approve`/`reject`/`withdraw` | removed; `change validate`, `change check`, `change diff`, `change apply` and `change undo` are the local workflow |
 | HTTP API, healthcheck, live/SSE | removed |

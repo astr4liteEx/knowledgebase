@@ -110,6 +110,20 @@ if [ "$status" != 2 ]; then
 	echo "removed knowledgebase mcp: exit $status, want 2" >&2
 	exit 1
 fi
+if "$tmp/knowledgebase" help --json | grep -q '"name":"lifecycle"'; then
+	echo "knowledgebase help still lists the removed lifecycle command" >&2
+	exit 1
+fi
+status=0
+"$tmp/knowledgebase" lifecycle >/dev/null 2>&1 || status=$?
+if [ "$status" != 2 ]; then
+	echo "removed knowledgebase lifecycle: exit $status, want 2" >&2
+	exit 1
+fi
+if "$tmp/knowledgebase" version --json | grep -q 'kb-lifecycle'; then
+	echo "knowledgebase version still advertises a lifecycle record kind" >&2
+	exit 1
+fi
 got=$("$tmp/knowledgebase" version | head -n 1)
 want="knowledgebase 0.0.0-dev"
 if [ "$got" != "$want" ]; then

@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 
@@ -21,7 +20,6 @@ type Kind string
 const (
 	KindBuiltin Kind = "builtin"
 	KindCommand Kind = "command"
-	KindHTTP    Kind = "http"
 )
 
 // Definition is one configured check.
@@ -78,10 +76,8 @@ func (d Definition) Validate() error {
 		return d.validateBuiltin()
 	case KindCommand:
 		return d.validateCommand()
-	case KindHTTP:
-		return d.validateHTTP()
 	default:
-		return fmt.Errorf("check %q kind %q must be builtin, command or http", d.Name, d.Kind)
+		return fmt.Errorf("check %q kind %q must be builtin or command", d.Name, d.Kind)
 	}
 }
 
@@ -122,15 +118,6 @@ func (d Definition) validateCommand() error {
 		if _, ok := value.(map[string]any); !ok {
 			return fmt.Errorf("check %q config env must be a map", d.Name)
 		}
-	}
-	return nil
-}
-
-func (d Definition) validateHTTP() error {
-	raw, _ := d.Config["url"].(string)
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return fmt.Errorf("check %q config url must be an absolute http or https URL", d.Name)
 	}
 	return nil
 }

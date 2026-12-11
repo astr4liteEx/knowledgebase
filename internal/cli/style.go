@@ -94,7 +94,7 @@ func (s Style) Severity(level string) string {
 	return s.paint(severityCodes[level], Clean(level))
 }
 
-// statusCodes colour change, check, entry and lifecycle states. A state is always a
+// statusCodes colour change, check and entry states. A state is always a
 // word as well, so colour is never the only signal.
 var statusCodes = map[string]string{
 	"pending": sgrBlue, "checking": sgrBlue, "approved": sgrBlue, "queued-after-force": sgrRed,
@@ -102,9 +102,6 @@ var statusCodes = map[string]string{
 	"blocked": sgrYellow, "warned": sgrYellow, "warned-after-force": sgrYellow,
 	"failed": sgrRed, "rejected": sgrRed, "stale": sgrRed, "failed-after-force": sgrRed, "deleted": sgrRed, "forced": sgrRed, "unreachable": sgrRed,
 	"withdrawn": sgrGrey, "skipped": sgrGrey, "skipped-after-force": sgrGrey, "unknown": sgrGrey,
-	// Lifecycle statuses.
-	"supported": sgrGreen, "announced": sgrBlue, "end_of_sale": sgrYellow, "end_of_life": sgrRed,
-	"legacy": sgrYellow, "vintage": sgrYellow, "discontinued": sgrYellow, "unverified": sgrGrey,
 }
 
 // Status is a state word in its colour.

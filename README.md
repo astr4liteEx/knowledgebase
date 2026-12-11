@@ -14,6 +14,8 @@ and runs offline by construction.
 - **Scanner correlation.** `knowledgebase match` turns scanner records or bare
   values into the entries their keys point at, including shared
   `observation` records.
+- **Lifecycle belongs elsewhere.** Lifecycle facts are the source platform's;
+  assetcheck asks `sources query`, not knowledgebase.
 - **Local review.** Entry writes stage an atomic change with a diff and
   checks; `change apply` publishes it or writes nothing; `change undo`
   restores the prior entry or definition from the oplog without rewriting
@@ -115,11 +117,12 @@ built-ins and extensions on `PATH`.
 ## Migration from the server product
 
 An old server database opens as-is at the same data directory. Accounts,
-sessions, tokens, OAuth, roles, lifecycle and cache tables are left dormant:
-nothing is dropped and no stored entry is deleted. The client cache is not
-imported automatically. A draft that lived only there can be exported first
-with `change rescue --from <cache.sqlite>`, which only reads the old file. See
-[solo-migration.md](docs/solo-migration.md).
+sessions, tokens, OAuth, roles and cache tables are left dormant. Lifecycle
+cache/reference tables are gone: migration 0010 drops them because the source
+platform owns lifecycle facts. No stored entry is deleted. The client cache is
+not imported automatically. A draft that lived only there can be exported
+first with `change rescue --from <cache.sqlite>`, which only reads the old
+file. See [solo-migration.md](docs/solo-migration.md).
 
 ## Exit codes
 

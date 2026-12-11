@@ -5,21 +5,18 @@ import "fmt"
 // The record kinds knowledgebase owns. Each kind has exactly one owner: this package for
 // the kb-* kinds, report for problem. See .design/02-architecture.md.
 const (
-	KindEntry           = "kb-entry"
-	KindType            = "kb-type"
-	KindKey             = "kb-key"
-	KindChange          = "kb-change"
-	KindRevision        = "kb-revision"
-	KindLog             = "kb-log"
-	KindStatus          = "kb-status"
-	KindServerInfo      = "kb-server-info"
-	KindRender          = "kb-render"
-	KindCheckInput      = "kb-check-input"
-	KindExport          = "kb-export"
-	KindConfig          = "kb-config"
-	KindLifecycle       = "kb-lifecycle"
-	KindLifecycleQuery  = "kb-lifecycle-query"
-	KindLifecycleAnswer = "kb-lifecycle-answer"
+	KindEntry      = "kb-entry"
+	KindType       = "kb-type"
+	KindKey        = "kb-key"
+	KindChange     = "kb-change"
+	KindRevision   = "kb-revision"
+	KindLog        = "kb-log"
+	KindStatus     = "kb-status"
+	KindServerInfo = "kb-server-info"
+	KindRender     = "kb-render"
+	KindCheckInput = "kb-check-input"
+	KindExport     = "kb-export"
+	KindConfig     = "kb-config"
 
 	// KindProblem is report's record kind; report owns its schema. knowledgebase reads and
 	// emits it but never publishes a second definition.
@@ -31,21 +28,18 @@ const (
 const SchemaVersion = 1
 
 var schemaVersions = map[string]int{
-	KindEntry:           SchemaVersion,
-	KindType:            SchemaVersion,
-	KindKey:             SchemaVersion,
-	KindChange:          SchemaVersion,
-	KindRevision:        SchemaVersion,
-	KindLog:             SchemaVersion,
-	KindStatus:          SchemaVersion,
-	KindServerInfo:      SchemaVersion,
-	KindRender:          SchemaVersion,
-	KindCheckInput:      SchemaVersion,
-	KindExport:          SchemaVersion,
-	KindConfig:          SchemaVersion,
-	KindLifecycle:       SchemaVersion,
-	KindLifecycleQuery:  SchemaVersion,
-	KindLifecycleAnswer: SchemaVersion,
+	KindEntry:      SchemaVersion,
+	KindType:       SchemaVersion,
+	KindKey:        SchemaVersion,
+	KindChange:     SchemaVersion,
+	KindRevision:   SchemaVersion,
+	KindLog:        SchemaVersion,
+	KindStatus:     SchemaVersion,
+	KindServerInfo: SchemaVersion,
+	KindRender:     SchemaVersion,
+	KindCheckInput: SchemaVersion,
+	KindExport:     SchemaVersion,
+	KindConfig:     SchemaVersion,
 }
 
 // CurrentSchemaVersion returns the schema version this package reads and
@@ -98,31 +92,25 @@ type VersionedRecord interface {
 	RecordSchemaVersion() int
 }
 
-func (Entry) RecordKind() string           { return KindEntry }
-func (Type) RecordKind() string            { return KindType }
-func (KeyDef) RecordKind() string          { return KindKey }
-func (Change) RecordKind() string          { return KindChange }
-func (Revision) RecordKind() string        { return KindRevision }
-func (LogEntry) RecordKind() string        { return KindLog }
-func (Status) RecordKind() string          { return KindStatus }
-func (ServerInfo) RecordKind() string      { return KindServerInfo }
-func (Render) RecordKind() string          { return KindRender }
-func (CheckInput) RecordKind() string      { return KindCheckInput }
-func (Lifecycle) RecordKind() string       { return KindLifecycle }
-func (LifecycleQuery) RecordKind() string  { return KindLifecycleQuery }
-func (LifecycleAnswer) RecordKind() string { return KindLifecycleAnswer }
-func (Problem) RecordKind() string         { return KindProblem }
+func (Entry) RecordKind() string      { return KindEntry }
+func (Type) RecordKind() string       { return KindType }
+func (KeyDef) RecordKind() string     { return KindKey }
+func (Change) RecordKind() string     { return KindChange }
+func (Revision) RecordKind() string   { return KindRevision }
+func (LogEntry) RecordKind() string   { return KindLog }
+func (Status) RecordKind() string     { return KindStatus }
+func (ServerInfo) RecordKind() string { return KindServerInfo }
+func (Render) RecordKind() string     { return KindRender }
+func (CheckInput) RecordKind() string { return KindCheckInput }
+func (Problem) RecordKind() string    { return KindProblem }
 
-func (Entry) RecordSchemaVersion() int           { return SchemaVersion }
-func (Type) RecordSchemaVersion() int            { return SchemaVersion }
-func (KeyDef) RecordSchemaVersion() int          { return SchemaVersion }
-func (Change) RecordSchemaVersion() int          { return SchemaVersion }
-func (Revision) RecordSchemaVersion() int        { return SchemaVersion }
-func (LogEntry) RecordSchemaVersion() int        { return SchemaVersion }
-func (Status) RecordSchemaVersion() int          { return SchemaVersion }
-func (ServerInfo) RecordSchemaVersion() int      { return SchemaVersion }
-func (Render) RecordSchemaVersion() int          { return SchemaVersion }
-func (CheckInput) RecordSchemaVersion() int      { return SchemaVersion }
-func (Lifecycle) RecordSchemaVersion() int       { return SchemaVersion }
-func (LifecycleQuery) RecordSchemaVersion() int  { return SchemaVersion }
-func (LifecycleAnswer) RecordSchemaVersion() int { return SchemaVersion }
+func (Entry) RecordSchemaVersion() int      { return SchemaVersion }
+func (Type) RecordSchemaVersion() int       { return SchemaVersion }
+func (KeyDef) RecordSchemaVersion() int     { return SchemaVersion }
+func (Change) RecordSchemaVersion() int     { return SchemaVersion }
+func (Revision) RecordSchemaVersion() int   { return SchemaVersion }
+func (LogEntry) RecordSchemaVersion() int   { return SchemaVersion }
+func (Status) RecordSchemaVersion() int     { return SchemaVersion }
+func (ServerInfo) RecordSchemaVersion() int { return SchemaVersion }
+func (Render) RecordSchemaVersion() int     { return SchemaVersion }
+func (CheckInput) RecordSchemaVersion() int { return SchemaVersion }

@@ -1,8 +1,10 @@
 # Scanner pipeline and rendering
 
-> **Solo core (02.3/02.4).** `knowledgebase` reads the local database directly.
-> There is no `--offline`, client cache, sync or pending overlay. Step 02.7
-> removes the remaining lifecycle/provider docs. See `docs/solo-migration.md`.
+> **Solo core (02.3/02.4/02.7).** `knowledgebase` reads the local database
+> directly. There is no `--offline`, client cache, sync or pending overlay, and
+> no lifecycle command, provider or cache. Lifecycle facts come from the source
+> platform (`sources query`); assetcheck asks it, not knowledgebase. See
+> `docs/solo-migration.md`.
 `knowledgebase` sits between scanner output and the tools that write reports. The
 pipeline is deliberately small:
 
