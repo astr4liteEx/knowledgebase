@@ -1,6 +1,6 @@
 # 0021 — Pick entries in knowledgebase and ship report-tui chains
 
-Status: accepted (2026-12-03), amended 2026-12-09
+Status: accepted (2026-12-03), amended 2026-12-09 and 2026-12-11
 
 ## Context
 
@@ -29,3 +29,13 @@ report v0.2.0 does not.
   does; it is not a streaming search interface.
 - The chains no longer need jq. Installing them is opt-in and does not
   overwrite an existing file.
+
+## Amended 2026-12-11 (step 02.9)
+
+The picker now sits behind a `Picker` seam. On a terminal it uses the embedded
+`go-fuzzyfinder` UI with a preview; when that library cannot start it falls
+back to the line menu. `entry pick --multi` selects several entries and
+`--ids` prints the filtered IDs without a terminal. `KNOWLEDGEBASE_PICKER=line`
+or `=fuzzy` forces one picker. The command reads the local database directly:
+there is no server, cache or pending overlay. The chains use the same picker
+and still treat a cancel as the end of the chain.

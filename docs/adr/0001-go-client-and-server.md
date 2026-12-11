@@ -1,6 +1,10 @@
 # 0001 — knowledgebase is written in Go
 
-Status: accepted (2026-11-28)
+Status: superseded by ADR 0028 and ADR 0029 (2026-12-11); original accepted 2026-11-28.
+
+> Historical decision. The default product no longer has two binaries or a
+> server. ADR 0028 made the solo core one binary and ADR 0029 removed the
+> server surface. The Go-module part of this record still holds.
 
 ## Context
 

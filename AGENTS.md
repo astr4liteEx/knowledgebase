@@ -2,25 +2,23 @@
 
 ### Status
 
-Steps 01–13 and 15–16 are implemented: the server, client, admin UI,
-containers, release scripts, CI, v0.1 docs, GitHub accounts and live updates.
-Step 14, the hardening and release gate, is next, and steps 19–22 follow it. See
-`.build/README.md` for dependencies. Read, in this order:
+The solo rehaul is complete through local backup, restore, export, import and
+search: one local `knowledgebase` binary, one SQLite database, CLI authoring,
+validation/undo, extras, optional fields, multi-select and a task front door.
+There is no server, account, token, HTTP API, admin UI, client cache, sync,
+lifecycle, AI drafting, MCP or demo in the default product. Read, in this order:
 
-1. `.design/README.md` — the decision register and reading order.
-2. `.design/02-architecture.md` — components, flows and boundaries.
-3. `.design/03-domain-model.md` and `.design/04-type-system.md` — the core model.
-4. `.design/07-review-pipeline.md` and `.design/08-checks.md` — how changes and checks work.
-5. `.build/README.md` — the implementation steps and which one is next.
-6. `.design/19-collaboration-and-assistance.md` — the planned additions,
-   their proposed ADRs, and their distinction from current behaviour.
+1. `README.md` — the product shape, install and command surface.
+2. `GLOSSARY.md` — the vocabulary used in code, docs, records and tests.
+3. `docs/adr/` — the decisions that are expensive to reverse; ADRs 0028–0031
+   describe the solo core, its local review and extras.
+4. `docs/` — the working guides (types, checks, backup, pipeline, report-tui,
+   migration and dependencies).
 
-### Issue tracker
-
-Development steps live in `.build/`, one numbered file per step. This is this
-repository's deliberate replacement for the siblings' `.scratch/`: the
-design is meant to be reviewed and kept, not hidden. See
-`docs/agents/issue-tracker.md`.
+`.design/` and `.build/` are the historical pre-rehaul design and build plan.
+They describe the removed client/server product; do not treat them as current
+behaviour or a current work plan. Current edits follow the reviewed plan in the
+coordinator repository, not `.build/`.
 
 ### Conventions
 
@@ -42,10 +40,10 @@ terms everywhere; if a term is missing, add it before inventing a synonym.
   a handler or a CLI path.
 - Never commit real scans, reports, captures or client content. Fixtures use
   documentation addresses and `example.test` names.
-- Never print or log a token. Show a prefix and a length at most.
-- Renderers and emits are Go templates; they get no environment, file or
-  process functions. Custom checks are the extension point for arbitrary code.
-- The server is a single writer. Do not add a second process that writes the
-  SQLite database.
+- knowledgebase makes no network request. A command check may use the network;
+  configure only trusted checkers.
+- A local write holds `<data.dir>/knowledgebase.lock`; do not add a second
+  process that writes the SQLite database.
+- Reads open the database read-only: no lock, no migration and no write.
 - A missing Go audit tool in `scripts/check.sh` fails the run; it does not
   skip.

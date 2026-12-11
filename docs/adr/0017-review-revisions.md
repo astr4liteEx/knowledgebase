@@ -1,6 +1,6 @@
 # 0017 — Request revisions without rewriting changes
 
-Status: proposed; not implemented.
+Status: historical proposal; not implemented, and superseded by the solo rehaul (2026-12-11).
 
 ## Context
 

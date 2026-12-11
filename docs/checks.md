@@ -6,7 +6,7 @@ and required values. It always runs; there is no force flag. **Policy checks**
 judge content and process: spelling, house style, secrets, required tags and
 the user's own rules. They are configured per type and in the global set.
 
-The full model is in [`.design/08-checks.md`](../.design/08-checks.md).
+The historical full model is in [`.design/08-checks.md`](../.design/08-checks.md).
 
 ## A check definition
 
@@ -31,7 +31,7 @@ config:
 | `title`, `description` | Display text |
 | `kind` | `builtin` or `command` |
 | `enabled` | A disabled check records one `skipped` run |
-| `required` | A failure blocks approval; an optional failure is shown but does not |
+| `required` | A failure blocks apply; an optional failure is shown but does not |
 | `timeout` | Per-run deadline, default 120s |
 | `config` | Kind-specific settings |
 
@@ -66,7 +66,7 @@ stages:
 - Checks in one stage run in parallel, up to `checks.workers`.
 - With `stop_on_error: true`, later stages do not run after an error-level
   problem; otherwise every stage runs and the results combine.
-- `strict: true` makes warnings block approval too.
+- `strict: true` makes warnings block apply too.
 - A set is global or named by a type.
 
 A change runs structural validation, then the global set, then the type's set
@@ -84,8 +84,8 @@ The seeded sets are examples, not policy:
 
 ## The seeded prosecheck preset
 
-The full image bundles the pinned `prosecheck` release and its backends. The
-schema and names are prosecheck's; `knowledgebase` only runs them:
+The policy checks use the pinned `prosecheck` release when it is installed
+locally. The schema and names are prosecheck's; `knowledgebase` only runs them:
 
 | Check | Command | Set |
 | --- | --- | --- |
@@ -98,12 +98,11 @@ The staged Markdown is the type's `markdown` renderer, so a secret in a
 command field is still found. The checks pass `PROSECHECK_BACKENDS` through
 `config.env_from`, because the checker environment is otherwise scrubbed. A
 missing backend makes prosecheck exit 3 and the run `failed`; it is never silently
-skipped. `prosecheck setup` installs the pinned backends, and the image runs it at
-build time.
+skipped. `prosecheck setup` installs the pinned backends.
 
 ## The command protocol
 
-For each run the server creates a temporary directory and stages every
+For each run knowledgebase creates a temporary directory and stages every
 changed entry:
 
 ```text
@@ -142,11 +141,11 @@ temporary directory. `config.format` selects the paths passed as arguments:
 The environment is limited to `PATH`, `HOME` and `TMPDIR` inside the
 temporary directory, `LANG`/`LC_ALL=C.UTF-8`, `NO_COLOR=1`, `TERM=dumb`,
 `KNOWLEDGEBASE_CHECK=1`, the literal values in `config.env`, and variables named in
-`config.env_from` copied from the server's environment. `env_from` is the
+`config.env_from` copied from knowledgebase's environment. `env_from` is the
 only way to pass a secret to a checker; do not store secrets in the database.
 
 The checker writes report `problem` records to stdout, one JSON object per line,
-and logs to stderr. The server maps a problem's `path` back to the staged
+and logs to stderr. knowledgebase maps a problem's `path` back to the staged
 file and entry, accepts optional `x-kb-entry` and `x-kb-field`, caps each
 stream at 4 MiB and 10,000 problems, and records exit code and duration.
 
@@ -173,7 +172,7 @@ exit 0
 ```
 
 Checkers must be deterministic, must not modify the staged files and should
-be offline unless their job needs the network. They run as the server user,
+be offline unless their job needs the network. They run as the local user,
 so they can read what that user can read; the temporary directory and
 scrubbed environment are containment, not a security boundary. Configure only
 checkers you trust.
@@ -205,7 +204,7 @@ infrastructure failure is not a content verdict: fix the checker and run
 - Direct `exec`, never a shell; arguments are a list.
 - One temporary directory per run, removed afterwards.
 - `HOME` and `TMPDIR` inside that directory.
-- Environment allow-list; no server token, database path or unrelated secret.
+- Environment allow-list; no credential, database path or unrelated secret.
 - Timeout, process-group kill, 4 MiB stdout and stderr caps, problem cap.
 - The checker runs as the local user. knowledgebase itself makes no network
   request; a command checker may use the network, so configure only programs
@@ -220,8 +219,8 @@ infrastructure failure is not a content verdict: fix the checker and run
 - `change apply <id>` validates and checks again, then applies every op in one
   transaction or writes nothing.
 
-There is no admin UI. Check definitions, sets and bindings are local
-configuration records; the built-in sets live in `seed/checks.yaml`.
+Check definitions, sets and bindings are local configuration records; the
+built-in sets live in `seed/checks.yaml`.
 
 ## Troubleshooting
 

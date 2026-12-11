@@ -3,7 +3,7 @@
 The optional chains add knowledgebase actions to the
 [report-tui](https://github.com/astr4liteEx/report-tui) command palette. They need
 `knowledgebase` and an `report` version that accepts nested extra members on `PATH`;
-report v0.2.0 does not. Selection uses knowledgebase's built-in menu, not fzf.
+report v0.2.0 does not. Selection uses knowledgebase's picker.
 All chains read the local database; there is no login, sync or offline switch.
 
 ## Install
@@ -41,13 +41,16 @@ Press `/` or `ctrl-p` in report-tui and choose:
 Every form reads the local database. The browser and import chains use
 published entries only.
 
-The picker shows ten entries at a time. Type `/` followed by words and press
-Enter to filter by ID, type, slug, title, summary, tags or keys. `/` clears
-the filter, `n` and `p` change page, and a displayed number chooses an entry.
-`q` or EOF cancels; no subsequent chain step runs. The UI is on stderr and
-the selected record is on stdout, so redirection does not hide the prompt.
-See the [CLI design](../.design/10-cli.md#entry-pick) for the command's
-filters and emit options.
+On a terminal the picker uses the embedded fuzzy finder: type to filter,
+move with the arrow keys and press Enter to choose. The preview shows the
+focused entry's facts and Markdown. If the fuzzy finder cannot start, the line
+menu lists ten entries per page; type `/text` to filter, `n` and `p` to page,
+and a displayed number to choose. `KNOWLEDGEBASE_PICKER=line` or `=fuzzy`
+forces one picker. `q` or EOF cancels; no subsequent chain step runs. The UI
+is on stderr and the selected record is on stdout, so redirection does not
+hide the prompt. See [ADR 0021](adr/0021-entry-picker-and-report-tui-chains.md)
+for the selection contract and `entry pick --help` for its filters and emit
+options.
 
 A selected finding has no scanner inputs, so its emit has no targets. Add
 targets in report after importing it. The Nessus chain receives host and port

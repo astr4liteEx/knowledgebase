@@ -6,11 +6,12 @@ How agents should consume this repository's domain documentation.
 
 Read:
 
-- `GLOSSARY.md` at the repository root.
-- `docs/adr/` — the decisions that are expensive to reverse.
-- `.design/README.md` — the decision register and reading order.
-- The design document for the area being changed. The `.build/` step names
-  the relevant documents.
+- `README.md` and `GLOSSARY.md` at the repository root.
+- `docs/adr/` — the decisions that are expensive to reverse, especially ADRs
+  0028–0031 for the solo core.
+- The guide under `docs/` for the area being changed.
+- `.design/` and `.build/` only as historical pre-rehaul records. They describe
+  the removed server/client product, not current behaviour.
 
 ## Vocabulary
 

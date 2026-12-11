@@ -1129,7 +1129,7 @@ func (w *writer) incoming(id string) ([]domain.LinkRef, error) {
 func entryRevertCommand() *Command {
 	return &Command{
 		Name:    "entry revert",
-		Summary: "Propose restoring an entry to an earlier revision (admin)",
+		Summary: "Propose restoring an entry to an earlier revision",
 		Usage:   "entry revert [flags] <id|slug> <rev>",
 		Output:  "records",
 		Roles:   []string{"sink"},

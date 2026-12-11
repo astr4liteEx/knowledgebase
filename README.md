@@ -20,6 +20,9 @@ and runs offline by construction.
   checks; `change apply` publishes it or writes nothing; `change undo`
   restores the prior entry or definition from the oplog without rewriting
   history.
+- **Search and selection.** The local full-text index answers `search` and
+  `--query`; `entry pick` selects one or several entries with a fuzzy picker,
+  a line-menu fallback and `--ids` for pipelines.
 - **Pipelines first.** JSON Lines when piped, tables on a terminal, report
   `problem` records on stdout, `--describe` on every command and
   `kb-<name>` extensions.
@@ -98,13 +101,15 @@ read opens the database read-only and needs no lock.
 | --- | --- |
 | `type get`, `type new`, `type set`, `type remove` | Read and author type definitions |
 | `key get`, `key new`, `key set`, `key remove` | Read and author key definitions |
-| `entry get`, `entry history`, `entry pick` | Read entries and revisions |
+| `entry get`, `entry history`, `entry fields`, `entry pick` | Read entries, used fields and revisions |
 | `entry add`, `entry set`, `entry unset`, `entry remove`, `entry revert` | Stage entry changes |
+| `entry extras`, `entry field` | Edit `x-*` extras and optional fields |
 | `change get`, `change validate`, `change check`, `change diff`, `change apply` | Stage, inspect and publish local changes |
 | `change undo`, `type undo`, `key undo` | Restore the prior state from the oplog |
 | `change rescue` | Read pending drafts out of an old client cache without changing it |
 | `log`, `status` | Read the changelog and database status |
-| `match`, `render` | Correlate scanner input and render documents |
+| `match`, `render`, `search` | Correlate scanner input, render documents and search entries |
+| `backup`, `restore`, `verify`, `export`, `import` | Snapshot, move and check the local database |
 | `tasks`, `table`, `config`, `version`, `completion`, `help` | Task index, filter records, settings and CLI plumbing |
 
 Every command answers `--describe`; `knowledgebase help --json` lists the

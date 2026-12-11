@@ -1,21 +1,26 @@
-# knowledgebase design
+# knowledgebase design (historical)
 
-Status: **locked** (2026-11-28). This directory is the design of record. It
-says what the system is and why. The implementation order and acceptance
-criteria are in [`.build/`](../.build/README.md); the hard-to-reverse choices
-are also recorded as short ADRs in [`docs/adr/`](../docs/adr/).
+> **Historical: pre-rehaul client/server product.** This directory records the
+> design of the old server, client cache, admin UI and lifecycle work. Those
+> products are removed from the default binary (ADR 0029). The current product
+> is one local binary, one SQLite database and the local CLI workflow described
+> in [`README.md`](../README.md) and ADRs 0028–0031. Do not treat this directory
+> as current behaviour or a current work plan.
 
-The original documents describe the implemented baseline, including GitHub
-accounts (step 15, ADR 0014) and live updates (step 16, ADR 0015). The
-remaining additions in
-[19 — Collaboration and assistance](19-collaboration-and-assistance.md)
-remain planned. The implementing steps must resolve their ADRs and update the
-affected baseline documents as they ship.
+Status: **historical** (design locked 2026-11-28; rehauled 2026-12-11). The
+implementation order and acceptance criteria in [`.build/`](../.build/README.md)
+are historical too; the hard-to-reverse choices are recorded as short ADRs in
+[`docs/adr/`](../docs/adr/).
 
-A change to this design needs a new or amended ADR. A change to the build
-order needs an edit to the relevant `.build` step, not a rewrite here.
+The original documents described the then-implemented server baseline,
+including GitHub accounts and live updates. Those features, the planned
+collaboration additions and the old build order are historical. The solo
+rehaul replaced them; this directory is not updated as current design.
 
-## Decision register
+A change to current behaviour needs a new or amended ADR in `docs/adr/`, not an
+edit here.
+
+## Historical decision register (pre-rehaul)
 
 | Area | Decision |
 | --- | --- |
@@ -43,6 +48,11 @@ order needs an edit to the relevant `.build` step, not a rewrite here.
 | Deployment | One server process/container on a tailnet, bearer-token API and optional GitHub account login, static client binaries. The slim image starts with policy checks deliberately disabled and reports it. [ADR 0011](../docs/adr/0011-slim-image-disables-checks-explicitly.md) |
 | Release | Tags are `v0.1.0`; the version in binaries, archives and images is `0.1.0`. [ADR 0012](../docs/adr/0012-release-version-has-no-v-prefix.md) |
 | Collaboration | GitHub-approved accounts and live invalidations are implemented; later additions remain planned. [Design](19-collaboration-and-assistance.md); ADRs 0014–0015 are accepted, and ADRs 0017–0018 are proposed. |
+
+Rows that mention the server, admin UI, client cache, sync, tokens, accounts,
+lifecycle or containers describe the removed product. ADR 0029 supersedes
+them; ADRs 0028, 0030 and 0031 describe the solo core. Use `README.md` and
+`GLOSSARY.md` for current behaviour.
 
 ## Reading order
 
@@ -94,27 +104,9 @@ output, settings, testing, release and docs.
 
 ## Status of the implementation
 
-The build plan starts at step 01; steps 01 through 13 are complete: the
-scaffold, the shared domain model and JSON Schemas, the rendering and emit
-engine with seeded types, the SQLite server store, the read, change and check
-API with authentication, the review pipeline with the check runner, the
-server-rendered admin UI, backups, restore, export, import and application
-settings, the client foundation (`knowledgebase`'s command table, settings, API client,
-records, terminal tables, completion scripts and extensions), the client's
-reads (the SQLite cache, `knowledgebase sync`, read-through, `--offline`,
-`knowledgebase entry get|history`, `type get`, `key get`, `log`, `status`,
-`cache verify|clear` and `server login|info|logout`), the client's proposals
-(`entry add|set|unset|remove|revert`, the `change` commands, local validation
-and diff, and the pending overlay), its pipeline commands (`knowledgebase match`,
-`knowledgebase render`, the navi and Arsenal documents and the Nessus-to-report pipeline),
-and packaging: the pinned prosecheck, full and slim containers, compose, install
-and release scripts, CI and guides. Step 15 is also complete: GitHub sign-in
-with admin-approved accounts and roles, personal tokens and optional
-four-eyes review. Step 16 adds live invalidations for the admin UI and
-`knowledgebase sync --watch`. AI-assisted drafting, the local MCP server and
-the product demo were removed; the current plan keeps `agent_assisted` for
-clients that declare agent help. The solo core work has started: local
-`data.dir/knowledgebase.sqlite`, one-writer authoring, and CLI type/key/extras/
-emit editing (ADR 0028) exist while the server and admin UI remain
-transitional. Step 14 remains the hardening and v0.1 conformance gate after
-them. Later work is listed in `.build/README.md`.
+This section described the pre-rehaul server/client build. Its steps and their
+delivery order are historical; the server, admin UI, client cache, sync,
+lifecycle, AI drafting, MCP and demo are gone. The current solo product is the
+local binary and CLI workflow in [`README.md`](../README.md), with the
+decisions in ADRs 0028–0031. Current work is tracked by the reviewed plan in
+the coordinator repository, not by `.build/`.

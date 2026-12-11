@@ -1,30 +1,33 @@
 # knowledgebase glossary
 
 The vocabulary this repository uses in code, docs, records and tests. Words
-shared with other tools are in the [shared glossary](../chainkit/docs/glossary.md).
-Where a word belongs to another tool, it is qualified.
+shared with other tools are in the
+[shared glossary](../chainkit/docs/glossary.md). Where a word belongs to
+another tool, it is qualified.
 
 ## The product
 
 **knowledgebase**:
-The client executable. It queries a server, keeps a cache and submits changes.
-_Avoid_: knowledge base (that is the system), client (alone, unless the role is meant)
-
-**knowledgebase-server**:
-The server executable: API, admin UI, store, check runner and backups.
-_Avoid_: server (alone when the binary is meant), backend
+The one local executable. It reads and writes a local SQLite database and has
+no server, account, token or network step.
+_Avoid_: knowledge base (that is the stored content), client, server
 
 **Knowledge base**:
-One knowledgebase-server's stored entries, types, keys and history.
+The entries, types, keys, changes and history in
+`<data.dir>/knowledgebase.sqlite`.
 _Avoid_: KNOWLEDGEBASE (in prose), database (that is the implementation)
 
 **Entry**:
-One published unit of knowledge: a report finding, a command cheat, a note and so on. It has an ID, a type, a slug, content, keys, tags and links.
-_Avoid_: item, object, record (a record is the wire form of an entry), document, article, node
+One published unit of knowledge: a report finding, a command cheat, a note and
+so on. It has an ID, a type, a slug, content, keys, tags and links.
+_Avoid_: item, object, record (a record is the wire form of an entry),
+document, article, node
 
 **Type**:
-A named definition of an entry's schema: its fields, keys, relations, renderers, emits and check set. Types are data, not code.
-_Avoid_: schema (a JSON Schema is a generated description of a type), category, model, template (a renderer contains templates)
+A named definition of an entry's schema: its fields, keys, relations,
+renderers, emits and check set. Types are data, not code.
+_Avoid_: schema (a JSON Schema is a generated description of a type),
+category, model, template (a renderer contains templates)
 
 **Field**:
 One named value inside a type, with a kind and constraints.
@@ -34,21 +37,42 @@ _Avoid_: property, attribute, column
 The field values of one entry, as an object keyed by field name.
 _Avoid_: body (only a `body` field is a body), payload, data
 
+**Extra**:
+A top-level or `content` member whose name starts with `x-`. Extras carry
+data the type does not declare and survive records, changes and export/import.
+_Avoid_: metadata, extension member (an extension is a command), custom field
+
+**Optional field**:
+A type field that is not required. An entry records the optional fields it
+uses in the `x-kb-used` extra, so unused fields stay hidden.
+_Avoid_: nullable field, unused field
+
+**Used field**:
+An optional field the entry explicitly uses. `entry fields` lists used fields;
+`--all` includes the unused ones. Required fields are always used.
+_Avoid_: present field (a value can be empty), active field
+
 ## Identity and linking
 
-In knowledgebase a revision can describe an entry; a client supplies the revision it
-read as the base revision for a change.
+**Revision**:
+A content hash that identifies one state of an entry, type or key. A change
+names the revision it started from.
+_Avoid_: version (the product has a version), etag
 
 **Key definition**:
-A server-wide name for an external identifier, such as `nessus.plugin_id` or `cve`, with the input path that extracts it from scanner records, its normalisation and its pattern.
+A local name for an external identifier, such as `nessus.plugin_id` or `cve`,
+with the input path that extracts it from scanner records, its normalisation
+and its pattern.
 _Avoid_: key (alone), matcher, correlation rule
 
 **Key value**:
-One value an entry carries for a key definition. An entry may have several values for one key.
+One value an entry carries for a key definition. An entry may have several
+values for one key.
 _Avoid_: key, tag, identifier
 
 **Slug**:
-The human-readable, globally unique and immutable name of an entry, such as `reflected-xss`.
+The human-readable, globally unique and immutable name of an entry, such as
+`reflected-xss`.
 _Avoid_: name (the title is the name people read), permalink
 
 **Relation**:
@@ -60,20 +84,23 @@ One stored reference from an entry, under a relation, to another entry's ID.
 _Avoid_: reference (a field may hold a reference in future), edge
 
 **Tag**:
-A freeform, normalised label on an entry, used for filtering. Tags are not types.
+A freeform, normalised label on an entry, used for filtering. Tags are not
+types.
 _Avoid_: category, label, keyword
 
 **Group**:
-The display grouping of a type in the admin UI. It has no effect on validation or records.
+The display grouping of a type. It has no effect on validation or records.
 _Avoid_: category, section, folder
 
 ## Output
 
-knowledgebase represents entries, types and changes as records. When writing records, it
-emits its own problems as records on stdout and diagnostics on stderr.
+knowledgebase represents entries, types and changes as records. When writing
+records, it emits its own problems as records on stdout and diagnostics on
+stderr.
 
 **Renderer**:
-A named output format a type defines with a template, such as `markdown`, `text`, `navi` or `arsenal`.
+A named output format a type defines with a template, such as `markdown`,
+`text`, `navi` or `arsenal`.
 _Avoid_: formatter, view, template (the template is the implementation)
 
 **Format**:
@@ -81,51 +108,41 @@ The name chosen for a renderer, or the built-in `json` output of entry records.
 _Avoid_: output type, encoding
 
 **Emit** (projection):
-A named transformation of an entry, plus the inputs matched for it, into a record of another kind. `finding` and `page` are seeded emits.
+A named transformation of an entry, plus the inputs matched for it, into a
+record of another kind. `finding` and `page` are seeded emits.
 _Avoid_: export, converter, mapping, transform
 
 ## Changes and review
 
 **Change**:
-One atomic proposal to add, set or remove entries: a batch of ops with a message, a diff, checks, a reviewer and a result. Every entry mutation is a change.
+One atomic proposal to add, set or remove entries: a batch of ops with a
+message, a diff, checks and a result. Every entry mutation is a change.
 _Avoid_: commit, pull request, patch, edit, draft
-
-**Proposal**:
-A change submitted by a client token; the word for the client's side of a change.
-_Avoid_: request, submission
-
-**Unknown change**:
-A local copy of a change the server no longer has. Its diff and reason stay in
-the client's cache, it stops overlaying reads, and `knowledgebase change get` prints it
-with `status: unknown`.
-_Avoid_: lost change, orphan, missing change
 
 **Op**:
 One add, set or remove inside a change.
 _Avoid_: action, operation, mutation
 
 **Base revision**:
-The revision of an entry when a client read it and built a change from it. A stale base refuses the change; it is never overwritten.
+The revision of an entry when a change was built from it. A stale base refuses
+the change; it is never overwritten.
 _Avoid_: etag, parent, old rev
 
 **Published entry**:
-An entry an approved change has applied. Only published entries are in sync.
+An entry an applied change has written. Only published entries are read by
+`entry get`, `search`, `render` and `match`.
 _Avoid_: live entry, committed entry
 
-**Pending overlay**:
-The client-side view of the entries touched by the client's own open changes, shown on top of the published cache and marked pending.
-_Avoid_: draft cache, local branch
-
-**Force**:
-Applying a change without policy checks passing. Structural validation always runs, the principal needs the `force` scope and the reason is recorded. Policy checks still run afterwards and their problems are attached.
-_Avoid_: bypass, override, admin merge
-
 **Structural validation**:
-The checks that make an entry or change coherent: schema, field constraints, key format, link targets, relation rules, slug and ID uniqueness, base revisions. Force never skips it.
-_Avoid_: schema check (a policy check can also inspect a schema), validation (alone)
+The checks that make an entry or change coherent: schema, field constraints,
+key format, link targets, relation rules, slug and ID uniqueness, base
+revisions. It always runs and no flag skips it.
+_Avoid_: schema check (a policy check can also inspect a schema), validation
+(alone)
 
 **Policy check**:
-A check that judges content or process rather than structure: prose, spelling, secrets, required tags, custom rules. Approval requires policy checks to pass unless the change is forced.
+A check that judges content and process rather than structure: prose, spelling,
+secrets, required tags, custom rules. A required failure blocks apply.
 _Avoid_: lint (one kind), quality gate
 
 **Check**:
@@ -133,32 +150,39 @@ One configured policy check: builtin or an external command.
 _Avoid_: test (a test checks the code), linter, scanner
 
 **Check set**:
-An ordered list of checks and stages that a type or the whole server uses.
-_Avoid_: pipeline (the whole review flow is the pipeline), suite
+An ordered list of checks and stages that a type or the global configuration
+uses.
+_Avoid_: pipeline (the whole workflow is the pipeline), suite
 
 **Stage**:
-One step of a check set. Checks in a stage run together; later stages wait when the set stops on error.
+One step of a check set. Checks in a stage run together; later stages wait
+when the set stops on error.
 _Avoid_: phase, step
 
-**Approval**:
-A reviewer's decision that a ready change may apply.
-_Avoid_: merge, sign-off
+**Apply**:
+`change apply`: validate, run the required checks, then write every op in one
+transaction or write nothing.
+_Avoid_: approve, publish, merge
 
-**Apply when ready**:
-An approval given by a reviewer when submitting a change from the UI: the server applies the change as soon as its checks make it ready, provided the reviewer still has access and four-eyes permits it. A blocked or failed change still waits for a decision.
-_Avoid_: auto-approve, auto-merge
+**Undo**:
+`change undo`, `type undo` and `key undo`: build an inverse change from the
+oplog and apply it. Undo is a new change and is itself reversible.
+_Avoid_: revert (an entry revert restores an earlier revision), rollback
 
-**Rejection**:
-An admin's decision that a change will not apply, with a reason. The author may submit a new change.
-_Avoid_: close, decline
-
-**Audit log**:
-The admin-only history of security and configuration events: tokens, sessions, types, keys, checks, settings, backups, reviews.
-_Avoid_: changelog (that is the client-visible history of applied changes)
+**Oplog**:
+The append-only rows recording each applied op and definition write: actor,
+time, action, target, change ID, before/after revision, before/after JSON and
+result.
+_Avoid_: audit log, journal
 
 **Changelog**:
-The client-visible list of applied changes, served by `knowledgebase log`.
+The list of applied changes, printed by `knowledgebase log`.
 _Avoid_: audit log, history (entry history is `knowledgebase entry history`)
+
+**Change rescue**:
+`change rescue --from <cache.sqlite>`: read pending drafts out of an old client
+cache without changing the cache or the local database.
+_Avoid_: import, migration, restore
 
 ## Source platform
 
@@ -168,150 +192,76 @@ short-lived caches and matching. It answers lifecycle questions through
 `sources query`; assetcheck asks it, not knowledgebase.
 _Avoid_: lifecycle source, feed (in knowledgebase)
 
-## Client and operations
+## Operations
 
-**Cache**:
-The client's local SQLite copy of one server's types, keys and published entries, plus its pending changes. It is always present; sync and read-through fill it, and the first write binds it to the server's URL. `knowledgebase cache verify` prints it as a `kb-cache` record.
-_Avoid_: mirror, replica, offline database
+**Data directory**:
+The directory selected by `--data` or `data.dir`, default
+`$XDG_DATA_HOME/knowledgebase`. It holds `knowledgebase.sqlite`, the lock and
+the default backup directory.
+_Avoid_: data folder, home, store
 
-**Read-through**:
-An online read writing what the server answered into the cache, best-effort, so the same read works later with `--offline`. It never moves the sync cursor.
-_Avoid_: write-back, caching (alone), prefetch
-
-**Tombstone**:
-What stays of a deleted entry: its ID, slug and deletion sequence, kept by the server for sync and history and by the cache so a stale read cannot bring the entry back.
-_Avoid_: deleted row, soft delete
-
-**Sync cursor**:
-The opaque position in the server's change sequence up to which the cache is current.
-_Avoid_: sequence number, watermark
-
-**Live invalidation**:
-A signal on a live stream that prompts a client to read authoritative state
-again after it may have changed. It carries no entry content and is not a
-source of truth.
-_Avoid_: sync event (sync uses its own cursor), change record
-
-**Live stream**:
-The bounded Server-Sent Events connection that carries live invalidations: one
-per browser, shared between its tabs, or one per `knowledgebase sync --watch`.
-_Avoid_: event log (it is not durable), subscription (a notification is not one)
-
-**Match**:
-`knowledgebase match`'s job: extract a key from a stream of records or values, group them, look up entries by that key and emit the chosen projection.
-_Avoid_: lookup (one exact query), correlate (the general idea)
-
-**Token**:
-A bearer credential for the API, with a name, a role and scopes. A service token is an independent principal; a personal token acts for an account and is bounded by its current grants. The server stores only a hash.
-_Avoid_: password, API key, secret (a secret is content the secrets check finds)
-
-**Proxy cookie**:
-An optional Cookie request-header credential that knowledgebase sends to an authenticating
-proxy, such as Pangolin, in addition to its knowledgebase token. It is not a knowledgebase session
-or a substitute for the token.
-_Avoid_: knowledgebase token, admin UI session
-
-**Scope**:
-A permission a principal or token carries: `read`, `propose`, `review`, `admin`, `force`.
-_Avoid_: role (a role bundles scopes), permission (the general idea)
-
-**Client**:
-A token with read and propose scopes, or the person or program using one.
-_Avoid_: consumer
-
-**Admin**:
-A principal with the `admin` scope, or the person using it. An account's `force` grant is separate from its admin role.
-_Avoid_: operator, root
-
-**Account**:
-A person identified by a verified GitHub identity. Only an admin-approved, active account may use the knowledge base; its role controls access. Service tokens are not accounts.
-_Avoid_: token, tenant
-
-**Principal**:
-The account or service-token identity on whose authority an action is performed.
-_Avoid_: credential (a credential authenticates a principal)
+**One-writer lock**:
+The advisory `flock` on `<data.dir>/knowledgebase.lock` that a local write
+holds until the command exits. Reads are lockless and see a consistent
+snapshot.
+_Avoid_: mutex, PID file, server lock
 
 **Backup**:
-A SQLite snapshot written with `VACUUM INTO`, verified with `PRAGMA integrity_check`, hashed into a SHA-256 sidecar and kept under a retention policy.
+A SQLite snapshot written with `VACUUM INTO`, checked with
+`PRAGMA integrity_check`, hashed into a SHA-256 sidecar and renamed into place.
 _Avoid_: dump, export (an export is records, a backup is the database)
 
-**Pre-migration backup**:
-The backup knowledgebase-server takes before a schema migration changes an existing database. Retention never deletes it.
-_Avoid_: upgrade backup, snapshot (alone)
-
 **Restore**:
-Putting a backup in place as a data directory's database with `knowledgebase-server restore`, while no server runs.
-_Avoid_: rollback, revert (a revert is a change), recovery (that is the whole disaster procedure)
+Replacing the live database with a verified snapshot, keeping the previous
+file beside it with a `.before-restore-` suffix.
+_Avoid_: rollback, revert (a revert is a change), recovery (that is the whole
+disaster procedure)
 
 **Export**:
-A JSON Lines file of a knowledge base's types, key definitions and published entries, opened by a `kb-export` header. It is for portability and review, not a backup.
-_Avoid_: dump, backup (a backup is the database), emit (an emit is a projection of one entry)
+A JSON Lines file of a knowledge base's types, key definitions and published
+entries, opened by a `kb-export` header. It is for portability and review, not
+a backup.
+_Avoid_: dump, backup (a backup is the database), emit (an emit is a projection
+of one entry)
 
 **Import**:
-Adding an export's types, key definitions and entries to a knowledge base, all or nothing, as changes approved by the importing admin.
-_Avoid_: restore (that is a backup), load, sync (sync fills a client cache)
+Adding an export's types, key definitions and entries to a knowledge base, all
+or nothing, in one writer transaction.
+_Avoid_: restore (that is a backup), load, sync (there is no sync)
 
-**Application setting**:
-A setting stored in the database and edited in the admin UI, such as the backup schedule or a check default. It lies over the configuration file's value.
-_Avoid_: preference, option, config (alone)
-
-**Process setting**:
-A setting from the configuration file, the environment or a flag, such as the listen address. It is read at start and read-only in the admin UI.
-_Avoid_: config (alone), environment (that is one layer)
-
-**Client setting**:
-A setting of knowledgebase, the client, such as the server URL or the cache path: a built-in default, a value from the settings file (`$XDG_CONFIG_HOME/knowledgebase/config.yaml`) or `--config`, a `KNOWLEDGEBASE_*` variable or a flag, the later winning. `knowledgebase config` prints and edits them as `kb-config` records. A token is never one.
-_Avoid_: config (alone), preference, option, process setting (that is knowledgebase-server's)
-
-**Data directory lock**:
-The lock `knowledgebase-server serve` holds on `knowledgebase.lock` in its data directory. It keeps a second server and the offline writers (`init`, `restore`, `import`) away, and serialises migrations.
-_Avoid_: PID file, mutex
+**Setting**:
+A value from a built-in default, the settings file
+(`$XDG_CONFIG_HOME/knowledgebase/config.yaml`), a `KNOWLEDGEBASE_*`
+environment variable or a flag, the later winning. `knowledgebase config`
+prints and edits the file as `kb-config` records.
+_Avoid_: preference, option, environment (that is one layer)
 
 **Extension**:
-A `kb-<name>` executable on `PATH` that the client runs as `knowledgebase <name>`.
+A `kb-<name>` executable on `PATH` that knowledgebase runs as
+`knowledgebase <name>`.
 _Avoid_: plugin (that is report's word), add-on
 
-**Slim image**:
-The container built with `WITH_CHECKS=0`. It has no prosecheck or backends and starts with policy checks disabled.
-_Avoid_: minimal image, lite image
-
-**Checks-disabled deployment**:
-A server with `checks.disabled` set, through the file or `KNOWLEDGEBASE_CHECKS_DISABLED`. Structural validation still runs; each change records one skipped check and goes ready.
-_Avoid_: checks off (ambiguous between a deployment and one disabled check), unchecked mode
-
 **Release version**:
-The numeric version in `internal/version.Value`, archive names and image tags, such as `0.1.0`. The git tag adds a `v`.
+The numeric version in `internal/version.Value` and archive names, such as
+`0.1.0`. The git tag adds a `v`.
 _Avoid_: build number, tag (the tag is `v0.1.0`)
 
 **Completion script**:
-The shell script printed by `knowledgebase completion bash|zsh|fish`, which calls `knowledgebase __complete` on each tab.
+The shell script printed by `knowledgebase completion bash|zsh|fish`, which
+calls `knowledgebase __complete` on each tab.
 _Avoid_: completion, plugin
 
 **Entry picker**:
-The interactive `knowledgebase entry pick` menu, which chooses one entry from the server
-or the cache and prints its record or emit.
-_Avoid_: selector (alone), fzf (the picker has no fzf dependency)
+The interactive `knowledgebase entry pick` UI: the embedded fuzzy finder on a
+terminal, with a line menu when the terminal library cannot start. It prints
+the selected record, or IDs with `--ids`.
+_Avoid_: selector (alone), fzf (the finder is embedded; fzf is not required)
 
-**Widget**:
-A titled panel of the admin UI: an upper-case title, with an optional count, link or tabs, above a bordered box, as on a Glance dashboard. Pages are columns of widgets.
-_Avoid_: card, box, panel (in prose about the admin UI)
-
-## Collaboration terms
+## Change provenance
 
 **Agent-assisted proposal**:
-A change whose client explicitly declared agent assistance. The mark is immutable, requires an explicit account-session review, and cannot be forced or applied when ready. Its content remains subject to structural validation and the deployment's configured policy checks.
-_Avoid_: agent-approved change, generated entry (a proposal alone publishes nothing)
-
-The following collaboration terms describe planned work:
-
-**Wanted entry**:
-An explicitly submitted, minimal key definition and key value that had no matching published entry when reported, recorded for a team to consider creating.
-_Avoid_: scanner result, finding, missing entry (which may simply be a lookup result)
-
-**Saved view**:
-An account-owned set of entry filters and sort settings that can be reopened; it is not an entry or a published search result.
-_Avoid_: saved entry, shared view
-
-**Notification**:
-An account-specific notice of an event relevant to that account, stored separately from the audit log and live invalidations.
-_Avoid_: audit record, event stream
+A change whose client explicitly declared agent assistance with the
+`agent_assisted` member. The mark is immutable and remains subject to
+structural validation and the configured policy checks.
+_Avoid_: agent-approved change, generated entry (a proposal alone publishes
+nothing)

@@ -1,6 +1,10 @@
 # 0007 — Force never bypasses structure
 
-Status: accepted (2026-11-28)
+Status: superseded by ADR 0030 (2026-12-11); original accepted 2026-11-28.
+
+> Historical decision. The solo core has no force flag, token scope or forced
+> change. ADR 0030 replaced it with validate, check, apply and undo; structural
+> validation still always runs. This record is kept for history.
 
 ## Context
 

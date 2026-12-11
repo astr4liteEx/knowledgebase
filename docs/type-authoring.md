@@ -4,15 +4,15 @@ A type tells `knowledgebase` what a kind of entry means: its fields, lookup keys
 relations, renderers, record projections and checks. Adding a type adds a
 kind of knowledge; it does not add code.
 
-The full model is in [`.design/04-type-system.md`](../.design/04-type-system.md).
-This guide is the working recipe.
+The historical full model is in
+[`.design/04-type-system.md`](../.design/04-type-system.md). This guide is the
+working recipe.
 
 ## Where types live
 
-Create and edit a type with the CLI. The old admin form
-covers fields, keys, relations, renderers, emits and the check binding; the
-YAML tab shows the whole definition and validates it before saving. The CLI
-reads and writes the same definition in the solo core:
+Create and edit a type with the CLI. The YAML form covers fields, keys,
+relations, renderers, emits and the check binding; the CLI validates the whole
+definition before writing it:
 
 ```text
 knowledgebase type get <name> --format yaml > type.yaml
@@ -26,7 +26,7 @@ knowledgebase type remove --yes <name>
 configuration write, not an entry change; it revalidates every live entry and
 parses every renderer and emit template before writing. The data directory is
 `data.dir` (default `$XDG_DATA_HOME/knowledgebase`); the write takes the
-data-directory lock, so stop any old server process on the same directory first. A
+data-directory lock, so stop any other local writer on the same directory first. A
 `kb-type` record has the revision the edit started from; YAML does not, so
 pass `--if-rev` (from `type get <name>`).
 
@@ -331,11 +331,11 @@ checks:
 ```
 
 `inherit: true` runs the global set before the type's set. `inherit: false`
-runs only the type's set. A missing set blocks approval with a configuration
+runs only the type's set. A missing set blocks apply with a configuration
 problem. Structural validation always runs, whatever the binding says. See
 [`checks.md`](checks.md).
 
-## Lifecycle
+## Type lifecycle
 
 1. **Create.** The definition must parse, its keys and check set must exist,
    and its templates must parse. No entries exist yet.
