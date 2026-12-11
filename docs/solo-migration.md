@@ -31,12 +31,44 @@ Do not use the old HTTP API or admin UI against the database: they are gone.
 A later cleanup decision may remove those tables; until then, treat them as
 read-only history.
 
-The client cache (`cache.sqlite`) and its pending overlay are no longer used.
-Nothing is imported from the cache automatically: a pending draft that only
-existed in the cache is not visible to the solo binary. Export it with the old
-client before upgrading if it matters. A database made only by the old client
-cache is not a knowledge base; point `data.dir` at the old server data
+## Old client cache and pending drafts
+
+The client cache (`cache.sqlite`) and its pending overlay are no longer read,
+created or migrated by the solo binary. A pending draft that only existed in
+that cache is not visible to the local database. If it matters, export it
+first; nothing is imported automatically.
+
+The old cache schema has two relevant tables: `pending_changes` with
+`id`, `status`, `updated_at` and `data`, and `pending_ops` with the ops beside
+it. `data` is the canonical `kb-change` JSON the old client stored. The
+read-only rescue reads every `pending_changes` row and prints it as a
+`kb-change` record:
+
+```sh
+knowledgebase change rescue --from "$HOME/.local/share/knowledgebase/cache.sqlite" \
+  > pending-drafts.jsonl
+```
+
+The rescue does not open the local database, does not import or apply
+anything, and does not migrate or delete the cache. Stop the old client first
+so its WAL is checkpointed. A row that is not a usable `kb-change` record is a
+problem; the healthy rows still come out. A database made only by the old
+client cache is not a knowledge base: point `data.dir` at the old server data
 directory instead.
+
+## Intentionally left on disk
+
+The one-way migration leaves these in place and does not delete them:
+
+- The old server database's auth, account, session, token, OAuth, role,
+  lifecycle and cache tables. They stay dormant, unread and undropped.
+- Old client cache files (`cache.sqlite` and any `-wal`/`-shm` beside it). The
+  solo binary ignores them; `change rescue` opens one only when named, and
+  only read-only.
+- Stored entries, types, keys, revisions, changes and audit rows.
+
+A later cleanup decision may remove the dormant tables or cache files; no solo
+step deletes them.
 
 ## Command map
 
@@ -44,6 +76,7 @@ directory instead.
 | --- | --- |
 | `server login`, `server logout`, `server info` | removed; there is no server |
 | `sync`, `cache clear`, `cache verify`, `--offline` | removed; reads and writes use the local database directly |
+| pending drafts in `cache.sqlite` | `change rescue --from <cache.sqlite>` reads them, read-only; nothing is imported |
 | `lifecycle get` | removed from KB; the source platform owns lifecycle facts (plan 03/02.7) |
 | admin UI at `/admin/` | removed; `type set`, `key set`, `entry set` and `entry add` author the same records |
 | `change approve`/`reject`/`withdraw` | still local in 02.3; 02.6 replaces peer review with validation, apply and undo |

@@ -6,7 +6,7 @@ Usage:
   knowledgebase [command]
 
 Available Commands:
-  change      Read changes and decide on them
+  change      Read changes, decide on them and rescue old drafts
   completion  Print the shell completion script
   config      Read and change knowledgebase's settings
   entry       Read entries, propose changes and see their history

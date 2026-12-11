@@ -1,1 +1,1 @@
-{"kind":"kb-status","schema_version":1,"server_url":"@server","reachable":true,"server_version":"0.0.0-dev","api":1,"server_schema_version":1,"cache_path":"@home/.local/share/knowledgebase/cache.sqlite","cursor":15,"last_sync":"2026-11-29T12:00:00Z","pending_changes":0}
+{"kind":"kb-status","schema_version":1,"database_path":"@home/.local/share/knowledgebase/knowledgebase.sqlite","exists":true,"cursor":15,"open_changes":0}

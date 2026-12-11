@@ -85,7 +85,7 @@ CGO_ENABLED=0 go build -trimpath -o "$tmp/knowledgebase" ./cmd/knowledgebase
 echo "== govulncheck"
 # Binary mode audits the code that ships and avoids the source loader's
 # language-version ceiling. Both binaries are checked; between them they link
-# every package, the store, render and cache ones included.
+# every package the binary links.
 go -C tools build -o "$tmp/govulncheck" golang.org/x/vuln/cmd/govulncheck
 "$tmp/govulncheck" -mode=binary "$tmp/knowledgebase"
 
@@ -173,17 +173,22 @@ if ! PATH="$ext_path" "$tmp/knowledgebase" help --json | grep -q '"name":"stats"
 fi
 
 # The CLI's local-only basics, in an empty home and with no network: a
-# missing database is reported, and no cache is created.
+# missing database is reported, no client cache is created, and the old
+# cache rescue is a built-in read-only command.
 home="$tmp/home"
 mkdir -p "$home"
 kbenv=(env -i HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" PATH=/usr/bin:/bin)
 got=$("${kbenv[@]}" "$tmp/knowledgebase" status)
 case "$got" in
-'{"kind":"kb-status",'*'"reachable":false,'*'"error":"no local database yet"'*) ;;
+'{"kind":"kb-status","schema_version":1,"database_path":"'*'","exists":false,"cursor":0,"open_changes":0,"error":"no local database yet"}'*) ;;
 *) echo "knowledgebase status: got '$got'" >&2; exit 1 ;;
 esac
 if [ -e "$home/.local/share/knowledgebase/cache.sqlite" ]; then
 	echo "knowledgebase status made a cache" >&2
+	exit 1
+fi
+if ! "$tmp/knowledgebase" help --json | grep '"name":"change rescue"' >/dev/null; then
+	echo "knowledgebase help does not list change rescue" >&2
 	exit 1
 fi
 

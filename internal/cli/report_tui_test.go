@@ -40,8 +40,11 @@ func TestRPTTUIChainDefinitions(t *testing.T) {
 	chains := tuiChains(t)
 	for _, name := range []string{"knowledgebase-browse", "knowledgebase-add-finding", "knowledgebase-add-page", "knowledgebase-match-nessus"} {
 		c, ok := chains[name]
-		if !ok || c.Description == "" || len(c.Steps) == 0 || c.Params["OFFLINE"].Kind != "flag" {
+		if !ok || c.Description == "" || len(c.Steps) == 0 {
 			t.Fatalf("invalid chain %s: %+v", name, c)
+		}
+		if _, offline := c.Params["OFFLINE"]; offline {
+			t.Fatalf("chain %s still offers the removed offline switch", name)
 		}
 		for _, step := range c.Steps {
 			cmd := exec.Command("bash", "-n", "-c", step)

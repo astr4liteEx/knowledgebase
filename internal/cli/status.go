@@ -33,7 +33,7 @@ func runStatus(c *Context) int {
 	path := filepath.Join(dir, localDatabaseName)
 	rec := domain.Status{
 		Kind: domain.KindStatus, SchemaVersion: domain.SchemaVersion,
-		CachePath: path,
+		DatabasePath: path,
 	}
 	if _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {
 		rec.Error = "no local database yet"
@@ -47,7 +47,7 @@ func runStatus(c *Context) int {
 		return code
 	}
 	defer db.close()
-	rec.Reachable = true
+	rec.Exists = true
 	counts, err := db.st.Counts(c.Ctx)
 	if err != nil {
 		return c.Fail(err)
@@ -59,10 +59,10 @@ func runStatus(c *Context) int {
 	if err != nil {
 		return c.Fail(err)
 	}
-	rec.PendingChanges = len(open)
+	rec.OpenChanges = len(open)
 	st := c.Out.Style()
-	now, getenv := c.Env.Now(), c.Env.getenv
-	c.Out.Detail(func(m map[string]any) string { return StatusDetail(st, m, now, getenv) })
+	getenv := c.Env.getenv
+	c.Out.Detail(func(m map[string]any) string { return StatusDetail(st, m, getenv) })
 	_ = c.Out.Record(rec)
 	return ExitOK
 }

@@ -3,9 +3,7 @@ package cli
 import (
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 )
 
 // Detail builds a detail view: what a terminal shows for one entry or one
@@ -277,54 +275,18 @@ func changeChecks(d *Detail, rec map[string]any) {
 	}
 }
 
-// age is a duration as a person reads it: less than a minute, 5m, 2h, 3d.
-func age(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return "less than a minute"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	case d < 48*time.Hour:
-		return fmt.Sprintf("%dh", int(d.Hours()))
-	}
-	return fmt.Sprintf("%dd", int(d.Hours()/24))
-}
-
-// StatusDetail is the terminal view of a kb-status record, as the prototype
-// draws it: one line each for the server, the cache and the pending
-// changes. Paths under the home directory show as ~/...
-func StatusDetail(st Style, rec map[string]any, now time.Time, getenv func(string) string) string {
+// StatusDetail is the terminal view of a kb-status record: the local database
+// and what open changes remain. Paths under the home directory show as ~/...
+func StatusDetail(st Style, rec map[string]any, getenv func(string) string) string {
 	d := NewDetail(st)
-	dot := st.Dim(" · ")
-	line := func(label string, parts ...string) {
-		var kept []string
-		for _, p := range parts {
-			if p != "" {
-				kept = append(kept, p)
-			}
-		}
-		d.Line(st.Bold(pad(label, 8)) + " " + strings.Join(kept, dot))
+	d.Field("database", Clean(displayPath(render(rec["database_path"]), getenv)))
+	if errText := render(rec["error"]); errText != "" {
+		d.Field("state", Clean(errText))
+	} else {
+		d.Field("state", "ok")
 	}
-	server := Clean(render(rec["server_url"]))
-	if server == "" {
-		server = st.Dim("none configured")
-	}
-	switch reachable, _ := rec["reachable"].(bool); {
-	case reachable:
-		line("server", server, st.Status("ok"), Clean(render(rec["server_version"])),
-			"api "+Clean(render(rec["api"])), "schema "+Clean(render(rec["server_schema_version"])))
-	case strings.HasPrefix(render(rec["error"]), "not asked"):
-		line("server", server, st.Dim("not asked (--offline)"))
-	default:
-		line("server", server, st.Status("unreachable"))
-	}
-	synced := st.Dim("never synced")
-	if last, err := time.Parse(time.RFC3339, render(rec["last_sync"])); err == nil {
-		synced = "synced " + age(now.Sub(last)) + " ago"
-	}
-	line("cache", Clean(displayPath(render(rec["cache_path"]), getenv)), "cursor "+Clean(render(rec["cursor"])), synced)
-	n, _ := strconv.Atoi(render(rec["pending_changes"]))
-	line("pending", fmt.Sprintf("%d %s", n, plural(n, "change")))
+	d.Field("cursor", Clean(render(rec["cursor"])))
+	d.Field("open changes", Clean(render(rec["open_changes"])))
 	return d.String()
 }
 

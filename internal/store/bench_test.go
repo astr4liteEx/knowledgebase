@@ -129,21 +129,6 @@ func BenchmarkStore20k(b *testing.B) {
 	for i := 0; i < 10000; i++ {
 		allValues = append(allValues, fmt.Sprintf("%05d", i))
 	}
-	b.Run("full-sync", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
-			var cursor int64
-			for {
-				batch, err := s.Sync(ctx, cursor, 5000)
-				if err != nil {
-					b.Fatal(err)
-				}
-				cursor = batch.Cursor
-				if !batch.More {
-					break
-				}
-			}
-		}
-	})
 	b.Run("list-type", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			if _, err := s.ListEntries(ctx, EntryFilter{Type: "report-finding", Limit: 1000}); err != nil {
@@ -182,31 +167,6 @@ func BenchmarkStore20k(b *testing.B) {
 	// Keep IDs unique across benchmark calibration runs; write benchmarks
 	// follow the reads so those always measure the original 20,000 entries.
 	next := total
-	b.Run("incremental-sync", func(b *testing.B) {
-		cursor, err := s.Cursor(ctx)
-		if err != nil {
-			b.Fatal(err)
-		}
-		start := next
-		next += batch
-		ops := make([]domain.Op, 0, batch)
-		for i := 0; i < batch; i++ {
-			ops = append(ops, addOp(benchEntry(start+i)))
-		}
-		if _, err := s.Apply(ctx, benchChange(start, ops), ApplyOptions{}); err != nil {
-			b.Fatal(err)
-		}
-		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
-			result, err := s.Sync(ctx, cursor, 5000)
-			if err != nil {
-				b.Fatal(err)
-			}
-			if len(result.Entries) != batch {
-				b.Fatalf("incremental sync: %d entries, want %d", len(result.Entries), batch)
-			}
-		}
-	})
 	b.Run("apply-500", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			b.StopTimer()

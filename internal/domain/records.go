@@ -153,29 +153,23 @@ func (s *ServerInfo) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Status is `knowledgebase status`: server reachability plus local cache and overlay
-// state. It works offline, with reachable false.
+// Status is `knowledgebase status`: the local database's path, whether it
+// exists, and what it holds. There is no server or client cache.
 type Status struct {
-	Kind           string `json:"kind"`
-	SchemaVersion  int    `json:"schema_version"`
-	ServerURL      string `json:"server_url"`
-	Reachable      bool   `json:"reachable"`
-	ServerVersion  string `json:"server_version,omitempty"`
-	API            int    `json:"api,omitempty"`
-	ServerSchema   int    `json:"server_schema_version,omitempty"`
-	CachePath      string `json:"cache_path"`
-	Cursor         int64  `json:"cursor"`
-	LastSync       string `json:"last_sync,omitempty"`
-	PendingChanges int    `json:"pending_changes"`
-	Error          string `json:"error,omitempty"`
+	Kind          string `json:"kind"`
+	SchemaVersion int    `json:"schema_version"`
+	DatabasePath  string `json:"database_path"`
+	Exists        bool   `json:"exists"`
+	Cursor        int64  `json:"cursor"`
+	OpenChanges   int    `json:"open_changes"`
+	Error         string `json:"error,omitempty"`
 
 	Extra map[string]json.RawMessage `json:"-"`
 }
 
 var statusKeys = []string{
-	"kind", "schema_version", "server_url", "reachable", "server_version",
-	"api", "server_schema_version", "cache_path", "cursor", "last_sync",
-	"pending_changes", "error",
+	"kind", "schema_version", "database_path", "exists", "cursor",
+	"open_changes", "error",
 }
 
 func (s Status) MarshalJSON() ([]byte, error) {
@@ -195,102 +189,6 @@ func (s *Status) UnmarshalJSON(data []byte) error {
 	}
 	a.Extra = extra
 	*s = Status(a)
-	return nil
-}
-
-// Sync is the record `knowledgebase sync` prints after a successful run.
-type Sync struct {
-	Kind          string `json:"kind"`
-	SchemaVersion int    `json:"schema_version"`
-	Cursor        int64  `json:"cursor"`
-	Full          bool   `json:"full,omitempty"`
-	Types         int    `json:"types"`
-	Keys          int    `json:"keys"`
-	Entries       int    `json:"entries"`
-	Deleted       int    `json:"deleted"`
-
-	Extra map[string]json.RawMessage `json:"-"`
-}
-
-var syncKeys = []string{
-	"kind", "schema_version", "cursor", "full", "types", "keys", "entries",
-	"deleted",
-}
-
-func (s Sync) MarshalJSON() ([]byte, error) {
-	type alias Sync
-	return marshalRecord(alias(s), s.Extra)
-}
-
-func (s *Sync) UnmarshalJSON(data []byte) error {
-	type alias Sync
-	var a alias
-	if err := json.Unmarshal(data, &a); err != nil {
-		return err
-	}
-	extra, err := extraFrom(data, syncKeys)
-	if err != nil {
-		return err
-	}
-	a.Extra = extra
-	*s = Sync(a)
-	return nil
-}
-
-// CacheInfo is the record knowledgebase cache verify and knowledgebase cache clear print: where the
-// cache is, the server it is bound to, its sync cursor, what it holds and,
-// from verify, SQLite's integrity verdict. See
-// .design/11-client-cache-and-sync.md.
-type CacheInfo struct {
-	Kind          string `json:"kind"`
-	SchemaVersion int    `json:"schema_version"`
-	Path          string `json:"path"`
-	// ServerURL is the server the cache is bound to; empty until the first
-	// sync or read writes to it.
-	ServerURL string `json:"server_url,omitempty"`
-	// Schema is the cache's own schema version (SQLite's user_version).
-	Schema   int    `json:"schema"`
-	Cursor   int64  `json:"cursor"`
-	LastSync string `json:"last_sync,omitempty"`
-	// Search is fts5, or like when SQLite has no FTS5.
-	Search    string `json:"search"`
-	Types     int    `json:"types"`
-	Keys      int    `json:"keys"`
-	Entries   int    `json:"entries"`
-	Deleted   int    `json:"deleted"`
-	Revisions int    `json:"revisions"`
-	// PendingChanges are the client's own open changes kept in the cache.
-	PendingChanges int `json:"pending_changes"`
-	// Integrity is "ok", or what PRAGMA integrity_check found; set only by
-	// knowledgebase cache verify.
-	Integrity string `json:"integrity,omitempty"`
-
-	Extra map[string]json.RawMessage `json:"-"`
-}
-
-var cacheInfoKeys = []string{
-	"kind", "schema_version", "path", "server_url", "schema", "cursor",
-	"last_sync", "search", "types", "keys", "entries", "deleted", "revisions",
-	"pending_changes", "integrity",
-}
-
-func (c CacheInfo) MarshalJSON() ([]byte, error) {
-	type alias CacheInfo
-	return marshalRecord(alias(c), c.Extra)
-}
-
-func (c *CacheInfo) UnmarshalJSON(data []byte) error {
-	type alias CacheInfo
-	var a alias
-	if err := json.Unmarshal(data, &a); err != nil {
-		return err
-	}
-	extra, err := extraFrom(data, cacheInfoKeys)
-	if err != nil {
-		return err
-	}
-	a.Extra = extra
-	*c = CacheInfo(a)
 	return nil
 }
 

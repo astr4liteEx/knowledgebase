@@ -12,13 +12,11 @@ const (
 	KindRevision        = "kb-revision"
 	KindLog             = "kb-log"
 	KindStatus          = "kb-status"
-	KindSync            = "kb-sync"
 	KindServerInfo      = "kb-server-info"
 	KindRender          = "kb-render"
 	KindCheckInput      = "kb-check-input"
 	KindExport          = "kb-export"
 	KindConfig          = "kb-config"
-	KindCache           = "kb-cache"
 	KindLifecycle       = "kb-lifecycle"
 	KindLifecycleQuery  = "kb-lifecycle-query"
 	KindLifecycleAnswer = "kb-lifecycle-answer"
@@ -40,13 +38,11 @@ var schemaVersions = map[string]int{
 	KindRevision:        SchemaVersion,
 	KindLog:             SchemaVersion,
 	KindStatus:          SchemaVersion,
-	KindSync:            SchemaVersion,
 	KindServerInfo:      SchemaVersion,
 	KindRender:          SchemaVersion,
 	KindCheckInput:      SchemaVersion,
 	KindExport:          SchemaVersion,
 	KindConfig:          SchemaVersion,
-	KindCache:           SchemaVersion,
 	KindLifecycle:       SchemaVersion,
 	KindLifecycleQuery:  SchemaVersion,
 	KindLifecycleAnswer: SchemaVersion,
@@ -109,11 +105,9 @@ func (Change) RecordKind() string          { return KindChange }
 func (Revision) RecordKind() string        { return KindRevision }
 func (LogEntry) RecordKind() string        { return KindLog }
 func (Status) RecordKind() string          { return KindStatus }
-func (Sync) RecordKind() string            { return KindSync }
 func (ServerInfo) RecordKind() string      { return KindServerInfo }
 func (Render) RecordKind() string          { return KindRender }
 func (CheckInput) RecordKind() string      { return KindCheckInput }
-func (CacheInfo) RecordKind() string       { return KindCache }
 func (Lifecycle) RecordKind() string       { return KindLifecycle }
 func (LifecycleQuery) RecordKind() string  { return KindLifecycleQuery }
 func (LifecycleAnswer) RecordKind() string { return KindLifecycleAnswer }
@@ -126,11 +120,9 @@ func (Change) RecordSchemaVersion() int          { return SchemaVersion }
 func (Revision) RecordSchemaVersion() int        { return SchemaVersion }
 func (LogEntry) RecordSchemaVersion() int        { return SchemaVersion }
 func (Status) RecordSchemaVersion() int          { return SchemaVersion }
-func (Sync) RecordSchemaVersion() int            { return SchemaVersion }
 func (ServerInfo) RecordSchemaVersion() int      { return SchemaVersion }
 func (Render) RecordSchemaVersion() int          { return SchemaVersion }
 func (CheckInput) RecordSchemaVersion() int      { return SchemaVersion }
-func (CacheInfo) RecordSchemaVersion() int       { return SchemaVersion }
 func (Lifecycle) RecordSchemaVersion() int       { return SchemaVersion }
 func (LifecycleQuery) RecordSchemaVersion() int  { return SchemaVersion }
 func (LifecycleAnswer) RecordSchemaVersion() int { return SchemaVersion }
