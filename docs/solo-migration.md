@@ -51,6 +51,12 @@ Migration 0010 removes the three lifecycle cache/reference tables
 no revisions and no entries, so losing them only means asking the source
 platform again. The migration does not touch entries, types, keys, changes,
 revisions, the changelog or audit rows. Old auth/admin tables stay dormant.
+Migration 0009 adds the `oplog` table used by `change undo`. Optional-field
+used state is the `x-kb-used` entry extension, so it needed no schema
+migration; old entries without the marker still read. A local write applies
+these migrations under the one-writer lock; a read refuses a behind-schema
+database instead of changing it. See [backup-restore.md](backup-restore.md)
+for backup, restore and the lock.
 
 ## Old client cache and pending drafts
 
@@ -107,6 +113,8 @@ no old approval state becomes an active staged change.
 | `server login`, `server logout`, `server info` | removed; there is no server |
 | `sync`, `cache clear`, `cache verify`, `--offline` | removed; reads and writes use the local database directly |
 | pending drafts in `cache.sqlite` | `change rescue --from <cache.sqlite>` reads them, read-only; nothing is imported |
+| server `backup`/`restore` and the admin backup page | `backup`, `restore` and `verify` are local commands over the same SQLite file; see [backup-restore.md](backup-restore.md) |
+| server `export`/`import` and the admin import page | `export` and `import` read and write the same JSON Lines records locally |
 | `lifecycle get` | removed; the source platform owns lifecycle facts and assetcheck asks `sources query` |
 | admin UI at `/admin/` | removed; `type set`, `key set`, `entry set` and `entry add` author the same records |
 | `change approve`/`reject`/`withdraw` | removed; `change validate`, `change check`, `change diff`, `change apply` and `change undo` are the local workflow |

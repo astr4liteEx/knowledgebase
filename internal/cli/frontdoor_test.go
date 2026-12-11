@@ -13,11 +13,12 @@ func TestTasksIndexCoversMainLocalTasks(t *testing.T) {
 	te := newTestEnv(t)
 	r := mustRun(t, te, ExitOK, "tasks")
 	for _, want := range []string{
-		"Find and select", "entry pick", "--multi", "--ids",
+		"Find and select", "entry pick", "--multi", "--ids", "search",
 		"Add or edit an entry", "entry add",
 		"Author a type, key or extras", "type new", "type get", "type set",
 		"key new", "key get", "key set", "entry extras", "entry fields",
 		"Review and settle a change", "change apply", "change undo",
+		"Back up, restore and move data", "backup", "restore", "verify", "export", "import",
 		"Inspect the local database", "status",
 	} {
 		if !strings.Contains(r.stdout, want) {

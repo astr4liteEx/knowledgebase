@@ -11,19 +11,25 @@
             
   COMMANDS  
             
+    backup [--dir <dir>] [--flags]                                                                                                                                                   Write a consistent snapshot of the local database
     change [command]                                                                                                                                                                 Stage, check, diff, apply and undo local changes
     completion bash|zsh|fish|powershell                                                                                                                                              Print the shell completion script
     config [command]                                                                                                                                                                 Read and change knowledgebase's settings
     entry [command]                                                                                                                                                                  Read entries, propose changes and see their history
+    export [<file>]                                                                                                                                                                  Export definitions and published entries as JSON Lines
     help [command [action]] [--flags]                                                                                                                                                List the built-in commands and extensions, or show one command's help
+    import [--dry-run] [<file>] [--flags]                                                                                                                                            Import definitions and published entries from JSON Lines
     key [command]                                                                                                                                                                    Read and author key definitions
     log [--since <seq|time>] [--until <time>] [--entry <id|slug>] [--type <type>] [--limit <n>] [--flags]                                                                            Print the changelog of applied changes, newest first
     match [--key <key>] --type <type> [--emit <name>] [--input records|values] [--input-field <path>] [--dedupe] [--report-missing] [--require-all] [--quiet] [<file>...] [--flags]  Turn scanner records or values into the entries their keys point at
     render [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--format <name>] [--out <file>] [--flags]                     Render selected entries as a document, or as records with --json
+    restore  <file> [--yes] [--flags]                                                                                                                                                Replace the local database from a verified snapshot
+    search <query>... [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--sort type|title|updated] [--limit <n>] [--flags]                                 Search published entries with the local full-text index
     status                                                                                                                                                                           Show the local database and its open changes
     table [<file>...]                                                                                                                                                                Draw records as tables on a terminal, and pass them on unchanged elsewhere
     tasks                                                                                                                                                                            Show the main local tasks and the command that starts each
     type [command]                                                                                                                                                                   Read and author type definitions
+    verify [<file>]                                                                                                                                                                  Check the local database or a backup snapshot
     version [--json]                                                                                                                                                                 Print knowledgebase's version, its API version and its record schema versions
          
   FLAGS  

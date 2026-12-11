@@ -24,15 +24,15 @@ func commands() *registry {
 		{Name: "type", Summary: "Read and author type definitions"},
 	}}
 	for _, c := range []*Command{
-		changeApplyCommand(), changeCheckCommand(), changeDiffCommand(), changeGetCommand(),
+		backupCommand(), changeApplyCommand(), changeCheckCommand(), changeDiffCommand(), changeGetCommand(),
 		changeRescueCommand(), changeUndoCommand(), changeValidateCommand(),
 		configGetCommand(), configSetCommand(), configUnsetCommand(),
 		entryAddCommand(), entryExtrasCommand(), entryFieldCommand(), entryFieldsCommand(),
 		entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
-		entryUnsetCommand(),
+		entryUnsetCommand(), exportCommand(), importCommand(),
 		keyGetCommand(), keyNewCommand(), keyRemoveCommand(), keySetCommand(), keyUndoCommand(), logCommand(), matchCommand(), renderCommand(),
-		statusCommand(), tableCommand(), tasksCommand(), typeGetCommand(), typeNewCommand(), typeRemoveCommand(), typeSetCommand(), typeUndoCommand(), versionCommand(),
+		restoreCommand(), searchCommand(), statusCommand(), tableCommand(), tasksCommand(), typeGetCommand(), typeNewCommand(), typeRemoveCommand(), typeSetCommand(), typeUndoCommand(), verifyCommand(), versionCommand(),
 	} {
 		r.add(c)
 	}

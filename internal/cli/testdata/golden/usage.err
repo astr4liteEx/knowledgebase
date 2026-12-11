@@ -6,19 +6,25 @@ Usage:
   knowledgebase [command]
 
 Available Commands:
+  backup      Write a consistent snapshot of the local database
   change      Stage, check, diff, apply and undo local changes
   completion  Print the shell completion script
   config      Read and change knowledgebase's settings
   entry       Read entries, propose changes and see their history
+  export      Export definitions and published entries as JSON Lines
   help        List the built-in commands and extensions, or show one command's help
+  import      Import definitions and published entries from JSON Lines
   key         Read and author key definitions
   log         Print the changelog of applied changes, newest first
   match       Turn scanner records or values into the entries their keys point at
   render      Render selected entries as a document, or as records with --json
+  restore     Replace the local database from a verified snapshot
+  search      Search published entries with the local full-text index
   status      Show the local database and its open changes
   table       Draw records as tables on a terminal, and pass them on unchanged elsewhere
   tasks       Show the main local tasks and the command that starts each
   type        Read and author type definitions
+  verify      Check the local database or a backup snapshot
   version     Print knowledgebase's version, its API version and its record schema versions
 
 Flags:
