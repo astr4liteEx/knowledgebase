@@ -84,6 +84,9 @@ step deletes them.
 
 ## Packaging
 
-Compose and the two-binary archive are not the solo product's shape. Step 02.5
-owns removing the container packaging and shipping one local archive; 02.3
-leaves those files in the tree so the later step can remove them cleanly.
+The solo product ships as one Linux archive containing the `knowledgebase`
+binary, its optional `knowledgebase-stats` extension, `schema/`, `seed/`, the
+report-tui chain and `install.sh`. There is no server binary, Dockerfile,
+compose file or container image. The installer creates `<prefix>/bin` and, from
+an archive, `<prefix>/share/knowledgebase`; the data directory is
+`$XDG_DATA_HOME/knowledgebase` unless `--data` or `data.dir` says otherwise.

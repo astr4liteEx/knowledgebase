@@ -42,12 +42,16 @@ go build ./cmd/knowledgebase
 install -m 0755 knowledgebase "$HOME/.local/bin/knowledgebase"
 ```
 
-The optional `knowledgebase-stats` shell extension and the report-tui chains
-install with the shared installer:
+From a release archive, the same one binary and its optional
+`knowledgebase-stats` extension install with the shared installer:
 
 ```sh
-scripts/install.sh --prefix "$HOME/.local" --client-only --report-tui
+bash install.sh --prefix "$HOME/.local" --report-tui
 ```
+
+The archive also carries `schema/`, `seed/` and the report-tui chains. It has
+no server binary and no container files; the data directory is created on the
+first write.
 
 ## Quick start
 
@@ -126,4 +130,5 @@ scripts/check.sh
 ```
 
 The check runs gofmt, module tidiness, vet, staticcheck, the race tests, a
-static build and govulncheck. Linux only.
+static build, govulncheck and a one-binary archive/install smoke test. Linux
+only.

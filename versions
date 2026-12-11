@@ -3,10 +3,11 @@
 # knowledgebase: internal/version.Value is the version source; scripts/release.sh
 #     stamps it from the v* tag and checks the source is dev or that tag.
 #
-# prosecheck: the release the full container bundles. The Dockerfile reads the
-#     URL and sha256 for the target architecture, verifies the download and
-#     runs `prosecheck setup`. The backends it installs are pinned by the prosecheck
-#     release's own embedded versions file (prosecheck owns them), not here.
+# prosecheck: the release policy checks use when prosecheck is installed
+#     locally. The URL and sha256 for each architecture let a user verify the
+#     download before running `prosecheck setup`. The backends it installs are
+#     pinned by the prosecheck release's own embedded versions file
+#     (prosecheck owns them), not here.
 prosecheck v0.1.0
 prosecheck_asset linux/amd64 https://github.com/astr4liteEx/prosecheck/releases/download/v0.1.0/prosecheck_v0.1.0_linux_amd64.tar.gz 1b46174deb1e881d1649e4f9a5eeb67bd010a343cd3a76e4b54ece77c837caf2
 prosecheck_asset linux/arm64 https://github.com/astr4liteEx/prosecheck/releases/download/v0.1.0/prosecheck_v0.1.0_linux_arm64.tar.gz 2c1c2a2d6709213c8ab05a6179fd7fd0b2acb97a79f72d50432908645a9f7d9a

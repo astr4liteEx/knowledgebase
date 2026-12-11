@@ -6,10 +6,10 @@
 # Step 02 added the domain schema and golden tests, staticcheck and
 # govulncheck; steps 04-12 the store, API, check, UI, operations, client
 # foundation, cache, sync, reads, writes, match and render tests, and the
-# starter extension. Step 13 adds the versions pins, completion scripts, a
-# real client/server end-to-end run and the release archive smoke test;
-# container smoke tests run in CI. Step 18 adds the dependency licence
-# inventory. Step 14 adds the conformance pass.
+# starter extension. Step 13 adds the versions pins, completion scripts and the
+# release archive smoke test; step 02.5 makes that check one local binary and
+# its archive/install path. Step 18 adds the dependency licence inventory.
+# Step 14 adds the conformance pass.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -189,6 +189,80 @@ if [ -e "$home/.local/share/knowledgebase/cache.sqlite" ]; then
 fi
 if ! "$tmp/knowledgebase" help --json | grep '"name":"change rescue"' >/dev/null; then
 	echo "knowledgebase help does not list change rescue" >&2
+	exit 1
+fi
+
+echo "== release archive and install"
+# One local binary, one archive: build both architectures, inspect the
+# contents, install the host archive to a temporary prefix and run the
+# installed binary. The release script refuses to replace output, so this uses
+# a fresh directory and --snapshot.
+mkdir -p "$tmp/dist"
+scripts/release.sh --snapshot --output "$tmp/dist" >/dev/null
+host_arch=$(go env GOARCH)
+case $host_arch in
+amd64 | arm64) ;;
+*)
+	echo "release: cannot run the archive install for host architecture $host_arch" >&2
+	exit 1
+	;;
+esac
+for arch in amd64 arm64; do
+	archive="$tmp/dist/knowledgebase_snapshot_linux_${arch}.tar.gz"
+	[ -f "$archive" ] || { echo "release: $archive is missing" >&2; exit 1; }
+	name="knowledgebase_snapshot_linux_${arch}"
+	tar -tzf "$archive" >"$tmp/contents-$arch"
+	for entry in .chainkit/package.sh LICENSE README.md SHA256SUMS bin/knowledgebase \
+		bin/knowledgebase-stats install.sh integrations/report-tui/knowledgebase.yaml \
+		schema/kb-entry.schema.json seed/checks.yaml; do
+		grep -Fx "$name/$entry" "$tmp/contents-$arch" >/dev/null || {
+			echo "release: $archive lacks $entry" >&2
+			exit 1
+		}
+	done
+	if grep -F "$name/bin/knowledgebase-server" "$tmp/contents-$arch" >/dev/null; then
+		echo "release: $archive still ships knowledgebase-server" >&2
+		exit 1
+	fi
+	mkdir -p "$tmp/release-$arch"
+	tar -xzf "$archive" -C "$tmp/release-$arch" || exit 1
+	(cd "$tmp/release-$arch/$name" && sha256sum --check SHA256SUMS >/dev/null)
+done
+(cd "$tmp/dist" && sha256sum --check SHA256SUMS >/dev/null)
+
+mkdir -p "$tmp/install-home"
+installer="$tmp/release-$host_arch/knowledgebase_snapshot_linux_${host_arch}/install.sh"
+HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
+	bash "$installer" --prefix "$tmp/prefix" --report-tui
+[ -x "$tmp/prefix/bin/knowledgebase" ] || { echo "release: the archive install has no knowledgebase" >&2; exit 1; }
+[ -x "$tmp/prefix/bin/knowledgebase-stats" ] || { echo "release: the archive install has no knowledgebase-stats" >&2; exit 1; }
+[ ! -e "$tmp/prefix/bin/knowledgebase-server" ] || { echo "release: the archive install has a server binary" >&2; exit 1; }
+[ -f "$tmp/install-home/config/report-tui/chains.d/knowledgebase.yaml" ] || {
+	echo "release: the archive install did not install the report-tui chains" >&2
+	exit 1
+}
+got=$("$tmp/prefix/bin/knowledgebase" --version)
+case $got in
+*'"kind":"version"'*'"version":"snapshot"'*) ;;
+*)
+	echo "release: installed --version reports: $got" >&2
+	exit 1
+	;;
+esac
+case $("$tmp/prefix/bin/knowledgebase" --describe) in
+'{"summary":'*) ;;
+*)
+	echo "release: installed --describe has no summary line" >&2
+	exit 1
+	;;
+esac
+
+# The source installer uses the same one-binary path.
+scripts/install.sh --prefix "$tmp/source-prefix" >/dev/null
+[ -x "$tmp/source-prefix/bin/knowledgebase" ] || { echo "release: the source install has no knowledgebase" >&2; exit 1; }
+[ ! -e "$tmp/source-prefix/bin/knowledgebase-server" ] || { echo "release: the source install has a server binary" >&2; exit 1; }
+if [ -d "$tmp/source-prefix/share/knowledgebase" ]; then
+	echo "release: the source install installed archive reference assets" >&2
 	exit 1
 fi
 
