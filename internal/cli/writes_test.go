@@ -838,3 +838,67 @@ func TestEntryAddLinksWithinOneChange(t *testing.T) {
 		t.Fatalf("child links = %v", links)
 	}
 }
+
+func TestEntryExtrasAuthoring(t *testing.T) {
+	k := newKBServer(t)
+	k.add(noteEntry(11, "extra-notes", "Extra notes", "A note with extras."))
+	te := k.clientEnv(t)
+	mustRun(t, te, ExitOK, "sync")
+
+	approve := func(id string) {
+		t.Helper()
+		adm := k.adminEnv(t)
+		mustRun(t, adm, ExitOK, "change", "approve", id)
+		mustRun(t, te, ExitOK, "sync")
+	}
+
+	// Top-level and content extras can be set as JSON.
+	r := mustRun(t, te, ExitOK, "entry", "set", "--wait", "extra-notes", "x-team", `{"team":"kb"}`)
+	change := readyChange(t, r.stdout)
+	approve(change["id"].(string))
+	rec := records(t, mustRun(t, te, ExitOK, "entry", "get", "extra-notes").stdout)[0]
+	if extra, _ := rec["x-team"].(map[string]any); extra["team"] != "kb" {
+		t.Fatalf("top-level extra = %v", rec)
+	}
+
+	r = mustRun(t, te, ExitOK, "entry", "set", "--wait", "extra-notes", "content.x-chapter", `{"n":2}`)
+	change = readyChange(t, r.stdout)
+	approve(change["id"].(string))
+	rec = records(t, mustRun(t, te, ExitOK, "entry", "get", "extra-notes").stdout)[0]
+	if extra, _ := rec["content"].(map[string]any)["x-chapter"].(map[string]any); extra["n"] != float64(2) {
+		t.Fatalf("content extra = %v", rec["content"])
+	}
+
+	// A value that is not JSON is kept as text.
+	r = mustRun(t, te, ExitOK, "entry", "set", "--wait", "extra-notes", "x-note", "plain text")
+	change = readyChange(t, r.stdout)
+	approve(change["id"].(string))
+	rec = records(t, mustRun(t, te, ExitOK, "entry", "get", "extra-notes").stdout)[0]
+	if rec["x-note"] != "plain text" {
+		t.Fatalf("text extra = %v", rec["x-note"])
+	}
+
+	// Flag-built entries take both extra scopes; unset clears both scopes.
+	r = mustRun(t, te, ExitOK, "entry", "add", "--wait", "--type", "note", "--title", "Flag extras",
+		"--field", "body=Body.", "--extra", `x-flag={"ok":true}`, "--extra", "content.x-tag=one")
+	change = readyChange(t, r.stdout)
+	approve(change["id"].(string))
+	recs := records(t, mustRun(t, te, ExitOK, "entry", "get", "flag-extras").stdout)
+	if len(recs) != 1 {
+		t.Fatalf("flag extras entry = %v", recs)
+	}
+	if recs[0]["x-flag"] == nil || recs[0]["content"].(map[string]any)["x-tag"] != "one" {
+		t.Fatalf("flag extras = %v", recs[0])
+	}
+
+	r = mustRun(t, te, ExitOK, "entry", "unset", "--wait", "flag-extras", "x-flag", "content.x-tag")
+	change = readyChange(t, r.stdout)
+	approve(change["id"].(string))
+	rec = records(t, mustRun(t, te, ExitOK, "entry", "get", "flag-extras").stdout)[0]
+	if _, ok := rec["x-flag"]; ok {
+		t.Fatalf("top-level extra was not cleared: %v", rec)
+	}
+	if _, ok := rec["content"].(map[string]any)["x-tag"]; ok {
+		t.Fatalf("content extra was not cleared: %v", rec["content"])
+	}
+}

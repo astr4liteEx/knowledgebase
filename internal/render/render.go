@@ -804,3 +804,42 @@ func textLinks(w domain.World, e *domain.Entry) string {
 	}
 	return b.String()
 }
+
+// ValidateTemplates compiles every custom renderer and emit template in t
+// without executing it. The store keeps type writes structural, so a command
+// that authors a type calls this before saving; a syntax error would
+// otherwise be found only when a reader renders an entry.
+func (e *Engine) ValidateTemplates(t *domain.Type) domain.Problems {
+	var p domain.Problems
+	if t == nil {
+		p.Add(domain.RuleSchema, "type is null")
+		return p
+	}
+	for _, name := range sortedMapKeys(t.Renderers) {
+		renderer := t.Renderers[name]
+		if name == "markdown" || name == "text" || renderer.Template == "" {
+			continue
+		}
+		if _, err := e.compile("render", t.Name+"\x00"+name, renderer.Template); err != nil {
+			p.AddAt(domain.RuleRender, t.Name, "renderers."+name, "renderer %q does not parse: %v", name, err)
+		}
+	}
+	for _, emit := range t.Emits {
+		if emit.Template == "" {
+			continue
+		}
+		if _, err := e.compile("emit", t.Name+"\x00"+emit.Name+"\x00"+emit.Kind, emit.Template); err != nil {
+			p.AddAt(domain.RuleRender, t.Name, "emits."+emit.Name, "emit %q does not parse: %v", emit.Name, err)
+		}
+	}
+	return p
+}
+
+func sortedMapKeys[V any](m map[string]V) []string {
+	names := make([]string, 0, len(m))
+	for name := range m {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}

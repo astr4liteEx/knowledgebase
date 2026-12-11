@@ -13,6 +13,7 @@
          
     --config       Settings file laid over the user's
     --cookie-file  Cookie header file, over the configured one (mode 0600)
+    --data         Local data directory for the solo database
     -h --help      Help for table
     --json         Write JSON Lines even on a terminal
     --offline      Read from the cache only; never contact the server

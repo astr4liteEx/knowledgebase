@@ -1,3 +1,4 @@
+{"kind":"kb-config","schema_version":1,"key":"data.dir","value":"/var/lib/knowledgebase","source":"env","from":"KNOWLEDGEBASE_DATA"}
 {"kind":"kb-config","schema_version":1,"key":"server.url","value":"https://kb.example.test","source":"file","from":"@home/.config/knowledgebase/config.yaml:3"}
 {"kind":"kb-config","schema_version":1,"key":"server.token_file","value":"@home/.config/knowledgebase/token","source":"default"}
 {"kind":"kb-config","schema_version":1,"key":"server.cookie_file","value":"","source":"default"}

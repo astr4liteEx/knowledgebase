@@ -23,7 +23,10 @@ proposes changes, reviews them, matches scanner records and renders
 documents.
 
 This is v0.1: a single server process with one SQLite database, one admin UI,
-and static Linux client binaries.
+and static Linux client binaries. The solo-core rehaul adds the local
+definition path first: one `knowledgebase` binary can open one local SQLite
+file, with no server, token or cache, and author type and key definitions.
+Entry changes still use the server until the later rehaul steps remove it.
 
 - **Typed entries, not fixed tables.** A type declares fields, keys, links,
   render templates and record projections. A new kind of knowledge is a
@@ -184,6 +187,37 @@ The admin UI is at <http://localhost:8080/admin/>; sign in with the same
 token. For a local server and client without a container, run
 `scripts/dev.sh`.
 
+### Local authoring without a server
+
+`knowledgebase` can read and author type and key definitions in one local
+SQLite database. Set `data.dir` in the settings file or pass `--data <dir>`.
+On a fresh machine, start from a YAML file such as `seed/types/note.yaml` and
+run `type set` once; the first write creates and seeds the database, and later
+`type get` reads it.
+
+```sh
+data="$HOME/.local/share/knowledgebase"
+knowledgebase --data "$data" type get note --format yaml >note.yaml
+# edit note.yaml, then check and save it
+knowledgebase --data "$data" type set --dry-run note.yaml
+rev=$(knowledgebase --data "$data" type get note | jq -r .rev)
+knowledgebase --data "$data" type set note.yaml --if-rev "$rev"
+knowledgebase --data "$data" key get cve >cve.json
+# edit cve.json, then
+knowledgebase --data "$data" key set cve.json --if-rev <current rev>
+```
+
+The database is `<data.dir>/knowledgebase.sqlite`; the first write creates and
+seeds it with the built-in definitions. A write takes
+`<data.dir>/knowledgebase.lock`, so stop a running server on the same
+directory first: there is one writer. `type set` takes one YAML document or
+one `kb-type` record, preserves `x-*` extras at every level, revalidates every
+published entry and parses every renderer and emit template. `key set` takes
+one `kb-key` record. `type remove` and `key remove` refuse while entries or
+bindings use the definition. Entry extras use the change path:
+`entry add --extra x-name='<json>'` or `entry set <id> x-name <json>`; entry
+changes still need the server in this step.
+
 ## Commands
 
 ### Client
@@ -205,7 +239,10 @@ as JSON Lines when piped and as tables or detail views on a terminal.
 | `knowledgebase match [--key <name>] --type <t> [--emit finding]` | Turns scanner records or bare values into the entries their keys point at, with every matching input for an emit; observations choose their key from `scanner` |
 | `knowledgebase render [<id\|slug>...] [--format navi\|arsenal\|json] [--out <file>]` | Renders selected entries with a type's templates; entry scope concatenates documents, selection scope writes one document |
 | `knowledgebase entry history <id\|slug>` | Lists an entry's revisions |
-| `knowledgebase type get`, `knowledgebase key get` | Prints type and key definitions |
+| `knowledgebase type get`, `key get` | Prints type and key definitions; with `--data`/`data.dir` reads the local database, and `type get --format yaml` prints the authoring form |
+| `knowledgebase type set`, `type remove` | Creates or replaces a type from YAML or a `kb-type` record (`--if-rev`), or deletes an unused one; local, audited and validation-first |
+| `knowledgebase key set`, `key remove` | Creates or replaces a key definition from a `kb-key` record (`--if-rev`), or deletes an unused one; local and audited |
+| `knowledgebase entry add --extra`, `entry set <id> x-*` | Authors entry `x-*` extras through the normal change path |
 | `knowledgebase lifecycle get [--vendor <vendor>] [<model>...]` | Looks up when hardware products stop being sold and supported, from the server's cache or eol.network; see [`docs/lifecycle.md`](docs/lifecycle.md) |
 | `knowledgebase lifecycle get --queries-jsonl` | Answers structured hardware and software lifecycle queries, keeping correlation IDs local |
 | `knowledgebase log [--since 7d]` | Prints the changelog of applied changes |
@@ -285,6 +322,8 @@ The client settings file is `$XDG_CONFIG_HOME/knowledgebase/config.yaml` (usuall
 so comments and unknown `x-*` keys survive.
 
 ```yaml
+data:
+  dir: ~/.local/share/knowledgebase
 server:
   url: https://kb.example.ts.net
   token_file: ~/.config/knowledgebase/token
@@ -304,6 +343,7 @@ network:
 
 | Environment variable | Meaning |
 | --- | --- |
+| `KNOWLEDGEBASE_DATA` | Local data directory for `data.dir`, overridden by `--data` |
 | `KNOWLEDGEBASE_URL` | Server URL, overridden by `--server` |
 | `KNOWLEDGEBASE_TOKEN` | Token value; wins over the configured token file, but not `--token-file` |
 | `KNOWLEDGEBASE_TOKEN_FILE` | Token file, default `~/.config/knowledgebase/token` |

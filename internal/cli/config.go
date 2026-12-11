@@ -56,6 +56,8 @@ const (
 // configKeys are knowledgebase's settings (.design/10-cli.md). Credentials themselves
 // come from files or the environment, never from settings or argv.
 var configKeys = []configKey{
+	{path: "data.dir", kind: kindPath, env: "KNOWLEDGEBASE_DATA", flag: "data", help: "The local data directory for the solo database",
+		def: func(d dirs) string { return d.data }},
 	{path: "server.url", kind: kindURL, env: "KNOWLEDGEBASE_URL", flag: "server", help: "The knowledgebase-server URL"},
 	{path: "server.token_file", kind: kindPath, env: "KNOWLEDGEBASE_TOKEN_FILE", flag: "token-file", help: "A file holding the token, mode 0600",
 		def: func(d dirs) string { return filepath.Join(d.config, "token") }},

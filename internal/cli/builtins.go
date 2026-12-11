@@ -22,10 +22,10 @@ func commands() *registry {
 		{Name: "change", Summary: "Read changes and decide on them"},
 		{Name: "config", Summary: "Read and change knowledgebase's settings"},
 		{Name: "entry", Summary: "Read entries, propose changes and see their history"},
-		{Name: "key", Summary: "Read key definitions"},
+		{Name: "key", Summary: "Read and author key definitions"},
 		{Name: "lifecycle", Summary: "Look up hardware and software lifecycle evidence"},
 		{Name: "server", Summary: "Log in to a knowledgebase-server and show it"},
-		{Name: "type", Summary: "Read type definitions"},
+		{Name: "type", Summary: "Read and author type definitions"},
 	}}
 	for _, c := range []*Command{
 		cacheClearCommand(), cacheVerifyCommand(),
@@ -35,9 +35,9 @@ func commands() *registry {
 		entryAddCommand(), entryGetCommand(), entryHistoryCommand(), entryPickCommand(),
 		entryRemoveCommand(), entryRevertCommand(), entrySetCommand(),
 		entryUnsetCommand(),
-		keyGetCommand(), lifecycleGetCommand(), logCommand(), matchCommand(), renderCommand(),
+		keyGetCommand(), keyRemoveCommand(), keySetCommand(), lifecycleGetCommand(), logCommand(), matchCommand(), renderCommand(),
 		serverInfoCommand(), serverLoginCommand(), serverLogoutCommand(),
-		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), versionCommand(),
+		statusCommand(), syncCommand(), tableCommand(), typeGetCommand(), typeRemoveCommand(), typeSetCommand(), versionCommand(),
 	} {
 		r.add(c)
 	}

@@ -1,6 +1,7 @@
 ╭───────────────────────┬───────────────────────────────────────┬─────────╮
 │ KEY                   │ VALUE                                 │ SOURCE  │
 ├───────────────────────┼───────────────────────────────────────┼─────────┤
+│ data.dir              │ /var/lib/knowledgebase                │ env     │
 │ server.url            │ https://kb.example.test               │ file    │
 │ server.token_file     │ /run/secrets/knowledgebase-token      │ env     │
 │ server.cookie_file    │                                       │ default │
@@ -14,4 +15,4 @@
 │ network.retry_reads   │ false                                 │ default │
 │ x-team                │ {"channel":"kb-review"}               │ file    │
 ╰───────────────────────┴───────────────────────────────────────┴─────────╯
-12 settings
+13 settings

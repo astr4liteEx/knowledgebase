@@ -53,7 +53,7 @@ func entryAddCommand() *Command {
 		Summary: "Propose new entries from records or flags",
 		Usage: "entry add [<file>...] [--type <type>] [--title <title>] [--slug <slug>] [--summary <text>] " +
 			"[--tag <tag>]... [--key <name>=<value>]... [--field <name>=<value>]... [--field-file <name>=<file>]... " +
-			"[--message <text>] [--dry-run] [--force --reason <text>] [--wait]",
+			"[--extra <name>=<json>]... [--message <text>] [--dry-run] [--force --reason <text>] [--wait]",
 		Output: "records",
 		Roles:  []string{"sink"},
 		Args:   CompleteFiles,
@@ -66,11 +66,14 @@ func entryAddCommand() *Command {
 			{Name: "key", Value: "<name>=<value>", Help: "A key value; repeatable", Repeat: true},
 			{Name: "field", Value: "<name>=<value>", Help: "A content field; repeatable for list fields", Repeat: true},
 			{Name: "field-file", Value: "<name>=<file>", Help: "A content field read from a file", Repeat: true, Complete: CompleteFiles},
+			{Name: "extra", Value: "<name>=<json>", Help: "An x-* extra, top-level or content.x-*; repeatable", Repeat: true},
 		}, writeCommandFlags()...),
 		Notes: "With files or piped records, reads kb-entry records and proposes every one in a single atomic change; " +
 			"with no records it builds one entry from the flags, which file and piped input must not be mixed with. " +
 			"knowledgebase generates the kb_ IDs and the chg_ ID. A new " +
 			"entry's slug is derived from its title unless --slug is given, and the server refuses a collision. " +
+			"--extra sets an x-* member (top-level x-<name> or content.x-<name>); a value that parses as JSON is kept as " +
+			"JSON, and record input may carry extras directly. " +
 			"--dry-run validates against the cached type and prints the change and its diff, sending nothing; with " +
 			"--offline only --dry-run works. --wait polls until the checks finish: a ready or applied change exits 0, " +
 			"a blocked, failed or stale one exits 1. --force needs the force scope and a reason; it skips policy " +
@@ -128,7 +131,7 @@ func addMessage(entries []*domain.Entry) string {
 // The flags win: an empty stdin off a terminal is not an input stream.
 func (w *writer) addEntries() ([]*domain.Entry, int) {
 	flagsGiven := false
-	for _, name := range []string{"type", "title", "slug", "summary", "tag", "key", "field", "field-file"} {
+	for _, name := range []string{"type", "title", "slug", "summary", "tag", "key", "field", "field-file", "extra"} {
 		if w.c.Flags.Has(name) {
 			flagsGiven = true
 		}
@@ -322,6 +325,27 @@ func (w *writer) flagEntry() (*domain.Entry, int) {
 		}
 		entry.Content[name] = value
 	}
+	for _, ev := range w.c.Flags.Strings("extra") {
+		name, raw, ok := strings.Cut(ev, "=")
+		if !ok || name == "" {
+			return nil, w.c.Usage("--extra takes <name>=<json>")
+		}
+		switch {
+		case strings.HasPrefix(name, "x-"):
+			value, err := extraJSON(raw)
+			if err != nil {
+				return nil, w.c.Usage("--extra %s: %v", name, err)
+			}
+			if entry.Extra == nil {
+				entry.Extra = map[string]json.RawMessage{}
+			}
+			entry.Extra[name] = value
+		case strings.HasPrefix(name, "content.x-"):
+			entry.Content[strings.TrimPrefix(name, "content.")] = extraContentValue(raw)
+		default:
+			return nil, w.c.Usage("--extra takes x-<name> or content.x-<name>, not %s", name)
+		}
+	}
 	return entry, ExitOK
 }
 
@@ -362,6 +386,36 @@ func (w *writer) fieldValues() (map[string][]string, int) {
 		add(name, string(data))
 	}
 	return fields, ExitOK
+}
+
+// extraJSON keeps an x-* value as JSON when it parses as one and turns plain
+// text into a JSON string. Top-level extras are arbitrary JSON; content extras
+// use extraContentValue so the entry's content map holds the decoded value.
+func extraJSON(raw string) (json.RawMessage, error) {
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	var value any
+	if err := dec.Decode(&value); err == nil {
+		var extra any
+		if err := dec.Decode(&extra); errors.Is(err, io.EOF) {
+			return json.RawMessage(raw), nil
+		}
+	}
+	data, err := json.Marshal(raw)
+	return json.RawMessage(data), err
+}
+
+func extraContentValue(raw string) any {
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	var value any
+	if err := dec.Decode(&value); err == nil {
+		var extra any
+		if err := dec.Decode(&extra); errors.Is(err, io.EOF) {
+			return value
+		}
+	}
+	return raw
 }
 
 // fieldValue turns the values given for one content field into the value its
@@ -452,7 +506,7 @@ func runEntrySet(c *Context) int {
 		return c.Usage("give a path to set, such as content.remediation, or --link")
 	}
 	if path != "" && !settablePath(path) {
-		return c.Usage("path %s is not one entry set takes: title, summary, tags, keys.<name>, content.<field> or links.<relation>", path)
+		return c.Usage("path %s is not one entry set takes: title, summary, tags, keys.<name>, content.<field>, links.<relation>, x-<name> or content.x-<name>", path)
 	}
 	if len(values) == 0 && path != "" {
 		var code int
@@ -528,7 +582,8 @@ func settablePath(path string) bool {
 	}
 	return strings.HasPrefix(path, "keys.") && len(path) > 5 ||
 		strings.HasPrefix(path, "content.") && len(path) > 8 ||
-		strings.HasPrefix(path, "links.") && len(path) > 6
+		strings.HasPrefix(path, "links.") && len(path) > 6 ||
+		strings.HasPrefix(path, "x-") && len(path) > 2
 }
 
 // stdinValue reads a lone path's value from stdin, as report's set does. A
@@ -645,6 +700,16 @@ func (w *writer) setPath(after *domain.Entry, path string, values []string) int 
 			if name == "" {
 				return w.c.Usage("content.<field> needs a field name")
 			}
+			if strings.HasPrefix(name, "x-") {
+				if len(values) != 1 {
+					return w.c.Usage("content.%s takes one JSON value", name)
+				}
+				if after.Content == nil {
+					after.Content = map[string]any{}
+				}
+				after.Content[name] = extraContentValue(values[0])
+				return ExitOK
+			}
 			t, p, err := w.src.typeDef(after.Type)
 			if err != nil {
 				return w.c.Report(err)
@@ -671,6 +736,18 @@ func (w *writer) setPath(after *domain.Entry, path string, values []string) int 
 				return code
 			}
 			after.Links = replaceLinks(after.Links, relation, targets)
+		case strings.HasPrefix(path, "x-"):
+			if len(values) != 1 {
+				return w.c.Usage("%s takes one JSON value", path)
+			}
+			value, err := extraJSON(values[0])
+			if err != nil {
+				return w.c.Usage("%s: %v", path, err)
+			}
+			if after.Extra == nil {
+				after.Extra = map[string]json.RawMessage{}
+			}
+			after.Extra[path] = value
 		}
 	}
 	return ExitOK
@@ -782,9 +859,10 @@ func entryUnsetCommand() *Command {
 			{Name: "unlink", Value: "<relation>=<target>", Help: "Remove one link; repeatable", Repeat: true},
 		}, writeCommandFlags()...),
 		Notes: "Clears optional fields, every tag, one key or a relation's links. content.<field> clears one field and " +
-			"a required field is refused; tags clears every tag; keys.<name> clears one key; links.<relation> clears " +
-			"every link under it, and --unlink removes one target. title is refused when it leaves an entry without " +
-			"one. The revision read is the base, or --if-rev checks it; --dry-run prints the change and sends nothing.",
+			"a required field is refused; content.x-<name> and x-<name> clear extras; tags clears every tag; " +
+			"keys.<name> clears one key; links.<relation> clears every link under it, and --unlink removes one target. " +
+			"title is refused when it leaves an entry without one. The revision read is the base, or --if-rev checks it; " +
+			"--dry-run prints the change and sends nothing.",
 		Run: runEntryUnset,
 	}
 }
@@ -840,6 +918,10 @@ func runEntryUnset(c *Context) int {
 		case "tags":
 			after.Tags = nil
 		default:
+			if strings.HasPrefix(path, "x-") {
+				delete(after.Extra, path)
+				continue
+			}
 			if code := w.checkUnsetPath(after.Type, path); code != ExitOK {
 				return code
 			}
@@ -882,6 +964,9 @@ func runEntryUnset(c *Context) int {
 // have. Deleting something that was never there would otherwise be a silent
 // no-op.
 func (w *writer) checkUnsetPath(typeName, path string) int {
+	if strings.HasPrefix(path, "x-") {
+		return ExitOK
+	}
 	t, p, err := w.src.typeDef(typeName)
 	if err != nil {
 		return w.c.Report(err)
@@ -942,7 +1027,8 @@ func unsettablePath(path string) bool {
 	}
 	return strings.HasPrefix(path, "keys.") && len(path) > 5 ||
 		strings.HasPrefix(path, "content.") && len(path) > 8 ||
-		strings.HasPrefix(path, "links.") && len(path) > 6
+		strings.HasPrefix(path, "links.") && len(path) > 6 ||
+		strings.HasPrefix(path, "x-") && len(path) > 2
 }
 
 func entryRemoveCommand() *Command {
