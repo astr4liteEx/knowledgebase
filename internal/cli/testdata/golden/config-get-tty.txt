@@ -1,18 +1,10 @@
-╭───────────────────────┬───────────────────────────────────────┬─────────╮
-│ KEY                   │ VALUE                                 │ SOURCE  │
-├───────────────────────┼───────────────────────────────────────┼─────────┤
-│ data.dir              │ /var/lib/knowledgebase                │ env     │
-│ server.url            │ https://kb.example.test               │ file    │
-│ server.token_file     │ /run/secrets/knowledgebase-token      │ env     │
-│ server.cookie_file    │                                       │ default │
-│ server.cookie_url     │                                       │ default │
-│ server.cookie_managed │ false                                 │ default │
-│ server.ca_file        │                                       │ default │
-│ cache.path            │ /var/cache/knowledgebase/cache.sqlite │ env     │
-│ defaults.emit         │ kb-entry                              │ default │
-│ defaults.format       │                                       │ default │
-│ network.timeout       │ 10s                                   │ file    │
-│ network.retry_reads   │ false                                 │ default │
-│ x-team                │ {"channel":"kb-review"}               │ file    │
-╰───────────────────────┴───────────────────────────────────────┴─────────╯
-13 settings
+╭─────────────────┬────────────────────────────┬─────────╮
+│ KEY             │ VALUE                      │ SOURCE  │
+├─────────────────┼────────────────────────────┼─────────┤
+│ data.dir        │ /var/lib/knowledgebase     │ env     │
+│ backup.dir      │ /var/backups/knowledgebase │ file    │
+│ defaults.emit   │ kb-entry                   │ default │
+│ defaults.format │                            │ default │
+│ x-team          │ {"channel":"kb-review"}    │ file    │
+╰─────────────────┴────────────────────────────┴─────────╯
+5 settings

@@ -1,15 +1,12 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/knowledgebase/internal/cache"
-	"github.com/astr4liteEx/knowledgebase/internal/client"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
+	"github.com/astr4liteEx/knowledgebase/internal/store"
 )
 
 func entryGetCommand() *Command {
@@ -17,8 +14,7 @@ func entryGetCommand() *Command {
 		Name:    "entry get",
 		Summary: "Read entries by ID or slug, or select them with filters",
 		Usage: "entry get [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... " +
-			"[--query <text>] [--status pending] [--include-pending|--published-only] [--sort type|title|updated] " +
-			"[--limit <n>] [--emit <name>] [--table]",
+			"[--query <text>] [--sort type|title|updated] [--limit <n>] [--emit <name>] [--table]",
 		Output: "records",
 		Roles:  []string{"source"},
 		Args:   CompleteEntry,
@@ -28,9 +24,6 @@ func entryGetCommand() *Command {
 			{Name: "all-tags", Help: "Entries with every --tag, not any"},
 			{Name: "key", Value: "<name>=<value>", Help: "Entries with this exact key value; values of one key OR, keys AND", Repeat: true},
 			{Name: "query", Value: "<text>", Help: "Full-text search over titles, summaries, content, tags and keys"},
-			{Name: "status", Value: "<status>", Help: "Only entries in this state; pending is the client's own open changes", Complete: CompleteStatus},
-			{Name: "include-pending", Help: "Include the client's own pending entries, marked (the default)"},
-			{Name: "published-only", Help: "Leave the client's own pending entries out"},
 			{Name: "sort", Value: "<order>", Help: "type (then slug, the default), title, or updated (newest first)"},
 			{Name: "limit", Value: "<n>", Help: "At most this many entries"},
 			{Name: "emit", Value: "<name>", Help: "Print each entry through its type's emit; kb-entry is the record itself", Complete: CompleteEmit},
@@ -38,31 +31,18 @@ func entryGetCommand() *Command {
 		},
 		Notes: "Names an entry by ID or slug, or selects entries with filters; name entries or filter them, not both. " +
 			"With neither, every published entry. Each entry named but not found is a problem, and the others still " +
-			"come out. Online (the default) the server answers and the entries are written through to the cache; with " +
-			"--offline the cache answers, as the last knowledgebase sync left it. The client's own open changes are applied on top " +
-			"and marked pending, with a warning naming them; --published-only leaves them out and --status pending " +
-			"shows only them. Prints kb-entry records, or with --emit the type's projection, such as finding. On a " +
-			"terminal one entry is shown in detail, with its Markdown, and several as a table. The default emit is the " +
-			"defaults.emit setting.",
+			"come out. Reads the local database. Prints kb-entry records, or with --emit the type's projection, such " +
+			"as finding. On a terminal one entry is shown in detail, with its Markdown, and several as a table. The " +
+			"default emit is the defaults.emit setting.",
 		Run: runEntryGet,
 	}
 }
 
 // selectionFlags are entry get's filters: given any, it selects rather
 // than names.
-var selectionFlags = []string{"type", "tag", "all-tags", "key", "query", "status", "sort", "limit"}
+var selectionFlags = []string{"type", "tag", "all-tags", "key", "query", "sort", "limit"}
 
 func runEntryGet(c *Context) int {
-	status := c.Flags.String("status")
-	if status != "" && status != string(domain.StatusPending) {
-		return c.Usage("--status is pending: the client knows only its own pending entries")
-	}
-	if c.Flags.Bool("include-pending") && c.Flags.Bool("published-only") {
-		return c.Usage("--include-pending and --published-only say opposite things")
-	}
-	if status != "" && c.Flags.Bool("published-only") {
-		return c.Usage("--status pending and --published-only say opposite things")
-	}
 	f, code := c.entryFilter()
 	if code != ExitOK {
 		return code
@@ -82,18 +62,13 @@ func runEntryGet(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
-	s.publishedOnly = c.Flags.Bool("published-only")
-	s.pendingOnly = status == string(domain.StatusPending)
 	entries, failed, code := c.readSelection(s, f)
 	if code != ExitOK {
 		return code
 	}
-	if !s.publishedOnly && !s.pendingOnly {
-		c.warnPending(entries)
-	}
 	emit := c.Flags.String("emit")
 	if emit == "" {
-		emit = s.cfg.Get("defaults.emit")
+		emit = c.defaultEmit()
 	}
 	if emit != "" && emit != domain.KindEntry {
 		if c.emitEntries(s, entries, emit) {
@@ -118,7 +93,7 @@ func runEntryGet(c *Context) int {
 // readSelection reads the entries named, or the filter's selection. It
 // reports problems and returns failed for names it skipped; code is non-zero
 // when the read itself could not be done. entry get and render share it.
-func (c *Context) readSelection(s *source, f cache.Filter) ([]*domain.Entry, bool, int) {
+func (c *Context) readSelection(s *source, f entryFilter) ([]*domain.Entry, bool, int) {
 	failed := false
 	var entries []*domain.Entry
 	if len(c.Args) > 0 {
@@ -126,7 +101,7 @@ func (c *Context) readSelection(s *source, f cache.Filter) ([]*domain.Entry, boo
 		for _, ref := range c.Args {
 			e, p, err := s.entry(ref)
 			if err != nil {
-				return nil, false, c.Report(err)
+				return nil, false, c.Fail(err)
 			}
 			if p != nil {
 				c.Problem(*p)
@@ -141,86 +116,15 @@ func (c *Context) readSelection(s *source, f cache.Filter) ([]*domain.Entry, boo
 	} else {
 		var err error
 		if entries, err = s.entries(f); err != nil {
-			return nil, false, c.Report(err)
+			return nil, false, c.Fail(err)
 		}
-		if s.offline {
-			for _, typ := range uniqueStrings(f.Types) {
-				if _, p, err := s.typeDef(typ); err != nil {
-					return nil, false, c.Report(err)
-				} else if p != nil {
-					c.Problem(*p)
-					failed = true
-				}
-			}
-		}
-	}
-	if !s.offline {
-		s.keepEntries(entries)
 	}
 	return entries, failed, ExitOK
 }
 
-// warnPending is the one line that tells a reader (or a pipeline author)
-// that some of what came out is the client's own pending view, naming each
-// entry and its change. --published-only and --status pending have already
-// said what they want, so they do not warn.
-func (c *Context) warnPending(entries []*domain.Entry) {
-	var parts []string
-	for _, e := range entries {
-		if e.Status != domain.StatusPending {
-			continue
-		}
-		part := e.Slug
-		if change := pendingChangeOf(e); change != "" {
-			part += " (" + change + ")"
-		}
-		parts = append(parts, part)
-	}
-	if len(parts) == 0 {
-		return
-	}
-	n := countOfPending(entries)
-	const show = 5
-	more := ""
-	if len(parts) > show {
-		more = fmt.Sprintf(", and %d more", len(parts)-show)
-		parts = parts[:show]
-	}
-	if n == 1 {
-		c.Diag.Warnf("1 entry has a pending change: %s%s", strings.Join(parts, ", "), more)
-		return
-	}
-	c.Diag.Warnf("%d entries have pending changes: %s%s", n, strings.Join(parts, ", "), more)
-}
-
-// countOfPending is how many of the entries are pending; warnPending only
-// runs when there is at least one.
-func countOfPending(entries []*domain.Entry) int {
-	n := 0
-	for _, e := range entries {
-		if e.Status == domain.StatusPending {
-			n++
-		}
-	}
-	return n
-}
-
-// pendingChangeOf reads the overlay's pending_change member.
-func pendingChangeOf(e *domain.Entry) string {
-	raw, ok := e.Extra["pending_change"]
-	if !ok {
-		return ""
-	}
-	var id string
-	if err := json.Unmarshal(raw, &id); err != nil {
-		return ""
-	}
-	return id
-}
-
 // entryFilter reads entry get's filters, or reports a usage error.
-func (c *Context) entryFilter() (cache.Filter, int) {
-	f := cache.Filter{
+func (c *Context) entryFilter() (entryFilter, int) {
+	f := entryFilter{
 		Types: c.Flags.Strings("type"), AllTags: c.Flags.Bool("all-tags"),
 		Query: strings.TrimSpace(c.Flags.String("query")), Sort: c.Flags.String("sort"),
 	}
@@ -242,7 +146,7 @@ func (c *Context) entryFilter() (cache.Filter, int) {
 		f.Keys = append(f.Keys, domain.KeyValue{Name: name, Value: value})
 	}
 	switch f.Sort {
-	case "", cache.SortType, cache.SortTitle, cache.SortUpdated:
+	case "", SortType, SortTitle, SortUpdated:
 	default:
 		return f, c.Usage("--sort is type, title or updated")
 	}
@@ -333,8 +237,7 @@ func entryHistoryCommand() *Command {
 			{Name: "limit", Value: "<n>", Help: "At most this many revisions (50 by default, at most 500)"},
 		},
 		Notes: "Prints a kb-revision record per revision: its rev, the change that made it, the author, the time and " +
-			"the change's message. Online reads are kept in the cache; knowledgebase sync does not fetch history, so --offline " +
-			"shows the revisions an online read kept.",
+			"the change's message. Reads the local database's history.",
 		Run: runEntryHistory,
 	}
 }
@@ -360,31 +263,21 @@ func runEntryHistory(c *Context) int {
 		return code
 	}
 	ref := c.Args[0]
-	var revisions []domain.Revision
-	if s.offline {
-		var err error
-		revisions, err = s.cache.History(c.Ctx, ref, limit)
-		if errors.Is(err, cache.ErrNotFound) {
-			c.Problem(*s.problem(RuleNotSynced, "no history of %s in the cache: it keeps what knowledgebase entry history read online", ref))
-			return ExitProblems
-		}
-		if err != nil {
-			return c.Fail(err)
-		}
-	} else {
-		var resp struct {
-			Revisions []domain.Revision `json:"revisions"`
-		}
-		err := s.api.Get(c.Ctx, client.Path("entries", ref, "history"), map[string][]string{"limit": {strconv.Itoa(limit)}}, &resp)
-		if client.NotFound(err) {
-			c.Problem(*s.missing("entry", ref))
-			return ExitProblems
-		}
-		if err != nil {
-			return c.Report(err)
-		}
-		revisions = resp.Revisions
-		s.keepHistory(revisions)
+	entry, p, err := s.entry(ref)
+	if err != nil {
+		return c.Fail(err)
+	}
+	if p != nil {
+		c.Problem(*p)
+		return ExitProblems
+	}
+	revisions, err := s.db.st.History(c.Ctx, entry.ID, limit)
+	if errors.Is(err, store.ErrNotFound) {
+		c.Problem(*s.missing("entry", ref))
+		return ExitProblems
+	}
+	if err != nil {
+		return c.Fail(err)
 	}
 	for _, r := range revisions {
 		if c.Out.Record(r) != nil || c.Out.Broken() {

@@ -5,10 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
@@ -320,12 +318,11 @@ func TestMatchUpstreamProblemsAndOwnFailures(t *testing.T) {
 		t.Fatalf("strict own warning = %+v", r)
 	}
 
-	// Problems already read must survive a later failure to look up values.
-	k.failWith(func(r *http.Request) bool { return r.URL.Path == "/api/v1/lookup" })
-	te.stdin = strings.NewReader(good + "\n" + upstream + "\n")
-	r = te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
-	if r.code == ExitOK || !strings.Contains(r.stdout, upstream+"\n") {
-		t.Fatalf("lookup failure lost upstream problem = %+v", r)
+	// Problems already read survive a later missing value with --require-all.
+	te.stdin = strings.NewReader(good + "\n" + upstream + "\n99999\n")
+	r = te.run("match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet", "--require-all")
+	if r.code != ExitProblems || !strings.Contains(r.stdout, upstream+"\n") {
+		t.Fatalf("own failure lost upstream problem = %+v", r)
 	}
 }
 
@@ -453,7 +450,6 @@ func TestMatchProblemsAcrossSourcesAndOffline(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	errorProblem := `{"kind":"problem","path":"first","rule":"upstream","level":"error","message":"truncated","command":"scanner"}`
 	warningProblem := `{"kind":"problem","path":"second","rule":"upstream","level":"warning","message":"careful","command":"scanner"}`
@@ -463,10 +459,6 @@ func TestMatchProblemsAcrossSourcesAndOffline(t *testing.T) {
 	args := []string{"match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding",
 		"--quiet", first, second}
 	online := mustRun(t, te, ExitOK, args...)
-	offline := mustRun(t, te, ExitOK, append([]string{"--offline"}, args...)...)
-	if online.stdout != offline.stdout {
-		t.Fatalf("online and offline output differ\nonline:\n%s\noffline:\n%s", online.stdout, offline.stdout)
-	}
 	lines := strings.Split(strings.TrimSuffix(online.stdout, "\n"), "\n")
 	if len(lines) != 4 || lines[2] != errorProblem || lines[3] != warningProblem ||
 		len(matchFinding(t, lines[0]+"\n"+lines[1]+"\n")) != 2 {
@@ -489,95 +481,16 @@ func TestMatchProblemBeforeMissingInputPath(t *testing.T) {
 	}
 }
 
-func TestMatchChunksLookups(t *testing.T) {
+func TestMatchValuesDedupe(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	var lookups atomic.Int32
-	k.failWith(func(r *http.Request) bool {
-		if r.URL.Path == "/api/v1/lookup" {
-			lookups.Add(1)
-		}
-		return false
-	})
-	defer k.failWith(nil)
-
-	var input strings.Builder
-	for i := 0; i < 10; i++ {
-		fmt.Fprintf(&input, "%d\n", 90000+i)
-	}
-	te.stdin = strings.NewReader(input.String())
-	mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
-	if got := lookups.Load(); got != 1 {
-		t.Fatalf("10 values took %d lookup requests", got)
-	}
-
-	old := lookupBatch
-	lookupBatch = 3
-	t.Cleanup(func() { lookupBatch = old })
-	lookups.Store(0)
-	te.stdin = strings.NewReader(input.String())
-	mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
-	if got := lookups.Load(); got != 4 {
-		t.Fatalf("10 values in batches of 3 took %d lookups", got)
+	te.stdin = strings.NewReader("11219\n57608\n11219\n")
+	r := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding", "--dedupe")
+	if findings := matchFinding(t, r.stdout); len(findings) != 2 {
+		t.Fatalf("deduped findings = %d\n%s", len(findings), r.stdout)
 	}
 }
-
-func TestMatchOfflineEqualsOnlineAndPending(t *testing.T) {
-	k := newKBServer(t)
-	k.add(fixtureEntries()...)
-	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
-	te.stdin = strings.NewReader("11219\n57608\n")
-	online := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding", "--dedupe")
-	te.stdin = strings.NewReader("11219\n57608\n")
-	offline := mustRun(t, te, ExitOK, "--offline", "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--emit", "finding", "--dedupe")
-	if online.stdout != offline.stdout || online.stdout == "" {
-		t.Fatalf("online and offline differ\nonline:\n%s\noffline:\n%s", online.stdout, offline.stdout)
-	}
-	if !strings.Contains(offline.stderr, "cache is") {
-		t.Fatalf("offline note = %q", offline.stderr)
-	}
-
-	// A pending add carrying a plugin ID is matched before it is published,
-	// marked pending, and named on stderr.
-	mustRun(t, te, ExitOK, "entry", "add", "--type", "report-finding", "--title", "Pending finding",
-		"--field", "severity=high", "--field", "description=A pending description.",
-		"--field", "remediation=A pending remediation.", "--key", "nessus.plugin_id=77777")
-	te.stdin = strings.NewReader("77777\n")
-	r := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding")
-	entries := records(t, r.stdout)
-	if len(entries) != 1 || entries[0]["slug"] != "pending-finding" || entries[0]["status"] != "pending" || entries[0]["pending"] != true {
-		t.Fatalf("pending match = %v", entries)
-	}
-	if !strings.Contains(r.stderr, "has a pending change: pending-finding") {
-		t.Fatalf("pending warning = %q", r.stderr)
-	}
-	published := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--published-only")
-	if len(records(t, published.stdout)) != 0 {
-		t.Fatalf("published-only pending = %s", published.stdout)
-	}
-
-	// A pending remove hides the published entry from the match, and
-	// --published-only still sees it.
-	if r := te.run("entry", "remove", "--yes", "tls-weak-protocols"); r.code != ExitOK {
-		t.Fatalf("pending remove = %+v", r)
-	}
-	te.stdin = strings.NewReader("104743\n")
-	r = mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding")
-	if recs := records(t, r.stdout); len(recs) != 0 {
-		t.Fatalf("pending remove match = %v", recs)
-	}
-	if !strings.Contains(r.stderr, "1 value had no entry") {
-		t.Fatalf("pending remove summary = %q", r.stderr)
-	}
-	te.stdin = strings.NewReader("104743\n")
-	published = mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--published-only")
-	if recs := records(t, published.stdout); len(recs) != 1 || recs[0]["slug"] != "tls-weak-protocols" {
-		t.Fatalf("published-only removed = %v", recs)
-	}
-}
-
 func TestMatchFileAndForcedValues(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
@@ -670,14 +583,8 @@ func TestLargeNessusKeyList(t *testing.T) {
 	}
 
 	k.add(entry)
-	mustRun(t, te, ExitOK, "sync")
 	te.stdin = strings.NewReader(input.String())
 	online := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding")
-	te.stdin = strings.NewReader(input.String())
-	offline := mustRun(t, te, ExitOK, "--offline", "match", "--key", "nessus.plugin_id", "--type", "report-finding")
-	if online.stdout != offline.stdout {
-		t.Fatal("online and offline matches differ")
-	}
 	entries := records(t, online.stdout)
 	if len(entries) != 1 {
 		t.Fatalf("got %d entries, want one", len(entries))
@@ -727,18 +634,13 @@ func TestMatchObservationPicksKeyFromScanner(t *testing.T) {
 		t.Fatalf("explicit key = %v", entries)
 	}
 
-	// Online and offline choose the same keys and values.
-	mustRun(t, te, ExitOK, "sync")
+	// A repeat run chooses the same keys and values.
 	te.stdin = strings.NewReader(
 		observationRecord("nessus", "11219", "app.example.test") + "\n" +
 			observationRecord("nuclei", "11219", "web.example.test") + "\n")
-	online := mustRun(t, te, ExitOK, "match", "--type", "report-finding")
-	te.stdin = strings.NewReader(
-		observationRecord("nessus", "11219", "app.example.test") + "\n" +
-			observationRecord("nuclei", "11219", "web.example.test") + "\n")
-	offline := mustRun(t, te, ExitOK, "--offline", "match", "--type", "report-finding")
-	if online.stdout != offline.stdout {
-		t.Fatalf("online and offline differ\nonline:\n%s\noffline:\n%s", online.stdout, offline.stdout)
+	again := mustRun(t, te, ExitOK, "match", "--type", "report-finding")
+	if again.stdout == "" {
+		t.Fatal("repeat match produced nothing")
 	}
 }
 
@@ -812,31 +714,5 @@ func TestMatchObservationScannerProblems(t *testing.T) {
 	recs := records(t, r.stdout)
 	if len(recs) != 1 || !hasProblem(recs, "key", "scanner") {
 		t.Fatalf("missing scanner = %v", recs)
-	}
-}
-
-func TestMatchTenThousandValuesOneLookup(t *testing.T) {
-	k := newKBServer(t)
-	k.add(fixtureEntries()...)
-	te := k.clientEnv(t)
-	var lookups atomic.Int32
-	k.failWith(func(r *http.Request) bool {
-		if r.URL.Path == "/api/v1/lookup" {
-			lookups.Add(1)
-		}
-		return false
-	})
-	defer k.failWith(nil)
-	var input strings.Builder
-	for i := 0; i < 10000; i++ {
-		fmt.Fprintf(&input, "9%05d\n", i)
-	}
-	te.stdin = strings.NewReader(input.String())
-	r := mustRun(t, te, ExitOK, "match", "--key", "nessus.plugin_id", "--type", "report-finding", "--quiet")
-	if got := lookups.Load(); got != 1 {
-		t.Fatalf("10,000 values took %d lookup requests, want one batch", got)
-	}
-	if r.stdout != "" {
-		t.Fatalf("unexpected output: %s", r.stdout)
 	}
 }

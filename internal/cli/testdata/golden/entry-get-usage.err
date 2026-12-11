@@ -1,2 +1,2 @@
 knowledgebase: entry get: name entries or select them with --type, not both
-usage: knowledgebase entry get [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--status pending] [--include-pending|--published-only] [--sort type|title|updated] [--limit <n>] [--emit <name>] [--table]
+usage: knowledgebase entry get [<id|slug>...] [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... [--query <text>] [--sort type|title|updated] [--limit <n>] [--emit <name>] [--table]

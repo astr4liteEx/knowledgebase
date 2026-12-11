@@ -35,7 +35,6 @@ licence, in the change that adds it.
 | `github.com/spf13/cobra` | v1.10.2 | Apache-2.0 | knowledgebase |
 | `github.com/spf13/pflag` | v1.0.9 | BSD-3-Clause | knowledgebase |
 | `github.com/xo/terminfo` | v0.0.0-20220910002029-abceb7e1c41e | MIT | knowledgebase |
-| `github.com/yuin/goldmark` | v1.8.7 | MIT | knowledgebase-server |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT and Apache-2.0 | knowledgebase, knowledgebase-server |
 | `golang.org/x/sync` | v0.25.0 | BSD-3-Clause | knowledgebase |
 | `golang.org/x/sys` | v0.49.0 | BSD-3-Clause | knowledgebase, knowledgebase-server |

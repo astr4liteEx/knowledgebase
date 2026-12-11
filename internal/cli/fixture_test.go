@@ -7,10 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
-	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,22 +19,21 @@ import (
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
 	"github.com/astr4liteEx/knowledgebase/internal/seedstore"
-	"github.com/astr4liteEx/knowledgebase/internal/server"
 	"github.com/astr4liteEx/knowledgebase/internal/store"
 	"github.com/astr4liteEx/knowledgebase/seed"
 )
 
-// serverClock is the fixture server's time; each change it applies moves it
-// on a minute, so updated_at orders entries.
+// serverClock is the fixture's time; each change it applies moves it on a
+// minute, so updated_at orders entries.
 var serverClock = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 
-// kbServer is a real knowledgebase-server behind httptest: the seeded types and key
-// definitions, an admin and a client token, and a fixed clock, so what it
-// answers is the same every run.
+// kbServer is a seeded local database and the change service over it: the
+// seeded types and key definitions and a fixed clock, so what it answers is
+// the same every run.
 type kbServer struct {
 	t          *testing.T
 	store      *store.Store
-	http       *httptest.Server
+	dir        string
 	url        string
 	client     string
 	admin      string
@@ -46,32 +41,20 @@ type kbServer struct {
 	adminMeta  *store.Token
 	service    *change.Service
 
-	mu   sync.Mutex
-	now  time.Time
-	n    int
-	fail func(*http.Request) bool
-	drop func(*http.Request) bool
-	// streams is the context the open live streams run under; endStreams
-	// cancels it, as a server restart ends them.
-	streams    context.Context
-	endStreamF context.CancelFunc
+	mu  sync.Mutex
+	now time.Time
+	n   int
 }
 
-// endStreams ends every open live stream from the server's side, as a
-// restart or a proxy's timeout would. New streams open as usual.
-func (k *kbServer) endStreams() {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.endStreamF()
-	k.streams, k.endStreamF = context.WithCancel(context.Background())
-}
-
-// newKBServer starts a fixture server; configure changes its configuration
-// first.
-func newKBServer(t *testing.T, configure ...func(*server.Config)) *kbServer {
+// newKBServer starts a fixture database; configure is kept for callers that
+// used to tune the old server and is ignored.
+func newKBServer(t *testing.T, configure ...func(any)) *kbServer {
 	t.Helper()
-	k := &kbServer{t: t, now: serverClock}
-	st, err := store.Open(filepath.Join(t.TempDir(), "knowledgebase.sqlite"))
+	k := &kbServer{t: t, now: serverClock, client: "local", admin: "local",
+		clientMeta: &store.Token{ID: "local", Name: "local"},
+		adminMeta:  &store.Token{ID: "local", Name: "local"}}
+	k.dir = t.TempDir()
+	st, err := store.Open(filepath.Join(k.dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +80,6 @@ func newKBServer(t *testing.T, configure ...func(*server.Config)) *kbServer {
 			t.Fatal(err)
 		}
 	}
-	if k.admin, k.adminMeta, err = st.CreateToken(ctx, "admin", "admin", nil, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
-	if k.client, k.clientMeta, err = st.CreateToken(ctx, "laptop", "client", nil, store.Actor{}); err != nil {
-		t.Fatal(err)
-	}
 	// The built-in checks and sets, and no global set, so a note's minimal
 	// check set finishes at once.
 	if err := seedstore.Ensure(ctx, st, actor); err != nil {
@@ -111,64 +88,18 @@ func newKBServer(t *testing.T, configure ...func(*server.Config)) *kbServer {
 	if err := st.SetSetting(ctx, "checks.global_set", "none", store.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	cfg := server.DefaultConfig()
-	cfg.DataDir = t.TempDir()
-	cfg.Backup.Dir = filepath.Join(t.TempDir(), "backups")
-	for _, change := range configure {
-		change(&cfg)
-	}
-	srv, err := server.New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv.WithClock(k.clock)
 	runner := check.NewRunner(st, kbrender.New())
 	runner.Now = k.clock
 	service := change.NewService(st, runner).WithClock(k.clock)
-	srv.WithChanges(service)
-	k.service = service
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	service.Start(workerCtx)
 	t.Cleanup(func() {
 		stopWorkers()
 		service.Wait()
 	})
-	handler := srv.Handler()
-	k.streams, k.endStreamF = context.WithCancel(context.Background())
-	k.http = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		k.mu.Lock()
-		fail, drop, streams := k.fail, k.drop, k.streams
-		k.mu.Unlock()
-		if r.URL.Path == "/api/v1/live" {
-			ctx, cancel := context.WithCancel(r.Context())
-			defer cancel()
-			stop := context.AfterFunc(streams, cancel)
-			defer stop()
-			r = r.WithContext(ctx)
-		}
-		if drop != nil && drop(r) {
-			// Drop the answer as a lost connection would: no status line.
-			if hijacker, ok := w.(http.Hijacker); ok {
-				if conn, _, err := hijacker.Hijack(); err == nil {
-					conn.Close()
-					return
-				}
-			}
-		}
-		if fail != nil && fail(r) {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = io.WriteString(w, `{"error":{"code":"unavailable","message":"injected failure"}}`)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(func() {
-		// Open live streams would hold the listener's close up.
-		srv.Close()
-		k.http.Close()
-	})
-	k.store, k.url = st, k.http.URL
+	k.service = service
+	k.store = st
+	k.url = filepath.Join(k.dir, "knowledgebase.sqlite")
 	return k
 }
 
@@ -176,22 +107,6 @@ func (k *kbServer) clock() time.Time {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.now
-}
-
-// failWith makes the server answer 503 to the requests f picks; nil heals
-// it.
-func (k *kbServer) failWith(f func(*http.Request) bool) {
-	k.mu.Lock()
-	k.fail = f
-	k.mu.Unlock()
-}
-
-// dropWith closes the connection without an answer for the requests f picks,
-// as a lost network would; nil heals it.
-func (k *kbServer) dropWith(f func(*http.Request) bool) {
-	k.mu.Lock()
-	k.drop = f
-	k.mu.Unlock()
 }
 
 // apply commits one change, a minute after the last.
@@ -214,6 +129,21 @@ func (k *kbServer) apply(message string, ops ...domain.Op) {
 	}
 	if _, err := k.store.Apply(context.Background(), change, store.ApplyOptions{Now: now}); err != nil {
 		k.t.Fatal(err)
+	}
+}
+
+// contextFor builds the Context a command would get, for helpers that no
+// command exposes directly.
+func contextFor(te *testEnv, args ...string) *Context {
+	cmd := &Command{Name: "probe", Usage: "probe", Output: "records", Run: func(*Context) int { return 0 }}
+	positional, flags, err := parseFlags(cmd, args)
+	if err != nil {
+		te.t.Fatal(err)
+	}
+	return &Context{
+		Ctx: context.Background(), Env: te.env, Cmd: cmd, Args: positional, Flags: flags,
+		Out:  newOutput(te.env.Stdout, Style{}, false),
+		Diag: newDiag(te.env.Stderr, Style{}, false),
 	}
 }
 
@@ -404,22 +334,15 @@ func (k *kbServer) strictNoteType(t *testing.T) {
 
 // noteID is a fixture note's entry ID.
 
-// clientEnv is a test world logged in to the fixture server as the client
-// token, with an empty cache.
+// clientEnv is a test world pointed at the fixture database.
 func (k *kbServer) clientEnv(t *testing.T) *testEnv { return k.tokenEnv(t, k.client) }
 
-// adminEnv is a test world logged in as the fixture's admin token.
+// adminEnv is the same local world: there are no roles in the solo core.
 func (k *kbServer) adminEnv(t *testing.T) *testEnv { return k.tokenEnv(t, k.admin) }
 
-func (k *kbServer) tokenEnv(t *testing.T, token string) *testEnv {
+func (k *kbServer) tokenEnv(t *testing.T, _ string) *testEnv {
 	t.Helper()
 	te := newTestEnv(t)
-	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "server:\n  url: "+k.url+"\n", 0o600)
-	te.writeFile(filepath.Join(te.configDir(), "token"), token+"\n", 0o600)
+	te.writeFile(filepath.Join(te.configDir(), "config.yaml"), "data:\n  dir: "+k.dir+"\n", 0o600)
 	return te
-}
-
-// cachePath is the cache file of a test world.
-func (te *testEnv) cachePath() string {
-	return filepath.Join(te.vars["XDG_DATA_HOME"], "knowledgebase", "cache.sqlite")
 }

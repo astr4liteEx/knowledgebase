@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/astr4liteEx/knowledgebase/internal/api"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
 	"github.com/astr4liteEx/knowledgebase/internal/jsonl"
 	kbrender "github.com/astr4liteEx/knowledgebase/internal/render"
@@ -37,16 +36,12 @@ var recordKeys = map[string]string{
 // its own key. A test with an explicit key passes nil.
 type matchKeyLookup func(name string) (*domain.KeyDef, *domain.Problem, error)
 
-// lookupBatch is how many values one /lookup request carries; the server's
-// cap is 10,000. Tests lower it.
-var lookupBatch = 10000
-
 func matchCommand() *Command {
 	return &Command{
 		Name:    "match",
 		Summary: "Turn scanner records or values into the entries their keys point at",
 		Usage: "match [--key <key>] --type <type> [--emit <name>] [--input records|values] [--input-field <path>] " +
-			"[--dedupe] [--report-missing] [--require-all] [--quiet] [--include-pending|--published-only] [<file>...]",
+			"[--dedupe] [--report-missing] [--require-all] [--quiet] [<file>...]",
 		Input:    "records",
 		Output:   "records",
 		Roles:    []string{"source", "converter"},
@@ -62,8 +57,6 @@ func matchCommand() *Command {
 			{Name: "report-missing", Help: "Emit one warning per value with no entry"},
 			{Name: "require-all", Help: "Make a value with no entry an error"},
 			{Name: "quiet", Help: "No missing-value summary or warnings"},
-			{Name: "include-pending", Help: "Include your own pending entries, marked (the default)"},
-			{Name: "published-only", Help: "Leave your own pending entries out"},
 		},
 		Notes: "Reads kb-entry-like JSON records, or bare values, from the files named or stdin, and looks up the " +
 			"entries carrying the key. The first non-blank data line decides records (a JSON object) or values; " +
@@ -75,19 +68,14 @@ func matchCommand() *Command {
 			"Values are normalised and checked against the key's pattern; a non-scalar member is a key problem. One " +
 			"entry is emitted once, with every matching input in .inputs for an emit, in first-seen input order. " +
 			"--emit kb-entry (the default) prints the entry record with a matched member listing the key values; " +
-			"--emit <type emit> projects it, such as finding. Your own pending entries are included and marked, with " +
-			"one warning; --published-only leaves them out. A value with no entry is quiet by default with one " +
+			"--emit <type emit> projects it, such as finding. A value with no entry is quiet by default with one " +
 			"summary; --report-missing makes each a warning and --require-all an error. --quiet drops the summary and " +
-			"warnings, not errors. Online one lookup request carries up to 10,000 values; --offline reads the cache " +
-			"and gives the same records after knowledgebase sync.",
+			"warnings, not errors. Lookups read the local database.",
 		Run: runMatch,
 	}
 }
 
 func runMatch(c *Context) int {
-	if c.Flags.Bool("include-pending") && c.Flags.Bool("published-only") {
-		return c.Usage("--include-pending and --published-only say opposite things")
-	}
 	keyName := strings.TrimSpace(c.Flags.String("key"))
 	typeName := strings.TrimSpace(c.Flags.String("type"))
 	if typeName == "" {
@@ -120,7 +108,6 @@ func runMatch(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
-	s.publishedOnly = c.Flags.Bool("published-only")
 
 	var keyDef *domain.KeyDef
 	if keyName != "" {
@@ -128,7 +115,7 @@ func runMatch(c *Context) int {
 		var err error
 		keyDef, p, err = s.keyDef(keyName)
 		if err != nil {
-			return c.Report(err)
+			return c.Fail(err)
 		}
 		if p != nil {
 			c.Problem(*p)
@@ -137,7 +124,7 @@ func runMatch(c *Context) int {
 	}
 	typ, p, err := s.typeDef(typeName)
 	if err != nil {
-		return c.Report(err)
+		return c.Fail(err)
 	}
 	if p != nil {
 		c.Problem(*p)
@@ -169,29 +156,14 @@ func runMatch(c *Context) int {
 
 	keyNames, values := matchGroupsByKey(groups)
 	matches := make(map[string]map[string][]*domain.Entry, len(keyNames))
-	var pending []*domain.Entry
-	pendingSeen := map[string]bool{}
 	for _, name := range keyNames {
-		var found map[string][]*domain.Entry
-		if s.offline {
-			if found, err = s.cache.Lookup(c.Ctx, name, values[name], typeName); err != nil {
-				return c.Fail(err)
-			}
-		} else {
-			if found, err = c.matchLookup(s, name, typeName, values[name]); err != nil {
-				return c.Report(err)
-			}
-			s.keepLookup(found)
+		found := make(map[string][]*domain.Entry, len(values[name]))
+		lookups, err := s.db.st.Lookup(c.Ctx, name, values[name], typeName)
+		if err != nil {
+			return c.Fail(err)
 		}
-		if !s.publishedOnly {
-			var own []*domain.Entry
-			found, own = c.mergeMatchOverlay(s, name, typeName, values[name], found)
-			for _, entry := range own {
-				if !pendingSeen[entry.ID] {
-					pendingSeen[entry.ID] = true
-					pending = append(pending, entry)
-				}
-			}
+		for _, lookup := range lookups {
+			found[lookup.Value] = lookup.Entries
 		}
 		matches[name] = found
 	}
@@ -200,9 +172,6 @@ func runMatch(c *Context) int {
 	emitFailed, bareInputs := c.emitMatch(s, typ, emit, emitName, entries)
 	if emitUsesInputs && bareInputs && !quiet {
 		c.Diag.Notef("the inputs are bare values, so targets and other record context are empty; pipe full records for context")
-	}
-	if !quiet && len(pending) > 0 {
-		c.warnPending(pending)
 	}
 	missingFailed := c.reportMatchMissing(groups, matches, typeName, quiet)
 	if failed || emitFailed || missingFailed {
@@ -370,7 +339,7 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, l
 						var err error
 						activeKey, p, err = lookup(derived)
 						if err != nil {
-							return nil, true, c.Report(err)
+							return nil, true, c.Fail(err)
 						}
 						if p != nil {
 							p.Path, p.Line = name, lineNo
@@ -399,7 +368,7 @@ func (c *Context) readMatchInputs(forced, field string, keyDef *domain.KeyDef, l
 						var err error
 						activeKey, p, err = lookup(derived)
 						if err != nil {
-							return nil, true, c.Report(err)
+							return nil, true, c.Fail(err)
 						}
 						if p != nil {
 							p.Path, p.Line = name, lineNo
@@ -596,145 +565,6 @@ func lookupPath(value any, path string) (any, bool) {
 	return current, true
 }
 
-// matchLookup asks the server for the entries carrying each value, in
-// batches of lookupBatch.
-func (c *Context) matchLookup(s *source, keyName, typeName string, values []string) (map[string][]*domain.Entry, error) {
-	out := make(map[string][]*domain.Entry, len(values))
-	batch := lookupBatch
-	if batch <= 0 {
-		batch = 10000
-	}
-	for start := 0; start < len(values); start += batch {
-		end := start + batch
-		if end > len(values) {
-			end = len(values)
-		}
-		var resp api.LookupResponse
-		body := api.LookupRequest{Key: keyName, Type: typeName, Values: values[start:end]}
-		if err := s.api.Post(c.Ctx, "/lookup", body, &resp); err != nil {
-			return nil, err
-		}
-		for _, match := range resp.Matches {
-			for i := range match.Entries {
-				entry := match.Entries[i]
-				out[match.Value] = append(out[match.Value], &entry)
-			}
-		}
-	}
-	return out, nil
-}
-
-// keepLookup writes the published entries an online lookup returned through
-// to the cache, so an offline match finds them later.
-func (s *source) keepLookup(matches map[string][]*domain.Entry) {
-	if s.offline {
-		return
-	}
-	seen := map[string]bool{}
-	var entries []*domain.Entry
-	for _, list := range matches {
-		for _, entry := range list {
-			if seen[entry.ID] {
-				continue
-			}
-			seen[entry.ID] = true
-			entries = append(entries, entry)
-		}
-	}
-	s.keepEntries(entries)
-}
-
-// mergeMatchOverlay applies the client's own open changes to the published
-// lookup: a pending set replaces or re-keys an entry, a pending add joins a
-// value, and a pending remove drops it. It returns the pending views that
-// matched, for the one warning.
-func (c *Context) mergeMatchOverlay(s *source, keyName, typeName string, values []string, published map[string][]*domain.Entry) (map[string][]*domain.Entry, []*domain.Entry) {
-	overlay := s.pending()
-	if overlay == nil {
-		return published, nil
-	}
-	wanted := make(map[string]bool, len(values))
-	for _, value := range values {
-		wanted[value] = true
-	}
-	out := make(map[string][]*domain.Entry, len(published))
-	seen := map[string]map[string]bool{}
-	add := func(value string, entry *domain.Entry) {
-		if !wanted[value] {
-			return
-		}
-		if seen[value] == nil {
-			seen[value] = map[string]bool{}
-		}
-		if seen[value][entry.ID] {
-			return
-		}
-		seen[value][entry.ID] = true
-		out[value] = append(out[value], entry)
-	}
-	byID := make(map[string]*domain.Entry)
-	for value, entries := range published {
-		for _, entry := range entries {
-			byID[entry.ID] = entry
-			view, visible := overlay.Apply(entry)
-			if !visible || !containsValue(view.Keys[keyName], value) {
-				continue
-			}
-			add(value, view)
-		}
-	}
-	var pending []*domain.Entry
-	pendingSeen := map[string]bool{}
-	for _, id := range overlay.PendingIDs() {
-		var view *domain.Entry
-		switch overlay.Kind(id) {
-		case domain.OpAdd:
-			view, _ = overlay.Add(id)
-		case domain.OpSet:
-			if before := byID[id]; before != nil {
-				view, _ = overlay.Apply(before)
-			} else if entry, p, err := s.entry(id); err == nil && p == nil {
-				view = entry
-			}
-		default:
-			continue
-		}
-		if view == nil || view.Type != typeName {
-			continue
-		}
-		added := false
-		for _, value := range view.Keys[keyName] {
-			if wanted[value] {
-				add(value, view)
-				added = true
-			}
-		}
-		if added && !pendingSeen[id] {
-			pendingSeen[id] = true
-			pending = append(pending, view)
-		}
-	}
-	for value, entries := range out {
-		sort.Slice(entries, func(i, j int) bool {
-			if entries[i].Slug != entries[j].Slug {
-				return entries[i].Slug < entries[j].Slug
-			}
-			return entries[i].ID < entries[j].ID
-		})
-		out[value] = entries
-	}
-	return out, pending
-}
-
-func containsValue(list []string, want string) bool {
-	for _, item := range list {
-		if item == want {
-			return true
-		}
-	}
-	return false
-}
-
 // matchEntry is one entry to emit and every input group it matched.
 type matchEntry struct {
 	entry  *domain.Entry
@@ -866,9 +696,6 @@ func matchEntryRecord(match *matchEntry) *domain.Entry {
 	}
 	if values, err := json.Marshal(match.values); err == nil {
 		out.Extra["matched"] = values
-	}
-	if out.Status == domain.StatusPending {
-		out.Extra["pending"] = json.RawMessage("true")
 	}
 	return out
 }

@@ -11,7 +11,6 @@ func TestRenderDocuments(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	r := mustRun(t, te, ExitOK, "render", "--type", "command", "--format", "navi")
 	want := "% git\n# Show the current branch\ngit branch --show-current\n\n% git, web\n# show the log as a graph\ngit log --graph --oneline\n"
@@ -61,7 +60,6 @@ func TestRenderJSONRecords(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	r := mustRun(t, te, ExitOK, "--json", "render", "--type", "command", "--format", "navi")
 	recs := records(t, r.stdout)
@@ -90,7 +88,6 @@ func TestRenderMixedTypes(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	// Both defaults are markdown, so a mixed selection renders per entry.
 	r := mustRun(t, te, ExitOK, "render", "--type", "command", "--type", "report-finding")
@@ -118,7 +115,6 @@ func TestRenderOutAndErrors(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
 	path := filepath.Join(te.vars["HOME"], "navi.txt")
 	te.writeFile(path, "old\n", 0o600)
@@ -175,32 +171,18 @@ func TestRenderOutAndErrors(t *testing.T) {
 	}
 }
 
-func TestRenderPendingAndOffline(t *testing.T) {
+func TestRenderAfterForcedChange(t *testing.T) {
 	k := newKBServer(t)
 	k.add(fixtureEntries()...)
 	te := k.clientEnv(t)
-	mustRun(t, te, ExitOK, "sync")
 
-	// A pending set changes the command rendered, with one warning.
-	mustRun(t, te, ExitOK, "entry", "set", "git-branch-show", "content.command", "git branch --show-current --short")
-	pending := mustRun(t, te, ExitOK, "render", "git-branch-show", "--format", "navi")
-	if !strings.Contains(pending.stdout, "--short") {
-		t.Fatalf("pending render = %q", pending.stdout)
+	before := mustRun(t, te, ExitOK, "render", "git-branch-show", "--format", "navi")
+	if strings.Contains(before.stdout, "--short") {
+		t.Fatalf("unexpected value before the change: %q", before.stdout)
 	}
-	if !strings.Contains(pending.stderr, "has a pending change: git-branch-show") {
-		t.Fatalf("pending warning = %q", pending.stderr)
-	}
-	published := mustRun(t, te, ExitOK, "render", "--published-only", "git-branch-show", "--format", "navi")
-	if strings.Contains(published.stdout, "--short") {
-		t.Fatalf("published-only render = %q", published.stdout)
-	}
-
-	// Offline equals online for the same synced state (no pending).
-	te2 := k.clientEnv(t)
-	mustRun(t, te2, ExitOK, "sync")
-	online := mustRun(t, te2, ExitOK, "render", "--type", "command", "--format", "navi")
-	offline := mustRun(t, te2, ExitOK, "--offline", "render", "--type", "command", "--format", "navi")
-	if online.stdout != offline.stdout {
-		t.Fatalf("offline render differs\nonline:\n%s\noffline:\n%s", online.stdout, offline.stdout)
+	mustRun(t, te, ExitOK, "entry", "set", "--force", "--reason", "render test",
+		"git-branch-show", "content.command", "git branch --show-current --short")
+	if after := mustRun(t, te, ExitOK, "render", "git-branch-show", "--format", "navi"); !strings.Contains(after.stdout, "--short") {
+		t.Fatalf("forced change missing from the render: %q", after.stdout)
 	}
 }

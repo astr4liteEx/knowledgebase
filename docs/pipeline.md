@@ -1,5 +1,9 @@
 # Scanner pipeline and rendering
 
+> **Solo core (02.3).** `knowledgebase` reads the local database directly.
+> `--offline`, `knowledgebase sync` and the server-only examples below are
+> historical; step 02.7 removes the remaining lifecycle/provider docs. See
+> `docs/solo-migration.md`.
 `knowledgebase` sits between scanner output and the tools that write reports. The
 pipeline is deliberately small:
 

@@ -33,7 +33,7 @@ echo "== tools go mod tidy"
 echo "== dependency licences"
 # docs/dependencies.md lists every module linked into the binaries, at the
 # version linked, with its licence: nothing more and nothing less.
-go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/knowledgebase ./cmd/knowledgebase-server |
+go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/knowledgebase |
 	sort -u >"$tmp/linked"
 sed -n 's/^| `\([^`]*\)` | \([^ |]*\) |.*/\1 \2/p' docs/dependencies.md | sort -u >"$tmp/listed"
 if ! diff -u "$tmp/listed" "$tmp/linked" >"$tmp/licences.diff"; then
@@ -81,7 +81,6 @@ go test -race ./...
 
 echo "== static build"
 CGO_ENABLED=0 go build -trimpath -o "$tmp/knowledgebase" ./cmd/knowledgebase
-CGO_ENABLED=0 go build -trimpath -o "$tmp/knowledgebase-server" ./cmd/knowledgebase-server
 
 echo "== govulncheck"
 # Binary mode audits the code that ships and avoids the source loader's
@@ -89,7 +88,6 @@ echo "== govulncheck"
 # every package, the store, render and cache ones included.
 go -C tools build -o "$tmp/govulncheck" golang.org/x/vuln/cmd/govulncheck
 "$tmp/govulncheck" -mode=binary "$tmp/knowledgebase"
-"$tmp/govulncheck" -mode=binary "$tmp/knowledgebase-server"
 
 for shell in bash zsh fish; do
 	if ! "$tmp/knowledgebase" completion "$shell" | grep -q '__complete'; then
@@ -112,17 +110,6 @@ if [ "$status" != 2 ]; then
 	echo "removed knowledgebase mcp: exit $status, want 2" >&2
 	exit 1
 fi
-if "$tmp/knowledgebase-server" help | grep -q -- '--demo'; then
-	echo "knowledgebase-server help still lists --demo" >&2
-	exit 1
-fi
-status=0
-"$tmp/knowledgebase-server" init --data "$tmp/refuse-demo" --admin-name admin --demo >/dev/null 2>&1 || status=$?
-if [ "$status" != 2 ]; then
-	echo "knowledgebase-server init --demo: exit $status, want 2" >&2
-	exit 1
-fi
-
 got=$("$tmp/knowledgebase" version | head -n 1)
 want="knowledgebase 0.0.0-dev"
 if [ "$got" != "$want" ]; then
@@ -185,95 +172,19 @@ if ! PATH="$ext_path" "$tmp/knowledgebase" help --json | grep -q '"name":"stats"
 	exit 1
 fi
 
-# The client's offline basics, in an empty home and with no network: status
-# answers from no cache without making one, and sync refuses --offline.
+# The CLI's local-only basics, in an empty home and with no network: a
+# missing database is reported, and no cache is created.
 home="$tmp/home"
 mkdir -p "$home"
 kbenv=(env -i HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" PATH=/usr/bin:/bin)
-got=$("${kbenv[@]}" "$tmp/knowledgebase" --offline status)
+got=$("${kbenv[@]}" "$tmp/knowledgebase" status)
 case "$got" in
-'{"kind":"kb-status",'*'"reachable":false,'*) ;;
-*) echo "knowledgebase --offline status: got '$got'" >&2; exit 1 ;;
+'{"kind":"kb-status",'*'"reachable":false,'*'"error":"no local database yet"'*) ;;
+*) echo "knowledgebase status: got '$got'" >&2; exit 1 ;;
 esac
 if [ -e "$home/.local/share/knowledgebase/cache.sqlite" ]; then
-	echo "knowledgebase --offline status made a cache" >&2
+	echo "knowledgebase status made a cache" >&2
 	exit 1
 fi
-status=0
-"${kbenv[@]}" "$tmp/knowledgebase" --offline sync >/dev/null 2>&1 || status=$?
-if [ "$status" != 3 ]; then
-	echo "knowledgebase --offline sync: exit $status, want 3" >&2
-	exit 1
-fi
-
-got=$("$tmp/knowledgebase-server" version)
-want="knowledgebase-server 0.0.0-dev"
-if [ "$got" != "$want" ]; then
-	echo "knowledgebase-server version: got '$got', want '$want'" >&2
-	exit 1
-fi
-
-echo "== client/server end-to-end"
-KNOWLEDGEBASE_BIN="$tmp/knowledgebase" KNOWLEDGEBASE_SERVER_BIN="$tmp/knowledgebase-server" scripts/e2e.sh
-
-echo "== release snapshot"
-# A fresh output directory: release.sh refuses to replace existing archives.
-mkdir -p "$tmp/release"
-scripts/release.sh --snapshot --output "$tmp/dist" >/dev/null
-for arch in amd64 arm64; do
-	archive="$tmp/dist/knowledgebase_snapshot_linux_${arch}.tar.gz"
-	[ -f "$archive" ] || { echo "release: $archive is missing" >&2; exit 1; }
-	name="knowledgebase_snapshot_linux_${arch}"
-	tar -tzf "$archive" >"$tmp/contents-$arch"
-	for entry in bin/knowledgebase bin/knowledgebase-server bin/knowledgebase-stats schema/kb-entry.schema.json \
-		seed/checks.yaml integrations/report-tui/knowledgebase.yaml compose.yaml config.yaml \
-		.env.example install.sh .chainkit/package.sh README.md LICENSE SHA256SUMS; do
-		grep -Fx "$name/$entry" "$tmp/contents-$arch" >/dev/null || {
-			echo "release: $archive lacks $entry" >&2
-			exit 1
-		}
-	done
-	# The inner checksums cover the three shipped executables.
-	tar -xzf "$archive" -C "$tmp/release" || exit 1
-	(cd "$tmp/release/$name" && sha256sum --check SHA256SUMS >/dev/null)
-done
-(cd "$tmp/dist" && sha256sum --check SHA256SUMS >/dev/null)
-
-echo "== selective release installation"
-host_arch=$(go env GOARCH)
-case $host_arch in
-amd64 | arm64)
-	mkdir -p "$tmp/release" "$tmp/install-home"
-	tar -xzf "$tmp/dist/knowledgebase_snapshot_linux_${host_arch}.tar.gz" -C "$tmp/release"
-	installer="$tmp/release/knowledgebase_snapshot_linux_${host_arch}/install.sh"
-	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
-		bash "$installer" --prefix "$tmp/client" --client-only --report-tui
-	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
-		bash "$installer" --prefix "$tmp/server" --server-only
-	if [ ! -x "$tmp/client/bin/knowledgebase" ] || [ ! -x "$tmp/client/bin/knowledgebase-stats" ] ||
-		[ -e "$tmp/client/bin/knowledgebase-server" ] || [ ! -f "$tmp/install-home/config/report-tui/chains.d/knowledgebase.yaml" ]; then
-		echo "release: client-only install did not install only the client and its chains" >&2
-		exit 1
-	fi
-	if [ ! -x "$tmp/server/bin/knowledgebase-server" ] || [ -e "$tmp/server/bin/knowledgebase" ] ||
-		[ -e "$tmp/server/bin/knowledgebase-stats" ]; then
-		echo "release: server-only install did not install only the server" >&2
-		exit 1
-	fi
-	# The source installer keeps the same selection without an archive.
-	HOME="$tmp/install-home" XDG_CONFIG_HOME="$tmp/install-home/config" \
-		bash scripts/install.sh --prefix "$tmp/source-client" --client-only
-	if [ ! -x "$tmp/source-client/bin/knowledgebase" ] || [ ! -x "$tmp/source-client/bin/knowledgebase-stats" ] ||
-		[ -e "$tmp/source-client/bin/knowledgebase-server" ]; then
-		echo "release: source client-only install did not install only the client" >&2
-		exit 1
-	fi
-	if [ -d "$tmp/source-client/share/knowledgebase" ]; then
-		echo "release: source install installed archive reference assets" >&2
-		exit 1
-	fi
-	;;
-*) echo "release: cannot run a selective install for host architecture $host_arch" >&2; exit 1 ;;
-esac
 
 echo "all checks passed"

@@ -22,19 +22,17 @@ func entryPickCommand() *Command {
 	}
 	return &Command{
 		Name:    "entry pick",
-		Summary: "Choose an entry interactively from the server or cache",
+		Summary: "Choose an entry interactively from the local database",
 		Usage: "entry pick [--type <type>]... [--tag <tag>]... [--all-tags] [--key <name>=<value>]... " +
-			"[--query <text>] [--status pending] [--include-pending|--published-only] [--sort type|title|updated] " +
-			"[--limit <n>] [--emit <name>]",
+			"[--query <text>] [--sort type|title|updated] [--limit <n>] [--emit <name>]",
 		Output: "records",
 		Roles:  []string{"source"},
 		Flags:  flags,
 		Notes: "Choose one entry from a numbered, filterable menu. Type / followed by search words to filter, " +
 			"n or p to change page, a number to choose, or q to cancel. The menu reads terminal stdin and " +
 			"writes to terminal stderr, so the chosen record can be piped or redirected on stdout. " +
-			"It needs both stdin and stderr to be terminals. Online reads use the server; --offline reads " +
-			"the cache. Selection, pending entries and --emit follow entry get. Cancellation or no entries " +
-			"exits 1 without a record. No external picker is needed.",
+			"It needs both stdin and stderr to be terminals. Selection and --emit follow entry get. " +
+			"Cancellation or no entries exits 1 without a record. No external picker is needed.",
 		Run: runEntryPick,
 	}
 }
@@ -45,16 +43,6 @@ func runEntryPick(c *Context) int {
 	}
 	if !c.Env.StdinTTY || !c.Env.StderrTTY {
 		return c.Usage("the picker needs terminal stdin and stderr")
-	}
-	status := c.Flags.String("status")
-	if status != "" && status != string(domain.StatusPending) {
-		return c.Usage("--status is pending: the client knows only its own pending entries")
-	}
-	if c.Flags.Bool("include-pending") && c.Flags.Bool("published-only") {
-		return c.Usage("--include-pending and --published-only say opposite things")
-	}
-	if status != "" && c.Flags.Bool("published-only") {
-		return c.Usage("--status pending and --published-only say opposite things")
 	}
 	f, code := c.entryFilter()
 	if code != ExitOK {
@@ -68,8 +56,6 @@ func runEntryPick(c *Context) int {
 	if code != ExitOK {
 		return code
 	}
-	s.publishedOnly = c.Flags.Bool("published-only")
-	s.pendingOnly = status == string(domain.StatusPending)
 	entries, failed, code := c.readSelection(s, f)
 	if code != ExitOK {
 		return code
@@ -93,12 +79,9 @@ func runEntryPick(c *Context) int {
 		c.Diag.Notef("selection cancelled")
 		return ExitProblems
 	}
-	if !s.publishedOnly && !s.pendingOnly {
-		c.warnPending([]*domain.Entry{entry})
-	}
 	emit := c.Flags.String("emit")
 	if emit == "" {
-		emit = s.cfg.Get("defaults.emit")
+		emit = c.defaultEmit()
 	}
 	if emit != "" && emit != domain.KindEntry {
 		if c.emitEntries(s, []*domain.Entry{entry}, emit) {

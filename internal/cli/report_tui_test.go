@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,7 +52,7 @@ func TestRPTTUIChainDefinitions(t *testing.T) {
 	}
 	for _, name := range []string{"knowledgebase-add-finding", "knowledgebase-add-page", "knowledgebase-match-nessus"} {
 		steps := strings.Join(chains[name].Steps, "\n")
-		if !strings.Contains(steps, "--published-only") || !strings.Contains(steps, `"$RUN_TMP/`) || strings.Contains(steps, "jq ") {
+		if !strings.Contains(steps, `"$RUN_TMP/`) || strings.Contains(steps, "jq ") || strings.Contains(steps, "--offline") {
 			t.Errorf("%s does not stage published entries without rewriting them: %s", name, steps)
 		}
 	}
@@ -96,71 +95,5 @@ func TestRPTTUIProvenancePassesThrough(t *testing.T) {
 				t.Fatalf("input was changed: %q, %v", got, err)
 			}
 		})
-	}
-}
-
-func TestRPTTUIOptInInstaller(t *testing.T) {
-	archive := t.TempDir()
-	copyFile := func(src, dst string, mode os.FileMode) {
-		t.Helper()
-		data, err := os.ReadFile(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(dst, data, mode); err != nil {
-			t.Fatal(err)
-		}
-	}
-	installTestPackage(t, archive)
-	copyFile(filepath.Join("..", "..", "integrations", "report-tui", "knowledgebase.yaml"), filepath.Join(archive, "integrations", "report-tui", "knowledgebase.yaml"), 0o644)
-	if err := os.MkdirAll(filepath.Join(archive, "bin"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"knowledgebase", "knowledgebase-server"} {
-		if err := os.WriteFile(filepath.Join(archive, "bin", name), []byte("#!/bin/sh\nprintf 'knowledgebase 0.1.0\\n'\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	home := t.TempDir()
-	target := filepath.Join(home, "config", "report-tui", "chains.d", "knowledgebase.yaml")
-	install := func(args ...string) (string, error) {
-		t.Helper()
-		cmd := exec.Command("bash", append([]string{filepath.Join(archive, "install.sh"), "--prefix", filepath.Join(home, "prefix")}, args...)...)
-		cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "PATH=/usr/bin:/bin"}
-		out, err := cmd.CombinedOutput()
-		return string(out), err
-	}
-	if out, err := install(); err != nil {
-		t.Fatalf("ordinary install: %v: %s", err, out)
-	}
-	if _, err := os.Stat(target); !os.IsNotExist(err) {
-		t.Fatalf("ordinary install changed report-tui config: %v", err)
-	}
-	for range 2 {
-		if out, err := install("--report-tui"); err != nil {
-			t.Fatalf("opt-in install: %v: %s", err, out)
-		}
-	}
-	got, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := os.ReadFile(filepath.Join(archive, "integrations", "report-tui", "knowledgebase.yaml"))
-	if err != nil || !bytes.Equal(got, want) {
-		t.Fatalf("installed chain differs: %v", err)
-	}
-	const userFile = "chains:\n  mine:\n    steps: [true]\n"
-	if err := os.WriteFile(target, []byte(userFile), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out, err := install("--report-tui")
-	if err == nil || !strings.Contains(out, "left it unchanged") {
-		t.Fatalf("different chain was not refused: %v: %s", err, out)
-	}
-	if got, err = os.ReadFile(target); err != nil || string(got) != userFile {
-		t.Fatalf("different chain was overwritten: %q %v", got, err)
 	}
 }

@@ -1,0 +1,10 @@
+╭─────────────────┬─────────────────────────────────────────────╮
+│ FIELD           │ VALUE                                       │
+├─────────────────┼─────────────────────────────────────────────┤
+│ server_url      │                                             │
+│ reachable       │ no                                          │
+│ cache_path      │ /var/lib/knowledgebase/knowledgebase.sqlite │
+│ cursor          │ 0                                           │
+│ pending_changes │ 0                                           │
+│ error           │ no local database yet                       │
+╰─────────────────┴─────────────────────────────────────────────╯
