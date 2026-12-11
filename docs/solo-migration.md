@@ -110,14 +110,14 @@ no old approval state becomes an active staged change.
 
 | Old surface | Solo core |
 | --- | --- |
-| `server login`, `server logout`, `server info` | removed; there is no server |
+| `server`, `server login`, `server logout`, `server info`, `server token` | removed; there is no server, token or account |
 | `sync`, `cache clear`, `cache verify`, `--offline` | removed; reads and writes use the local database directly |
 | pending drafts in `cache.sqlite` | `change rescue --from <cache.sqlite>` reads them, read-only; nothing is imported |
 | server `backup`/`restore` and the admin backup page | `backup`, `restore` and `verify` are local commands over the same SQLite file; see [backup-restore.md](backup-restore.md) |
 | server `export`/`import` and the admin import page | `export` and `import` read and write the same JSON Lines records locally |
 | `lifecycle get` | removed; the source platform owns lifecycle facts and assetcheck asks `sources query` |
 | admin UI at `/admin/` | removed; `type set`, `key set`, `entry set` and `entry add` author the same records |
-| `change approve`/`reject`/`withdraw` | removed; `change validate`, `change check`, `change diff`, `change apply` and `change undo` are the local workflow |
+| `change approve`/`reject`/`withdraw`/`force` | removed; `change validate`, `change check`, `change diff`, `change apply` and `change undo` are the local workflow |
 | HTTP API, healthcheck, live/SSE | removed |
 
 ## Packaging

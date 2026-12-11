@@ -1,11 +1,19 @@
-# Build plan
+# Build plan (historical)
 
-This is the implementation plan for `knowledgebase`. The design is in
-[`.design/`](../.design/README.md); the steps here add order, scope and
-acceptance criteria. A step is done only when its acceptance commands pass
-and the work is committed.
+> **Historical: pre-rehaul build plan.** The steps below built the server,
+> client cache, admin UI and lifecycle product that the solo rehaul removed.
+> They are kept as history, not as a current work plan. Current behaviour is in
+> [`README.md`](../README.md); current work follows the reviewed plan in the
+> coordinator repository. See ADRs 0028–0031.
+
+This was the implementation plan for the pre-rehaul `knowledgebase`. The
+design is in [`.design/`](../.design/README.md); the steps here add order,
+scope and acceptance criteria. A step was done only when its acceptance
+commands passed and the work was committed.
 
 ## Status
+
+The statuses below record the pre-rehaul build, not the current solo product.
 
 | # | Step | Depends on | Status |
 | --- | --- | --- | --- |

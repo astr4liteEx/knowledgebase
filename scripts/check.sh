@@ -100,26 +100,32 @@ if ! "$tmp/knowledgebase" help --json | grep -q '"name":"completion"'; then
 	echo "knowledgebase help does not list completion" >&2
 	exit 1
 fi
-if "$tmp/knowledgebase" help --json | grep -q '"name":"mcp"'; then
-	echo "knowledgebase help still lists the removed mcp command" >&2
-	exit 1
-fi
-status=0
-"$tmp/knowledgebase" mcp >/dev/null 2>&1 || status=$?
-if [ "$status" != 2 ]; then
-	echo "removed knowledgebase mcp: exit $status, want 2" >&2
-	exit 1
-fi
-if "$tmp/knowledgebase" help --json | grep -q '"name":"lifecycle"'; then
-	echo "knowledgebase help still lists the removed lifecycle command" >&2
-	exit 1
-fi
-status=0
-"$tmp/knowledgebase" lifecycle >/dev/null 2>&1 || status=$?
-if [ "$status" != 2 ]; then
-	echo "removed knowledgebase lifecycle: exit $status, want 2" >&2
-	exit 1
-fi
+# K7 command removals: no removed top-level command or change action may be
+# listed, and each must be a usage error (exit 2).
+for command in server admin token login logout cache sync mcp lifecycle; do
+	if "$tmp/knowledgebase" help --json | grep -q "\"name\":\"$command\""; then
+		echo "knowledgebase help still lists the removed $command command" >&2
+		exit 1
+	fi
+	status=0
+	"$tmp/knowledgebase" "$command" >/dev/null 2>&1 || status=$?
+	if [ "$status" != 2 ]; then
+		echo "removed knowledgebase $command: exit $status, want 2" >&2
+		exit 1
+	fi
+done
+for action in approve reject withdraw force; do
+	if "$tmp/knowledgebase" help --json | grep -q "\"name\":\"change $action\""; then
+		echo "knowledgebase help still lists the removed change $action action" >&2
+		exit 1
+	fi
+	status=0
+	"$tmp/knowledgebase" change "$action" >/dev/null 2>&1 || status=$?
+	if [ "$status" != 2 ]; then
+		echo "removed knowledgebase change $action: exit $status, want 2" >&2
+		exit 1
+	fi
+done
 if "$tmp/knowledgebase" version --json | grep -q 'kb-lifecycle'; then
 	echo "knowledgebase version still advertises a lifecycle record kind" >&2
 	exit 1

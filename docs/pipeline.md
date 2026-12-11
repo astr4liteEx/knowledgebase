@@ -169,11 +169,12 @@ cause the final import to be refused.
 The seeded `report-finding` emit maps `description`, `remediation` and `poc`
 into report's sections and builds targets from each input's host and port. It
 omits port zero and protocols other than `tcp` and `udp`. Seeding only adds
-missing types: an existing server keeps its saved `report-finding` definition.
-An admin must update its finding and table emits and its `finding` key in
-**Admin → Types** using
-[`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml), preserving
-any local customisations. The local database seeds a missing `finding` key itself.
+missing types: an existing local database keeps its saved `report-finding`
+definition. Update its finding and table emits and its `finding` key with
+`type set` and `key set`, following
+[`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml) and
+preserving any local customisations. The local database seeds a missing
+`finding` key itself.
 A type can define other emits, for example `page` for report-level prose:
 
 ```sh
@@ -294,7 +295,7 @@ knowledgebase entry get --type report-page --emit page > pages.jsonl
 report page add < pages.jsonl
 ```
 
-The example runs against a local server with invented data.
+The example runs against a local database with invented data.
 
 ## Safety
 

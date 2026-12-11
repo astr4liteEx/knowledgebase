@@ -1,8 +1,12 @@
-# Issue tracker: .build
+# Issue tracker: .build (historical)
 
-Issues and implementation steps for this repository live as Markdown files in
-`.build/`. This replaces the `.scratch/` convention used by the sibling tools:
-the design and the plan are reviewed, shared and kept in git.
+> `.build/` records the pre-rehaul server/client build. It is kept as history;
+> current work follows the reviewed plan in the coordinator repository. Do not
+> claim or reopen these steps as current work.
+
+Issues and implementation steps for the pre-rehaul repository lived as Markdown
+files in `.build/`. This replaced the `.scratch/` convention used by the sibling
+tools: the design and the plan were reviewed, shared and kept in git.
 
 ## Layout
 
