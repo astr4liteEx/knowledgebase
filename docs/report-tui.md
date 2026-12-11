@@ -11,13 +11,13 @@ All chains read the local database; there is no login, sync or offline switch.
 From a source checkout:
 
 ```sh
-scripts/install.sh --client-only --report-tui
+scripts/install.sh --report-tui
 ```
 
 From a knowledgebase release archive:
 
 ```sh
-bash install.sh --client-only --report-tui
+bash install.sh --report-tui
 ```
 
 Both install `integrations/report-tui/knowledgebase.yaml` to
