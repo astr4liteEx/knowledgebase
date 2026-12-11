@@ -18,8 +18,8 @@ const toolSummary = "Query and author a local knowledge base"
 
 const toolLong = "Query and author a local knowledge base.\n\n" +
 	"Records go to stdout as JSON Lines when it is a pipe, and as tables on a terminal. " +
-	"Run chains with set -o pipefail. knowledgebase help --json lists the built-in commands and the " +
-	"extensions on PATH; knowledgebase <command> --help gives a command's flags."
+	"Run chains with set -o pipefail. Run knowledgebase tasks for a task index, or knowledgebase help --json " +
+	"for the built-in commands and the extensions on PATH; knowledgebase <command> --help gives a command's flags."
 
 type envContextKey struct{}
 

@@ -42,7 +42,7 @@ disable colour; piping never styles output. `--` ends flags.
 | Command | Summary | Reads | Emits |
 | --- | --- | --- | --- |
 | `knowledgebase entry get [<id\|slug>...]` | Read entries | server/cache | `kb-entry` or `--emit` records |
-| `knowledgebase entry pick` | Choose one entry interactively | server/cache | `kb-entry` or `--emit` record |
+| `knowledgebase entry pick` | Choose one or several entries interactively, or print IDs | local database | `kb-entry`, `--emit` record or IDs |
 | `knowledgebase entry add [<file>...]` | Propose new entries | records or flags | `kb-change` |
 | `knowledgebase entry set <id> [<path> <value>...]` | Propose changes to one entry | server + flags/stdin | `kb-change` |
 | `knowledgebase entry unset <id> <path>...` | Propose removing fields/tags/keys/links | server + flags | `kb-change` |
@@ -92,25 +92,32 @@ knowledgebase entry get [<id|slug>...] [--type <t>]... [--tag <tag>]... [--all-t
 
 ```text
 knowledgebase entry pick [--type <t>]... [--tag <tag>]... [--all-tags]
-              [--key <name>=<value>]... [--query <text>] [--status pending]
-              [--include-pending|--published-only] [--sort type|title|updated]
-              [--limit N] [--emit <name>]
+              [--key <name>=<value>]... [--query <text>] [--sort type|title|updated]
+              [--limit N] [--emit <name>] [--multi] [--ids]
 ```
 
-- Reads and filters the same server or explicit `--offline` cache selection
-  as `entry get`, including its pending overlay, read-through and warnings.
-  It accepts no positional entry names.
-- A built-in menu displays ten entries per page. `/words` filters the loaded
-  entries by ID, type, slug, title, summary, tag or key; `/` clears it. `n`
-  and `p` turn pages, a displayed number selects, and `q` cancels. `--query`
-  is the separate server/cache full-text search.
-- Requires terminal stdin and stderr. The menu and prompts go to stderr;
-  stdout is the selected entry or emit, a detail/table on a terminal and
-  JSON Lines when piped or `--json`. No `fzf` or other picker is required.
-  Only the selected pending entry produces a pending warning.
-- Cancellation, EOF or no entries exits 1 without an entry record; missing
-  terminal streams are a usage error. A failed read or emit retains the
-  ordinary read/emit problem and exit behaviour.
+- Reads and filters the same local selection as `entry get`. It accepts no
+  positional entry names.
+- On a terminal it opens the embedded go-fuzzyfinder UI (`Find`, or
+  `FindMulti` with `--multi`) with a preview of the focused entry's type,
+  slug, title, status, keys, tags and rendered Markdown. A terminal library
+  that cannot start falls back to the line menu: ten entries per page, `/words`
+  filters by ID, type, slug, title, summary, tag or key, `/` clears it, `n`
+  and `p` page, `v <n>` previews, a number chooses in single mode and toggles
+  in `--multi`, `a` marks every match, `c` clears, and `q` cancels. The picker
+  is one seam; `KNOWLEDGEBASE_PICKER=line` or `=fuzzy` selects it.
+- Requires terminal stdin and stderr, except with `--ids`: off a terminal,
+  `--ids` makes the filters the selection and prints one ID per line without
+  reading a menu. On a terminal, `--ids` prints the chosen IDs. `--multi`
+  selects several in list order and an empty line confirms. `--ids` and
+  `--emit` cannot be combined.
+- The menu and preview go to stderr; stdout is the selected record, emit or
+  IDs, a detail/table on a terminal and JSON Lines when piped or `--json`.
+  Only the selected pending entries produce a pending warning.
+- With `--emit`, entries whose type lacks that emit are shown as unselectable
+  in the count and left out before the menu, so a multi selection cannot
+  write a partial result. Cancellation, EOF or no entries exits 1 without
+  output; missing terminal streams are a usage error that names `--ids`.
 
 #### `entry add`
 
@@ -360,12 +367,14 @@ and prints the definition without creating or changing the database. `type
 remove` and `key remove` delete unused definitions, ask on a terminal and need
 `--yes` elsewhere.
 
-`type get --format yaml` prints the authoring form, extras included.
-`type set` revalidates every published entry of the type, parses every
-renderer and emit template, and refuses a non-`x-*` unknown member. Entry
-extras are authored with `entry add --extra` and `entry set`/`entry unset`
-paths `x-<name>` (top-level) and `content.x-<name>`; a value that parses as
-JSON is kept as JSON and other values as text.
+`type new` and `key new` print starter definitions in the authoring forms
+(one required Markdown `body` field, and a trim-normalised key) for `type set`
+and `key set`. `type get --format yaml` prints the authoring form, extras
+included. `type set` revalidates every published entry of the type, parses
+every renderer and emit template, and refuses a non-`x-*` unknown member.
+Entry extras are authored with `entry add --extra`, `entry extras` and `entry
+set`/`entry unset` paths `x-<name>` (top-level) and `content.x-<name>`; a value
+that parses as JSON is kept as JSON and other values as text.
 
 The local database is `<data.dir>/knowledgebase.sqlite`; the first write seeds
 the built-in definitions. The command takes the data-directory lock, so it
@@ -571,8 +580,11 @@ never set through `config set`; use `server login`, `--token-file` or
   setting's `kb-config` record as it now is.
 - A refused path or value is a problem naming the settings file, exit 1.
 
-### `knowledgebase table`, `help`, `version`, completion
+### `knowledgebase tasks`, `table`, `help`, `version`, completion
 
+- `knowledgebase tasks` prints the task index: find and select, add or edit an
+  entry, author a type/key/extras, review and settle a change, and inspect the
+  local database, with the command that starts each. It reads nothing.
 - `knowledgebase table` draws the records on stdin as tables on a terminal, passes them
   unchanged otherwise. It is a filter: upstream problems do not change its
   exit status, even under `--strict`, but malformed input and other failures

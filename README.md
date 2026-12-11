@@ -79,6 +79,9 @@ knowledgebase entry get first-note
 knowledgebase change undo "$id"   # restores the prior state
 ```
 
+Run `knowledgebase tasks` for the task index, and `entry pick --multi` to
+select several entries; `entry pick --ids` prints IDs without a terminal.
+
 `entry get`, `render` and `match` read the local database. `entry add`,
 `entry set`, `entry unset` and `entry remove` stage changes; `change validate`,
 `change check`, `change diff`, `change apply` and `change undo` inspect and
@@ -93,8 +96,8 @@ read opens the database read-only and needs no lock.
 
 | Command | Purpose |
 | --- | --- |
-| `type get`, `type set`, `type remove` | Read and author type definitions |
-| `key get`, `key set`, `key remove` | Read and author key definitions |
+| `type get`, `type new`, `type set`, `type remove` | Read and author type definitions |
+| `key get`, `key new`, `key set`, `key remove` | Read and author key definitions |
 | `entry get`, `entry history`, `entry pick` | Read entries and revisions |
 | `entry add`, `entry set`, `entry unset`, `entry remove`, `entry revert` | Stage entry changes |
 | `change get`, `change validate`, `change check`, `change diff`, `change apply` | Stage, inspect and publish local changes |
@@ -102,7 +105,7 @@ read opens the database read-only and needs no lock.
 | `change rescue` | Read pending drafts out of an old client cache without changing it |
 | `log`, `status` | Read the changelog and database status |
 | `match`, `render` | Correlate scanner input and render documents |
-| `table`, `config`, `version`, `completion`, `help` | Filter records, settings and CLI plumbing |
+| `tasks`, `table`, `config`, `version`, `completion`, `help` | Task index, filter records, settings and CLI plumbing |
 
 Every command answers `--describe`; `knowledgebase help --json` lists the
 built-ins and extensions on `PATH`.

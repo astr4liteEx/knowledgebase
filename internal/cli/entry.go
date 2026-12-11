@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -163,6 +165,37 @@ func (c *Context) entryFilter() (entryFilter, int) {
 // entryDetail shows one entry on a terminal: its facts, its links by slug
 // and its type's Markdown, or its summary when that cannot be rendered.
 func (c *Context) entryDetail(s *source, e *domain.Entry) {
+	st := c.Out.Style()
+	c.Out.Detail(func(rec map[string]any) string { return c.entryView(s, e, st, rec) })
+}
+
+// entryPreview is the picker's view of the focused entry. It uses the same
+// detail view as entry get, without colour, cut to the picker's window.
+func (c *Context) entryPreview(s *source, e *domain.Entry, width, height int) string {
+	rec := map[string]any{}
+	if data, err := json.Marshal(e); err == nil {
+		_ = json.Unmarshal(data, &rec)
+	}
+	text := c.entryView(s, e, Style{Width: width}, rec)
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	limit := height
+	if limit <= 0 {
+		limit = 20
+	}
+	if len(lines) > limit {
+		more := len(lines) - limit + 1
+		lines = append(lines[:limit-1], fmt.Sprintf("… %d more lines", more))
+	}
+	for i, line := range lines {
+		if width > 0 {
+			lines[i] = cut(line, width)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// entryView renders the terminal detail for one entry.
+func (c *Context) entryView(s *source, e *domain.Entry, st Style, rec map[string]any) string {
 	rendered := ""
 	slugs := map[string]string{}
 	w, kept, problems, err := s.world([]*domain.Entry{e}, true)
@@ -177,8 +210,7 @@ func (c *Context) entryDetail(s *source, e *domain.Entry) {
 			}
 		}
 	}
-	st := c.Out.Style()
-	c.Out.Detail(func(rec map[string]any) string { return EntryDetailLinked(st, rec, rendered, slugs) })
+	return EntryDetailLinked(st, rec, rendered, slugs)
 }
 
 // emitEntries prints each entry through its type's emit and reports

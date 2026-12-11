@@ -34,6 +34,9 @@ type Env struct {
 	// Self is this binary's absolute path, given to extensions as KNOWLEDGEBASE_BIN.
 	Self string
 	Now  func() time.Time
+	// Picker is the one interaction seam for entry pick; nil uses the
+	// default fuzzy picker with its line fallback.
+	Picker Picker
 	// DescribeTimeout is how long an extension gets to answer --describe.
 	DescribeTimeout time.Duration
 	// RunExtension runs an extension when set, for tests that must not

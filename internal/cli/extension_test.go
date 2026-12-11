@@ -158,8 +158,8 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 		"entry:builtin,entry add:builtin,entry extras:builtin,entry field:builtin,entry fields:builtin," +
 		"entry get:builtin,entry history:builtin,entry pick:builtin," +
 		"entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin,key:builtin," +
-		"key get:builtin,key remove:builtin,key set:builtin,key undo:builtin,log:builtin,match:builtin,render:builtin," +
-		"status:builtin,table:builtin,type:builtin,type get:builtin,type remove:builtin,type set:builtin," +
+		"key get:builtin,key new:builtin,key remove:builtin,key set:builtin,key undo:builtin,log:builtin,match:builtin,render:builtin," +
+		"status:builtin,table:builtin,tasks:builtin,type:builtin,type get:builtin,type new:builtin,type remove:builtin,type set:builtin," +
 		"type undo:builtin,version:builtin,help:builtin,completion:builtin,echo:extension,mute:extension,slow:extension"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("help records = %v", names)
@@ -230,15 +230,15 @@ func TestCompletion(t *testing.T) {
 			t.Fatalf("%v = %v, want %v", args, got, want)
 		}
 	}
-	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "type", "version"}, ":4", "")
-	check([]string{"table"}, ":4", "ta")
+	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "tasks", "type", "version"}, ":4", "")
+	check([]string{"table", "tasks"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
 	check([]string{"apply", "check", "diff", "get", "rescue", "undo", "validate"}, ":4", "change", "")
 	check([]string{"data.dir", "backup.dir", "defaults.emit", "defaults.format"}, ":4", "config", "get", "")
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")
 	check(nil, ":0", "config", "get", "--config", "")
-	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "type", "version"}, ":4", "help", "")
+	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "tasks", "type", "version"}, ":4", "help", "")
 	check([]string{"get", "set", "unset"}, ":4", "help", "config", "")
 	check(nil, ":4", "help", "config", "get", "")
 	check([]string{"alpha", "beta"}, ":4", "echo", "")
