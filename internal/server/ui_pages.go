@@ -652,30 +652,20 @@ func uniqueStrings(values []string) []string {
 // --- entry editor -------------------------------------------------------
 
 type entryFormData struct {
-	Type           *domain.Type
-	Entry          *domain.Entry
-	IsNew          bool
-	BaseRev        string
-	Message        string
-	TagsText       string
-	KeyValues      map[string]string
-	LinkValues     map[string]string
-	Problems       domain.Problems
-	FieldErrors    map[string]string
-	GeneralErrors  []string
-	ApplyIfChecks  bool
-	RawFields      map[string]string
-	HasRawFields   bool
-	AIEnabled      bool
-	AIVisible      bool
-	AIModel        string
-	AIPrompt       string
-	AIContext      string
-	AIConsent      bool
-	AIReceipt      string
-	AIStatus       string
-	AIError        string
-	ChecksDisabled bool
+	Type          *domain.Type
+	Entry         *domain.Entry
+	IsNew         bool
+	BaseRev       string
+	Message       string
+	TagsText      string
+	KeyValues     map[string]string
+	LinkValues    map[string]string
+	Problems      domain.Problems
+	FieldErrors   map[string]string
+	GeneralErrors []string
+	ApplyIfChecks bool
+	RawFields     map[string]string
+	HasRawFields  bool
 }
 
 func (s *Server) handleUIEntryNew(w http.ResponseWriter, r *http.Request) {
@@ -715,7 +705,6 @@ func (s *Server) handleUIEntryNew(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := s.entryForm(typ, entry, true, "", nil, nil)
-	s.configureAssistForm(r, &data)
 	page := s.newUIPage(r, "New "+typ.Title, "entries")
 	page.Data = data
 	s.renderUI(w, r, http.StatusOK, "entry_edit", page)
@@ -779,10 +768,6 @@ func defaultMessage(entry *domain.Entry, isNew bool) string {
 func (s *Server) handleUIEntrySave(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if r.FormValue("apply") == "1" {
-		if r.FormValue("ai_receipt") != "" && r.FormValue("base_rev") == "" {
-			s.renderAssistFormError(w, r, "Automatic apply is unavailable for an assisted draft; your draft is unchanged.")
-			return
-		}
 		snap, err := s.settings.Snapshot(ctx)
 		if err != nil || snap.Bool(settings.ReviewFourEyes) || !tokenFrom(ctx).HasScope(store.ScopeReview) {
 			s.renderUIError(w, r, http.StatusForbidden, "Approval not available", "A separate reviewer is required or your account cannot approve changes.")
@@ -830,7 +815,6 @@ func (s *Server) handleUIEntrySave(w http.ResponseWriter, r *http.Request) {
 		data.TagsText = r.FormValue("tags")
 		data.Message = r.FormValue("message")
 		data.ApplyIfChecks = r.FormValue("apply") == "1"
-		s.restoreAssistForm(r, &data)
 		for _, binding := range typ.Keys {
 			data.KeyValues[binding.Name] = r.FormValue("key." + binding.Name)
 		}
@@ -861,26 +845,6 @@ func (s *Server) handleUIEntrySave(w http.ResponseWriter, r *http.Request) {
 		ID: changeID, Message: message,
 		Ops: []change.InputOp{{Op: op, EntryID: entryID, BaseRev: baseRev, Entry: entry}},
 	}
-	if receipt := r.FormValue("ai_receipt"); receipt != "" {
-		session := sessionFrom(ctx)
-		if session == nil || session.AccountID == "" || session.TokenID != "" || session.Kind != "active" {
-			s.renderAssistFormError(w, r, "The originating account session is required; your draft is unchanged.")
-			return
-		}
-		if !domain.IsEntryID(entryID) || !isNew {
-			s.renderAssistFormError(w, r, "The assisted draft is not a valid new entry.")
-			return
-		}
-		// The draft's stable entry ULID also gives it a stable change ID, so
-		// retrying after a lost response cannot consume the receipt twice.
-		req.ID = "chg_" + strings.TrimPrefix(entryID, "kb_")
-		req.DraftProof = &store.DraftProof{SessionID: session.ID, Receipt: receipt}
-		req.Assistance, err = s.store.DraftAssistance(ctx, entryID, req.ID, s.author(r).ID, req.DraftProof)
-		if err != nil {
-			s.renderAssistFormError(w, r, "The draft receipt is invalid or expired. Renew it below without losing your work.")
-			return
-		}
-	}
 	applyWhenReady := r.FormValue("apply") == "1" && tokenFrom(ctx).HasScope(store.ScopeReview)
 	if applyWhenReady {
 		reviewer := s.author(r)
@@ -894,7 +858,6 @@ func (s *Server) handleUIEntrySave(w http.ResponseWriter, r *http.Request) {
 		data.TagsText = r.FormValue("tags")
 		data.Message = r.FormValue("message")
 		data.ApplyIfChecks = r.FormValue("apply") == "1"
-		s.restoreAssistForm(r, &data)
 		for _, binding := range typ.Keys {
 			data.KeyValues[binding.Name] = r.FormValue("key." + binding.Name)
 		}
@@ -911,9 +874,7 @@ func (s *Server) handleUIEntrySave(w http.ResponseWriter, r *http.Request) {
 		notice = "Submitted. It applies as soon as its checks pass."
 	}
 	if !created.Status.Open() {
-		// A draft's change ID is fixed, so submitting a closed draft again
-		// returns its existing change instead of a new one.
-		notice = "This draft was already submitted; its change is shown."
+		notice = "This change was already submitted; it is shown."
 	}
 	http.Redirect(w, r, "/admin/changes/"+created.ID+"?notice="+url.QueryEscape(notice), http.StatusSeeOther)
 }

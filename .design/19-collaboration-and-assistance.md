@@ -1,12 +1,11 @@
 # 19 — Collaboration and assistance
 
-Status: **GitHub accounts, live updates, AI drafting and local MCP
-implemented (steps 15–18); later additions planned**. This document captures
-the owner's request and the design for implementation. GitHub accounts and
-live updates are implemented under ADRs 0014 and 0015, and AI drafting and
-local MCP under ADR 0016; hosted MCP (step 24) and ADRs 0017–0018 remain
-proposed. The build order and acceptance criteria are in
-[`.build/`](../.build/README.md).
+Status: **GitHub accounts and live updates implemented (steps 15–16); later
+additions planned**. This document captures the owner's request and the
+design for implementation. GitHub accounts and live updates are implemented
+under ADRs 0014 and 0015; ADRs 0017–0018 remain proposed. The API keeps the
+`agent_assisted` review restriction for clients that declare agent help. The
+build order and acceptance criteria are in [`.build/`](../.build/README.md).
 
 ## Direction and release boundary
 
@@ -18,12 +17,10 @@ proposed. The build order and acceptance criteria are in
   manual reload. It does **not** mean that the owner selected a new
   search-as-you-type interface. The existing entries search already updates
   as one types. Richer search is separate, later work.
-- Cloud generation is permitted for pre-review assistance. An optional,
-  best-effort local secrets pass is useful, but is not required to generate.
 - The repository is private and the first release may wait for some of this
-  work. Build GitHub accounts, live updates, AI drafting and local MCP before
-  step 14's v0.1 release gate; the other additions follow. No release is
-  implied by writing this plan.
+  work. Build GitHub accounts and live updates before step 14's v0.1 release
+  gate; the other additions follow. No release is implied by writing this
+  plan.
 
 For each feature, its build step updates the corresponding original design,
 ADRs, API/CLI contracts, schemas, operator guides and tests before declaring
@@ -146,123 +143,6 @@ reconnect. See [09 — API](09-api.md#live-updates).
   refuses `--offline`. Keep retry, failure and compatibility behaviour
   explicit in help and tests; do not busy-loop on errors.
 
-## AI-assisted entry drafting
-
-See [ADR 0016](../docs/adr/0016-ai-assistance-and-mcp.md) and
-[step 17](../.build/17-ai-entry-drafting.md).
-
-An authenticated contributor selects a type and describes a reusable issue.
-The server asks an explicitly configured provider to suggest fields, tags and
-links. The result fills an editable form, not the entry store. The person
-reviews the result and explicitly submits a normal change; structural
-validation, the deployment's policy checks and human review still apply.
-Show the actual checks-disabled state in slim deployments; do not imply that
-prosecheck ran when it did not.
-
-Built as designed with one provider: OpenAI Chat Completions at a fixed
-endpoint, off until an operator sets `ai.enabled`, `ai.model` and the
-environment-only `KNOWLEDGEBASE_AI_OPENAI_API_KEY`; no local-model adapter yet. The
-new-entry editor of an approved account session discloses the provider and
-model and needs consent per request, offers an optional local pattern scan,
-and fills only empty fields. A 30-minute receipt, stored hashed and bound to
-the session, reserves the new entry's ID, so the change it submits carries
-immutable `assistance` provenance. `agent_assisted: true` on the API adds
-the same mark. Token decisions and force on a marked change answer 403
-`permission`; an approved reviewer's account session decides it. See
-[09 — API](09-api.md#changes) and
-[deployment](../docs/deployment.md#optional-ai-assisted-drafting).
-
-- Disabled until an admin configures a provider and explicitly enables it.
-  Support one cloud provider and an optional locally hosted model endpoint
-  behind narrow adapters, with fake providers for tests; the operator
-  chooses the provider and model. Provider URLs are operator-configured,
-  never taken from a prompt or untrusted request. No model name, credential
-  or network call is assumed available by default.
-- Before generation, show which provider/model receives what: the user's
-  prompt, the selected type's schema, and only any existing entry excerpts
-  the person deliberately selected. Do not automatically send full entries,
-  scan records, hosts, tokens, environment variables or other files. Explain
-  that sending a prompt is an external disclosure **before** review, even if
-  the draft is discarded.
-- An optional local preflight secrets scan can warn before the request; it
-  must say whether it ran and that it is not a guarantee. The owner permits
-  initial generation without it, so an unavailable or disabled scanner does
-  not silently block generation. Never log prompts, generated content,
-  provider credentials or unredacted provider error bodies.
-- Bound request size, response size, elapsed time, concurrency and per-account
-  use. Do not claim a hard monetary budget unless the implementation can
-  reliably enforce one. Provider errors or invalid output leave the user's
-  form intact and never publish anything.
-- Treat retrieved content and model output as untrusted data, not instructions.
-  Validate generated field names and types locally, escape output, and check
-  all constraints again on submission. A valid schema is not evidence of
-  factual accuracy; reviewers verify claims and references.
-- Record minimal provenance (provider, model, generation time and principal,
-  not prompt/response) when knowledgebase's generation is used. A server-issued,
-  short-lived receipt binds provenance to the session and submission without
-  treating generated content as approved; authors can edit it. An expired
-  receipt or failed submission must not discard that work. The API can also
-  accept a client declaration of agent assistance that only *adds*
-  restrictions; it must never accept a declaration that clears a recorded
-  receipt or relaxes them. AI-assisted changes need an explicit review
-  decision by an approved reviewer through an account web session; no
-  service-token approval, apply-when-ready or force for those changes in the
-  initial design. An external assistant or manually pasted text cannot be
-  reliably detected, so this is provenance for kb-assisted or declared work,
-  not a guarantee about all content or proof that a reviewer is human.
-  Existing privileged import remains a separate audited exception, not an
-  AI-review guarantee.
-
-## Local and hosted MCP
-
-[Step 18](../.build/18-local-mcp.md) adds `knowledgebase mcp` over standard input/output,
-using the existing configured server and token. It is read-only by default:
-search/read published entries, types and key definitions, lookup, and render.
-It may locally prepare a draft without mutation. A deliberate
-`--enable-proposals` enables submitting add/set/remove changes and reading
-their status; these proposals declare agent assistance and get the review
-restrictions above. If the server cannot accept that declaration and enforce
-the restrictions, proposal mode refuses to run. MCP never exposes review,
-force, account management, checks configuration, arbitrary shell or direct
-store writes. The server still enforces the token's scopes. Recommend a
-separate least-privilege personal token: limiting MCP tools does not make an
-overprivileged credential safe if another process can access it. Generated
-or model-supplied input is untrusted; descriptions, result limits and
-revision conflicts are explicit.
-
-Use the official MCP Go SDK at a pinned, supported version chosen and
-audited at implementation time. MCP's protocol uses stdio, so it is an
-explicit exception to ordinary JSON Lines on stdout while serving; help and
-`--describe` remain side-effect free, and diagnostics go to stderr without
-credentials or content. An MCP client can use its own model; this does not
-require the web server to configure one.
-
-Built as designed with the official Go SDK, pinned at v1.9.0 (licence in
-[dependencies](../docs/dependencies.md)). `knowledgebase mcp` builds its API client from
-the ordinary settings and never touches the cache, so every call is checked
-by the server and `--offline` is refused. The read tools are
-`search_entries`, `get_entries`, `list_types`, `get_type`, `get_keys`,
-`lookup_key` and `render_entries`; `--enable-proposals` adds
-`propose_new_entry`, `propose_entry_update`, `propose_entry_removal` and
-`get_change`. Proposals are single changes with `agent_assisted: true`;
-updates and removals carry the `base_rev` the client read, and a mismatch
-submits nothing. Proposal mode needs `agent-assistance-v1` in `/info` and the
-`propose` scope to start, checks the capability before each submission, and
-withdraws a change returned without the mark. Every input schema is bounded:
-4 MiB a message, 256 KiB a result, four calls at once and two minutes a
-call. See [10 — CLI](10-cli.md#kb-mcp) and the [MCP guide](../docs/mcp.md).
-
-[Step 24](../.build/24-hosted-mcp.md) considers an opt-in hosted endpoint
-after accounts, the local server and release. Use the same restricted tool
-surface and underlying service authorization. A GitHub OAuth token is not a
-knowledgebase API credential and GitHub sign-in alone is not an MCP authorization
-server. Start with explicitly configured knowledgebase bearer credentials on a trusted
-network; if interoperable delegated OAuth is wanted, design its authorization
-server, resource/audience binding, metadata, PKCE and revocation separately
-before advertising it. Never promise anonymous access or put credentials in
-URLs. MCP protocol and SDK capabilities must be verified when implemented,
-not assumed from a particular draft or deprecation.
-
 ## Post-release additions
 
 - **Review revisions and word-level diffs** (step 19): a reviewer may request
@@ -287,30 +167,21 @@ not assumed from a particular draft or deprecation.
   never raw input records or host/port context. Even key values can be
   sensitive: show what will be sent and require explicit consent. Dedupe
   retries; default matching and `--report-missing` stay local/read-only.
-  A wanted entry can start the AI drafting form but cannot publish anything.
+  A wanted entry can prefill a normal entry editor but cannot publish anything.
 - **Notifications** (step 22): account-specific, in-app notices for review
   decisions and requested changes, stored durably and fetched with normal
   authorization. Live invalidations may prompt a refresh but are not the
   notification store. No email or webhooks by default.
-- **Advisory AI review check** (step 23): an opt-in, explicitly configured
-  check suggests possible factual, clarity or remediation problems. It is
-  advisory, not an authority on truth; its outputs are untrusted and it must
-  not block approval by default. An operator may configure an existing
-  external-check mechanism only after its outbound data and failure semantics
-  are documented. Do not assume the current command-check protocol already
-  supplies every needed integration.
-- **Hosted MCP** follows in step 24.
 
 ## Shared verification
 
 Every step adds unit, store, API and UI/CLI tests appropriate to the change,
-including negative permission and CSRF cases. Use fake GitHub and model
-providers and documentation-only fixtures; CI needs no credentials, real
-scans or third-party service. Run `scripts/check.sh` and applicable full and
+including negative permission and CSRF cases. Use a fake GitHub provider and
+documentation-only fixtures; CI needs no credentials, real scans or
+third-party service. Run `scripts/check.sh` and applicable full and
 slim container smoke tests. Step 14 additionally performs the end-to-end,
 load, soak, security and restore drills on the combined pre-release design.
 
 Review external documentation at implementation time:
 [GitHub OAuth web flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps),
-[GitHub PKCE](https://github.blog/changelog/2025-07-14-pkce-support-for-oauth-and-github-app-authentication/),
-and the [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk).
+and [GitHub PKCE](https://github.blog/changelog/2025-07-14-pkce-support-for-oauth-and-github-app-authentication/).

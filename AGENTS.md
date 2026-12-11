@@ -2,10 +2,9 @@
 
 ### Status
 
-Steps 01–13 and 15–18 are implemented: the server, client, admin UI,
-containers, release scripts, CI, v0.1 docs, GitHub accounts, live updates,
-AI-assisted drafting and the local MCP server (`knowledgebase mcp`). Step 14, the
-hardening and release gate, is next, and steps 19–24 follow it. See
+Steps 01–13 and 15–16 are implemented: the server, client, admin UI,
+containers, release scripts, CI, v0.1 docs, GitHub accounts and live updates.
+Step 14, the hardening and release gate, is next, and steps 19–22 follow it. See
 `.build/README.md` for dependencies. Read, in this order:
 
 1. `.design/README.md` — the decision register and reading order.

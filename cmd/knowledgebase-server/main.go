@@ -88,8 +88,8 @@ func usage(w io.Writer) {
 
 usage:
   knowledgebase-server serve [--config file] [--listen addr] [--data dir] [--base-url url]
-  knowledgebase-server init [--config file] [--data dir] [--admin-name name] [--demo]
-  knowledgebase-server seed [--config file] [--data dir] [--demo]
+  knowledgebase-server init [--config file] [--data dir] [--admin-name name]
+  knowledgebase-server seed [--config file] [--data dir]
   knowledgebase-server token create --name name [--role admin|client|custom] [--scope scope]...
   knowledgebase-server token list [--config file] [--data dir]
   knowledgebase-server token revoke <id> [--config file] [--data dir]
@@ -210,7 +210,6 @@ func preMigrationBackup(cfg server.Config, stderr io.Writer) func(context.Contex
 func runInit(args []string, stdout, stderr io.Writer) int {
 	fs, configPath, dataDir := commonFlags("init", stderr)
 	adminName := fs.String("admin-name", "admin", "admin token name")
-	demo := fs.Bool("demo", false, "also add the hand-written demo entries")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -230,14 +229,6 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	if err := seedstore.Ensure(ctx, st, store.Actor{ID: "init", Name: "seed"}); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", prog, err)
 		return 3
-	}
-	if *demo {
-		if added, changeID, err := seedDemo(ctx, st); err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", prog, err)
-			return 3
-		} else if added > 0 {
-			fmt.Fprintf(stderr, "%s: added %d demo entries (change %s)\n", prog, added, changeID)
-		}
 	}
 	exists, err := st.AdminExists(ctx)
 	if err != nil {

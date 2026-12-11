@@ -1,7 +1,5 @@
 # Scanner pipeline and rendering
 
-![Nessus results to report findings](demo/pipeline.gif)
-
 `knowledgebase` sits between scanner output and the tools that write reports. The
 pipeline is deliberately small:
 
@@ -77,7 +75,7 @@ A Nessus result from scanparse looks like:
 {"kind":"nessus-result","plugin_id":11219,"host":{"fqdn":"app.example.test","ip":"192.0.2.10"},"port":443,"protocol":"tcp"}
 ```
 
-The fixture in [`demo/nessus-results.jsonl`](demo/nessus-results.jsonl) uses
+The fixture in [`nessus-results.jsonl`](nessus-results.jsonl) uses
 documentation addresses only:
 
 ```json
@@ -101,7 +99,7 @@ always a string. `--input-field` overrides it for a hand-written stream.
 
 ```sh
 knowledgebase match --key nessus.plugin_id --type report-finding \
-  --emit finding docs/demo/nessus-results.jsonl
+  --emit finding docs/nessus-results.jsonl
 
 # Observations choose their own key; no --key is needed.
 knowledgebase match --type report-finding --emit finding observations.jsonl
@@ -238,7 +236,7 @@ CVEs match the product and version. Verifying a version does not verify its
 CVEs, and the seeded standing text says so. `--offline` matches the cache
 after `knowledgebase sync`; the summary itself needs no network.
 
-`knowledgebase-server init --demo` adds one invented entry per category to try the flow.
+The seeded `report-finding` type accepts one invented entry per category to try the flow.
 Replace their titles and standing text with the project's wording before the
 report is used for real work.
 
@@ -285,7 +283,7 @@ knowledgebase sync
 
 # Scanner results to findings, in a report folder.
 knowledgebase match --key nessus.plugin_id --type report-finding --emit finding --dedupe \
-  docs/demo/nessus-results.jsonl > findings.jsonl
+  docs/nessus-results.jsonl > findings.jsonl
 report scope match < findings.jsonl > findings-scoped.jsonl
 report finding add < findings-scoped.jsonl
 
@@ -298,8 +296,7 @@ knowledgebase entry get --type report-page --emit page > pages.jsonl
 report page add < pages.jsonl
 ```
 
-The demo tapes in [`docs/demo/`](demo/) record the same steps against a local
-server with invented data.
+The example runs against a local server with invented data.
 
 ## Safety
 

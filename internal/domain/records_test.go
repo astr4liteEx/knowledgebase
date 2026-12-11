@@ -307,7 +307,7 @@ func TestAssistedChangeRecordSchema(t *testing.T) {
 	schema := loadSchemas(t)[KindChange]
 	for _, assistance := range []*Assistance{
 		{Source: "agent", PrincipalID: change.Author.ID},
-		{Source: "provider", PrincipalID: change.Author.ID, Provider: "openai", Model: "example-model", GeneratedAt: fixtureTime},
+		{Source: "provider", PrincipalID: change.Author.ID, Provider: "example-provider", Model: "example-model", GeneratedAt: fixtureTime},
 	} {
 		change.Assistance = assistance
 		data, err := json.Marshal(change)

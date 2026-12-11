@@ -350,11 +350,7 @@ Marked changes require approval or rejection through an approved reviewer
 account's web session, not the bearer-token API, which answers a decision or
 force with 403 `permission`; apply-when-ready is unavailable.
 `/api/v1/info` advertises `agent-assistance-v1` when this contract is
-supported, even when the optional model provider is disabled; `knowledgebase mcp`
-offers proposals only to a server that advertises it (see
-[10 — CLI](10-cli.md#kb-mcp)). Receipt-bound web drafts additionally record
-provider, model and generation time; neither prompts nor responses are
-included in provenance.
+supported. Neither prompts nor responses are included in provenance.
 
 `GET /changes` returns the caller's own changes by default; `all=1` returns
 every author's when the token has `review` or `admin`, and `status` narrows to

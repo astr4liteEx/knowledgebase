@@ -244,31 +244,6 @@
     },
     {
       "default": "false",
-      "description": "Optional OpenAI drafting; the credential is environment-only and is never displayed.",
-      "editable": false,
-      "group": "assistance",
-      "key": "ai.enabled",
-      "kind": "bool",
-      "restart": true,
-      "scope": "process",
-      "source": "default",
-      "title": "AI-assisted drafting",
-      "value": "false"
-    },
-    {
-      "description": "OpenAI model selected by the operator. Requires a restart.",
-      "editable": false,
-      "group": "assistance",
-      "key": "ai.model",
-      "kind": "string",
-      "restart": true,
-      "scope": "process",
-      "source": "default",
-      "title": "AI drafting model",
-      "value": ""
-    },
-    {
-      "default": "false",
       "description": "Ask eol.network for hardware end-of-sale and end-of-support dates, and cache the answers. It receives the product IDs and models people ask for.",
       "editable": false,
       "group": "lifecycle",
@@ -308,8 +283,6 @@
     }
   ],
   "settings": {
-    "ai.enabled": "false",
-    "ai.model": "",
     "backup.after": "",
     "backup.dir": "@backups",
     "backup.enabled": "true",

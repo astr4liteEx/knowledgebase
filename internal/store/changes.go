@@ -22,22 +22,16 @@ type ChangeFilter struct {
 // SaveChange stores or updates a change and its ops and check runs without
 // applying it. The service owns the state machine.
 func (s *Store) SaveChange(ctx context.Context, change *domain.Change) error {
-	return s.saveChange(ctx, change, nil, "")
-}
-
-// SaveChangeWithDraft consumes a session-bound receipt with the pending
-// change, in the same transaction. Validation failures leave it usable.
-func (s *Store) SaveChangeWithDraft(ctx context.Context, change *domain.Change, proof *DraftProof) error {
-	return s.saveChange(ctx, change, proof, "")
+	return s.saveChange(ctx, change, "")
 }
 
 // SaveChangeWithAccountDecision rechecks an assisted rejection's account
 // session in the same transaction as the decision.
 func (s *Store) SaveChangeWithAccountDecision(ctx context.Context, change *domain.Change, sessionID string) error {
-	return s.saveChange(ctx, change, nil, sessionID)
+	return s.saveChange(ctx, change, sessionID)
 }
 
-func (s *Store) saveChange(ctx context.Context, change *domain.Change, proof *DraftProof, decisionSessionID string) error {
+func (s *Store) saveChange(ctx context.Context, change *domain.Change, decisionSessionID string) error {
 	if change == nil {
 		return fmt.Errorf("%w: null change", ErrInvalid)
 	}
@@ -76,9 +70,6 @@ func (s *Store) saveChange(ctx context.Context, change *domain.Change, proof *Dr
 					return err
 				}
 			}
-		}
-		if err := guardDrafts(ctx, conn, change, proof, s.now()); err != nil {
-			return err
 		}
 		if err := upsertChange(ctx, conn, change, string(data)); err != nil {
 			return err

@@ -426,53 +426,42 @@ func mustJSON(t *testing.T, v any) string {
 	return string(data)
 }
 
-func TestSeedDemo(t *testing.T) {
+func TestDemoFlagsAreRemoved(t *testing.T) {
+	dir := t.TempDir()
+	for _, command := range [][]string{{"init", "--data", dir, "--demo"}, {"seed", "--data", dir, "--demo"}} {
+		code, _, stderr := runIn(bytes.NewReader(nil), command...)
+		if code != 2 || !strings.Contains(stderr, "flag provided but not defined") {
+			t.Fatalf("%v = %d: %q", command, code, stderr)
+		}
+	}
+}
+
+func TestSeedBuiltins(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	code, _, stderr := call("init", "--data", dir, "--admin-name", "admin", "--demo")
-	if code != 0 {
-		t.Fatalf("init --demo = %d: %s", code, stderr)
-	}
-	if !strings.Contains(stderr, "added 11 demo entries") {
-		t.Fatalf("init --demo stderr = %q", stderr)
+	for i := 0; i < 2; i++ {
+		code, stdout, stderr := call("seed", "--data", dir)
+		if code != 0 || !strings.Contains(stdout, "seeded the built-in types, keys and checks") {
+			t.Fatalf("seed run %d = %d: %q / %q", i+1, code, stdout, stderr)
+		}
 	}
 	st, err := store.Open(filepath.Join(dir, "knowledgebase.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	entry, err := st.Entry(ctx, "reflected-xss")
-	if err != nil {
-		t.Fatal(err)
+	types, err := st.Types(ctx)
+	if err != nil || len(types) != 4 {
+		t.Fatalf("seeded types = %d, %v; want 4", len(types), err)
 	}
-	if entry.Type != "report-finding" || entry.Keys["nessus.plugin_id"][0] != "11219" {
-		t.Fatalf("demo entry = %+v", entry)
+	keys, err := st.Keys(ctx)
+	if err != nil || len(keys) != 6 {
+		t.Fatalf("seeded keys = %d, %v; want 6", len(keys), err)
 	}
-	if _, err := st.Entry(ctx, "deploy-notes"); err != nil {
-		t.Fatalf("demo note: %v", err)
+	if checks, err := st.Checks(ctx); err != nil || len(checks) == 0 {
+		t.Fatalf("seeded checks = %d, %v; want at least one", len(checks), err)
 	}
-
-	// Running it again leaves the entries alone.
-	code, stdout, stderr := call("seed", "--data", dir, "--demo")
-	if code != 0 || !strings.Contains(stdout, "already present") {
-		t.Fatalf("seed again = %d: %q / %q", code, stdout, stderr)
-	}
-	// A fresh data directory seeds the built-ins and the demo entries without
-	// an admin token.
-	dir2 := t.TempDir()
-	code, stdout, stderr = call("seed", "--data", dir2, "--demo")
-	if code != 0 || !strings.Contains(stdout, "added 11 demo entries") {
-		t.Fatalf("seed --demo = %d: %q / %q", code, stdout, stderr)
-	}
-	st2, err := store.Open(filepath.Join(dir2, "knowledgebase.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st2.Close()
-	if _, err := st2.Type(ctx, "note"); err != nil {
-		t.Fatalf("built-in type: %v", err)
-	}
-	if entry, err := st2.Entry(ctx, "git-branch-show"); err != nil || entry.Type != "command" {
-		t.Fatalf("demo command = %+v, %v", entry, err)
+	if _, err := st.Entry(ctx, "reflected-xss"); err == nil {
+		t.Fatal("seed still adds the removed demo entries")
 	}
 }

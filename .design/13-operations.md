@@ -78,9 +78,6 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 | `KNOWLEDGEBASE_ADMIN_TOKEN_FILE` | First-run admin token read from a `0600` file; used only when no token exists. |
 | `KNOWLEDGEBASE_GITHUB_CLIENT_ID` | Optional GitHub OAuth App client ID; also configurable as `github.client_id` in YAML. |
 | `KNOWLEDGEBASE_GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret; environment only, not shown in settings. |
-| `KNOWLEDGEBASE_AI_ENABLED` | Explicitly enable optional OpenAI drafting; off by default. |
-| `KNOWLEDGEBASE_AI_MODEL` | Operator-selected OpenAI model. |
-| `KNOWLEDGEBASE_AI_OPENAI_API_KEY` | Provider credential; environment only, not shown in settings. |
 | `KNOWLEDGEBASE_LIFECYCLE_ENABLED` | Explicitly enable hardware lifecycle lookups at eol.network; off by default. |
 | `KNOWLEDGEBASE_LIFECYCLE_SOFTWARE_ENABLED` | Independently enable the endoflife.date software dataset; off by default. |
 | `KNOWLEDGEBASE_LIFECYCLE_USER_AGENT` | How the server names itself to the lifecycle sources. |
@@ -89,13 +86,6 @@ setting with its value, default, source (`default`, `file`, `env`, `flag`,
 
 A token is never read from argv. The admin token is hashed on first use and
 the environment value is not stored.
-
-AI drafting sends the prompt, generated type schema and deliberately supplied
-excerpts to OpenAI only after disclosure and consent. A local, best-effort
-preflight is optional. Requests, output, concurrency and per-account use are
-bounded; no monetary budget is claimed. Review provider retention and egress
-before enabling it. Setup, receipt recovery and failure handling are in
-[`docs/deployment.md`](../docs/deployment.md#optional-ai-assisted-drafting).
 
 Lifecycle lookups need outbound HTTPS to `eol.network`. The server sends at
 most 10 requests a minute, or 60 with a key, one at a time, and waits as the

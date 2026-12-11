@@ -22,7 +22,6 @@ publish a secret. This document states the threat model and the controls.
 | GitHub account | No access until approved. Its current role and explicit force grant bound its sessions and personal tokens. |
 | GitHub OAuth app | Used only to establish GitHub identity. OAuth authorization does not approve a knowledgebase account. |
 | Content from clients | Untrusted until reviewed; always validated, escaped and checked. |
-| Model provider and generated content | Outbound disclosure is explicit; model output is untrusted and does not publish. |
 | Lifecycle source | Off by default. Receives the models people ask for; its answers are untrusted data and a reference, not an authority. |
 | Custom checkers | Admin-configured code running as the server user. Trusted by configuration, contained by the runner. |
 | Server host | Trusted. |
@@ -175,19 +174,10 @@ Mitigations:
   responsible for not printing secrets, and their logs are admin-only.
 - SQLite files, backups and exports are not encrypted; protect the volume and
   copy off-host with encryption if the medium is untrusted.
-- Optional AI drafting does not log prompts, completions, provider credentials
-  or unredacted provider errors. The generation audit contains minimal
-  provenance. Submitted change content remains in the change, as usual.
-- Draft receipts are session-bound, short-lived and stored hashed. A
-  server-side binding prevents omission of the receipt from clearing
-  provenance for the same new-entry ID. Provider output is escaped and
-  checked as untrusted data. Assisted changes require explicit account-session
-  decisions and cannot be forced or applied when ready. Manual paste and
-  outside assistance cannot be reliably detected.
-- `knowledgebase mcp` gives the SDK no logger. Its own stderr lines name the server and
-  the token's name and scopes, never the token, a tool's arguments or
-  results; its tool errors carry the server's error envelope, which never
-  holds the request.
+- Agent-assisted changes are marked by the requesting client, are immutable,
+  and require explicit account-session decisions; they cannot be forced or
+  applied when ready. Manual paste and outside assistance cannot be reliably
+  detected.
 
 - Lifecycle queries are not logged, by the request log or on a failure. The
   query and its answer are kept in the database, and so in backups. The
@@ -209,10 +199,6 @@ Mitigations:
   every 250 ms and a 10-second write deadline that drops a reader that
   stopped reading. Opening an API stream counts against the token's
   request rate limit; a stream ends when the server shuts down.
-- `knowledgebase mcp` bounds a client message to 4 MiB, a tool result to 256 KiB, its
-  calls to four at once and two minutes each, and the entries, values and
-  linked reads one call may ask for; its requests count against the token's
-  rate limit like any other client's.
 
 - Lifecycle lookups send one request at a time, stay under the source's
   limit, and pause after a failure, so many queries cost a failing source one
@@ -225,8 +211,7 @@ Mitigations:
 - Go dependencies are few and pinned; `go.sum` committed; `govulncheck` in
   `scripts/check.sh`. `docs/dependencies.md` lists every module linked into
   the binaries with its licence, and `scripts/check.sh` fails when it
-  differs from what is linked. The MCP Go SDK, the largest, is linked into
-  `knowledgebase` only.
+  differs from what is linked.
 - prosecheck and its backends are pinned by version and sha256 in `versions`; the
   image build verifies them.
 - htmx is vendored with its version and licence; no CDN.
@@ -273,15 +258,7 @@ Mitigations:
 | Backup theft | Volume/file permissions, off-host encryption via hook. |
 | DB corruption | Integrity checks, pre-migration backup, restore drill. |
 | Dependency compromise | Pins, checksums, govulncheck, vendored JS, minimal deps. |
-| Sensitive input sent to a model provider | Drafting off by default; provider and model disclosed and consent required per request; only the prompt, type schema and author-entered excerpts sent; optional local scan; disclosure audited before each call. |
-| Instructions or markup in model output | Output parsed strictly against the type, escaped, only filling empty editable fields; nothing publishes without structural validation, policy checks and an account-session review. |
-| Stripping AI provenance | Assistance is immutable; a session-bound draft receipt reserves the entry ID, so an API or edited form cannot submit it unmarked; token decisions, force and apply-when-ready refused. Manual paste cannot be detected. |
-| Provider credential leak | Environment only; never in YAML, settings, logs, errors or audit; redirects refused. |
-| Instructions in entries read through MCP | Read-only by default; results are structured data, and the server's instructions tell the client's model to treat them as information; no tool approves, forces, administers or executes; proposals need an account-session review. |
-| Overprivileged token given to `knowledgebase mcp` | Tools use only read and propose; a token with review, force or admin is warned about at start; the guide recommends a dedicated read (and propose) token, whose authority outside MCP is unchanged. |
-| MCP proposal decided without a person | Proposal mode needs `agent-assistance-v1` and `propose` to start, rechecks the capability per submission, and withdraws an unmarked change; token decisions, force and apply-when-ready are refused for marked changes. |
-| Stale or revoked access through `knowledgebase mcp` | No cache: each call is an API request the server authorizes; updates and removals carry the revision the client read. |
+| Stripping agent assistance | Assistance is immutable; token decisions, force and apply-when-ready are refused for marked changes. Manual paste cannot be detected. |
 | Client data sent to the lifecycle source | Off by default; only the query, the vendor and an operator-chosen User-Agent are sent; addresses, URLs and host names are refused, and `knowledgebase` refuses JSON records. Serial numbers and bare machine names cannot be recognised; the guide says so. |
 | Structured lifecycle queries | Only allowlisted identifiers reach knowledgebase-server; correlation IDs remain in knowledgebase. Software fetches the whole endoflife.date dataset, never individual inventory queries. Both sources are independently off by default. |
 | Wrong or hostile lifecycle data | Read into typed, bounded, printable members; dates parsed; redirects refused; similar products marked; the status follows the dates; each record links to its source. |
-| Knowledge-base content sent to the MCP client's model | Documented in the MCP guide; the operator chooses the client; results are bounded; read-only mode cannot write. |

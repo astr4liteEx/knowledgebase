@@ -218,8 +218,9 @@ func (o *Op) UnmarshalJSON(data []byte) error {
 }
 
 // Assistance records provenance without storing prompts or model output.
-// A declared agent proposal has only Source and PrincipalID; a kb-generated
-// draft additionally records the provider, model and generation time.
+// A declared agent proposal has only Source and PrincipalID. Provider
+// provenance is retained for reading changes written before the drafting
+// action was removed; nothing creates it now.
 type Assistance struct {
 	Source      string `json:"source"`
 	PrincipalID string `json:"principal_id"`

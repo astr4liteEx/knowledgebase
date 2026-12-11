@@ -20,8 +20,8 @@ and make small prose changes easier to inspect.
       Explicitly handle simultaneous requests, concurrent reviewers, stale
       bases, inaccessible predecessors and retry idempotency.
 - [ ] Run fresh structural validation and policy checks for the new change;
-      preserve AI provenance/review restrictions when revising an
-      AI-assisted change. Require a new review and retain force semantics
+      preserve assistance provenance and review restrictions when revising an
+      agent-assisted change. Require a new review and retain force semantics
       for changes where force is allowed.
 - [ ] Add bounded word-level emphasis within the existing line diff in the
       UI. Keep addition/removal text, keyboard access, escaping, reduced
@@ -38,7 +38,7 @@ and make small prose changes easier to inspect.
       change records; new clients show the distinct reason. Unauthorized
       requests and stale/conflicting submissions fail without mutation.
 - [ ] Concurrent decisions and retries cannot attach the wrong review or
-      checks to a new change; AI-assisted revisions cannot gain force or
+      checks to a new change; agent-assisted revisions cannot gain force or
       apply-when-ready through revision.
 - [ ] Word diffs are escaped, accessible and deterministic for Unicode,
       long lines, additions/removals and unchanged text; resource bounds are

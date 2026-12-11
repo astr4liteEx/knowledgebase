@@ -22,22 +22,18 @@ and the work is committed.
 | 11 | [Client writes and pending changes](11-client-writes.md) | 06, 10 | **done** |
 | 12 | [Match, render and pipeline integration](12-match-render.md) | 03, 10, 11 | **done** |
 | 13 | [Packaging, CI, release and docs](13-packaging-release.md) | 07, 08, 11, 12 | **done** |
-| 14 | [Hardening and v0.1 release](14-hardening.md) | 15–18 | **in progress** |
+| 14 | [Hardening and v0.1 release](14-hardening.md) | 15–16 | **in progress** |
 | 15 | [GitHub accounts and access](15-github-accounts.md) | 13 | **done** |
 | 16 | [Live updates and sync watch](16-live-updates.md) | 15 | **done** |
-| 17 | [AI-assisted entry drafting](17-ai-entry-drafting.md) | 15 | **done** |
-| 18 | [Local MCP integration](18-local-mcp.md) | 15, 17 | **done** |
 | 19 | [Review revisions and word diffs](19-review-revisions.md) | 14, 15 | todo |
 | 20 | [Search, saved views and UI preferences](20-search-and-ui.md) | 14, 15, 16 | todo |
-| 21 | [Wanted entries](21-wanted-entries.md) | 14, 15, 17 | todo |
+| 21 | [Wanted entries](21-wanted-entries.md) | 14, 15 | todo |
 | 22 | [Notifications](22-notifications.md) | 14, 15, 16, 19 | todo |
-| 23 | [Advisory AI review check](23-ai-review-check.md) | 14, 17 | todo |
-| 24 | [Hosted MCP integration](24-hosted-mcp.md) | 14, 15, 18 | todo |
 
 **Execution order is not numerical:** step 14 keeps its existing number and
-links, but is the release gate *after* steps 15–18. The recommended order is
-15 → 16 → 17 → 18 → 14 → 19 → 20 → 21 → 22 → 23 → 24. Steps with satisfied
-dependencies may be worked in another order. Steps 19–24 are not prerequisites
+links, but is the release gate *after* steps 15–16. The recommended order is
+15 → 16 → 14 → 19 → 20 → 21 → 22. Steps with satisfied dependencies may be
+worked in another order. Steps 19–22 are not prerequisites
 for the first release. This is a plan, not a claim that any new feature is
 already implemented. See the planned design in
 [19 — Collaboration and assistance](../.design/19-collaboration-and-assistance.md).
@@ -66,12 +62,14 @@ claiming, blocking and issue format.
 - Steps 02–08 build the server and its data path.
 - Steps 09–12 build the client against it.
 - Step 13 made the original vertical slice shippable.
-- Steps 15–18 add the chosen pre-release collaboration features.
+- Steps 15–16 add the chosen pre-release collaboration features.
 - Step 14 proves the expanded release and tags it.
-- Steps 19–24 extend review, search, knowledge discovery and integrations
-  after that release.
+- Steps 19–22 extend review, search and knowledge discovery after that
+  release.
+- Steps 17, 18, 23 and 24 were removed: AI-assisted drafting, the local and
+  hosted MCP surfaces and the advisory model check are not in this plan.
 
 The first vertical slice that matters is: create a type and entry in the UI,
 propose a change from the CLI, run a check, approve it, sync, and render it.
 Steps 02–12 are ordered so that slice is possible as early as step 12; do not
-cut ahead of a dependency for a demo.
+cut ahead of a dependency for a sample.

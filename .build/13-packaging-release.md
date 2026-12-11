@@ -8,13 +8,13 @@ Owner: agent
 
 A shippable v0.1: pinned checker versions, full and slim images, compose,
 install/release scripts, CI including a container smoke test, the user-facing
-README and guides, seed data and a demo.
+README and guides, and seed data.
 
 ## Suggested order
 
 1. `versions`, Dockerfile, compose, healthcheck: a working container.
 2. install/release scripts, version stamping, CI container job.
-3. Seed data, README/guides, demo tapes.
+3. Seed data and README/guides.
 
 ## Work
 
@@ -48,11 +48,10 @@ README and guides, seed data and a demo.
   - a container job: build full image, compose up, `/readyz`, login, read,
     proposal, check, approve, sync, backup/restore smoke;
   - a slim-image job that starts with checks disabled.
-- [x] Seed and demo:
-  - `knowledgebase-server seed --demo` (or init flag) loads the seeded types/keys and
-    hand-written sample entries;
-  - `docs/demo/*.tape` and `setup.sh` for quick start, proposal, pipeline and
-    render; re-record after output stabilises.
+- [x] Seed definitions:
+  - `knowledgebase-server seed` loads the built-in types, keys and checks.
+  - The product demo, sample entries and recorded tapes were later removed;
+    sample entries now exist only as test fixtures.
 - [x] Documentation:
   - full README per the house order: overview, install, quick start,
     commands, records, extensions, settings, exit codes, recipes,
@@ -74,7 +73,7 @@ README and guides, seed data and a demo.
 - [x] `scripts/check.sh` runs staticcheck/govulncheck and the end-to-end test;
       a missing audit tool fails.
 - [x] README commands are copy-paste correct against a fresh compose server.
-- [x] The demo tape shows the Nessus fixture pipeline and the admin review
+- [x] The documented Nessus fixture pipeline and the admin review work
       without real data.
 - [x] Seed data contains no client content and uses documentation addresses.
 - [x] `knowledgebase help` lists `knowledgebase-stats`; install puts it on `PATH`.
@@ -118,9 +117,6 @@ Tests run on 2026-11-30:
   the check; the release workflow creates the real one.
 - `scripts/install.sh --prefix <tmp>` put `knowledgebase`, `knowledgebase-server` and `knowledgebase-stats` on
   the prefix's `bin`; `knowledgebase help` listed the extension and its version.
-- The demo tapes were recorded from `docs/demo/setup.sh` with invented data:
-  quick start, proposal, admin review/approval, the Nessus pipeline and navi
-  and Arsenal renders.
 
 Notes:
 
@@ -132,8 +128,6 @@ Notes:
 - The source `compose.yaml` uses `pull_policy: build` so `docker compose up -d`
   builds the checkout. Release archives get a generated compose without the
   build section and pull the pinned image.
-- The demo's admin tape uses the CLI review queue because VHS records a
-  terminal; the admin UI calls the same service.
 - The compose smoke found that a duplicate slug could validate against the
   change's own overlay and fail at the unique constraint. The overlay now
   exposes the published owner of a slug, and the approval returns 409. This

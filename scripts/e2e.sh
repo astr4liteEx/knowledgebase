@@ -2,8 +2,8 @@
 # e2e.sh runs a real knowledgebase-server and the real knowledgebase client against a temporary data
 # directory and client home: init, serve, login, sync, propose, check (with
 # policy checks deliberately disabled), approve, sync, read online and
-# offline, a watched sync, knowledgebase mcp on real pipes, a backup/restore drill with
-# a second live server, and completion. It is called by scripts/check.sh and
+# offline, a watched sync, a backup/restore drill with a second live server,
+# and completion. It is called by scripts/check.sh and
 # can be run alone. It never prints the token.
 #
 #   scripts/e2e.sh
@@ -146,81 +146,46 @@ if [ "$status" != 3 ] || [ -s "$tmp/lifecycle.out" ] || ! grep -q 'does not offe
 	exit 1
 fi
 
-# knowledgebase mcp on real pipes, as an MCP client starts it: initialize, list the
-# tools, read an entry and propose one. Every stdout line is a JSON-RPC
-# message, and the end of stdin ends it with exit 0. The proposal is marked
-# agent-assisted, so not even the admin token can approve it.
-mcp_change=$("${kbenv[@]}" python3 -I - "$knowledgebase" "$tmp/mcp.err" <<'PY'
-import json, subprocess, sys
-
-knowledgebase, err = sys.argv[1], sys.argv[2]
-proc = subprocess.Popen([knowledgebase, "mcp", "--enable-proposals"], stdin=subprocess.PIPE,
-                        stdout=subprocess.PIPE, stderr=open(err, "w"), text=True)
-
-def send(msg):
-    proc.stdin.write(json.dumps(msg) + "\n")
-    proc.stdin.flush()
-
-def answer(id):
-    while True:
-        line = proc.stdout.readline()
-        if not line:
-            sys.exit(f"e2e: knowledgebase mcp ended before answering request {id}")
-        msg = json.loads(line)
-        if msg.get("jsonrpc") != "2.0":
-            sys.exit(f"e2e: knowledgebase mcp wrote a line that is not JSON-RPC: {line[:80]!r}")
-        if msg.get("id") == id:
-            return msg
-
-def call(id, name, arguments):
-    send({"jsonrpc": "2.0", "id": id, "method": "tools/call",
-          "params": {"name": name, "arguments": arguments}})
-    result = answer(id)["result"]
-    if result.get("isError"):
-        sys.exit(f"e2e: knowledgebase mcp {name} failed: {result['content'][0]['text'][:200]}")
-    return result["structuredContent"]
-
-send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "0"}}})
-answer(1)
-send({"jsonrpc": "2.0", "method": "notifications/initialized"})
-send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-tools = {tool["name"] for tool in answer(2)["result"]["tools"]}
-if "propose_new_entry" not in tools or any("approve" in name or "force" in name for name in tools):
-    sys.exit(f"e2e: knowledgebase mcp offers {sorted(tools)}")
-entries = call(3, "get_entries", {"entries": ["e2e-note"]})["entries"]
-if [entry["slug"] for entry in entries] != ["e2e-note"]:
-    sys.exit(f"e2e: knowledgebase mcp read {entries}")
-proposal = call(4, "propose_new_entry", {"type": "note", "title": "E2E agent note",
-                                         "content": {"body": "Proposed through knowledgebase mcp."}})
-if proposal["assistance"]["source"] != "agent":
-    sys.exit(f"e2e: the proposal is not marked: {proposal}")
-proc.stdin.close()
-code = proc.wait(timeout=10)
-if proc.stdout.read().strip():
-    sys.exit("e2e: knowledgebase mcp wrote after the end of stdin")
-if code != 0:
-    sys.exit(f"e2e: knowledgebase mcp exited {code}")
-print(proposal["change_id"])
-PY
-)
-if grep -q -F -f "$tmp/token" "$tmp/mcp.err"; then
-	echo "e2e: knowledgebase mcp printed the token" >&2
-	exit 1
-fi
-grep -q 'knowledgebase: mcp: serving .* with proposals for human review' "$tmp/mcp.err" || {
-	echo "e2e: knowledgebase mcp stderr:" >&2
-	cat "$tmp/mcp.err" >&2
+# An API client can still declare agent assistance. The mark is provenance:
+# it is recorded with the change, and a service token still cannot decide it.
+# (The AI drafting and MCP clients that used to set it are removed.)
+agent_entry=kb_01arz3ndektsv4rrffq69g5fav
+agent_change=chg_01arz3ndektsv4rrffq69g5faz
+jq -n --arg entry "$agent_entry" --arg slug "e2e-agent-note" --arg change "$agent_change" '{
+  id: $change,
+  message: "Add an agent-assisted note",
+  agent_assisted: true,
+  ops: [{op: "add", entry_id: $entry, entry: {
+    kind: "kb-entry", schema_version: 1, id: $entry, type: "note",
+    slug: $slug, title: "E2E agent-assisted note", summary: "Written by the end-to-end test.",
+    content: {body: "An agent-assisted proposal."}, tags: [], keys: {}, links: []
+  }}]
+}' >"$tmp/agent-change.json"
+curl -q --noproxy '*' -fsS -H "Authorization: Bearer $(<"$tmp/token")" \
+	-H 'Content-Type: application/json' --data-binary @"$tmp/agent-change.json" \
+	"$url/api/v1/changes" >"$tmp/agent-change.out"
+[ "$(jq -r '.assistance.source' "$tmp/agent-change.out")" = agent ] || {
+	echo "e2e: the API did not record agent assistance" >&2
+	cat "$tmp/agent-change.out" >&2
 	exit 1
 }
 status=0
-"${kbenv[@]}" "$knowledgebase" change approve "$mcp_change" --note "e2e" >/dev/null 2>&1 || status=$?
+for _ in $(seq 1 100); do
+	change_status=$("${kbenv[@]}" "$knowledgebase" change get "$agent_change" 2>/dev/null | jq -r .status)
+	[ "$change_status" = ready ] && break
+	sleep 0.05
+done
+if [ "${change_status:-}" != ready ]; then
+	echo "e2e: the agent-assisted change is ${change_status:-missing}, not ready" >&2
+	exit 1
+fi
+"${kbenv[@]}" "$knowledgebase" change approve "$agent_change" --note "e2e" >/dev/null 2>&1 || status=$?
 [ "$status" = 1 ] || {
 	echo "e2e: approving the agent-assisted change with a token: exit $status, want 1" >&2
 	exit 1
 }
-[ "$("${kbenv[@]}" "$knowledgebase" change get "$mcp_change" | jq -r .assistance.source)" = agent ] || {
-	echo "e2e: the MCP proposal is not agent-assisted" >&2
+[ "$("${kbenv[@]}" "$knowledgebase" change get "$agent_change" | jq -r .assistance.source)" = agent ] || {
+	echo "e2e: the API proposal is not agent-assisted" >&2
 	exit 1
 }
 
@@ -291,4 +256,11 @@ else
 	exit 1
 fi
 
-echo "e2e: login, sync, propose, approve, read online and offline, a watched sync and knowledgebase mcp passed"
+status=0
+"${kbenv[@]}" "$knowledgebase" mcp >/dev/null 2>&1 || status=$?
+if [ "$status" != 2 ]; then
+	echo "e2e: removed knowledgebase mcp exited $status, want 2" >&2
+	exit 1
+fi
+
+echo "e2e: login, sync, propose, approve, read online and offline, a watched sync and completion passed"

@@ -5,7 +5,6 @@
 package change
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -38,7 +37,6 @@ type CreateRequest struct {
 	Ops            []InputOp
 	ApplyWhenReady *domain.Author
 	Assistance     *domain.Assistance
-	DraftProof     *store.DraftProof
 }
 
 // ApplyWhenReadyMember is the change member holding an approval given at
@@ -198,9 +196,6 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 		if req.Assistance != nil && existing.Assistance == nil {
 			return nil, fmt.Errorf("%w: assistance cannot be added to an existing change; submit a new change", store.ErrExists)
 		}
-		if req.DraftProof != nil && !sameDraftRetry(req, existing) {
-			return nil, fmt.Errorf("%w: the assisted change already exists with different content", store.ErrExists)
-		}
 		return existing, nil
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return nil, err
@@ -294,28 +289,11 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, author domain.A
 	if p := domain.ValidateChange(change, snapshot); p.HasErrors() {
 		return nil, &store.ValidationError{Problems: p}
 	}
-	if err := s.store.SaveChangeWithDraft(ctx, change, req.DraftProof); err != nil {
+	if err := s.store.SaveChange(ctx, change); err != nil {
 		return nil, err
 	}
 	s.enqueue(workItem{id: change.ID})
 	return change, nil
-}
-
-func sameDraftRetry(req CreateRequest, existing *domain.Change) bool {
-	if req.Assistance == nil || existing.Assistance == nil || *req.Assistance != *existing.Assistance ||
-		req.Message != existing.Message || len(req.Ops) != 1 || len(existing.Ops) != 1 {
-		return false
-	}
-	input, op := req.Ops[0], existing.Ops[0]
-	if input.Op != op.Op || input.EntryID != op.EntryID || input.BaseRev != op.BaseRev {
-		return false
-	}
-	a, err := json.Marshal(input.Entry)
-	if err != nil {
-		return false
-	}
-	b, err := json.Marshal(op.After)
-	return err == nil && bytes.Equal(a, b)
 }
 
 func clone(entry *domain.Entry) *domain.Entry {

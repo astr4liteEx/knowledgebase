@@ -103,13 +103,6 @@ starts with steps 1–3, 5 and a build; later steps add the rest.
 - `lifecycle get` against a fake eol.network: exact, similar and missing
   products, refused addresses and records, waiting out a limit, stale answers,
   and a server without lookups. No test contacts the real service.
-- `knowledgebase mcp` with the SDK's in-process client against a test server: every
-  tool, schema refusals, result and message bounds, concurrency and
-  cancellation; read-only mode without write tools; proposals marked,
-  rev-checked and refused to token decisions; revoked and downgraded tokens;
-  a server without `agent-assistance-v1`; and through `knowledgebase`'s entry point on
-  in-process pipes, stdout that is only MCP messages and the exits on EOF,
-  signals, a closed stdout and bad input.
 
 ### Admin UI
 
@@ -170,20 +163,6 @@ bundled prosecheck.
   annotated tag.
 - The CI container jobs run the full image through compose and the smoke
   flow, and start the slim image to check that it reports disabled checks.
-
-## Demos
-
-Record VHS tapes from `docs/demo/*.tape`:
-
-- quick start: `knowledgebase-server init`, `knowledgebase server login`, `knowledgebase entry get`;
-- proposal: `knowledgebase entry set`, `knowledgebase change get`, approval, sync;
-- pipeline: nessie fixture → `knowledgebase match` → report;
-- render: navi and Arsenal exports;
-- admin: the review queue, its checks and an approval. The recorded tape uses
-  the CLI; the admin UI calls the same service.
-
-A shared `setup.sh` builds the invented data and a `common.tape` holds the
-shared settings. Re-record when output changes.
 
 ## Conformance and acceptance for v0.1
 

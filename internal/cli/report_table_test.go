@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/knowledgebase/seed"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -21,11 +20,7 @@ const reportTableInput = `{"kind":"inventory-summary","schema_version":1,"findin
 
 func TestMatchReportTable(t *testing.T) {
 	k := newKBServer(t)
-	demo, err := seed.Demo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.add(demo...)
+	k.add(demoEntries(t)...)
 	te := k.clientEnv(t)
 	te.stdin = strings.NewReader(reportTableInput)
 
@@ -78,11 +73,7 @@ func TestMatchReportTable(t *testing.T) {
 
 func TestMatchReportTablePassesProblems(t *testing.T) {
 	k := newKBServer(t)
-	demo, err := seed.Demo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.add(demo...)
+	k.add(demoEntries(t)...)
 	te := k.clientEnv(t)
 	problem := `  {"kind":"problem","path":"inventory.jsonl","line":4,"rule":"summary","level":"error","message":"invented upstream error","x-detail":{"n":1e3}}  `
 	te.stdin = strings.NewReader(strings.SplitN(reportTableInput, "\n", 2)[0] + "\n" + problem + "\n")
@@ -102,11 +93,7 @@ func TestMatchReportTablePassesProblems(t *testing.T) {
 
 func TestMatchReportTableInvalidInputIsQuiet(t *testing.T) {
 	k := newKBServer(t)
-	demo, err := seed.Demo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.add(demo...)
+	k.add(demoEntries(t)...)
 	te := k.clientEnv(t)
 
 	// A value the key does not know is an error, and --require-all keeps it
@@ -141,11 +128,7 @@ func TestMatchReportTableInvalidInputIsQuiet(t *testing.T) {
 
 func TestMatchReportTablePartialAndConflicting(t *testing.T) {
 	k := newKBServer(t)
-	demo, err := seed.Demo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.add(demo...)
+	k.add(demoEntries(t)...)
 	te := k.clientEnv(t)
 
 	// Two rows disagree about the same product and version, and one row is
@@ -204,11 +187,7 @@ func TestReportTableSectionRefreshKeepsHandWrittenText(t *testing.T) {
 		t.Skip("report is not on PATH")
 	}
 	k := newKBServer(t)
-	demo, err := seed.Demo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.add(demo...)
+	k.add(demoEntries(t)...)
 	te := k.clientEnv(t)
 	te.stdin = strings.NewReader(strings.SplitN(reportTableInput, "\n", 2)[0] + "\n")
 	r := mustRun(t, te, ExitOK, "match", "--key", "finding", "--type", "report-finding", "--emit", "table", "--quiet")
@@ -269,11 +248,7 @@ Hand-written remediation.
 
 func TestMatchInventorySummaryChoosesFindingKey(t *testing.T) {
 	k := newKBServer(t)
-	demo, err := seed.Demo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.add(demo...)
+	k.add(demoEntries(t)...)
 	te := k.clientEnv(t)
 	row := `{"kind":"inventory-summary","finding":"software","product":"Example Reader","version":"1.4.0","cves":{"total":0},"unsupported":"no","targets":[{"asset_id":"A-1","hostname":"app.example.test","id":"SW-1"}]}`
 

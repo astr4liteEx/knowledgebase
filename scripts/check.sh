@@ -102,6 +102,26 @@ if ! "$tmp/knowledgebase" help --json | grep -q '"name":"completion"'; then
 	echo "knowledgebase help does not list completion" >&2
 	exit 1
 fi
+if "$tmp/knowledgebase" help --json | grep -q '"name":"mcp"'; then
+	echo "knowledgebase help still lists the removed mcp command" >&2
+	exit 1
+fi
+status=0
+"$tmp/knowledgebase" mcp >/dev/null 2>&1 || status=$?
+if [ "$status" != 2 ]; then
+	echo "removed knowledgebase mcp: exit $status, want 2" >&2
+	exit 1
+fi
+if "$tmp/knowledgebase-server" help | grep -q -- '--demo'; then
+	echo "knowledgebase-server help still lists --demo" >&2
+	exit 1
+fi
+status=0
+"$tmp/knowledgebase-server" init --data "$tmp/refuse-demo" --admin-name admin --demo >/dev/null 2>&1 || status=$?
+if [ "$status" != 2 ]; then
+	echo "knowledgebase-server init --demo: exit $status, want 2" >&2
+	exit 1
+fi
 
 got=$("$tmp/knowledgebase" version | head -n 1)
 want="knowledgebase 0.0.0-dev"

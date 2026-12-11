@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/knowledgebase/internal/api"
-	"github.com/astr4liteEx/knowledgebase/internal/assist"
 	"github.com/astr4liteEx/knowledgebase/internal/backup"
 	"github.com/astr4liteEx/knowledgebase/internal/change"
 	"github.com/astr4liteEx/knowledgebase/internal/domain"
@@ -35,26 +34,23 @@ const (
 
 // Server owns the HTTP handler and the shared store.
 type Server struct {
-	cfg           Config
-	store         *store.Store
-	log           *slog.Logger
-	handler       http.Handler
-	apiLimiter    *limiter
-	loginLimiter  *limiter
-	changes       *change.Service
-	renderer      *render.Engine
-	now           func() time.Time
-	uiTemplates   *template.Template
-	settings      *settings.Resolver
-	backups       *backup.Manager
-	imports       *importStage
-	banners       bannerCache
-	github        *githubOAuth
-	live          *live.Hub
-	liveTiming    liveTiming
-	assistant     *assist.OpenAI
-	assistLimiter *limiter
-	assistGate    chan struct{}
+	cfg          Config
+	store        *store.Store
+	log          *slog.Logger
+	handler      http.Handler
+	apiLimiter   *limiter
+	loginLimiter *limiter
+	changes      *change.Service
+	renderer     *render.Engine
+	now          func() time.Time
+	uiTemplates  *template.Template
+	settings     *settings.Resolver
+	backups      *backup.Manager
+	imports      *importStage
+	banners      bannerCache
+	github       *githubOAuth
+	live         *live.Hub
+	liveTiming   liveTiming
 	// lifecycle is nil unless the operator enabled lifecycle lookups.
 	lifecycle         *lifecycle.Service
 	softwareLifecycle *lifecycle.SoftwareService
@@ -73,13 +69,8 @@ func New(cfg Config, st *store.Store, logger *slog.Logger) (*Server, error) {
 	}
 	s := &Server{
 		cfg: cfg, store: st, log: logger, now: time.Now,
-		apiLimiter:    newLimiter(apiRatePerMinute, apiRatePerMinute, time.Now),
-		loginLimiter:  newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
-		assistLimiter: newLimiter(4, 2, time.Now),
-		assistGate:    make(chan struct{}, 2),
-	}
-	if cfg.AI.Enabled {
-		s.assistant = &assist.OpenAI{Model: cfg.AI.Model, APIKey: cfg.AI.APIKey}
+		apiLimiter:   newLimiter(apiRatePerMinute, apiRatePerMinute, time.Now),
+		loginLimiter: newLimiter(loginRatePerMinute, loginRatePerMinute, time.Now),
 	}
 	if cfg.Lifecycle.Enabled {
 		s.lifecycle = lifecycle.New(st, lifecycle.Options{
@@ -289,9 +280,6 @@ func (s *Server) routeDefs() []routeDef {
 		{"GET", "/admin/entries/new", s.ui(scopeUIPropose, s.handleUIEntryNew)},
 		{"POST", "/admin/entries/preview", s.uiAction(scopeUIPropose, s.handleUIEntryPreview)},
 		{"POST", "/admin/entries/save", s.uiAction(scopeUIPropose, s.handleUIEntrySave)},
-		{"POST", "/admin/entries/assist/scan", s.uiAction(scopeUIPropose, s.handleUIAssistScan)},
-		{"POST", "/admin/entries/assist/generate", s.uiAction(scopeUIPropose, s.handleUIAssistGenerate)},
-		{"POST", "/admin/entries/assist/renew", s.uiAction(scopeUIPropose, s.handleUIAssistRenew)},
 		{"GET", "/admin/entries/{id}", s.ui(scopeUIView, s.handleUIEntry)},
 		{"GET", "/admin/entries/{id}/rev", s.ui(scopeUIView, s.handleUIEntryRev)},
 		{"GET", "/admin/entries/{id}/edit", s.ui(scopeUIPropose, s.handleUIEntryEdit)},

@@ -118,7 +118,7 @@ One atomic proposal. See [07 — Review pipeline](07-review-pipeline.md).
 | `forced`, `force_reason` | Set when force applied the change. |
 | `reviewer`, `review_note` | Set on approval or rejection; a personal-token reviewer also records `credential_id`. |
 | `checks` | Runs, problems and logs. |
-| `assistance` | Optional immutable agent declaration or provider provenance (principal, provider, model and generation time); never the prompt or provider response. |
+| `assistance` | Optional immutable agent declaration, or legacy provider provenance (principal, provider, model and generation time) kept for reading old changes; never the prompt or provider response. |
 | `created_at`, `updated_at`, `applied_at` | UTC timestamps. |
 
 ### Check run

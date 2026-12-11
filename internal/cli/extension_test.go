@@ -158,7 +158,7 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 		"config:builtin,config get:builtin,config set:builtin,config unset:builtin,entry:builtin,entry add:builtin," +
 		"entry get:builtin,entry history:builtin,entry pick:builtin,entry remove:builtin,entry revert:builtin," +
 		"entry set:builtin,entry unset:builtin,key:builtin,key get:builtin,lifecycle:builtin,lifecycle get:builtin," +
-		"log:builtin,match:builtin,mcp:builtin,render:builtin,server:builtin,server info:builtin,server login:builtin," +
+		"log:builtin,match:builtin,render:builtin,server:builtin,server info:builtin,server login:builtin," +
 		"server logout:builtin,status:builtin,sync:builtin,table:builtin,type:builtin,type get:builtin,version:builtin," +
 		"help:builtin,completion:builtin,echo:extension,mute:extension,slow:extension"
 	if strings.Join(names, ",") != want {
@@ -230,7 +230,7 @@ func TestCompletion(t *testing.T) {
 			t.Fatalf("%v = %v, want %v", args, got, want)
 		}
 	}
-	check([]string{"cache", "change", "completion", "config", "echo", "entry", "help", "key", "lifecycle", "log", "match", "mcp", "render", "server", "status", "sync", "table", "type", "version"}, ":4", "")
+	check([]string{"cache", "change", "completion", "config", "echo", "entry", "help", "key", "lifecycle", "log", "match", "render", "server", "status", "sync", "table", "type", "version"}, ":4", "")
 	check([]string{"table"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
 	check([]string{"approve", "force", "get", "recheck", "reject", "withdraw"}, ":4", "change", "")
@@ -238,7 +238,7 @@ func TestCompletion(t *testing.T) {
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")
 	check(nil, ":0", "config", "get", "--config", "")
-	check([]string{"cache", "change", "completion", "config", "echo", "entry", "help", "key", "lifecycle", "log", "match", "mcp", "render", "server", "status", "sync", "table", "type", "version"}, ":4", "help", "")
+	check([]string{"cache", "change", "completion", "config", "echo", "entry", "help", "key", "lifecycle", "log", "match", "render", "server", "status", "sync", "table", "type", "version"}, ":4", "help", "")
 	check([]string{"get", "set", "unset"}, ":4", "help", "config", "")
 	check(nil, ":4", "help", "config", "get", "")
 	check([]string{"alpha", "beta"}, ":4", "echo", "")

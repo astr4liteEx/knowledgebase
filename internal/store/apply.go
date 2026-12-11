@@ -106,9 +106,6 @@ func (s *Store) Apply(ctx context.Context, change *domain.Change, opts ApplyOpti
 				return err
 			}
 		}
-		if err := guardDrafts(ctx, conn, change, nil, now); err != nil {
-			return err
-		}
 		if err := enforceFourEyes(ctx, conn, change); err != nil {
 			return err
 		}
