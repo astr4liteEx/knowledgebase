@@ -141,6 +141,21 @@ func TestGitHubOAuthConfiguration(t *testing.T) {
 	}
 }
 
+func TestDraftingConfigurationIsRemoved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("ai:\n  enabled: true\n  model: example-model\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), `unknown key "ai"`) {
+		t.Fatalf("removed ai configuration was accepted: %v", err)
+	}
+	for _, item := range DefaultConfig().ProcessItems() {
+		if strings.HasPrefix(item.Key, "ai.") {
+			t.Fatalf("removed drafting setting is still exposed: %s", item.Key)
+		}
+	}
+}
+
 func TestSecureCookies(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.BaseURL = "https://kb.example.test"
