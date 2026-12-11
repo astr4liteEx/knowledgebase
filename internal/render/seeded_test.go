@@ -142,28 +142,11 @@ func goldenCases() []goldenCase {
 		},
 		{
 			name: "finding-table.json", typeName: "report-finding", entries: []string{"finding"}, emit: "table",
-			inputs: []any{
-				map[string]any{
-					"kind": "inventory-summary", "finding": "software",
-					"product": "Example Reader", "version": "1.4.0",
-					"cves": map[string]any{"total": json.Number("2"), "top": []any{
-						map[string]any{"id": "CVE-2099-0001"}, map[string]any{"id": "CVE-2099-0002"},
-					}},
-					"unsupported": "yes",
-					"support":     map[string]any{"phase": "eol", "ends": "2099-01-31"},
-					"targets": []any{
-						map[string]any{"asset_id": "A-001", "hostname": "app.example.test", "ips": []any{"192.0.2.10"}, "id": "SW-001"},
-						map[string]any{"asset_id": "A-002", "hostname": "db.example.test", "ips": []any{"192.0.2.11"}, "id": "SW-002"},
-					},
-				},
-				map[string]any{
-					"kind": "inventory-summary", "finding": "software",
-					"software": "Example Tool | Alt", "version": "2.0",
-					"cves":        []any{"CVE-2099-0003"},
-					"unsupported": "no", "eol_date": "2099-12-31",
-					"affected_assets": []any{"app.example.test", map[string]any{"name": "db.example.test"}},
-				},
-			},
+			inputs: tableInputs(),
+		},
+		{
+			name: "finding-table-rows.json", typeName: "report-finding", entries: []string{"finding"}, emit: "table-rows",
+			inputs: tableInputs(),
 		},
 		{name: "report-page.md", typeName: "report-page", entries: []string{"page"}, format: "markdown"},
 		{name: "report-page.txt", typeName: "report-page", entries: []string{"page"}, format: "text"},
@@ -174,6 +157,34 @@ func goldenCases() []goldenCase {
 		{name: "command.arsenal", typeName: "command", entries: []string{"command", "command2"}, format: "arsenal"},
 		{name: "note.md", typeName: "note", entries: []string{"note"}, format: "markdown"},
 		{name: "note.txt", typeName: "note", entries: []string{"note"}, format: "text"},
+	}
+}
+
+// tableInputs are the invented inventory summary rows the table emit and its
+// neutral table-rows successor share. Report owns the six-column layout; this
+// emit only supplies the rows and the standing prose.
+func tableInputs() []any {
+	return []any{
+		map[string]any{
+			"kind": "inventory-summary", "finding": "software",
+			"product": "Example Reader", "version": "1.4.0",
+			"cves": map[string]any{"total": json.Number("2"), "top": []any{
+				map[string]any{"id": "CVE-2099-0001"}, map[string]any{"id": "CVE-2099-0002"},
+			}},
+			"unsupported": "yes",
+			"support":     map[string]any{"phase": "eol", "ends": "2099-01-31"},
+			"targets": []any{
+				map[string]any{"asset_id": "A-001", "hostname": "app.example.test", "ips": []any{"192.0.2.10"}, "id": "SW-001"},
+				map[string]any{"asset_id": "A-002", "hostname": "db.example.test", "ips": []any{"192.0.2.11"}, "id": "SW-002"},
+			},
+		},
+		map[string]any{
+			"kind": "inventory-summary", "finding": "software",
+			"software": "Example Tool | Alt", "version": "2.0",
+			"cves":        []any{"CVE-2099-0003"},
+			"unsupported": "no", "eol_date": "2099-12-31",
+			"affected_assets": []any{"app.example.test", map[string]any{"name": "db.example.test"}},
+		},
 	}
 }
 

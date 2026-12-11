@@ -71,6 +71,52 @@ func TestMatchReportTable(t *testing.T) {
 	}
 }
 
+func TestMatchReportTableRows(t *testing.T) {
+	k := newKBServer(t)
+	k.add(demoEntries(t)...)
+	te := k.clientEnv(t)
+	te.stdin = strings.NewReader(reportTableInput)
+
+	r := mustRun(t, te, ExitOK, "match", "--type", "report-finding", "--emit", "table-rows")
+	findings := matchFinding(t, r.stdout)
+	if len(findings) != 4 {
+		t.Fatalf("findings = %d, want one per category\n%s", len(findings), r.stdout)
+	}
+	byTitle := map[string]map[string]any{}
+	for _, finding := range findings {
+		byTitle[finding["title"].(string)] = finding
+	}
+	for title, count := range map[string]int{
+		"Outdated or unsupported software":          1,
+		"Outdated or unsupported operating systems": 1,
+		"Outdated or unsupported network devices":   1,
+		"Outdated or unsupported hardware":          1,
+	} {
+		finding := byTitle[title]
+		if finding == nil {
+			t.Fatalf("no %q finding", title)
+		}
+		neutral, ok := finding["x-table"].(map[string]any)
+		if !ok || neutral["schema_version"] != float64(1) {
+			t.Fatalf("%s x-table = %#v", title, finding["x-table"])
+		}
+		rows, _ := neutral["rows"].([]any)
+		if len(rows) != count {
+			t.Fatalf("%s rows = %#v", title, rows)
+		}
+		sections, _ := finding["sections"].(map[string]any)
+		if sections["description"] == "" || sections["remediation"] == "" {
+			t.Fatalf("%s lacks its standing prose: %#v", title, sections)
+		}
+		if _, ok := sections["Outdated and unsupported"]; ok {
+			t.Fatalf("%s still carries the six-column layout: %#v", title, sections)
+		}
+	}
+	if _, ok := findings[0]["targets"]; ok {
+		t.Fatalf("neutral output derives report targets: %#v", findings[0]["targets"])
+	}
+}
+
 func TestMatchReportTablePassesProblems(t *testing.T) {
 	k := newKBServer(t)
 	k.add(demoEntries(t)...)

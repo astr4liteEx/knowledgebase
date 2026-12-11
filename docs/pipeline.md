@@ -170,7 +170,7 @@ The seeded `report-finding` emit maps `description`, `remediation` and `poc`
 into report's sections and builds targets from each input's host and port. It
 omits port zero and protocols other than `tcp` and `udp`. Seeding only adds
 missing types: an existing local database keeps its saved `report-finding`
-definition. Update its finding and table emits and its `finding` key with
+definition. Update its finding, table-rows and table emits and its `finding` key with
 `type set` and `key set`, following
 [`seed/types/report-finding.yaml`](../seed/types/report-finding.yaml) and
 preserving any local customisations. The local database seeds a missing
@@ -195,8 +195,31 @@ one per report finding:
 | `network-device` | Outdated or unsupported network devices |
 | `hardware` | Other outdated or unsupported hardware |
 
-The `table` emit writes each summary record as one table row and collects its
-affected assets into report targets:
+The table's six-column Markdown layout belongs to report, not to this type.
+The `table-rows` emit supplies the entry's standing prose and the neutral
+summary rows; `report finding table` lays them out and derives the report
+targets:
+
+```sh
+inventory summary |
+  knowledgebase match --type report-finding --emit table-rows --require-all |
+  report finding table |
+  report scope match |
+  report finding add
+```
+
+The neutral record has the entry's `title`, `severity`, `sections.description`
+and `sections.remediation`, its `x-kb` provenance, and an `x-table` member:
+`{"schema_version": 1, "rows": [...]}`, one row per input summary record. It has
+no `sections["Outdated and unsupported"]` and no `targets`; report owns both.
+`report finding table` writes the section, derives `targets` from the rows,
+removes `x-table`, and keeps the prose and every other member. A row report
+cannot read becomes a `table` problem and that finding is left out; the other
+records on the stream pass through.
+
+The `table` emit remains a compatibility shim while the new path is proven
+byte-identical on fixture rows and the four findings. It is the same source
+path as before:
 
 ```sh
 inventory summary |
@@ -209,11 +232,12 @@ An `inventory-summary` record chooses the `finding` key itself, so `--key`
 is optional and must name `finding` if given. It is an error to force another
 key on one.
 
-The table is the user's six columns: Software, Version, CVEs, Unsupported,
-EoL Date and Affected assets. It sits in its own report section, **Outdated and
-unsupported**; the entry's description and remediation hold the standing
-text. A rerun can replace only that section, leaving hand-written text in
-other sections alone:
+report owns the six columns: Software, Version, CVEs, Unsupported, EoL Date
+and Affected assets, in the report section **Outdated and unsupported**; the
+entry's description and remediation hold the standing text. The row shape is
+assetlist's `inventory-summary` record; assetlist's
+`docs/summary.md` states its typed members. A rerun can
+replace only that section, leaving hand-written text in other sections alone:
 
 ```sh
 inventory summary |
@@ -223,16 +247,17 @@ inventory summary |
 report finding set F-001 "sections.Outdated and unsupported" < table.md
 ```
 
-The emit reads the summary row's `product` (or `software` or `name`),
+report's layout reads the summary row's `product` (or `software` or `name`),
 `version`, `cves`, `unsupported`, `support.ends` (or `eol`, `eol_date` or
-`ends`), and `targets` (or `assets` or `affected_assets`). A target may be a
-host string or an object with `hostname`, `host`, `fqdn`, `name`, `ip`,
-`address`, `ips`, `asset_id` or `id`, plus optional `port` and `protocol`.
-An unknown `finding` value is a key problem. `--require-all` makes a missing
-entry an error. `knowledgebase match` passes upstream `problem` records through
-unchanged, and `report finding add` refuses the whole batch when one is present.
-A summary row whose `targets` is not a list fails its emit as a whole; no
-partial finding is written.
+`ends`), and `targets` (or `assets` or `affected_assets`), with the fallbacks
+in report's `docs/table-layout.md` guide. A target
+may be a host string or an object with `hostname`, `host`, `fqdn`, `name`,
+`ip`, `address`, `ips`, `asset_id` or `id`, plus optional `port` and
+`protocol`. An unknown `finding` value is a key problem. `--require-all` makes a
+missing entry an error. `knowledgebase match` passes upstream `problem` records
+through unchanged, and `report finding add` refuses the whole batch when one is
+present. A summary row whose `targets` is not a list fails the layout as a
+whole; no partial finding is written.
 
 CVEs match the product and version. Verifying a version does not verify its
 CVEs, and the seeded standing text says so. Lookups read the local database
