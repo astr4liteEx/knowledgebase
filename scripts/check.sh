@@ -212,6 +212,14 @@ if ! "$tmp/knowledgebase" help --json | grep '"name":"change rescue"' >/dev/null
 	exit 1
 fi
 
+echo "== conformance"
+runner=${CHAINKIT_CONFORMANCE:-../chainkit/conformance/conformance.py}
+if [ ! -f "$runner" ]; then
+	echo "chainkit conformance runner not found; set CHAINKIT_CONFORMANCE" >&2
+	exit 2
+fi
+python3 "$runner" "$tmp/knowledgebase" --spec "${runner%/*}/specs/knowledgebase.json" --allow-blocked
+
 echo "== release archive and install"
 # One local binary, one archive: build both architectures, inspect the
 # contents, install the host archive to a temporary prefix and run the
@@ -270,9 +278,9 @@ case $got in
 	;;
 esac
 case $("$tmp/prefix/bin/knowledgebase" --describe) in
-'{"summary":'*) ;;
+*'"version":"snapshot"'*) ;;
 *)
-	echo "release: installed --describe has no summary line" >&2
+	echo "release: installed --describe does not report the archive version" >&2
 	exit 1
 	;;
 esac
