@@ -193,25 +193,11 @@ status and a truncated body. TLS verification is on; redirects to another
 host are not followed. Use HTTP checks for a central policy service, not for
 a local script.
 
-## Deployments with checks disabled
+## Checks that cannot run
 
-A deployment can turn policy checks off on purpose, for example the slim
-image, which has no prosecheck. Set `checks.disabled: true` in the server
-configuration, or `KNOWLEDGEBASE_CHECKS_DISABLED=1` in the environment. Structural
-validation still runs. Every change records one `checks` run with status
-`skipped` and the message `policy checks are disabled in this deployment`,
-then goes `ready`; a forced change records `skipped-after-force` and applies.
-
-The server logs a warning at startup, the admin UI shows a banner,
-`GET /api/v1/settings` reports `checks.disabled` as `true`, and
-`GET /api/v1/info` adds the `checks-disabled` capability. The client can use
-that capability to explain why a change went ready without a real check.
-
-This is a deliberate deployment setting, not a fallback. A missing checker in
-a deployment with checks enabled is still a `failed` run. To re-enable checks
-in a slim container, mount a compatible `prosecheck` and its backends, set
-`KNOWLEDGEBASE_CHECKS_DISABLED=0`, and restart. See
-[`deployment.md`](deployment.md).
+A missing checker is a `failed` run, not a skip. The solo CLI does not have a
+deployment switch that disables policy checks; structural validation always
+runs and a checker that cannot start stays an infrastructure failure.
 
 ## Failure semantics
 
@@ -224,7 +210,6 @@ in a slim container, mount a compatible `prosecheck` and its backends, set
 | Timeout or signal | `failed` | `failed` |
 | Disabled check | `skipped` | Not counted |
 | Force | `queued-after-force` | `applied`; policy problems attach later |
-| Deployment checks disabled | `skipped` | `ready` |
 
 An infrastructure failure is not a content verdict. Fix the checker and run
 `knowledgebase change recheck`.

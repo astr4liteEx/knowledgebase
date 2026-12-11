@@ -31,3 +31,9 @@ intermediate source tree is not a trap, but stamps the numeric form.
 - Users see `0.1.0` in binaries, archives and images, and `v0.1.0` in git
   and the release page.
 - The release script owns the conversion; nothing else parses the tag.
+
+## Update (step 02.5)
+
+The release is one local archive and one `knowledgebase` binary. Image tags,
+the compose default and `knowledgebase-server version` are removed with the
+container and two-binary packaging; the tag-to-version rule is unchanged.

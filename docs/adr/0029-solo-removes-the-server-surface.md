@@ -36,3 +36,12 @@ packaging.
 - Pending drafts that lived only in `cache.sqlite` are not rescued by this
   step (K2 is 02.4); export them with the old client if needed.
 - Compose and the two-binary release remain until 02.5.
+
+## Update (step 02.5)
+
+The container packaging is gone: no Dockerfile, compose file, compose release
+file, entrypoint, `.env.example`, container smoke script, image build or
+`--images` release path remains. The archive carries one local `knowledgebase`
+binary, its optional `knowledgebase-stats` extension, `schema/`, `seed/`, the
+report-tui chain and `install.sh`. The source and archive installers install
+that one binary; `--client-only` and `--server-only` are removed.
