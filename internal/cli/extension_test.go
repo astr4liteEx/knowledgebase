@@ -153,14 +153,14 @@ func TestHelpListsBuiltinsThenExtensions(t *testing.T) {
 	for _, rec := range recs {
 		names = append(names, rec["name"].(string)+":"+rec["source"].(string))
 	}
-	want := "change:builtin,change apply:builtin,change check:builtin,change diff:builtin,change get:builtin," +
+	want := "backup:builtin,change:builtin,change apply:builtin,change check:builtin,change diff:builtin,change get:builtin," +
 		"change rescue:builtin,change undo:builtin,change validate:builtin,config:builtin,config get:builtin,config set:builtin,config unset:builtin," +
 		"entry:builtin,entry add:builtin,entry extras:builtin,entry field:builtin,entry fields:builtin," +
 		"entry get:builtin,entry history:builtin,entry pick:builtin," +
-		"entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin,key:builtin," +
+		"entry remove:builtin,entry revert:builtin,entry set:builtin,entry unset:builtin,export:builtin,import:builtin,key:builtin," +
 		"key get:builtin,key new:builtin,key remove:builtin,key set:builtin,key undo:builtin,log:builtin,match:builtin,render:builtin," +
-		"status:builtin,table:builtin,tasks:builtin,type:builtin,type get:builtin,type new:builtin,type remove:builtin,type set:builtin," +
-		"type undo:builtin,version:builtin,help:builtin,completion:builtin,echo:extension,mute:extension,slow:extension"
+		"restore:builtin,search:builtin,status:builtin,table:builtin,tasks:builtin,type:builtin,type get:builtin,type new:builtin,type remove:builtin,type set:builtin," +
+		"type undo:builtin,verify:builtin,version:builtin,help:builtin,completion:builtin,echo:extension,mute:extension,slow:extension"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("help records = %v", names)
 	}
@@ -230,7 +230,7 @@ func TestCompletion(t *testing.T) {
 			t.Fatalf("%v = %v, want %v", args, got, want)
 		}
 	}
-	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "tasks", "type", "version"}, ":4", "")
+	check([]string{"backup", "change", "completion", "config", "echo", "entry", "export", "help", "import", "key", "log", "match", "render", "restore", "search", "status", "table", "tasks", "type", "verify", "version"}, ":4", "")
 	check([]string{"table", "tasks"}, ":4", "ta")
 	check([]string{"get", "set", "unset"}, ":4", "config", "")
 	check([]string{"apply", "check", "diff", "get", "rescue", "undo", "validate"}, ":4", "change", "")
@@ -238,7 +238,7 @@ func TestCompletion(t *testing.T) {
 	check(nil, ":0", "table", "")
 	check([]string{"--json"}, ":4", "table", "--js")
 	check(nil, ":0", "config", "get", "--config", "")
-	check([]string{"change", "completion", "config", "echo", "entry", "help", "key", "log", "match", "render", "status", "table", "tasks", "type", "version"}, ":4", "help", "")
+	check([]string{"backup", "change", "completion", "config", "echo", "entry", "export", "help", "import", "key", "log", "match", "render", "restore", "search", "status", "table", "tasks", "type", "verify", "version"}, ":4", "help", "")
 	check([]string{"get", "set", "unset"}, ":4", "help", "config", "")
 	check(nil, ":4", "help", "config", "get", "")
 	check([]string{"alpha", "beta"}, ":4", "echo", "")

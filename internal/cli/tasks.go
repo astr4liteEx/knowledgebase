@@ -44,6 +44,7 @@ const tasksText = `knowledgebase tasks
 Find and select
   entry pick [--type <type>] [--tag <tag>] [--multi] [--ids]
   entry get [<id|slug>...] [--type <type>] [--query <text>] [--emit <name>]
+  search <words> [--type <type>] [--tag <tag>] [--limit <n>]
   entry history <id|slug>
   log
 
@@ -68,6 +69,13 @@ Review and settle a change
   change validate <id>; change check <id>; change diff <id>
   change apply <id>
   change undo <id>
+
+Back up, restore and move data
+  backup [--dir <dir>]                        # consistent snapshot, verified and hashed
+  restore [--yes] <file>                      # replace the database from a snapshot
+  verify [<file>]                             # integrity check, live database or snapshot
+  export [<file>]                             # types, keys and published entries (stdout without a file)
+  import [--dry-run] <file>                   # validate and import an export
 
 Inspect the local database
   status
