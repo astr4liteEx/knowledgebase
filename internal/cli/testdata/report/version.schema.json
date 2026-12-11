@@ -1,33 +1,37 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/astr4liteEx/rpt/schema/version.schema.json",
-  "title": "report version record",
-  "description": "Which report this is, emitted by report version.",
+  "$id": "https://github.com/astr4liteEx/chainkit/schema/version.schema.json",
+  "title": "chainkit version record",
+  "description": "The emitting tool's version and the versions of the record kinds it emits.",
   "type": "object",
   "properties": {
-    "kind": {
-      "const": "version"
+    "kind": {"const": "version"},
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Version of the version kind itself; absent means 1."
     },
     "version": {
       "type": "string",
-      "description": "The release tag, the module version go install recorded, or dev."
+      "pattern": "\\S",
+      "description": "The tool's release, module version, or dev."
     },
-    "schema_version": {
-      "type": "integer",
-      "minimum": 1,
-      "description": "Version of the record schemas this report writes."
+    "schema_versions": {
+      "type": "object",
+      "description": "Current schema version of each kind the tool's built-ins may newly produce, not forwarded or extension output or the versions it can read.",
+      "propertyNames": {"pattern": "\\S"},
+      "properties": {
+        "version": {"type": "integer", "const": 1}
+      },
+      "required": ["version"],
+      "additionalProperties": {"type": "integer", "minimum": 1}
     },
     "format": {
       "type": "integer",
       "minimum": 1,
-      "description": "The report format version (report.yaml's format key) this report reads."
+      "description": "rpt's report format version. Other tools omit this member."
     }
   },
-  "required": [
-    "kind",
-    "version",
-    "schema_version",
-    "format"
-  ],
+  "required": ["kind", "version", "schema_versions"],
   "additionalProperties": true
 }
