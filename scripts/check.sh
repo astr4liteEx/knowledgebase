@@ -212,7 +212,9 @@ for arch in amd64 arm64; do
 	[ -f "$archive" ] || { echo "release: $archive is missing" >&2; exit 1; }
 	name="knowledgebase_snapshot_linux_${arch}"
 	tar -tzf "$archive" >"$tmp/contents-$arch"
-	for entry in .chainkit/package.sh LICENSE README.md SHA256SUMS bin/knowledgebase 		bin/knowledgebase-stats install.sh integrations/report-tui/knowledgebase.yaml 		schema/kb-entry.schema.json seed/checks.yaml; do
+	for entry in .chainkit/package.sh LICENSE README.md SHA256SUMS bin/knowledgebase \
+		bin/knowledgebase-stats install.sh integrations/report-tui/knowledgebase.yaml \
+		schema/kb-entry.schema.json seed/checks.yaml; do
 		grep -Fx "$name/$entry" "$tmp/contents-$arch" >/dev/null || {
 			echo "release: $archive lacks $entry" >&2
 			exit 1
