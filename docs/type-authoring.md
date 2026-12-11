@@ -322,6 +322,13 @@ emit:
   whose underlying string makes `with` alone insufficient. The seeded finding
   emit also omits protocols other than `tcp` and `udp`.
 
+There is no field-selection or output-profile contract beside `--emit`
+(S15/U11). `--emit` is the whole-record escape hatch, and no named profile is
+added without a real consumer that needs stable field names. If one appears,
+it is a versioned projection with exact names and nesting, deterministic
+output, and byte-identical online and `--offline` results; unknown profiles or
+fields fail rather than being ignored, and `--emit` stays.
+
 ## Checks
 
 ```yaml

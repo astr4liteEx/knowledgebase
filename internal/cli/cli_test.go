@@ -226,6 +226,13 @@ func TestVersion(t *testing.T) {
 		if kinds["kb-entry"] != float64(1) || kinds["kb-config"] != float64(1) {
 			t.Fatalf("schema versions = %v", kinds)
 		}
+		if _, ok := recs[0]["format"]; ok {
+			t.Fatalf("%v advertises format; only report sets it", args)
+		}
+	}
+	advert = records(t, te.run("--version").stdout)
+	if _, ok := advert[0]["format"]; ok {
+		t.Fatal("--version advertises format; only report sets it")
 	}
 }
 

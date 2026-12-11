@@ -150,19 +150,19 @@ func versionCommand() *Command {
 		Usage:   "version [--json]",
 		Output:  "records",
 		Roles:   []string{"source"},
-		Notes: "--json prints report's version record: version, schema_version, format (the API version knowledgebase speaks), " +
-			"and knowledgebase's name, api and the schema_version of each record kind it owns.",
+		Notes: "--json prints a version record with knowledgebase's name, version, api (the schema version of the KB API) " +
+			"and the schema_version of each record kind it owns. It sets no format: only report sets that.",
 		Run: runVersion,
 	}
 }
 
-// versionRecord is report's version record as knowledgebase fills it.
+// versionRecord is the shared version kind with knowledgebase's own identity
+// and API version. It sets no format (N1/S7): that belongs to report alone.
 type versionRecord struct {
 	Kind           string         `json:"kind"`
 	Name           string         `json:"name"`
 	Version        string         `json:"version"`
 	SchemaVersion  int            `json:"schema_version"`
-	Format         int            `json:"format"`
 	API            int            `json:"api"`
 	SchemaVersions map[string]int `json:"schema_versions"`
 }
@@ -189,7 +189,7 @@ func runVersion(c *Context) int {
 	sort.Strings(names)
 	_ = c.Out.Record(versionRecord{
 		Kind: "version", Name: "knowledgebase", Version: version.Get(), SchemaVersion: domain.SchemaVersion,
-		Format: domain.SchemaVersion, API: domain.SchemaVersion, SchemaVersions: kinds,
+		API: domain.SchemaVersion, SchemaVersions: kinds,
 	})
 	return ExitOK
 }
