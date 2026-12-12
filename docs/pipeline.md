@@ -1,6 +1,6 @@
 # Scanner pipeline and rendering
 
-> **Solo core (02.3/02.4/02.7).** `knowledgebase` reads the local database
+> **Solo core.** `knowledgebase` reads the local database
 > directly. There is no `--offline`, client cache, sync or pending overlay, and
 > no lifecycle command, provider or cache. Lifecycle facts come from the source
 > platform (`sources query`); assetcheck asks it, not knowledgebase. See

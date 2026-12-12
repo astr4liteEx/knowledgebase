@@ -1,6 +1,6 @@
 # Moving to the solo core
 
-Step 02.3 removes the default product's server surface: accounts, sessions,
+The solo core removes the default product's server surface: accounts, sessions,
 tokens, OAuth, roles, the HTTP API, the admin UI, live/SSE updates, the
 healthcheck and the `knowledgebase server` command tree. `knowledgebase` is one
 local binary and one SQLite database at `<data.dir>/knowledgebase.sqlite`.
@@ -96,7 +96,7 @@ The one-way migration leaves these in place and does not delete them:
 
 Migration 0010 is the exception for lifecycle: it drops only the three
 lifecycle cache/reference tables. A later cleanup decision may remove the
-remaining dormant tables or cache files; no other solo step deletes them.
+remaining dormant tables or cache files; no other change deletes them.
 
 ## Old review statuses
 
