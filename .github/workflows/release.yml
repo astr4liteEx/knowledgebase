@@ -9,13 +9,13 @@ permissions:
   contents: write
 jobs:
   archives:
-    uses: astr4liteEx/chainkit/.github/workflows/reusable-release.yml@ee93b66bb20851f1f373552652b8ee8674af7839
+    uses: astr4liteEx/chainkit/.github/workflows/reusable-release.yml@134e899dc61fdc34d49e99a90cd77c6a80f42a4a
     with:
       release-name: knowledgebase
       publish: false
       artifact-name: archives
       chainkit-repository: astr4liteEx/chainkit
-      chainkit-ref: ee93b66bb20851f1f373552652b8ee8674af7839
+      chainkit-ref: 134e899dc61fdc34d49e99a90cd77c6a80f42a4a
     secrets:
       chainkit-read-token: ${{ secrets.CHAINKIT_READ_TOKEN }}
 
