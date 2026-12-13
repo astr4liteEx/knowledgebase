@@ -1,6 +1,6 @@
-# A v* tag builds the reproducible one-binary archives, then publishes a
-# GitHub release. The release notes are the annotated tag's body. No container
-# images are built.
+# A v* tag builds the reproducible one-binary archives and publishes a GitHub
+# release through chainkit's shared workflow. The release notes are the
+# annotated tag's body. No container images are built.
 name: release
 on:
   push:
@@ -8,30 +8,11 @@ on:
 permissions:
   contents: write
 jobs:
-  archives:
+  release:
     uses: astr4liteEx/chainkit/.github/workflows/reusable-release.yml@134e899dc61fdc34d49e99a90cd77c6a80f42a4a
     with:
       release-name: knowledgebase
-      publish: false
-      artifact-name: archives
       chainkit-repository: astr4liteEx/chainkit
       chainkit-ref: 134e899dc61fdc34d49e99a90cd77c6a80f42a4a
     secrets:
       chainkit-read-token: ${{ secrets.CHAINKIT_READ_TOKEN }}
-
-  publish:
-    needs: [archives]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: archives
-          path: dist
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --notes-from-tag \
-            --title "knowledgebase ${GITHUB_REF_NAME#v}"
