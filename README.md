@@ -70,7 +70,7 @@ install -m 0755 knowledgebase "$HOME/.local/bin/knowledgebase"
 
 The shared `scripts/install.sh --prefix "$HOME/.local"` does the same build, and `scripts/release.sh --snapshot` builds the local Linux archives with `SHA256SUMS`.
 
-Part of the [suite](https://github.com/astr4liteEx/suite); once the first release is published, install it with `suite install knowledgebase`.
+Part of the [suite](https://github.com/astr4liteEx/suite); install it with `suite install knowledgebase`.
 
 > [!IMPORTANT]
 > knowledgebase is developed and tested on Linux, and releases are Linux only.
