@@ -8,6 +8,6 @@
 #     download before running `prosecheck setup`. The backends it installs are
 #     pinned by the prosecheck release's own embedded versions file
 #     (prosecheck owns them), not here.
-prosecheck v0.1.0
-prosecheck_asset linux/amd64 https://github.com/astr4liteEx/prosecheck/releases/download/v0.1.0/prosecheck_v0.1.0_linux_amd64.tar.gz 1b46174deb1e881d1649e4f9a5eeb67bd010a343cd3a76e4b54ece77c837caf2
-prosecheck_asset linux/arm64 https://github.com/astr4liteEx/prosecheck/releases/download/v0.1.0/prosecheck_v0.1.0_linux_arm64.tar.gz 2c1c2a2d6709213c8ab05a6179fd7fd0b2acb97a79f72d50432908645a9f7d9a
+prosecheck v0.2.0
+prosecheck_asset linux/amd64 https://github.com/astr4liteEx/prosecheck/releases/download/v0.2.0/prosecheck_0.2.0_linux_amd64.tar.gz 016056d287d49b120493573d9e1621804a9b301b78a210bca60b262a6b4e29b1
+prosecheck_asset linux/arm64 https://github.com/astr4liteEx/prosecheck/releases/download/v0.2.0/prosecheck_0.2.0_linux_arm64.tar.gz bde67374217be8620528e2091c09af37d925fe54d1b5705e73cf3a7e74087e2c
